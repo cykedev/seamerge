@@ -162,9 +162,10 @@ final class LargeFileRun {
       .appending(path: "SeamergeMeasurements-\(UUID().uuidString)", directoryHint: .isDirectory)
   }
 
-  /// Writes the files of `largeCase`, opens them as the app opens them and measures how long the
-  /// user waits for the window with its headers and for the lines in it, each until the window
-  /// is laid out and drawn, the longest hold of the main actor meanwhile, and the memory after.
+  /// Writes the files of `largeCase`, opens them as the app opens them, or for a case that opens
+  /// as a patch, its patch, and measures how long the user waits for the window with its headers
+  /// and for the lines in it, each until the window is laid out and drawn, the longest hold of
+  /// the main actor meanwhile, and the memory after.
   ///
   /// A comparison that is ready soon opens the window with its lines, in its first picture; then
   /// both times are the same. Meant for a process of its own, so that the other measurements of
@@ -180,20 +181,26 @@ final class LargeFileRun {
         Issue.record(error, "The files of the measurement stay in \(folder.path)")
       }
     }
-    let files = try writeFiles(of: largeCase, into: folder)
     try await openAndCloseASmallWindow()
-    let label = "file.\(largeCase.fileExtension)"
-    let file = { (url: URL) in SessionFile(url: url, label: label) }
-    let opening = try await measureOpening {
-      largeCase.isMerge
-        ? try await SessionWindowController.openMerge(
-          base: files.base.map(file), a: file(files.a), b: file(files.b), mode: .windowDefault,
-          context: SessionContext(), undoManager: UndoManager(), settings: .private(),
-          workStore: MergeWorkStore(folder: folder.appending(path: "Merges")))
-        : try await SessionWindowController.openDiff(
-          old: file(files.a), new: file(files.b), mode: .windowDefault,
-          context: SessionContext(), undoManager: UndoManager(), settings: .private())
+    let open: () async throws -> SessionWindowController
+    if largeCase.opensAsPatch {
+      open = try preparePatch(of: largeCase, in: folder, recorder: recorder)
+    } else {
+      let files = try writeFiles(of: largeCase, into: folder)
+      let label = "file.\(largeCase.fileExtension)"
+      let file = { (url: URL) in SessionFile(url: url, label: label) }
+      open = {
+        largeCase.isMerge
+          ? try await SessionWindowController.openMerge(
+            base: files.base.map(file), a: file(files.a), b: file(files.b), mode: .windowDefault,
+            context: SessionContext(), undoManager: UndoManager(), settings: .private(),
+            workStore: MergeWorkStore(folder: folder.appending(path: "Merges")))
+          : try await SessionWindowController.openDiff(
+            old: file(files.a), new: file(files.b), mode: .windowDefault,
+            context: SessionContext(), undoManager: UndoManager(), settings: .private())
+      }
     }
+    let opening = try await measureOpening(open)
     recorder.record("open-headers-drawn", opening.headers)
     recorder.record("open-lines-drawn", opening.lines)
     recorder.record("open-longest-hold", opening.longestHold)

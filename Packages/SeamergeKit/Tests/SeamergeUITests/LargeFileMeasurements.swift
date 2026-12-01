@@ -5,7 +5,7 @@ import Testing
 /// out and drawn again: opening, coloring, copying a change to either side and undoing the copy,
 /// scrolling, jumping, showing all lines, switching the arrangement and the comparison mode,
 /// undoing and redoing that switch, searching, also right after the switch, deciding and typing,
-/// and the memory after each phase.
+/// and the memory after each phase; and how a large patch opens.
 ///
 /// The measurements run only on demand, never in the check of the repository: the environment
 /// variable `SEAMERGE_MEASURE_CASE` names the case of ``LargeFileCase``, and
@@ -37,6 +37,7 @@ struct LargeFileMeasurements {
   func measureTheChosenCase() async throws {
     let name = try #require(Self.chosenCase)
     let largeCase = try #require(LargeFileCase.all.first { $0.name == name }, "No case \(name)")
+    try #require(!largeCase.opensAsPatch, "The case \(name) is measured only as it opens")
     let recorder = try LargeFileRecorder(caseName: name)
     recorder.begin("open")
     let run = try await LargeFileRun(largeCase, recorder: recorder)
@@ -75,7 +76,7 @@ struct LargeFileMeasurements {
   }
 
   /// Measures how the chosen case opens as the app opens it: the window with its headers, then
-  /// with its lines.
+  /// with its lines; for a case that opens as a patch, the window of its patch.
   @Test(.enabled(if: chosenCase != nil && folderForFiles == nil && measuresOpening))
   func measureOpeningTheChosenCase() async throws {
     let name = try #require(Self.chosenCase)
@@ -87,12 +88,16 @@ struct LargeFileMeasurements {
   }
 
   /// Writes the files of the chosen case into the folder the environment names, to open them in
-  /// the app by hand or for a measurement on the screen.
+  /// the app by hand or for a measurement on the screen; for a case that opens as a patch, its
+  /// patch as well, as `change.patch`.
   @Test(.enabled(if: chosenCase != nil && folderForFiles != nil))
   func writeTheFilesOfTheChosenCase() throws {
     let name = try #require(Self.chosenCase)
     let largeCase = try #require(LargeFileCase.all.first { $0.name == name }, "No case \(name)")
     let folder = URL(filePath: try #require(Self.folderForFiles), directoryHint: .isDirectory)
     _ = try LargeFileRun.writeFiles(of: largeCase, into: folder)
+    if largeCase.opensAsPatch {
+      try LargeFileRun.patch(of: largeCase).write(to: folder.appending(path: "change.patch"))
+    }
   }
 }

@@ -26,6 +26,14 @@ struct LargeFileCase: Sendable {
 
   let kind: Kind
 
+  /// For a case that opens as the patch from the older to the newer file, as `git diff |
+  /// seamerge` opens it, rather than as a comparison of the two files: about how many lines the
+  /// patch has.
+  var patchLineCount: Int?
+
+  /// Whether the case opens as its patch.
+  var opensAsPatch: Bool { patchLineCount != nil }
+
   /// Every case that can be measured.
   static let all = [
     LargeFileCase(name: "small-10k", lineCount: 10_000, kind: .manySmallChanges),
@@ -38,6 +46,10 @@ struct LargeFileCase: Sendable {
     LargeFileCase(name: "oneline-2mb", lineCount: 1, kind: .singleLine),
     LargeFileCase(name: "big", lineCount: 50_000, kind: .conflictingLines),
     LargeFileCase(name: "big-500k", lineCount: 500_000, kind: .conflictingLines),
+    // Every 3,500 lines of the file give 82 hunks with 740 lines of patch: 70 changed lines of 9,
+    // 7 added runs of 10 and 5 removed lines of 8, each with three lines of context around it.
+    LargeFileCase(
+      name: "patch-50k", lineCount: 236_500, kind: .manySmallChanges, patchLineCount: 50_000),
   ]
 
   /// Whether the case is a merge rather than a comparison of two files.
