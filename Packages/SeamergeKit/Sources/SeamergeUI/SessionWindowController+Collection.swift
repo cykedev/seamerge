@@ -257,10 +257,17 @@ extension SessionWindowController {
   /// Shows the headers of `file` above empty panes in place of the file in view, while it is
   /// read; tells whether it did, which it does not once the window shows another file or closed.
   private func showWithoutLines(_ file: CollectedFile) async -> Bool {
-    guard
-      let empty = try? await Self.emptySession(
+    let empty: Session
+    do {
+      empty = try await Self.emptySession(
         of: Session.Inputs(a: file.old, b: file.new), kind: .diff, mode: comparisonOptions.mode)
-    else { return false }
+    } catch {
+      // Empty files compare without fail; should they not, the window keeps what it shows, as
+      // when the user went on to another file meanwhile.
+      Self.logger.fault(
+        "Cannot compare empty files for \(file.path, privacy: .public): \(error, privacy: .public)")
+      return false
+    }
     let prepared = await presentation.prepareLoaded(empty)
     guard !Task.isCancelled, collectionNavigator?.shows(file) == true, !hasFinished else {
       return false
