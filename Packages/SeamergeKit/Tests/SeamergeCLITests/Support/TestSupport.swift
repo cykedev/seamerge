@@ -66,16 +66,17 @@ struct Sandbox {
     return repository
   }
 
-  private static let script: URL = {
-    var directory = URL(filePath: #filePath).deletingLastPathComponent()
-    while !FileManager.default.fileExists(
-      atPath: directory.appending(path: "Scripts/make-test-repo.sh").path)
-    {
-      precondition(directory.path != "/", "Scripts/make-test-repo.sh not found above the tests")
-      directory.deleteLastPathComponent()
-    }
-    return directory.appending(path: "Scripts/make-test-repo.sh")
-  }()
+  private static let script = fileInRepository("Scripts/make-test-repo.sh")
+}
+
+/// The file at `path` in the repository that holds the tests.
+func fileInRepository(_ path: String) -> URL {
+  var directory = URL(filePath: #filePath).deletingLastPathComponent()
+  while !FileManager.default.fileExists(atPath: directory.appending(path: path).path) {
+    precondition(directory.path != "/", "\(path) not found above the tests")
+    directory.deleteLastPathComponent()
+  }
+  return directory.appending(path: path)
 }
 
 /// Runs `body` with a new sandbox that is removed afterwards.

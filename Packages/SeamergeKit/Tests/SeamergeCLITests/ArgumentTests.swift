@@ -28,6 +28,29 @@ struct ArgumentTests {
     }
   }
 
+  /// The forms of the command that scripts and other programs rely on, word for word.
+  @Test func helpBeginsWithEveryFormOfTheCommand() async throws {
+    try await withSandbox { sandbox in
+      let result = await sandbox.run(["--help"])
+      #expect(
+        result.output.hasPrefix(
+          """
+          Usage:
+            seamerge merge [--base <file>] --local <file> --remote <file> --output <file>
+                           [--label-base <name>] [--label-local <name>]
+                           [--label-remote <name>] [--from-git]
+            seamerge diff [--path <path>] [--label-left <name>] [--label-right <name>]
+                          [--collect] [--] <old> <new>
+            seamerge [--] <old> <new>
+            seamerge patch [--wait] [<file> | -]
+            <command> | seamerge
+            seamerge --version | --help
+
+
+          """), "\(result.output)")
+    }
+  }
+
   @Test func versionIsPrintedOnStandardOutput() async throws {
     try await withSandbox { sandbox in
       let result = await sandbox.run(["--version"])
@@ -71,6 +94,49 @@ struct ArgumentTests {
     try await withSandbox { sandbox in
       let result = await sandbox.run(arguments)
       #expect(result == CommandResult(exitStatus: 2, errorOutput: "seamerge: \(message)\n"))
+    }
+  }
+
+  /// An option takes its value from the next argument only; joined with `=`, it is no option.
+  @Test(arguments: [
+    (
+      ["merge", "--local=a.txt", "--remote", "a.txt", "--output", "a.txt"],
+      "Unknown option '--local=a.txt'. See 'seamerge --help'."
+    ),
+    (
+      ["diff", "--path=a.txt", "a.txt", "a.txt"],
+      "Unknown option '--path=a.txt'. Put '--' before a file whose name starts with '-', "
+        + "or see 'seamerge --help'."
+    ),
+  ])
+  func optionJoinedToItsValueEndsWithTwo(arguments: [String], message: String) async throws {
+    try await withSandbox { sandbox in
+      try sandbox.makeFile("a.txt")
+      let result = await sandbox.run(arguments)
+      #expect(result == CommandResult(exitStatus: 2, errorOutput: "seamerge: \(message)\n"))
+    }
+  }
+
+  /// Each option and switch may be given once, in every form of the command.
+  @Test(arguments: [
+    ["merge", "--base", "a", "--base", "a"], ["merge", "--remote", "a", "--remote", "a"],
+    ["merge", "--output", "a", "--output", "a"],
+    ["merge", "--label-base", "x", "--label-base", "x"],
+    ["merge", "--label-local", "x", "--label-local", "x"],
+    ["merge", "--label-remote", "x", "--label-remote", "x"],
+    ["diff", "--path", "x", "--path", "x", "a", "a"],
+    ["diff", "--label-left", "x", "--label-left", "x", "a", "a"],
+    ["diff", "--label-right", "x", "--label-right", "x", "a", "a"],
+    ["diff", "--collect", "--collect", "a", "a"], ["patch", "--wait", "--wait", "a"],
+  ])
+  func optionGivenTwiceEndsWithTwo(arguments: [String]) async throws {
+    try await withSandbox { sandbox in
+      let result = await sandbox.run(arguments)
+      #expect(
+        result
+          == CommandResult(
+            exitStatus: 2, errorOutput: "seamerge: Give \(arguments[1]) only once.\n")
+      )
     }
   }
 
