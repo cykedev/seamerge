@@ -285,6 +285,26 @@ struct ArgumentTests {
     }
   }
 
+  /// The short form takes a first file named like a command after `--`, as the help shows with
+  /// `seamerge -- merge other`.
+  @Test(arguments: ["merge", "diff", "patch"])
+  func fileNamedLikeACommandIsComparedAfterTheEndOfTheOptions(name: String) async throws {
+    try await withSandbox { sandbox in
+      var app = try ScriptedApp(at: sandbox.socketURL, ending: .close(.saved))
+      try sandbox.makeFile(name)
+      try sandbox.makeFile("other")
+
+      let result = await sandbox.run(["--", name, "other"])
+
+      #expect(result == CommandResult(exitStatus: 0))
+      let diff = try #require(try await app.nextRequest().diff)
+      #expect(diff.left.lastPathComponent == name)
+      #expect(diff.right.lastPathComponent == "other")
+      #expect(await sandbox.run(["--help"]).output.contains(" seamerge -- merge other\n"))
+      await app.stop()
+    }
+  }
+
   @Test func diffOfACopyAndAFileInTheWorkingTreeTakesThePathOfTheFile() async throws {
     try await withSandbox { sandbox in
       var app = try ScriptedApp(at: sandbox.socketURL, ending: .close(.saved))

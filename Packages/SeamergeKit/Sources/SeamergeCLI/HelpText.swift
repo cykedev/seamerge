@@ -35,6 +35,7 @@ enum HelpText {
                              as soon as Seamerge has them
 
     <old> and <new> may be the two folders of git difftool --dir-diff.
+    If <old> is named like a command, put -- before it: seamerge -- merge other
 
     Patch options:
       --wait                 Wait until the window is closed, rather than ending
