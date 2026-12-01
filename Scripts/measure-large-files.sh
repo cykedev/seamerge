@@ -9,7 +9,9 @@
 # a case that opens as a patch is measured only so. For the merges and for
 # large-100k merged without a base, one more process per run runs the suite
 # MergeWorkMeasurements: deciding, and keeping, restoring and opening with
-# the work of a merge begun earlier.
+# the work of a merge begun earlier. For large-500k, one more process per run
+# runs the suite SavingMeasurements: saving the result of a merge and a file
+# of a comparison.
 #
 # Usage: Scripts/measure-large-files.sh [options] [case...]
 #
@@ -40,12 +42,14 @@ set -u
 
 all_cases=(small-10k large-10k small-100k large-100k small-500k large-500k long-5k oneline-2mb
   big big-500k patch-50k)
-# The cases measured only as they open, and those whose merges keep their work.
+# The cases measured only as they open, those whose merges keep their work,
+# and those whose saving is measured.
 opening_cases=(patch-50k)
 work_cases=(large-100k big big-500k)
+saving_cases=(large-500k)
 
 usage() {
-  sed -n '14,28p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '16,30p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -158,7 +162,7 @@ else
 fi
 mkdir -p "$clone/$suite/Support"
 cp -p "$root/$suite/LargeFileMeasurements.swift" "$root/$suite/MergeWorkMeasurements.swift" \
-  "$clone/$suite/"
+  "$root/$suite/SavingMeasurements.swift" "$clone/$suite/"
 cp -p "$root/$suite"/Support/LargeFile*.swift "$clone/$suite/Support/"
 
 package=$clone/Packages/SeamergeKit
@@ -179,7 +183,8 @@ is_one_of() {
 
 # Runs one case once into the file of values $3, as $2 says: "phases" for the
 # phases of LargeFileMeasurements, "opening" for only how it opens as the app
-# opens it, "work" for MergeWorkMeasurements; a run past the time limit is
+# opens it, "work" for MergeWorkMeasurements, "saving" for
+# SavingMeasurements; a run past the time limit is
 # stopped with every process it started. Sets outcome to how it ended.
 run_case() {
   local name=$1 kind=$2 values=$3 log=$4 deadline status suite environment
@@ -198,6 +203,10 @@ run_case() {
     work)
       suite=MergeWorkMeasurements
       environment+=(SEAMERGE_MEASURE_WORK="$name")
+      ;;
+    saving)
+      suite=SavingMeasurements
+      environment+=(SEAMERGE_MEASURE_SAVING="$name")
       ;;
   esac
   env "${environment[@]}" swift test "${build[@]}" --skip-build --filter "$suite" > "$log" 2>&1 &
@@ -254,6 +263,9 @@ for name in "${cases[@]}"; do
     if is_one_of "$name" "${work_cases[@]}"; then
       measure "$name" work "$run"
     fi
+    if is_one_of "$name" "${saving_cases[@]}"; then
+      measure "$name" saving "$run"
+    fi
   done
 done
 
@@ -268,7 +280,7 @@ printf '%s\n' "${statuses[@]}"
 # the sorted values, counted from the lower end.
 # The files are named one by one: a pattern for big would match those of big-500k as well.
 for name in "${cases[@]}"; do
-  for kind in phases opening work; do
+  for kind in phases opening work saving; do
     for run in $(seq 1 "$runs"); do
       values=$work/values/$name-$run-$kind.tsv
       [ ! -e "$values" ] || cat "$values"
