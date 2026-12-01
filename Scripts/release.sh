@@ -30,7 +30,8 @@
 # signatures and asks Gatekeeper; notarizes the app and staples the ticket to
 # it; packs it as Seamerge-<version>.zip and as a signed, notarized and stapled
 # Seamerge-<version>.dmg; and writes appcast.xml with the zip, signed with the
-# EdDSA key, and the section of the version in CHANGELOG.md as release notes.
+# EdDSA key, the section of the version in CHANGELOG.md as release notes and the
+# minimum system version of the app, which it checks.
 # The feed builds on the one online, which the feed URL of the app reaches
 # through the latest GitHub release; when there is none yet, it starts anew.
 # Every run starts from a clean build and replaces the results of an earlier
@@ -368,6 +369,15 @@ cat "$appcast_log" >> "$log"
 if grep -q "does not match" "$appcast_log"; then
   fail "the key in the keychain is not the one whose public key the app holds"
 fi
+# Sparkle offers an update only to the systems its entry allows, so that a later
+# rise of the minimum system version strands no one on an update that does not
+# launch. generate_appcast takes the minimum from the Info.plist of the app.
+minimum=$(plutil -extract LSMinimumSystemVersion raw "$app/Contents/Info.plist") \
+  || fail "the app states no minimum system version"
+stated=$(xmllint --xpath "string(//item[*[local-name()='version']='$build']/*[local-name()='minimumSystemVersion'])" \
+  "$updates/appcast.xml" 2>> "$log") || true
+[ "$stated" = "$minimum" ] \
+  || fail "the feed states '${stated:-no}' minimum system version for build $build, not macOS $minimum"
 cp "$updates/appcast.xml" "$out/appcast.xml"
 
 step "Done"
