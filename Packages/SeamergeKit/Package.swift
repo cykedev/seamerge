@@ -48,7 +48,7 @@ let testSupport: (name: String, dependencies: [Target.Dependency], users: Set<St
 let package = Package(
   name: "SeamergeKit",
   defaultLocalization: "en",
-  platforms: [.macOS("27.0")],
+  platforms: [.macOS("26.1")],
   products: [
     // Only the modules the app and the command-line tool link directly.
     .library(name: "SeamergeUI", targets: ["SeamergeUI"]),

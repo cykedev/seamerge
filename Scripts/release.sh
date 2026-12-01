@@ -122,7 +122,7 @@ cask "seamerge" do
   end
 
   auto_updates true
-  depends_on macos: :golden_gate
+  depends_on macos: :tahoe
 
   app "Seamerge.app"
   binary "#{appdir}/Seamerge.app/Contents/Helpers/seamerge"

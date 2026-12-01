@@ -13,7 +13,7 @@ let swiftSettings: [SwiftSetting] = [
 
 let package = Package(
   name: "MergeEngine",
-  platforms: [.macOS("27.0")],
+  platforms: [.macOS("26.1")],
   products: [
     .library(name: "MergeEngine", targets: ["MergeEngine"]),
     .executable(name: "mergecli", targets: ["mergecli"]),
