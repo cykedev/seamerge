@@ -32,6 +32,36 @@ import Testing
     #expect(try await store.status().backup == nil)
   }
 
+  /// A setup that version 0.10.0 made over Kaleidoscope, read by this version: the values it
+  /// remembered are read, and removing gives Git its earlier configuration back.
+  @Test func setupOfVersionZeroTenIsReadAndRemovedAsItWasMade() async throws {
+    let mac = try TemporaryMac()
+    defer { mac.remove() }
+    try mac.writeGitConfiguration(Self.configurationBeforeSetupOfVersionZeroTen)
+    let before = try mac.gitConfiguration()
+    // Version 0.10.0 set up the copy in /Applications; this test's copy lies elsewhere.
+    try mac.writeGitConfiguration(
+      Self.configurationAfterSetupOfVersionZeroTen.replacing(
+        "/Applications/Seamerge.app", with: mac.bundle.path))
+    UserDefaults(suiteName: mac.defaultsSuite)?
+      .set(Data(Self.backupOfVersionZeroTen.utf8), forKey: "GitIntegrationBackup")
+    let store = try mac.store()
+
+    let status = try await store.status()
+    #expect(status.isSetUp)
+    #expect(
+      status.backup
+        == GitBackup(values: [
+          "merge.tool": "Kaleidoscope", "diff.tool": "Kaleidoscope", "mergetool.prompt": "true",
+          "mergetool.keepBackup": String?.none, "difftool.prompt": String?.none,
+          "difftool.trustExitCode": String?.none,
+        ]))
+    try await store.remove()
+
+    #expect(try mac.gitConfiguration() == before)
+    #expect(try await store.status().backup == nil)
+  }
+
   @Test func failedSetupOfGitPutsTheEarlierTowerEntryBack() async throws {
     let mac = try TemporaryMac()
     defer { mac.remove() }
@@ -72,6 +102,50 @@ import Testing
     #expect(try FileManager.default.contentsOfDirectory(atPath: mac.towerFolder.path).isEmpty)
     #expect(try await store.status().backup == nil)
   }
+
+  /// The global Git configuration before version 0.10.0 set up its integration.
+  private static let configurationBeforeSetupOfVersionZeroTen = #"""
+    [merge]
+    	tool = Kaleidoscope
+    [diff]
+    	tool = Kaleidoscope
+    [mergetool]
+    	prompt = true
+    [mergetool "Kaleidoscope"]
+    	cmd = ksdiff --merge --output "$MERGED" --base "$BASE" -- "$LOCAL" "$REMOTE"
+    	trustExitCode = true
+    [difftool "Kaleidoscope"]
+    	cmd = ksdiff --partial-changeset --relative-path "$MERGED" -- "$LOCAL" "$REMOTE"
+    """#
+
+  /// The global Git configuration after version 0.10.0 set up its integration.
+  private static let configurationAfterSetupOfVersionZeroTen = #"""
+    [merge]
+    	tool = seamerge
+    [diff]
+    	tool = seamerge
+    [mergetool]
+    	prompt = false
+    	keepBackup = false
+    [mergetool "Kaleidoscope"]
+    	cmd = ksdiff --merge --output "$MERGED" --base "$BASE" -- "$LOCAL" "$REMOTE"
+    	trustExitCode = true
+    [difftool "Kaleidoscope"]
+    	cmd = ksdiff --partial-changeset --relative-path "$MERGED" -- "$LOCAL" "$REMOTE"
+    [mergetool "seamerge"]
+    	cmd = /Applications/Seamerge.app/Contents/Helpers/seamerge merge --from-git --base \"$BASE\" --local \"$LOCAL\" --remote \"$REMOTE\" --output \"$MERGED\"
+    	trustExitCode = true
+    [difftool "seamerge"]
+    	cmd = /Applications/Seamerge.app/Contents/Helpers/seamerge diff --collect --path \"$MERGED\" -- \"$LOCAL\" \"$REMOTE\"
+    [difftool]
+    	prompt = false
+    	trustExitCode = true
+    """#
+
+  /// The value of `GitIntegrationBackup` in the user defaults that version 0.10.0 wrote.
+  private static let backupOfVersionZeroTen = #"""
+    {"values":{"diff.tool":"Kaleidoscope","difftool.trustExitCode":null,"mergetool.keepBackup":null,"merge.tool":"Kaleidoscope","difftool.prompt":null,"mergetool.prompt":"true"}}
+    """#
 }
 
 /// A temporary folder that stands in for a Mac: a home folder with a Git configuration, Tower's
