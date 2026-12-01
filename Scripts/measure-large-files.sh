@@ -5,12 +5,16 @@
 # and run, each in a process of its own, and prints a table with the median
 # and the 95th percentile of every metric. How a case opens as the app opens
 # it, with the window first and its lines after, is measured in one more
-# process per run, so that the other run opens its files as the first time.
+# process per run, so that the other run opens its files as the first time;
+# a case that opens as a patch is measured only so. For the merges and for
+# large-100k merged without a base, one more process per run runs the suite
+# MergeWorkMeasurements: deciding, and keeping, restoring and opening with
+# the work of a merge begun earlier.
 #
 # Usage: Scripts/measure-large-files.sh [options] [case...]
 #
 #   --revision <rev>    Measure a commit instead of the working tree. The
-#                       suite always comes from the working tree, so that two
+#                       suites always come from the working tree, so that two
 #                       revisions are measured alike.
 #   --runs <n>          Runs per case (default 3).
 #   --timeout <min>     Stop a run after this many minutes (default 30); the
@@ -21,7 +25,7 @@
 #   --keep              Keep the clone, the logs and the raw values.
 #
 # Cases: small-10k large-10k small-100k large-100k small-500k large-500k
-# long-5k oneline-2mb big big-500k; without a case, all of them.
+# long-5k oneline-2mb big big-500k patch-50k; without a case, all of them.
 #
 # The table goes to standard output, the progress with the time of day to
 # standard error. Every row has the time of day and the time since the start
@@ -35,10 +39,13 @@
 set -u
 
 all_cases=(small-10k large-10k small-100k large-100k small-500k large-500k long-5k oneline-2mb
-  big big-500k)
+  big big-500k patch-50k)
+# The cases measured only as they open, and those whose merges keep their work.
+opening_cases=(patch-50k)
+work_cases=(large-100k big big-500k)
 
 usage() {
-  sed -n '8,23p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '14,28p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -150,7 +157,8 @@ else
   measured="$(git -C "$root" rev-parse --short HEAD) with the working tree"
 fi
 mkdir -p "$clone/$suite/Support"
-cp -p "$root/$suite/LargeFileMeasurements.swift" "$clone/$suite/"
+cp -p "$root/$suite/LargeFileMeasurements.swift" "$root/$suite/MergeWorkMeasurements.swift" \
+  "$clone/$suite/"
 cp -p "$root/$suite"/Support/LargeFile*.swift "$clone/$suite/Support/"
 
 package=$clone/Packages/SeamergeKit
@@ -163,15 +171,36 @@ if ! swift build "${build[@]}" --build-tests > "$work/logs/build.log" 2>&1; then
   exit 1
 fi
 
-# Runs one case once into the file of values $2, or with $4 set to 1 only how
-# it opens as the app opens it; a run past the time limit is stopped with every
-# process it started. Sets outcome to how it ended.
+# Whether case $1 is one of the cases after it.
+is_one_of() {
+  case " ${*:2} " in *" $1 "*) return 0 ;; esac
+  return 1
+}
+
+# Runs one case once into the file of values $3, as $2 says: "phases" for the
+# phases of LargeFileMeasurements, "opening" for only how it opens as the app
+# opens it, "work" for MergeWorkMeasurements; a run past the time limit is
+# stopped with every process it started. Sets outcome to how it ended.
 run_case() {
-  local name=$1 values=$2 log=$3 opening=${4:-0} deadline status
+  local name=$1 kind=$2 values=$3 log=$4 deadline status suite environment
   deadline=$(($(date +%s) + timeout_minutes * 60))
-  SEAMERGE_MEASURE_CASE=$name SEAMERGE_MEASURE_OUTPUT=$values SEAMERGE_MEASURE_OPENING=$opening \
-    SWIFT_BACKTRACE=enable=yes,interactive=no,color=no \
-    swift test "${build[@]}" --skip-build --filter LargeFileMeasurements > "$log" 2>&1 &
+  environment=(SEAMERGE_MEASURE_OUTPUT="$values"
+    "SWIFT_BACKTRACE=enable=yes,interactive=no,color=no")
+  case $kind in
+    phases)
+      suite=LargeFileMeasurements
+      environment+=(SEAMERGE_MEASURE_CASE="$name" SEAMERGE_MEASURE_OPENING=0)
+      ;;
+    opening)
+      suite=LargeFileMeasurements
+      environment+=(SEAMERGE_MEASURE_CASE="$name" SEAMERGE_MEASURE_OPENING=1)
+      ;;
+    work)
+      suite=MergeWorkMeasurements
+      environment+=(SEAMERGE_MEASURE_WORK="$name")
+      ;;
+  esac
+  env "${environment[@]}" swift test "${build[@]}" --skip-build --filter "$suite" > "$log" 2>&1 &
   running=$!
   while kill -0 "$running" 2> /dev/null; do
     if [ "$(date +%s)" -ge "$deadline" ]; then
@@ -195,33 +224,36 @@ run_case() {
 
 failed=0
 statuses=()
+# Runs case $1 once as $2 says, for run $3, and notes how it ended.
+measure() {
+  local name=$1 kind=$2 run=$3 values log suffix="" phase
+  values=$work/values/$name-$run-$kind.tsv
+  log=$work/logs/$name-$run-$kind.log
+  [ "$kind" = phases ] || suffix=", $kind"
+  : > "$values"
+  progress "$name run $run of $runs$suffix"
+  run_case "$name" "$kind" "$values" "$log"
+  if [ "$outcome" != complete ]; then
+    failed=1
+    phase=$(awk -F'\t' '$2 == "#phase" { phase = $3 } END { print phase }' "$values")
+    [ "$kind" != phases ] || outcome="$outcome during ${phase:-the start}"
+    grep -E 'recorded an issue|Fatal error|Crash' "$log" | head -n 5 >&2
+  fi
+  statuses+=("# $name run $run$suffix: $outcome")
+  progress "$name run $run$suffix: $outcome"
+}
+
 for name in "${cases[@]}"; do
   for run in $(seq 1 "$runs"); do
-    values=$work/values/$name-$run.tsv
-    log=$work/logs/$name-$run.log
-    : > "$values"
-    progress "$name run $run of $runs"
-    run_case "$name" "$values" "$log"
-    phase=$(awk -F'\t' '$2 == "#phase" { phase = $3 } END { print phase }' "$values")
-    if [ "$outcome" != complete ]; then
-      failed=1
-      outcome="$outcome during ${phase:-the start}"
-      grep -E 'recorded an issue|Fatal error|Crash' "$log" | head -n 5 >&2
+    if ! is_one_of "$name" "${opening_cases[@]}"; then
+      measure "$name" phases "$run"
     fi
-    statuses+=("# $name run $run: $outcome")
-    progress "$name run $run: $outcome"
     # The opening as the app opens it, in a process of its own, so that the run above opens
     # its files as the first time.
-    values=$work/values/$name-$run-opening.tsv
-    : > "$values"
-    run_case "$name" "$values" "$work/logs/$name-$run-opening.log" 1
-    if [ "$outcome" != complete ]; then
-      failed=1
-      grep -E 'recorded an issue|Fatal error|Crash' "$work/logs/$name-$run-opening.log" |
-        head -n 5 >&2
+    measure "$name" opening "$run"
+    if is_one_of "$name" "${work_cases[@]}"; then
+      measure "$name" work "$run"
     fi
-    statuses+=("# $name run $run, opening: $outcome")
-    progress "$name run $run, opening: $outcome"
   done
 done
 
@@ -234,8 +266,14 @@ printf '%s\n' "${statuses[@]}"
 # The values of each case and metric in the order they were first measured,
 # with the median and the 95th percentile: the value at half and at 95 % of
 # the sorted values, counted from the lower end.
+# The files are named one by one: a pattern for big would match those of big-500k as well.
 for name in "${cases[@]}"; do
-  cat "$work/values/$name"-*.tsv
+  for kind in phases opening work; do
+    for run in $(seq 1 "$runs"); do
+      values=$work/values/$name-$run-$kind.tsv
+      [ ! -e "$values" ] || cat "$values"
+    done
+  done
 done | awk -F'\t' -v start="$start" -v compare="$compare" '
   BEGIN {
     if (compare != "") {
