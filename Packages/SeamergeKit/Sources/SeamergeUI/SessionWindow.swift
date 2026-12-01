@@ -19,6 +19,9 @@ class SessionWindow: NSWindow {
   }
 
   /// The action of Undo, which the window carries out with its undo manager.
+  ///
+  /// AppKit declares neither this action nor that of Redo to Swift, so the selectors are named
+  /// by their strings.
   private static let undoAction = Selector(("undo:"))
 
   /// The action of Redo, which the window carries out with its undo manager.
