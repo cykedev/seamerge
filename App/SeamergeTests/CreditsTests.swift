@@ -80,14 +80,6 @@ struct CreditsTests {
     text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
   }
 
-  /// The app that the scheme builds next to the tests.
-  private static func builtApp() throws -> URL {
-    let app = Bundle(for: AppDelegate.self).bundleURL.deletingLastPathComponent()
-      .appending(path: "Seamerge.app")
-    try #require(FileManager.default.fileExists(atPath: app.path), "No app at \(app.path)")
-    return app
-  }
-
   /// The sections of the credits: each heading, a paragraph set in bold throughout, with the
   /// text up to the next heading.
   private static func sections() throws -> [(heading: String, text: String)] {

@@ -319,8 +319,7 @@ struct AppDelegateTests {
   }
 
   @Test func appTakesFilesAndFoldersButIsNeverTheirDefaultApp() throws {
-    let app = Bundle(for: AppDelegate.self).bundleURL.deletingLastPathComponent()
-      .appending(path: "Seamerge.app")
+    let app = try builtApp()
     let info = try #require(NSDictionary(contentsOf: app.appending(path: "Contents/Info.plist")))
     let types = try #require(info["CFBundleDocumentTypes"] as? [[String: Any]])
 

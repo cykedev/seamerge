@@ -48,8 +48,7 @@ struct WorkspaceAppLauncherTests {
       }
     }
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let app = Bundle(for: AppDelegate.self).bundleURL.deletingLastPathComponent()
-      .appending(path: "Seamerge.app")
+    let app = try builtApp()
     let link = folder.appending(path: "seamerge")
     try FileManager.default.createSymbolicLink(
       at: link, withDestinationURL: app.appending(path: "Contents/Helpers/seamerge"))

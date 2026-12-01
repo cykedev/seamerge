@@ -14,8 +14,7 @@ import Testing
   ]
 
   @Test func appNamesItsAccentColor() throws {
-    let app = Bundle(for: AppDelegate.self).bundleURL.deletingLastPathComponent()
-      .appending(path: "Seamerge.app")
+    let app = try builtApp()
     let bundle = try #require(Bundle(url: app))
     #expect(bundle.infoDictionary?["NSAccentColorName"] as? String == "AccentColor")
 
