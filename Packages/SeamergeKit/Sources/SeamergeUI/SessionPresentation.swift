@@ -258,7 +258,7 @@ final class SessionPresentation {
     if let resultPane = layout.resultPane {
       resultPane.editingDelegate = self
       selectionObserver = NotificationCenter.default.addObserver(
-        of: resultPane.documentView, for: .didChangeSelection
+        of: resultPane.documentView, for: TextSelectionDidChangeMessage.self
       ) { [weak self] _ in
         self?.followInsertionPoint()
       }

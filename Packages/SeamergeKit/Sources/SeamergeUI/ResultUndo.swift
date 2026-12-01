@@ -40,7 +40,7 @@ final class ResultUndo {
       center.addObserver(of: undoManager, for: .didOpenUndoGroup) { [weak self] _ in
         self?.typingRun = nil
       },
-      center.addObserver(of: NSMenu.self, for: .didSendAction) { [weak self] _ in
+      center.addObserver(for: MenuDidSendActionMessage.self) { [weak self] _ in
         self?.typingRun = nil
       },
     ]
