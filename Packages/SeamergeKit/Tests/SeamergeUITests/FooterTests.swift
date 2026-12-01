@@ -159,9 +159,7 @@ import Testing
   }
 
   @Test func hideFooterHidesItInEveryWindowAndTheChoiceOutlastsALaunch() async throws {
-    let name = "SeamergeUITests.\(UUID().uuidString)"
-    let defaults = UserDefaults.privateSuite(named: name)
-    defer { defaults.removePersistentDomain(forName: name) }
+    let defaults = UserDefaults.privateSuite()
     let settings = UserSettings(defaults: defaults)
     let first = try Windows.controller(for: try await SampleMerges.helloWorld(), settings: settings)
     let second = try Windows.controller(for: try await SampleDiffs.greeting(), settings: settings)

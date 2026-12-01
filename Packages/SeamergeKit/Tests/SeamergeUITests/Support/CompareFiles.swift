@@ -66,8 +66,6 @@ final class WelcomeFixture {
   let clipboard = Clipboard()
   private(set) var announcements: [String] = []
 
-  private let defaults: UserDefaults
-  private let suiteName = "app.eiden.seamerge.tests.\(UUID().uuidString)"
   private let (closes, closeSink) = AsyncStream.makeStream(of: Void.self)
   private var closeObserver: (any NSObjectProtocol)?
 
@@ -77,8 +75,7 @@ final class WelcomeFixture {
   ) throws {
     WindowAnimations.turnOff()
     TransparentWindows.turnOn()
-    defaults = try #require(UserDefaults(suiteName: suiteName))
-    recentComparisons = RecentComparisons(defaults: defaults)
+    recentComparisons = RecentComparisons(defaults: .privateSuite())
     window = WelcomeWindow()
     var announce: (String) -> Void = { _ in }
     controller = WelcomeWindowController(
@@ -100,7 +97,6 @@ final class WelcomeFixture {
   isolated deinit {
     closeObserver.map(NotificationCenter.default.removeObserver)
     window.close()
-    defaults.removePersistentDomain(forName: suiteName)
   }
 
   /// Waits until the window closes, or returns at once if it has closed since the last call.

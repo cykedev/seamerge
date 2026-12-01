@@ -114,9 +114,7 @@ import Testing
 
   @Test func recentComparisonOfFoldersIsKeptAsOne() throws {
     let folders = try SampleFolders()
-    let name = "SeamergeUITests.\(UUID().uuidString)"
-    let defaults = UserDefaults.privateSuite(named: name)
-    defer { defaults.removePersistentDomain(forName: name) }
+    let defaults = UserDefaults.privateSuite()
     let comparison = FileComparison(folders: folders.pair)
 
     RecentComparisons(defaults: defaults).add(comparison)

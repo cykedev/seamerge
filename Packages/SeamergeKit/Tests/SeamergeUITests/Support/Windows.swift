@@ -95,15 +95,72 @@ extension UserSettings {
 }
 
 extension UserDefaults {
-  /// User defaults of their own named `name`, which no other test and no setting of the user
-  /// sees; a test that writes to them removes them with `removePersistentDomain(forName:)`.
-  static func privateSuite(
-    named name: String = "SeamergeUITests.\(UUID().uuidString)"
-  ) -> UserDefaults {
-    guard let defaults = UserDefaults(suiteName: name) else {
-      preconditionFailure("The user defaults named \(name) cannot be made")
+  /// User defaults of their own, which no other test and no setting of the user sees, and which
+  /// leave nothing behind once they are let go.
+  static func privateSuite() -> PrivateUserDefaults {
+    let folder = PrivateUserDefaults.processFolder.appending(
+      path: UUID().uuidString, directoryHint: .isDirectory)
+    do {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    } catch {
+      preconditionFailure("The folder of the user defaults of a test cannot be made: \(error)")
+    }
+    guard let defaults = PrivateUserDefaults(folder: folder) else {
+      preconditionFailure("The user defaults in \(folder.path) cannot be made")
     }
     return defaults
+  }
+}
+
+/// User defaults in a folder of their own, which they remove once they are let go; the folders
+/// of those that a test never lets go go with the folder of the process, as it ends.
+///
+/// The system keeps a domain of user defaults in a file, and writes it on its own schedule: a
+/// domain among the preferences of the user would be written again after it was removed, and
+/// such files would pile up run after run. A domain named by a path is kept at that path, and
+/// once its folder is gone, nothing can be written there any more.
+final class PrivateUserDefaults: UserDefaults {
+  /// The folder that holds the folders of the user defaults of this process, which goes as the
+  /// process ends.
+  static let processFolder: URL = {
+    let folder = FileManager.default.temporaryDirectory.appending(
+      path: "SeamergeUITests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    atexit { PrivateUserDefaults.removeProcessFolder() }
+    return folder
+  }()
+
+  /// Removes the folder of the process with whatever is left in it.
+  private static func removeProcessFolder() {
+    do {
+      try FileManager.default.removeItem(at: processFolder)
+    } catch CocoaError.fileNoSuchFile {
+      // No test of the process wrote user defaults.
+    } catch {
+      FileHandle.standardError.write(
+        Data("The user defaults of the tests stay in \(processFolder.path): \(error)\n".utf8))
+    }
+  }
+
+  /// The name of the domain: the path of its file, without the extension.
+  let name: String
+
+  /// The folder that holds the file of the domain.
+  let folder: URL
+
+  /// Creates the user defaults of a domain in `folder`, which exists and which they own.
+  init?(folder: URL) {
+    self.folder = folder
+    name = folder.appending(path: "Defaults").path(percentEncoded: false)
+    super.init(suiteName: name)
+  }
+
+  deinit {
+    removePersistentDomain(forName: name)
+    do {
+      try FileManager.default.removeItem(at: folder)
+    } catch {
+      Issue.record(error, "The user defaults of a test stay in \(folder.path)")
+    }
   }
 }
 

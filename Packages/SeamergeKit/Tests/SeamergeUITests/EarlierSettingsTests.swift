@@ -8,14 +8,12 @@ import Testing
 @MainActor
 struct EarlierSettingsTests {
   @Test func everySettingThatVersionZeroTenWroteIsReadAsTheUserLeftIt() throws {
-    let name = "SeamergeUITests.\(UUID().uuidString)"
-    let defaults = UserDefaults.privateSuite(named: name)
-    defer { defaults.removePersistentDomain(forName: name) }
+    let defaults = UserDefaults.privateSuite()
     let domain = try #require(
       try PropertyListSerialization.propertyList(
         from: Data(Self.domainOfVersionZeroTen.utf8), format: nil)
         as? [String: Any])
-    defaults.setPersistentDomain(domain, forName: name)
+    defaults.setPersistentDomain(domain, forName: defaults.name)
 
     let settings = UserSettings(defaults: defaults)
 

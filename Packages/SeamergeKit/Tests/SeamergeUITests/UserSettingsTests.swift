@@ -8,6 +8,20 @@ import Testing
 /// the standard, and what the windows remembered before is where new windows start.
 @MainActor
 struct UserSettingsTests {
+  @Test func settingsOfATestLeaveNoFileOfTheirUserDefaultsOnceLetGo() throws {
+    var folder: URL?
+    do {
+      let defaults = UserDefaults.privateSuite()
+      folder = defaults.folder
+      UserSettings(defaults: defaults).fontSize = 16
+      let file = defaults.folder.appending(path: "Defaults.plist")
+      #expect(FileManager.default.fileExists(atPath: file.path(percentEncoded: false)))
+    }
+
+    let path = try #require(folder).path(percentEncoded: false)
+    #expect(!FileManager.default.fileExists(atPath: path))
+  }
+
   @Test func everySettingOutlastsALaunch() throws {
     let defaults = UserDefaults.privateSuite()
     let family = try #require(UserSettings.monospacedFamilies.first, "a font of fixed width")

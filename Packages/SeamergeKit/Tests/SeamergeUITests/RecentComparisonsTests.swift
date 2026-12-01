@@ -153,9 +153,7 @@ import Testing
 
   @Test func comparisonKeptWithoutItsTimeIsListedUnderEarlier() throws {
     let files = try SampleFiles()
-    let name = "SeamergeUITests.\(UUID().uuidString)"
-    let defaults = UserDefaults.privateSuite(named: name)
-    defer { defaults.removePersistentDomain(forName: name) }
+    let defaults = UserDefaults.privateSuite()
     let (left, right) = (try files.file("a.txt"), try files.file("b.txt"))
     defaults.set(
       [["left": left.path(percentEncoded: false), "right": right.path(percentEncoded: false)]],
@@ -171,9 +169,7 @@ import Testing
 
   @Test func timeOfAnOpeningIsKept() throws {
     let files = try SampleFiles()
-    let name = "SeamergeUITests.\(UUID().uuidString)"
-    let defaults = UserDefaults.privateSuite(named: name)
-    defer { defaults.removePersistentDomain(forName: name) }
+    let defaults = UserDefaults.privateSuite()
     let comparison = FileComparison(left: try files.file("a.txt"), right: try files.file("b.txt"))
     let opened = try Self.date("2026-11-17T09:05:00Z")
 
