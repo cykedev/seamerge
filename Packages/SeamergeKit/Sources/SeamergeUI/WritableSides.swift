@@ -20,7 +20,7 @@ import os
 /// The value names the files by their role, so it moves with them when Swap Sides puts them the
 /// other way round.
 struct WritableSides: Sendable, Hashable {
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+  private static let logger = Logger(category: "SeamergeUI")
 
   /// The roles of the files that may be written.
   private let roles: Set<Role>

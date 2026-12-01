@@ -8,7 +8,7 @@ import os
 /// the links of `git difftool --dir-diff` must. An existing file keeps its permissions; the
 /// file system keeps its other metadata, such as Finder tags, as it swaps the files.
 enum FileReplacement {
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+  private static let logger = Logger(category: "SeamergeUI")
 
   /// Replaces the file at `url`, or the file a link there leads to, with `bytes`.
   ///

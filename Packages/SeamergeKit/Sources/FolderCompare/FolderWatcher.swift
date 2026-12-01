@@ -30,7 +30,7 @@ final class FolderWatcher: Sendable {
   private let handler: Handler
   private let queue = DispatchQueue(label: "app.eiden.seamerge.folder-watcher")
 
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+  private static let logger = Logger(category: "SeamergeUI")
 
   /// Watches the folders at `paths` for the changes since the event `since`, so that nothing that
   /// happened while their entries were read goes unnoticed, and calls `onChange` on the main

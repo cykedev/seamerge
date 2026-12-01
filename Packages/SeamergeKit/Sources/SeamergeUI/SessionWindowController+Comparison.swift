@@ -210,7 +210,7 @@ extension SessionWindowController {
     await prompts.reportFailedComparison(in: window)
   }
 
-  nonisolated static let logger = Logger(subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+  nonisolated static let logger = Logger(category: "SeamergeUI")
 }
 
 extension SessionWindowController: ComparisonSwitcherDelegate {

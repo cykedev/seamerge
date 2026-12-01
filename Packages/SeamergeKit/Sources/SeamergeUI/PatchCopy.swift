@@ -33,7 +33,7 @@ public struct PatchCopy: Sendable {
   /// The files of the patch, in its order.
   let files: [File]
 
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+  private static let logger = Logger(category: "SeamergeUI")
 
   /// The title of a window that shows the patch: the name of its file, or Patch.
   var title: String {

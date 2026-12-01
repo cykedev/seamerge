@@ -18,7 +18,7 @@ public struct PastedText: Sendable, Hashable {
   /// When the text was pasted.
   let date: Date
 
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+  private static let logger = Logger(category: "SeamergeUI")
 
   /// The name of a side that holds pasted text.
   static var name: String {

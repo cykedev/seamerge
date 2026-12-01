@@ -117,8 +117,7 @@ extension PaneContent {
     }
   }
 
-  private static let columnLogger = Logger(
-    subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+  private static let columnLogger = Logger(category: "SeamergeUI")
 
   /// The other side of a comparison.
   static func otherSide(of role: Role) -> Role {

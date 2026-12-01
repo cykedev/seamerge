@@ -30,7 +30,7 @@ struct FolderComparer: Sendable {
   private let right: FolderListing
   private let linkFolder: URL
 
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+  private static let logger = Logger(category: "SeamergeUI")
 
   /// The bytes read from each side at a time while comparing the contents of two files.
   private static let chunkSize = 64 * 1024

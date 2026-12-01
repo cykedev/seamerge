@@ -71,7 +71,7 @@ final class Updater: NSObject, AutomaticUpdateSetting {
   /// The bundle identifier of Sparkle's agent, which asks the app to quit for installing.
   private static let sparkleAgent = "org.sparkle-project.Sparkle.Updater"
 
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "Updates")
+  private static let logger = Logger(category: "Updates")
 
   /// Creates an updater that keeps the app running while `helpers` serves a helper, around the
   /// updater that `makeSoftwareUpdater` makes for it.

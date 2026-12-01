@@ -19,7 +19,7 @@ public final class RecentComparisons {
   public static let maximumCount = 10
 
   private static let key = "RecentComparisons"
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+  private static let logger = Logger(category: "SeamergeUI")
 
   private let defaults: UserDefaults
 

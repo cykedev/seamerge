@@ -68,6 +68,11 @@ struct ChangedComparison {
   var changedFiles: [SourceFile] {
     session.inputs.filter { roles.contains($0.role) }.map(\.value)
   }
+
+  /// Whether `other` holds the same copied changes: the same sides with the same bytes.
+  func holdsTheSameChanges(as other: ChangedComparison) -> Bool {
+    roles == other.roles && changedFiles.map(\.bytes) == other.changedFiles.map(\.bytes)
+  }
 }
 
 /// Which file of a collection a window shows, which files its list shows, and what the window
@@ -142,7 +147,7 @@ final class CollectionNavigator {
   /// started before the last change is out of date when it ends.
   private(set) var diskGeneration = 0
 
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+  private static let logger = Logger(category: "SeamergeUI")
 
   /// Creates the navigator of `collection`, whose list shows the files that hold the same bytes
   /// on both sides as well if `showsIdenticalFiles`.
@@ -353,6 +358,13 @@ final class CollectionNavigator {
   func keepChanges(_ changed: ChangedComparison?) {
     guard let shownFile else { return }
     changedFiles[shownFile.path] = changed
+  }
+
+  /// Keeps `changed` in place of the changes kept of the file at `path`, and forgets what the
+  /// window read of it, as after one of its sides was reloaded.
+  func keepChanges(_ changed: ChangedComparison, at path: String) {
+    changedFiles[path] = changed
+    readFiles = readFiles.filter { $0.key.path != path }
   }
 
   /// Hands the window the changes of the file in view, which it holds itself from now on.

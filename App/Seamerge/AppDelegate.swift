@@ -88,7 +88,7 @@ final class AppDelegate: NSObject {
   /// The seamerge command in Terminal, whose sheet the welcome window shows.
   private let commandLineTool: CommandLineTool
 
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "App")
+  private static let logger = Logger(category: "App")
 
   /// Creates the delegate of an app started with `arguments`, which keeps its settings and
   /// recent comparisons in `defaults`, listens for the helper at `socketURL`, keeps the copies of

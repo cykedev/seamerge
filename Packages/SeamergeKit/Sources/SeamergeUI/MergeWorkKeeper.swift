@@ -51,8 +51,7 @@ final class MergeWorkKeeper {
   /// one that ends is the last.
   private var operationCount = 0
 
-  nonisolated private static let logger = Logger(
-    subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+  nonisolated private static let logger = Logger(category: "SeamergeUI")
 
   /// Creates a keeper that writes to `store` at the pace of `timer`, dating the work by `now`.
   init(

@@ -11,7 +11,7 @@ public struct PatchCache: Sendable {
   /// The folder that holds a folder for each copy.
   public let folder: URL
 
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+  private static let logger = Logger(category: "SeamergeUI")
 
   /// Creates a cache in `folder`.
   public init(folder: URL) {

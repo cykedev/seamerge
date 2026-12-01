@@ -58,7 +58,7 @@ final class SessionCoordinator {
   private var idleWaiters: [CheckedContinuation<Void, Never>] = []
   private var closedWaiters: [CheckedContinuation<Void, Never>] = []
 
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "App")
+  private static let logger = Logger(category: "App")
 
   /// Creates a coordinator that listens for the helper at `socketURL` once it starts, keeps the
   /// copies of the files of collections in `cache` and those of patches in `patchCache`, opens

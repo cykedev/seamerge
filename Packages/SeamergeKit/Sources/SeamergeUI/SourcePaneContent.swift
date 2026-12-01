@@ -132,7 +132,7 @@ extension PaneContent {
     }
   }
 
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+  private static let logger = Logger(category: "SeamergeUI")
 
   /// The blocks of the pane of `role`, one of the inputs of the session: each changed block,
   /// tinted as ``SessionChanges/style(of:in:conflictIsOpen:comparesSides:)`` says, marked as the

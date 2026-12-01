@@ -4,7 +4,7 @@ import os
 
 /// The line about Git at the bottom of the window and the sheet Set Up Git Integration.
 extension WelcomeWindowController {
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "Welcome")
+  private static let logger = Logger(category: "Welcome")
 
   /// The line about Git at the bottom of the window, beside `sidebar`, in small type, with its
   /// button at the trailing edge.

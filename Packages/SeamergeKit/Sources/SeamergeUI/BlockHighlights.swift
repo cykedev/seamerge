@@ -20,7 +20,7 @@ final class BlockHighlights: PaneHighlightProvider {
     case column(SingleColumnLayout)
   }
 
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+  private static let logger = Logger(category: "SeamergeUI")
 
   private let changes: SessionChanges
   private let rows: Rows

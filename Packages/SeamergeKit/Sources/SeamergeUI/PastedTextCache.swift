@@ -11,7 +11,7 @@ public struct PastedTextCache: Sendable {
   /// The folder that holds a folder for each copy.
   public let folder: URL
 
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+  private static let logger = Logger(category: "SeamergeUI")
 
   /// The name of the file of each copy.
   private static let fileName = "Clipboard.txt"

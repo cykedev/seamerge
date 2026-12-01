@@ -1079,7 +1079,7 @@ final class SessionPresentation {
       toPlaceRowAtReadingLine: other.content.blocks[block].rows.lowerBound, motion: motion)
   }
 
-  static let logger = Logger(subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+  static let logger = Logger(category: "SeamergeUI")
 
   /// How the panes move when they scroll to a block.
   private var motion: PaneView.ScrollMotion {

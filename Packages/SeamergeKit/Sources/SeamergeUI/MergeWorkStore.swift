@@ -34,7 +34,7 @@ public actor MergeWorkStore {
   /// segments past the head, so that no file could be dated and none would ever expire.
   static let headLength = 4_096
 
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+  private static let logger = Logger(category: "SeamergeUI")
 
   /// Creates a store in `folder`, which it creates when it first writes.
   ///

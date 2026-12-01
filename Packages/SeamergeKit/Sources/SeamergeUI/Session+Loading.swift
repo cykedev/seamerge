@@ -79,4 +79,4 @@ extension Session {
   }
 }
 
-private let loadingLogger = Logger(subsystem: "app.eiden.seamerge", category: "SeamergeUI")
+private let loadingLogger = Logger(category: "SeamergeUI")
