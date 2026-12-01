@@ -11,13 +11,16 @@ import Testing
 /// the segments the snapshot still shares, beside an edit that copies nothing.
 ///
 /// The first test copies the two values the window holds; the second takes them out of a window,
-/// as the window does it, and measures the hold of the main actor while the window keeps its work;
-/// the third measures opening the files with and without work kept for them.
+/// as the window does it, and measures the hold of the main actor while the window keeps its work,
+/// and a decision until the window shows it; the third measures opening the files with and without
+/// work kept for them, until the window shows its headers and its lines.
 ///
 /// The measurements run only on demand, never in the check of the repository: the environment
 /// variable `SEAMERGE_MEASURE_WORK` names the case of ``LargeFileCase``, and
-/// `SEAMERGE_MEASURE_OUTPUT` the file the values go into, as for ``LargeFileMeasurements``. Run
-/// them in a release build.
+/// `SEAMERGE_MEASURE_OUTPUT` the file the values go into, as for ``LargeFileMeasurements``.
+/// `Scripts/measure-large-files.sh` runs them in a release build. The two files of a comparison
+/// are merged without a base, so that each of their changes is a conflict; their values go by the
+/// name of the case followed by `-merge`.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(10)))
 struct MergeWorkMeasurements {
@@ -33,7 +36,7 @@ struct MergeWorkMeasurements {
   func measureKeepingTheWorkOfTheChosenCase() async throws {
     let name = try #require(Self.chosenCase)
     let largeCase = try #require(LargeFileCase.all.first { $0.name == name }, "No case \(name)")
-    let recorder = try LargeFileRecorder(caseName: name)
+    let recorder = try LargeFileRecorder(caseName: Self.recordedName(of: largeCase))
     let texts = largeCase.texts()
     let session = try await Session.merge(
       base: texts.base.map { SourceFile(bytes: Data($0.utf8), label: "base") },
@@ -83,12 +86,13 @@ struct MergeWorkMeasurements {
   /// the window takes of its result, the call that hands it to the background, the longest hold
   /// of the main actor until the work is written, and the first decision after a snapshot,
   /// while the background still shares the text and the segments, beside a decision that
-  /// shares nothing.
+  /// shares nothing; that one also until the window is laid out and drawn, with the longest hold
+  /// of the main actor until it is laid out, as for copying a change in ``LargeFileMeasurements``.
   @Test(.enabled(if: chosenCase != nil))
   func measureKeepingTheWorkOfAWindowOfTheChosenCase() async throws {
     let name = try #require(Self.chosenCase)
     let largeCase = try #require(LargeFileCase.all.first { $0.name == name }, "No case \(name)")
-    let recorder = try LargeFileRecorder(caseName: name)
+    let recorder = try LargeFileRecorder(caseName: Self.recordedName(of: largeCase))
     let texts = largeCase.texts()
     let session = try await Session.merge(
       base: texts.base.map { SourceFile(bytes: Data($0.utf8), label: "base") },
@@ -101,17 +105,34 @@ struct MergeWorkMeasurements {
       controller.presentation.changes.blocks[$0].kind == .conflict
     }
     try #require(conflicts.count >= 2 * Self.runs + 1)
+    let contentView = try #require(controller.window?.contentView)
+    let picture = try #require(contentView.bitmapImageRepForCachingDisplay(in: contentView.bounds))
     let clock = ContinuousClock()
     var timings: [String: [Duration]] = [:]
-    func decide(_ number: Int) -> Duration {
+    // The conflict comes into view before the decision, so that only the decision counts.
+    func bringIntoView(_ number: Int) {
       controller.presentation.setCurrentBlock(conflicts[number])
+      controller.presentation.showCurrentBlock()
+      contentView.layoutSubtreeIfNeeded()
+      contentView.cacheDisplay(in: contentView.bounds, to: picture)
+    }
+    // Takes B into the current conflict, and returns how long that took on its own and until the
+    // window was laid out; a decision that did not take place would measure nothing.
+    func decide() throws -> (alone: Duration, laidOut: Duration) {
+      let openConflicts = controller.presentation.navigation.openConflictCount
       let start = clock.now
       controller.perform(.useB)
-      let duration = clock.now - start
-      controller.endEvent()
-      return duration
+      let alone = clock.now - start
+      contentView.layoutSubtreeIfNeeded()
+      let laidOut = clock.now - start
+      try #require(
+        controller.presentation.navigation.openConflictCount == openConflicts - 1,
+        "Use B decided the current conflict")
+      return (alone, laidOut)
     }
-    _ = decide(0)
+    bringIntoView(0)
+    _ = try decide()
+    controller.endEvent()
     for run in 0..<Self.runs {
       var start = clock.now
       let snapshot = controller.workSnapshot
@@ -126,10 +147,22 @@ struct MergeWorkMeasurements {
       }
       timings["keep-longest-hold", default: []].append(hold)
 
+      bringIntoView(2 * run + 1)
       keeper.keepNow()
-      timings["decision-after-snapshot-main", default: []].append(decide(2 * run + 1))
+      timings["decision-after-snapshot-main", default: []].append(try decide().alone)
+      controller.endEvent()
       await keeper.lastOperation?.value
-      timings["decision-unshared-main", default: []].append(decide(2 * run + 2))
+      bringIntoView(2 * run + 2)
+      let decisionStart = clock.now
+      var decision = (alone: Duration.zero, laidOut: Duration.zero)
+      let decisionHold = try await LargeFileRun.longestHold { decision = try decide() }
+      contentView.cacheDisplay(in: contentView.bounds, to: picture)
+      let drawn = clock.now - decisionStart
+      controller.endEvent()
+      timings["decision-unshared-main", default: []].append(decision.alone)
+      timings["decision", default: []].append(decision.laidOut)
+      timings["decision-drawn", default: []].append(drawn)
+      timings["decision-longest-hold", default: []].append(decisionHold)
     }
     for (metric, durations) in timings.sorted(by: { $0.key < $1.key }) {
       let sorted = durations.sorted()
@@ -143,13 +176,14 @@ struct MergeWorkMeasurements {
   }
 
   /// Measures opening the files of the chosen case as a merge, from the call until the window
-  /// is filled: without work kept for them, and with work, which the window reads before it
-  /// compares and puts back once it is filled.
+  /// shows its headers and until it shows its lines, each laid out and drawn, with the longest
+  /// hold of the main actor meanwhile: without work kept for them, and with work, which the
+  /// window reads before it compares and puts back once it is filled.
   @Test(.enabled(if: chosenCase != nil))
   func measureOpeningTheChosenCaseWithAndWithoutItsWork() async throws {
     let name = try #require(Self.chosenCase)
     let largeCase = try #require(LargeFileCase.all.first { $0.name == name }, "No case \(name)")
-    let recorder = try LargeFileRecorder(caseName: name)
+    let recorder = try LargeFileRecorder(caseName: Self.recordedName(of: largeCase))
     let texts = largeCase.texts()
     let folder = FileManager.default.temporaryDirectory
       .appending(path: "MergeWorkMeasurements-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -165,37 +199,40 @@ struct MergeWorkMeasurements {
     let a = try #require(files["a"])
     let b = try #require(files["b"])
     let work = WorkFolder()
-    let clock = ContinuousClock()
-    func open() async throws -> (SessionWindowController, Duration) {
-      let start = clock.now
-      let controller = try await SessionWindowController.openMerge(
-        base: files["base"], a: a, b: b, mode: .windowDefault, context: SessionContext(),
-        undoManager: UndoManager(), settings: .private(), workKeeper: work.keeper())
-      await controller.phase.filling?.value
-      return (controller, clock.now - start)
+    var timings: [String: [Duration]] = [:]
+    func open() async throws -> LargeFileRun.Opening {
+      try await LargeFileRun.measureOpening {
+        try await SessionWindowController.openMerge(
+          base: files["base"], a: a, b: b, mode: .windowDefault, context: SessionContext(),
+          undoManager: UndoManager(), settings: .private(), workKeeper: work.keeper())
+      }
+    }
+    func note(_ opening: LargeFileRun.Opening, as metric: String) {
+      timings["\(metric)-headers-drawn", default: []].append(opening.headers)
+      timings["\(metric)-lines-drawn", default: []].append(opening.lines)
+      timings["\(metric)-longest-hold", default: []].append(opening.longestHold)
     }
     func close(_ controller: SessionWindowController) async {
       controller.close()
       await controller.workKeeper?.lastOperation?.value
     }
 
-    var timings: [String: [Duration]] = [:]
     for _ in 0..<Self.runs {
-      let (controller, duration) = try await open()
-      timings["open-without-work", default: []].append(duration)
-      #expect(controller.restoredWork == nil)
-      await close(controller)
+      let opening = try await open()
+      note(opening, as: "open-without-work")
+      #expect(opening.controller.restoredWork == nil)
+      await close(opening.controller)
     }
-    let (worked, _) = try await open()
+    let worked = try await open().controller
     worked.perform(.resolveAllWithB)
     worked.endEvent()
     await close(worked)
     #expect(try work.fileNames.count == 1)
     for _ in 0..<Self.runs {
-      let (controller, duration) = try await open()
-      timings["open-with-work", default: []].append(duration)
-      #expect(controller.restoredWork != nil)
-      await close(controller)
+      let opening = try await open()
+      note(opening, as: "open-with-work")
+      #expect(opening.controller.restoredWork != nil)
+      await close(opening.controller)
     }
     for (metric, durations) in timings.sorted(by: { $0.key < $1.key }) {
       let sorted = durations.sorted()
@@ -203,6 +240,12 @@ struct MergeWorkMeasurements {
       recorder.record("\(metric)-max", sorted[sorted.count - 1])
     }
     recorder.finish()
+  }
+
+  /// The name the values of `largeCase` go by: its own for a merge, followed by `-merge` for the
+  /// files of a comparison merged without a base.
+  static func recordedName(of largeCase: LargeFileCase) -> String {
+    largeCase.isMerge ? largeCase.name : "\(largeCase.name)-merge"
   }
 
   /// The time of an edit on the main actor right after a snapshot, while the snapshot still

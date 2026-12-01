@@ -184,6 +184,37 @@ final class LargeFileRun {
     try await openAndCloseASmallWindow()
     let label = "file.\(largeCase.fileExtension)"
     let file = { (url: URL) in SessionFile(url: url, label: label) }
+    let opening = try await measureOpening {
+      largeCase.isMerge
+        ? try await SessionWindowController.openMerge(
+          base: files.base.map(file), a: file(files.a), b: file(files.b), mode: .windowDefault,
+          context: SessionContext(), undoManager: UndoManager(), settings: .private(),
+          workStore: MergeWorkStore(folder: folder.appending(path: "Merges")))
+        : try await SessionWindowController.openDiff(
+          old: file(files.a), new: file(files.b), mode: .windowDefault,
+          context: SessionContext(), undoManager: UndoManager(), settings: .private())
+    }
+    recorder.record("open-headers-drawn", opening.headers)
+    recorder.record("open-lines-drawn", opening.lines)
+    recorder.record("open-longest-hold", opening.longestHold)
+    recorder.recordMemory(after: "opening")
+    opening.controller.window?.close()
+  }
+
+  /// How long the user waited for a window to open: for its headers and for its lines, each
+  /// until the window was laid out and drawn, and the longest hold of the main actor meanwhile.
+  struct Opening {
+    let controller: SessionWindowController
+    let headers: Duration
+    let lines: Duration
+    let longestHold: Duration
+  }
+
+  /// Opens a window with `open`, as the app opens it, and measures how long the user waits for
+  /// the window with its headers and for its lines.
+  static func measureOpening(
+    _ open: () async throws -> SessionWindowController
+  ) async throws -> Opening {
     let clock = ContinuousClock()
     let start = clock.now
     var headers = Duration.zero
@@ -192,15 +223,7 @@ final class LargeFileRun {
     // The times are taken within the work: once it is over, the main actor may first color the
     // syntax, which comes after the first picture.
     let held = try await longestHold {
-      let controller =
-        largeCase.isMerge
-        ? try await SessionWindowController.openMerge(
-          base: files.base.map(file), a: file(files.a), b: file(files.b), mode: .windowDefault,
-          context: SessionContext(), undoManager: UndoManager(), settings: .private(),
-          workStore: MergeWorkStore(folder: folder.appending(path: "Merges")))
-        : try await SessionWindowController.openDiff(
-          old: file(files.a), new: file(files.b), mode: .windowDefault,
-          context: SessionContext(), undoManager: UndoManager(), settings: .private())
+      let controller = try await open()
       opened = controller
       let window = try #require(controller.window)
       let contentView = try #require(window.contentView)
@@ -222,11 +245,8 @@ final class LargeFileRun {
       contentView.cacheDisplay(in: contentView.bounds, to: picture)
       lines = clock.now - start
     }
-    recorder.record("open-headers-drawn", headers)
-    recorder.record("open-lines-drawn", lines)
-    recorder.record("open-longest-hold", held)
-    recorder.recordMemory(after: "opening")
-    opened?.window?.close()
+    return Opening(
+      controller: try #require(opened), headers: headers, lines: lines, longestHold: held)
   }
 
   /// Measures the engine alone on the files, for its share of the comparison, in the mode a
@@ -358,7 +378,11 @@ final class LargeFileRun {
   /// Carries out `work` and returns the longest time the main actor was held at a stretch
   /// meanwhile, as ``longestHold(during:)`` does.
   static func longestHold(during work: () async throws -> Void) async rethrows -> Duration {
+    // The work begins once the watch runs, so that a work that never lets go of the main actor
+    // is still watched: a watch that began only after it would find the main actor free.
+    let (running, signal) = AsyncStream<Void>.makeStream()
     let watch = Task.detached(priority: .userInitiated) { () -> Duration in
+      signal.finish()
       let clock = ContinuousClock()
       var longest = Duration.zero
       while !Task.isCancelled {
@@ -374,6 +398,7 @@ final class LargeFileRun {
       return longest
     }
     defer { watch.cancel() }
+    for await _ in running {}
     try await work()
     watch.cancel()
     return await watch.value
