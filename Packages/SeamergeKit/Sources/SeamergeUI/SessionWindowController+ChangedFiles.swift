@@ -252,22 +252,62 @@ extension SessionWindowController {
   /// Takes `bytes`, which another app wrote into the file of `file` while it had copied changes,
   /// in place of those changes: of the comparison shown, as a step of undo, or of a file that
   /// the navigator keeps at `keptAt`, which the window reads anew when it shows it again.
+  ///
+  /// The other side of a kept file keeps its copied changes: they are the user's, and only the
+  /// user lets them go.
   private func reload(_ file: SourceFile, from bytes: Data, keptAt path: String?) async {
+    let reloaded = SourceFile(bytes: bytes, label: file.label, url: file.url)
     guard let path else {
       let session = presentation.changes.session
       guard let role = session.inputs.first(where: { $0.value.url == file.url })?.role else {
         return
       }
-      await reloadFiles([role: SourceFile(bytes: bytes, label: file.label, url: file.url)])
+      await reloadFiles([role: reloaded])
       return
     }
-    collectionNavigator?.forgetChanges(at: path)
-    if path == collectionNavigator?.shownFile?.path {
-      // The window waits to show the copies it kept; once it shows them, it takes the file as
-      // it is on disk instead, as for any change of a file without copies.
-      diskWatch.filesMayHaveChanged()
+    if let kept = collectionNavigator?.changedFiles[path],
+      let role = kept.session.inputs.first(where: { $0.value.url == file.url })?.role,
+      kept.roles.count > 1
+    {
+      await keepChanges(of: kept, at: path, replacing: role, with: reloaded)
+    } else {
+      collectionNavigator?.forgetChanges(at: path)
+      if path == collectionNavigator?.shownFile?.path {
+        // The window waits to show the copies it kept; once it shows them, it takes the file as
+        // it is on disk instead, as for any change of a file without copies.
+        diskWatch.filesMayHaveChanged()
+      }
     }
     markChangedFilesInTheList()
     stateDidChange()
+  }
+
+  /// Keeps the changes of `kept`, the file at `path`, with its side of `role` replaced by
+  /// `reloaded`, compared anew as it was compared.
+  ///
+  /// Should the files no longer compare, the window keeps the changes as they were, so that
+  /// nothing of the user's is lost; saving then asks about the changed side again.
+  private func keepChanges(
+    of kept: ChangedComparison, at path: String, replacing role: Role, with reloaded: SourceFile
+  ) async {
+    let session = kept.session
+    let compared: Session
+    do {
+      compared = try await Session.diff(
+        old: role == .a ? reloaded : session.inputs.a,
+        new: role == .b ? reloaded : session.inputs.b, mode: session.options.mode,
+        ignoring: session.ignoreRules)
+    } catch {
+      Self.logger.error(
+        "Cannot compare \(path, privacy: .public) after reloading: \(error, privacy: .public)")
+      return
+    }
+    // The window may have shown, saved or reloaded the file meanwhile, or kept other copies.
+    guard let current = collectionNavigator?.changedFiles[path],
+      current.holdsTheSameChanges(as: kept)
+    else { return }
+    var roles = kept.roles
+    roles.remove(role)
+    collectionNavigator?.keepChanges(ChangedComparison(session: compared, roles: roles), at: path)
   }
 }

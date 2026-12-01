@@ -54,6 +54,17 @@ struct CollectionSavingTests {
       await controller.copying?.value
     }
 
+    /// Copies the first change of the file in view to the right, or to the left, and waits.
+    func copyFirstChange(toRight: Bool) async {
+      controller.presentation.jump(to: 0)
+      if toRight {
+        controller.copyToRight(nil)
+      } else {
+        controller.copyToLeft(nil)
+      }
+      await controller.copying?.value
+    }
+
     func right(_ path: String) throws -> Data {
       try Data(contentsOf: folders.right.appending(path: path))
     }
@@ -310,5 +321,97 @@ struct CollectionSavingTests {
     #expect(fixture.prompts.questions == ["save changes to README.md"])
     #expect(announcements.contains("Saved README.md"))
     #expect(try fixture.right("README.md") == fixture.left("README.md"))
+  }
+
+  /// The file with copies in both of its sides: its older side first, which is saved first.
+  private static let service = "Sources/Orders/OrderService.swift"
+
+  @Test func reloadingOneSideOfAKeptFileKeepsTheCopiesOfTheOther() async throws {
+    let fixture = try await Fixture()
+    try await fixture.show(Self.service)
+    await fixture.copyFirstChange(toRight: true)
+    await fixture.copyFirstChange(toRight: false)
+    let copiedRight = try #require(fixture.shownRight)
+    try await fixture.show("VERSION")
+    let written = Data("written by another app\n".utf8)
+    try written.write(to: fixture.folders.left.appending(path: Self.service))
+    fixture.prompts.reloadsChangedResult = true
+
+    #expect(await !fixture.controller.saveChangedFiles())
+
+    #expect(fixture.prompts.questions == ["reload changed OrderService.swift"])
+    #expect(try fixture.left(Self.service) == written)
+    #expect(try fixture.right(Self.service) == Data(SampleCollections.orderNew.utf8))
+    #expect(fixture.markedPaths == [Self.service])
+    try await fixture.show(Self.service)
+    let inputs = fixture.controller.presentation.changes.session.inputs
+    #expect(inputs.a.bytes == written)
+    #expect(inputs.b.bytes == copiedRight)
+    #expect(fixture.controller.presentation.headers[.a]?.isEdited == false)
+    #expect(fixture.controller.presentation.headers[.b]?.isEdited == true)
+  }
+
+  @Test func sideReloadedAfterGoingToAnotherFileWhileSavingIsTheFileOnDisk() async throws {
+    let fixture = try await Fixture()
+    try await fixture.show(Self.service)
+    await fixture.copyFirstChange(toRight: true)
+    await fixture.copyFirstChange(toRight: false)
+    let copiedLeft = fixture.controller.presentation.changes.session.inputs.a.bytes
+    let written = Data("written by another app\n".utf8)
+    try Data("left by another app\n".utf8).write(
+      to: fixture.folders.left.appending(path: Self.service))
+    try written.write(to: fixture.folders.right.appending(path: Self.service))
+    let version = try #require(fixture.collection.files.firstIndex { $0.path == "VERSION" })
+    // The older side is kept and written; while it is written, the window goes to another file,
+    // then the newer side is reloaded.
+    fixture.prompts.whileAskingToReloadChangedFile = { [weak fixture] in
+      guard let fixture else { return }
+      let isFirst = fixture.prompts.questions.count == 1
+      fixture.prompts.reloadsChangedResult = !isFirst
+      if isFirst {
+        Task { fixture.controller.showFile(at: version) }
+      }
+    }
+
+    #expect(await !fixture.controller.saveChangedFiles())
+    await fixture.controller.fileLoad?.value
+
+    #expect(fixture.controller.collectionNavigator?.shownFile?.path == "VERSION")
+    #expect(try fixture.left(Self.service) == copiedLeft)
+    #expect(try fixture.right(Self.service) == written)
+    #expect(fixture.markedPaths.isEmpty)
+    #expect(fixture.controller.window?.isDocumentEdited == false)
+    try await fixture.show(Self.service)
+    #expect(fixture.shownRight == written)
+  }
+
+  @Test func copiesKeptWhileTheOtherSideIsComparedAnewAreNotReplaced() async throws {
+    let fixture = try await Fixture()
+    try await fixture.show(Self.service)
+    await fixture.copyFirstChange(toRight: true)
+    await fixture.copyFirstChange(toRight: false)
+    try await fixture.show("VERSION")
+    let navigator = try #require(fixture.controller.collectionNavigator)
+    let kept = try #require(navigator.changedFiles[Self.service])
+    // What the window keeps once the user went to the file, copied again and went on, while the
+    // reloaded side is compared anew.
+    let copiedAgain = Data("copied again\n".utf8)
+    let newer = ChangedComparison(
+      session: try await Session.diff(
+        old: kept.session.inputs.a,
+        new: SourceFile(bytes: copiedAgain, label: "b", url: kept.session.inputs.b.url)),
+      roles: [.a, .b])
+    try Data("written by another app\n".utf8).write(
+      to: fixture.folders.left.appending(path: Self.service))
+    fixture.prompts.reloadsChangedResult = true
+    fixture.prompts.whileAskingToReloadChangedFile = {
+      Task { navigator.keepChanges(newer, at: Self.service) }
+    }
+
+    #expect(await !fixture.controller.saveChangedFiles())
+
+    let changes = try #require(navigator.changedFiles[Self.service])
+    #expect(changes.roles == [.a, .b])
+    #expect(changes.session.inputs.b.bytes == copiedAgain)
   }
 }
