@@ -2,10 +2,10 @@ import Foundation
 import Testing
 
 /// Measures how a large comparison or merge behaves, phase by phase, until the window is laid
-/// out and drawn again: opening, coloring, copying a change and undoing the copy, scrolling,
-/// jumping, showing all lines, switching the arrangement and the comparison mode, undoing and
-/// redoing that switch, searching, also right after the switch, deciding and typing, and the
-/// memory after each phase.
+/// out and drawn again: opening, coloring, copying a change to either side and undoing the copy,
+/// scrolling, jumping, showing all lines, switching the arrangement and the comparison mode,
+/// undoing and redoing that switch, searching, also right after the switch, deciding and typing,
+/// and the memory after each phase.
 ///
 /// The measurements run only on demand, never in the check of the repository: the environment
 /// variable `SEAMERGE_MEASURE_CASE` names the case of ``LargeFileCase``, and
