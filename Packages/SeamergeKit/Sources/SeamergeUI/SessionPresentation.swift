@@ -144,7 +144,7 @@ final class SessionPresentation {
 
   /// The observer of the selection of the result, which makes the block of the insertion point
   /// current.
-  private var selectionObserver: (any NSObjectProtocol)?
+  private var selectionObserver: NotificationCenter.ObservationToken?
 
   /// Whether the result is to be shown anew once a change of its text that nobody announced is
   /// over.
@@ -258,10 +258,9 @@ final class SessionPresentation {
     if let resultPane = layout.resultPane {
       resultPane.editingDelegate = self
       selectionObserver = NotificationCenter.default.addObserver(
-        forName: NSTextView.didChangeSelectionNotification, object: resultPane.documentView,
-        queue: .main
+        of: resultPane.documentView, for: .didChangeSelection
       ) { [weak self] _ in
-        MainActor.assumeIsolated { self?.followInsertionPoint() }
+        self?.followInsertionPoint()
       }
     }
     setCurrentBlock(navigation.firstOpenConflict ?? navigation.firstChange)

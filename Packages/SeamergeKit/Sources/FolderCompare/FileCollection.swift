@@ -64,7 +64,7 @@ public final class FileCollection {
   }
 
   private let quietPeriod: Duration
-  private var quietTimer: Timer?
+  private var quietPeriodEnd: Task<Void, Never>?
   private var runSource: (any DispatchSourceProcess)?
   private var folderRun: FolderComparisonRun?
 
@@ -163,8 +163,8 @@ public final class FileCollection {
   public func endReceiving() {
     guard isReceiving else { return }
     isReceiving = false
-    quietTimer?.invalidate()
-    quietTimer = nil
+    quietPeriodEnd?.cancel()
+    quietPeriodEnd = nil
     runSource?.cancel()
     runSource = nil
     onChange?(.complete)
@@ -228,24 +228,26 @@ public final class FileCollection {
     // Without the run to watch, a run that stopped early would leave the collection receiving
     // for good, and every later call of the origin would find it.
     guard isReceiving, expectedCount == nil || origin?.run == nil else { return }
-    quietTimer?.invalidate()
-    let interval =
-      TimeInterval(quietPeriod.components.seconds)
-      + TimeInterval(quietPeriod.components.attoseconds) / 1e18
-    let timer = Timer(timeInterval: interval, repeats: false) { [weak self] _ in
-      // Timers of the main run loop fire on the main thread.
-      MainActor.assumeIsolated { self?.endReceiving() }
+    quietPeriodEnd?.cancel()
+    quietPeriodEnd = Task { [weak self, quietPeriod] in
+      do {
+        try await Task.sleep(for: quietPeriod)
+      } catch {
+        // Another file came, or receiving ended, before the period was over.
+        return
+      }
+      // Either may also have happened while the task waited for the main actor.
+      guard !Task.isCancelled else { return }
+      self?.endReceiving()
     }
-    RunLoop.main.add(timer, forMode: .common)
-    quietTimer = timer
   }
 
   /// Ends receiving when the process of `run` ends, or at once if it no longer runs.
   private func watch(_ run: ProcessRun) {
-    let source = DispatchSource.makeProcessSource(
-      identifier: run.processID, eventMask: .exit, queue: .main)
-    source.setEventHandler { [weak self] in
-      MainActor.assumeIsolated { self?.endReceiving() }
+    let source = DispatchSource.makeProcessSource(identifier: run.processID, eventMask: .exit)
+    // The handler runs on a queue of the system, not on the main actor.
+    source.setEventHandler { @Sendable [weak self] in
+      Task { @MainActor in self?.endReceiving() }
     }
     source.activate()
     runSource = source

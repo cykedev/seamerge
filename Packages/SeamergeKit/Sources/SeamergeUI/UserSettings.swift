@@ -18,6 +18,11 @@ import Observation
 public final class UserSettings {
   /// Posted, with the settings as the object, after the font, its size, the line spacing or the
   /// tab width changed.
+  ///
+  /// Windows learn of the change by this notification rather than by observing the properties,
+  /// so that each draws anew before the setter returns, once for every change; `Observations`
+  /// would hand them the changes later, at the next turn of the main actor, and only the last of
+  /// several in a row.
   static let textDidChangeNotification = Notification.Name(
     "app.eiden.seamerge.UserSettingsTextDidChange")
 

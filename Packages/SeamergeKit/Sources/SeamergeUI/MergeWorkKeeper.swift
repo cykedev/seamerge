@@ -56,7 +56,7 @@ final class MergeWorkKeeper {
 
   /// Creates a keeper that writes to `store` at the pace of `timer`, dating the work by `now`.
   init(
-    store: MergeWorkStore, timer: any WorkTimer = RunLoopWorkTimer(),
+    store: MergeWorkStore, timer: any WorkTimer = SleepingWorkTimer(),
     now: @escaping () -> Date = { Date() }
   ) {
     self.store = store

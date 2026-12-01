@@ -190,11 +190,11 @@ extension SessionWindowController {
         localized: "Cancel", bundle: .module, comment: "Button: close the sheet and do nothing."))
     alert.window.initialFirstResponder = field
     let pane = focusedPane
-    alert.beginSheetModal(for: window) { [weak self] response in
-      MainActor.assumeIsolated {
-        guard response == .alertFirstButtonReturn, let line = Int(field.stringValue) else { return }
-        self?.go(toLine: line, in: pane)
-      }
+    // The sheet opens before the action returns, as the next key press expects.
+    Task.immediate { [weak self] in
+      let response = await alert.beginSheetModal(for: window)
+      guard response == .alertFirstButtonReturn, let line = Int(field.stringValue) else { return }
+      self?.go(toLine: line, in: pane)
     }
   }
 

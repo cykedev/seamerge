@@ -164,14 +164,21 @@ extension SessionWindowController {
     let first = FirstOutcome<Outcome>()
     return await withCheckedContinuation { continuation in
       first.continuation = continuation
-      let timer = Timer(timeInterval: delay, repeats: false) { _ in
-        // Timers of the main run loop fire on the main thread.
-        MainActor.assumeIsolated { first.resume(with: nil) }
+      let timeout = Task {
+        do {
+          try await Task.sleep(for: .seconds(delay))
+        } catch {
+          // The outcome came first.
+          return
+        }
+        first.resume(with: nil)
       }
-      RunLoop.main.add(timer, forMode: .common)
+      // Waiting for the value of a task does not end when the waiting task is cancelled, so the
+      // wait for the comparison is not raced against the timeout in a task group: once the
+      // timeout has resumed, this wait goes on until the comparison ends, and goes unheard.
       Task {
         let outcome = await comparison.value
-        timer.invalidate()
+        timeout.cancel()
         first.resume(with: outcome)
       }
     }

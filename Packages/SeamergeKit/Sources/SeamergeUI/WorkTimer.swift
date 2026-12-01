@@ -8,14 +8,18 @@ protocol WorkTimer {
   func schedule(after delay: Duration, _ action: @escaping @MainActor () -> Void)
 }
 
-/// The timer of the app, which fires on the main run loop, also while a menu is open or the
-/// user drags.
-struct RunLoopWorkTimer: WorkTimer {
+/// The timer of the app, a task on the main actor that sleeps for the delay; it wakes also while
+/// a menu is open or the user drags, since the main actor runs in those modes of the run loop.
+struct SleepingWorkTimer: WorkTimer {
   func schedule(after delay: Duration, _ action: @escaping @MainActor () -> Void) {
-    let timer = Timer(timeInterval: delay / .seconds(1), repeats: false) { _ in
-      // Timers of the main run loop fire on the main thread.
-      MainActor.assumeIsolated { action() }
+    Task {
+      do {
+        try await Task.sleep(for: delay)
+      } catch {
+        // Nothing cancels the task.
+        return
+      }
+      action()
     }
-    RunLoop.main.add(timer, forMode: .common)
   }
 }

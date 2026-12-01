@@ -10,6 +10,18 @@ import Testing
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1)))
 struct MergeWorkKeepingTests {
+  @Test func timerOfTheAppCallsTheActionLaterNotAtOnce() async {
+    var isCalled = false
+    await withCheckedContinuation { continuation in
+      SleepingWorkTimer().schedule(after: .zero) {
+        isCalled = true
+        continuation.resume()
+      }
+      #expect(!isCalled)
+    }
+    #expect(isCalled)
+  }
+
   @Test func decisionIsKeptOnceTheTimerFires() async throws {
     let merge = try await WorkingMerge()
     #expect(!merge.work.timer.isScheduled)
