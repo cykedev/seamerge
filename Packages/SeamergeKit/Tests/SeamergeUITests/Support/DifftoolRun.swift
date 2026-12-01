@@ -123,7 +123,8 @@ final class DifftoolRun {
   /// Runs `git` with `arguments` in the repository and returns its output.
   @discardableResult
   func git(_ arguments: [String]) throws -> String {
-    let data = try Git(environment: environment).run(arguments, in: repository)
+    let data = try Git(environment: environment, timeout: .seconds(10))
+      .run(arguments, in: repository)
     return String(decoding: data, as: UTF8.self)
   }
 

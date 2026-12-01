@@ -438,7 +438,8 @@ struct GitContextTests {
     try withSandbox { sandbox in
       let repository = try sandbox.makeRepository("merge")
       let bin = try sandbox.makeExecutable("git", script: "exit 1").deletingLastPathComponent()
-      let git = Git(environment: sandbox.environment.merging(["PATH": bin.path]) { $1 })
+      let git = Git(
+        environment: sandbox.environment.merging(["PATH": bin.path]) { $1 }, timeout: .seconds(10))
 
       let context = detect(in: repository, file: "story.txt", git: git)
 

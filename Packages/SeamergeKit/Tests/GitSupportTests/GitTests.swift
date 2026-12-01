@@ -7,7 +7,8 @@ struct GitTests {
     try withSandbox { sandbox in
       let bin = try sandbox.makeExecutable("git", script: #"printf '%s\n' "$@""#)
         .deletingLastPathComponent()
-      let git = Git(environment: sandbox.environment.merging(["PATH": bin.path]) { $1 })
+      let git = Git(
+        environment: sandbox.environment.merging(["PATH": bin.path]) { $1 }, timeout: .seconds(10))
       let arguments = ["$HOME", "a b", "it's", #""quoted""#, "; exit 3", "`id`", "*"]
 
       let output = try git.run(arguments)
@@ -47,7 +48,8 @@ struct GitTests {
     try withSandbox { sandbox in
       let bin = try sandbox.makeExecutable("git", script: "exec /usr/bin/head -c 1000000 /dev/zero")
         .deletingLastPathComponent()
-      let git = Git(environment: sandbox.environment.merging(["PATH": bin.path]) { $1 })
+      let git = Git(
+        environment: sandbox.environment.merging(["PATH": bin.path]) { $1 }, timeout: .seconds(10))
 
       #expect(try git.run([]).count == 1_000_000)
     }
