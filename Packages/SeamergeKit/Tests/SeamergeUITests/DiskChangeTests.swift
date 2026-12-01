@@ -287,6 +287,10 @@ struct DiskChangeTests {
     #expect(controller.window?.isDocumentEdited == false)
     #expect(fixture.text(of: .a) == Self.a)
     await controller.diskWatch.reloadChangedFiles()
+    // Once it has saved, the window looks again on its own, and may be reloading already.
+    while controller.diskWatch.isReloading {
+      await Task.yield()
+    }
     #expect(fixture.text(of: .a) == "zero\n" + Self.a)
     #expect(controller.diskWatch.watchedURLs.contains(destination))
   }

@@ -12,7 +12,7 @@ struct SavingTests {
   /// A window of `scenario` whose result goes to a file of its own in a temporary folder, which
   /// holds `content` until the window saves; the folder is removed when the test ends.
   @MainActor
-  private final class Fixture {
+  final class Fixture {
     let controller: SessionWindowController
     let prompts = PromptRecorder()
     let folder: URL
@@ -56,7 +56,7 @@ struct SavingTests {
     }
   }
 
-  private static func lines(_ fifth: String) -> String {
+  static func lines(_ fifth: String) -> String {
     (1...10).map { $0 == 5 ? fifth : "line \($0)" }.map { $0 + "\n" }.joined()
   }
 
@@ -199,6 +199,22 @@ struct SavingTests {
     #expect(window.isDocumentEdited)
     undoManager.redo()
     #expect(!window.isDocumentEdited)
+  }
+
+  @Test func resultIsSavedWhileItHasTheBytesThatWereWrittenNotJustTheSameCharacters()
+    async throws
+  {
+    let fixture = try await Fixture("merge")
+    let controller = fixture.controller
+    controller.resolveOpenConflicts(with: [.b])
+    try controller.type("é", over: 0..<0, with: .insertText)
+    #expect(await controller.save())
+    #expect(!controller.isResultEdited)
+
+    try controller.type("e\u{301}", over: 0..<1, with: .insertText)
+    #expect(controller.isResultEdited)
+    try controller.type("é", over: 0..<2, with: .insertText)
+    #expect(!controller.isResultEdited)
   }
 
   @Test func leavingUnresolvedNeverAsks() async throws {

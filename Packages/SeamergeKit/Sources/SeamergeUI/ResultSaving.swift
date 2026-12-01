@@ -55,7 +55,24 @@ struct SavedResult: Equatable {
   /// canonical equivalence, which would take a composed and a decomposed é as the same.
   static func == (lhs: SavedResult, rhs: SavedResult) -> Bool {
     lhs.segments == rhs.segments && lhs.options == rhs.options && lhs.format == rhs.format
-      && lhs.text.utf8.count == rhs.text.utf8.count
-      && lhs.text.utf8.elementsEqual(rhs.text.utf8) && lhs.sources == rhs.sources
+      && haveTheSameBytes(lhs.text, rhs.text) && lhs.sources == rhs.sources
+  }
+
+  /// Whether `lhs` and `rhs` consist of the same bytes in UTF-8.
+  ///
+  /// The window asks whether its result is saved after every step, and a result just saved
+  /// shares its text with what was saved; comparing the stored bytes at once takes a few
+  /// milliseconds for a result of 50 MB where walking them takes more than a hundred.
+  private static func haveTheSameBytes(_ lhs: String, _ rhs: String) -> Bool {
+    var lhs = lhs
+    var rhs = rhs
+    return lhs.withUTF8 { left in
+      rhs.withUTF8 { right in
+        guard left.count == right.count, let leftStart = left.baseAddress,
+          let rightStart = right.baseAddress, leftStart != rightStart
+        else { return left.count == right.count }
+        return memcmp(leftStart, rightStart, left.count) == 0
+      }
+    }
   }
 }

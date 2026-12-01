@@ -1,6 +1,7 @@
 import AppKit
 import MergeModel
 import TextBasics
+import os
 
 /// Saving the result of a merge and closing its window, each way out reported exactly once.
 extension SessionWindowController {
@@ -36,10 +37,16 @@ extension SessionWindowController {
   /// Writes the result to its file, or the files with copied changes, then closes the window
   /// and reports the session as saved, and tells whether it did; if saving does not happen, the
   /// window stays open.
+  ///
+  /// What the user changed while the window saved is asked about before the window closes, as
+  /// closing asks.
   @discardableResult
   func saveAndCloseWindow() async -> Bool {
     let isSaved = saving == nil ? await saveChangedFiles() : await save()
     guard isSaved else { return false }
+    guard !hasUnsavedChanges else {
+      return await closeAskingFirst()
+    }
     finish(.saved)
     close()
     return true
@@ -69,11 +76,14 @@ extension SessionWindowController {
   /// Closes the window, after asking whether to save first while the result or a file of a
   /// comparison has unsaved changes, and tells whether it closed.
   ///
-  /// Saving that fails or is cancelled keeps the window open. Closing a merge without saving
-  /// reports the session as cancelled; a comparison counts as seen either way, so that Git goes
-  /// on to the next file, unless the app quits, which ends the run of Git.
+  /// A save under way ends first; only what it left unsaved, such as what the user typed
+  /// meanwhile, is asked about. Saving that fails or is cancelled keeps the window open.
+  /// Closing a merge without saving reports the session as cancelled; a comparison counts as
+  /// seen either way, so that Git goes on to the next file, unless the app quits, which ends the
+  /// run of Git.
   @discardableResult
   public func closeAskingFirst(asTheAppQuits quits: Bool = false) async -> Bool {
+    await saves.waitUntilDone()
     guard !hasFinished else { return true }
     guard saving != nil else {
       guard await saveChangedFilesAskingFirst() else { return false }
@@ -116,13 +126,21 @@ extension SessionWindowController {
   /// says why. If the encoding cannot hold the result, a sheet offers UTF-8. Files that change
   /// on disk meanwhile are reloaded only afterwards, so that what is written is what the window
   /// shows.
+  ///
+  /// The result is written as the window shows it once the sheets are answered, away from the
+  /// main actor, while the user goes on working: what changes meanwhile counts as unsaved, and a
+  /// format chosen meanwhile stays. A save that begins while another runs waits for it.
   @discardableResult
   func save(choosingPlace: Bool = false) async -> Bool {
-    guard let window, saving != nil, let shown = presentation.result else { return false }
-    isSaving = true
-    defer {
-      isSaving = false
-      diskWatch.lookAgainIfAsked()
+    let isSaved = await saves.run { [self] in await saveResult(choosingPlace: choosingPlace) }
+    diskWatch.lookAgainIfAsked()
+    return isSaved
+  }
+
+  /// Writes the result as ``save(choosingPlace:)`` describes, once no other save runs.
+  private func saveResult(choosingPlace: Bool) async -> Bool {
+    guard let window, !hasFinished, saving != nil, let shown = presentation.result else {
+      return false
     }
     resultUndo.endTypingRun()
     let openCount = shown.document.openConflictCount
@@ -151,36 +169,53 @@ extension SessionWindowController {
     guard let url else { return false }
     // What the window shows now, after the sheets.
     guard var saving, let result = presentation.result else { return false }
-    let content = result.document.exportText(of: result.text, labels: conflictLabels)
+    let session = presentation.changes.session
+    let chosenFormat = saving.format
+    let labels = conflictLabels
+    var exported: String?
     let bytes: Data
-    while true {
-      // Right before writing, after every sheet: a change by another app is asked about rather
-      // than overwritten, and after reloading it the window stays open to show it.
+    writing: while true {
+      // Before writing, after every sheet: a change by another app is asked about rather than
+      // overwritten, and after reloading it the window stays open to show it.
       if url == saving.url, await resultFileChangedAndReloaded(url, in: window) {
         return false
       }
-      do {
-        bytes = try saving.format.write(content, to: url)
-        break
-      } catch .unrepresentableText(let encoding) {
+      let content: String
+      if let exported {
+        content = exported
+      } else {
+        content = await Self.exportText(of: result.document, text: result.text, labels: labels)
+        exported = content
+      }
+      switch await Self.write(content, as: saving.format, to: url) {
+      case .success(let written):
+        bytes = written
+        break writing
+      case .failure(.unrepresentableText(let encoding)):
         guard await prompts.offerUTF8(saving: url.lastPathComponent, in: encoding, in: window)
         else { return false }
         saving.format = saving.format.with(encoding: .utf8)
-      } catch {
-        let reason =
-          if case .writingFailed(_, let reason) = error { reason } else { "\(error)" }
-        await prompts.reportFailedSaving(url.lastPathComponent, reason: reason, in: window)
+      case .failure(let error):
+        await prompts.reportFailedSaving(
+          url.lastPathComponent, reason: Self.reason(error), in: window)
         return false
       }
     }
+    if var current = self.saving {
+      // A format the user chose while the result was written stands; else the one written.
+      if current.format == chosenFormat {
+        current.format = saving.format
+      }
+      if !isExport {
+        current.url = url
+        current.saved = SavedResult(result, session: session, format: saving.format)
+        current.diskBytes = bytes
+      }
+      self.saving = current
+    }
     if !isExport {
-      saving.url = url
-      saving.saved = SavedResult(
-        result, session: presentation.changes.session, format: saving.format)
-      saving.diskBytes = bytes
       window.representedURL = url
     }
-    self.saving = saving
     watchFiles()
     showResultFormat()
     stateDidChange()
@@ -189,6 +224,38 @@ extension SessionWindowController {
         localized: "Saved \(url.lastPathComponent)", bundle: .module,
         comment: "VoiceOver after saving, such as Saved story.txt."))
     return true
+  }
+
+  /// The text that `document` writes for `text`, with `labels` after its conflict markers,
+  /// worked out away from the main actor.
+  @concurrent
+  private static func exportText(
+    of document: ResultDocument, text: String, labels: ConflictLabels
+  ) async -> String {
+    document.exportText(of: text, labels: labels)
+  }
+
+  /// Writes `text` to the file at `url` as `format` says, away from the main actor, and returns
+  /// the bytes written, or why it could not.
+  @concurrent
+  private static func write(
+    _ text: String, as format: ResultFormat, to url: URL
+  ) async -> Result<Data, MergeModelError> {
+    do throws(MergeModelError) {
+      return .success(try format.write(text, to: url))
+    } catch {
+      return .failure(error)
+    }
+  }
+
+  /// Why writing the result failed, in the words of a sheet.
+  private static func reason(_ error: MergeModelError) -> String {
+    if case .writingFailed(_, let reason) = error {
+      return reason
+    }
+    // Writing fails only for one of the two reasons it names.
+    logger.fault("Writing the result failed unexpectedly: \(error, privacy: .public)")
+    return CocoaError(.fileWriteUnknown).localizedDescription
   }
 
   /// Asks, as a document does, whether to keep the window's version or to reload the result file

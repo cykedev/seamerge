@@ -83,8 +83,14 @@ public final class SessionWindowController: NSWindowController {
   /// reload them once they change.
   let diskWatch = DiskWatch()
 
-  /// Whether the window is saving its result, which a reload waits for.
-  var isSaving = false
+  /// The saves of the result or of the files with copied changes, one after another, which a
+  /// reload and closing wait for.
+  let saves = SaveSequence()
+
+  /// Whether the window is saving its result or the files with copied changes.
+  var isSaving: Bool {
+    saves.isUnderWay
+  }
 
   /// The sheet of Change Files while it is open.
   var changeFilesSheet: CompareFilesWindowController?
@@ -585,9 +591,10 @@ extension SessionWindowController: NSWindowDelegate {
   }
 
   /// Asks whether to save first while the result of a merge or a file of a comparison has
-  /// unsaved changes, and closes once the answer allows it.
+  /// unsaved changes, and closes once the answer allows it; a window that saves closes once it
+  /// has saved, asking only if something is still unsaved then.
   public func windowShouldClose(_ sender: NSWindow) -> Bool {
-    guard hasUnsavedChanges, !hasFinished else { return true }
+    guard hasUnsavedChanges || isSaving, !hasFinished else { return true }
     Task { await closeAskingFirst() }
     return false
   }
@@ -619,7 +626,7 @@ extension SessionWindowController {
   /// after asking whether to save the files with copied changes first.
   @objc func skipRemainingFiles(_ sender: Any?) {
     guard canPerform(.skipRemainingFiles) else { return }
-    guard hasChangedFiles else {
+    guard hasChangedFiles || isSaving else {
       cancel()
       return
     }
@@ -839,7 +846,7 @@ extension SessionWindowController: NSUserInterfaceValidations {
       (saving != nil || hasChangedFiles) && !comparisonSwitcher.isComparing && !isAskingToClose
         && !diskWatch.isReloading
     case .waitingCaller:
-      saving != nil && context.waitingCaller != nil && !isAskingToClose
+      saving != nil && context.waitingCaller != nil && !isAskingToClose && !isSaving
     case .ownFiles:
       context.waitingCaller == nil && context.difftool == nil && !comparisonSwitcher.isComparing
     case .copy(let direction, let allChanges):

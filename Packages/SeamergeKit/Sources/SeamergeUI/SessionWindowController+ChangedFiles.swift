@@ -126,6 +126,8 @@ extension SessionWindowController {
   /// Asks whether to save the files with copied changes, if there are any, and saves them if so;
   /// tells whether the window may go on, which it may not after Cancel or a failed save.
   func saveChangedFilesAskingFirst() async -> Bool {
+    // A save under way ends first, so that only what it leaves unsaved is asked about.
+    await saves.waitUntilDone()
     let names = changedFileNames
     guard !names.isEmpty else { return true }
     guard let window, !isAskingToClose else { return false }
@@ -151,16 +153,26 @@ extension SessionWindowController {
   /// which nothing more is written. A file whose encoding could not hold the copied text holds
   /// it in UTF-8, which a sheet offers first. Only the files that the window decided writable
   /// are among them, never a copy of Git.
+  ///
+  /// The files are written as they are when saving begins, away from the main actor, while the
+  /// user goes on working: a change copied meanwhile counts as unsaved. A save that begins
+  /// while another runs waits for it.
   @discardableResult
   func saveChangedFiles() async -> Bool {
-    guard let window else { return false }
-    isSaving = true
-    defer {
-      isSaving = false
-      diskWatch.lookAgainIfAsked()
-    }
+    let isSaved = await saves.run { [self] in await writeChangedFiles() }
+    diskWatch.lookAgainIfAsked()
+    return isSaved
+  }
+
+  /// Writes the files with copied changes as ``saveChangedFiles()`` describes, once no other
+  /// save runs.
+  private func writeChangedFiles() async -> Bool {
+    guard let window, !hasFinished else { return false }
     var savedNames: [String] = []
     defer { didSave(savedNames) }
+    // The files of the comparison shown belong to the file in view when saving begins, also
+    // once the window goes on to another file meanwhile and keeps their changes for it.
+    let shownPath = collectionNavigator?.shownFile?.path
     for (file, keptAt) in changedFiles {
       let name = Self.name(of: file)
       guard let url = file.url else {
@@ -173,17 +185,18 @@ extension SessionWindowController {
         filesOnDisk.note(changed, at: url)
         diskWatch.remember(changed, at: url)
         guard !(await prompts.confirmReloadingChangedFile(name, in: window)) else {
-          await reload(file, from: changed, keptAt: keptAt)
+          let isShown = keptAt == nil && collectionNavigator?.shownFile?.path == shownPath
+          await reload(file, from: changed, keptAt: isShown ? nil : keptAt ?? shownPath)
           return false
         }
       }
       if file.encoding == .utf8, let known = filesOnDisk[url],
-        let encoding = SourceFile(bytes: known, label: name).encoding, encoding != .utf8
+        let encoding = await Self.encoding(of: known), encoding != .utf8
       {
         guard await prompts.offerUTF8(saving: name, in: encoding, in: window) else { return false }
       }
       do {
-        try FileReplacement.replace(url, with: file.bytes)
+        try await Self.replace(url, with: file.bytes)
       } catch {
         Self.logger.error("Saving \(url.path, privacy: .public) failed: \(error, privacy: .public)")
         await prompts.reportFailedSaving(name, reason: error.localizedDescription, in: window)
@@ -192,11 +205,26 @@ extension SessionWindowController {
       filesOnDisk.note(file.bytes, at: url)
       diskWatch.remember(file.bytes, at: url)
       savedNames.append(name)
-      if let path = keptAt ?? collectionNavigator?.shownFile?.path {
+      if let path = keptAt ?? shownPath {
         collectionNavigator?.forgetReading(at: path)
       }
     }
     return true
+  }
+
+  /// The encoding of `bytes`, or `nil` if they are not text, recognized away from the main actor.
+  @concurrent
+  private static func encoding(of bytes: Data) async -> FileEncoding? {
+    SourceFile(bytes: bytes, label: "").encoding
+  }
+
+  /// Replaces the file at `url`, or the file a link there leads to, with `bytes`, away from the
+  /// main actor.
+  ///
+  /// - Throws: The error of the file system if the file cannot be written.
+  @concurrent
+  private static func replace(_ url: URL, with bytes: Data) async throws {
+    try FileReplacement.replace(url, with: bytes)
   }
 
   /// Takes the saved files as they are on disk now: forgets the changes kept of the files that
