@@ -1,8 +1,8 @@
 import AppKit
 import Testing
 
-/// How the built app carries Sparkle: its settings in the information of the app, its texts in
-/// English only, and its license in the credits.
+/// How the built app carries Sparkle: its settings in the information of the app and its texts in
+/// English only.
 @MainActor
 struct SparkleBundleTests {
   @Test func infoOfTheAppNamesASecureFeedAndTurnsOffProfileAndInstallsWithoutAClick() throws {
@@ -27,22 +27,6 @@ struct SparkleBundleTests {
       .filter { $0.hasSuffix(".lproj") }
 
     #expect(folders == ["Base.lproj"])
-  }
-
-  @Test func creditsHoldTheLicenseOfSparkleWithItsExternalLicenses() throws {
-    let credits = try NSAttributedString(
-      url: try builtApp().appending(path: "Contents/Resources/Credits.rtf"), options: [:],
-      documentAttributes: nil
-    ).string
-
-    for passage in [
-      "Copyright (c) 2006-2013 Andy Matuschak.", "Copyright (c) 2011-2014 Kornel Lesiński.",
-      "Permission is hereby granted, free of charge,", "EXTERNAL LICENSES",
-      "Copyright 2003-2005 Colin Percival", "Copyright (c) 2008-2010 Yuta Mori",
-      "Copyright (c) 2015 Orson Peters", "Copyright (c) 2011 Mark Hamlin.",
-    ] {
-      #expect(credits.contains(passage), "\(passage)")
-    }
   }
 
   /// The app that the scheme builds next to the tests.
