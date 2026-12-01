@@ -28,6 +28,41 @@ struct SessionCoordinatorTests {
     await coordinator.finish()
   }
 
+  /// The file the helper got with `--remote` is A, on the left, and the one with `--local` is B,
+  /// on the right, as the help says.
+  @Test func mergeShowsTheRemoteFileOnTheLeftAndTheLocalFileOnTheRight() async throws {
+    let sandbox = try AppSandbox()
+    let recorder = WindowRecorder()
+    let coordinator = try sandbox.startCoordinator(recorder: recorder)
+    let outcome = perform(try sandbox.mergeRequest(), at: sandbox.socketURL)
+
+    let controller = await recorder.nextOpened()
+    await waitUntilFilled(controller)
+    let window = try #require(controller.window)
+    window.layoutIfNeeded()
+    let remote = try #require(paneCenter(showing: "theirs", without: "mine", in: window))
+    let local = try #require(paneCenter(showing: "mine", without: "theirs", in: window))
+    #expect(remote < local)
+    window.close()
+
+    _ = try await outcome.value
+    await coordinator.finish()
+  }
+
+  /// Where in `window`, from its left edge, the pane lies whose text holds `text` but not `other`.
+  private func paneCenter(showing text: String, without other: String, in window: NSWindow)
+    -> CGFloat?
+  {
+    func textViews(in view: NSView) -> [NSTextView] {
+      view.subviews.flatMap { [$0 as? NSTextView].compactMap(\.self) + textViews(in: $0) }
+    }
+    let panes = textViews(in: window.contentView ?? NSView()).filter {
+      $0.string.contains(text) && !$0.string.contains(other)
+    }
+    guard panes.count == 1, let pane = panes.first else { return nil }
+    return pane.convert(pane.bounds, to: nil).midX
+  }
+
   @Test(arguments: [false, true])
   func mergeWaitsForGitOnlyWhereTheRequestSaysSo(isRunByGit: Bool) async throws {
     let sandbox = try AppSandbox()
