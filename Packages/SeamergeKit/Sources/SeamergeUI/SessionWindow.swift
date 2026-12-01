@@ -26,11 +26,15 @@ class SessionWindow: NSWindow {
 
   /// Creates a window at the size of a new session window, with a title bar and the buttons to
   /// close, minimize and zoom it, that can be resized.
+  ///
+  /// The system does not bring the window back at the next launch: the files it compares may be
+  /// gone by then, and a caller that waited for it, such as Git, has given up.
   convenience init() {
     self.init(
       contentRect: CGRect(origin: .zero, size: WindowMetrics.defaultContentSize),
       styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered,
       defer: true)
+    isRestorable = false
   }
 
   override func sendEvent(_ event: NSEvent) {

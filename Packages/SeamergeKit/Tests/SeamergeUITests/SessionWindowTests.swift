@@ -190,6 +190,15 @@ import Testing
     #expect(window.tabbingMode == .disallowed)
   }
 
+  @Test func windowOfAMergeOrAComparisonIsNotRestoredAtTheNextLaunch() async throws {
+    for session in [try await SampleMerges.helloWorld(), try await SampleDiffs.greeting()] {
+      let controller = SessionWindowController(
+        session: session, undoManager: UndoManager(), settings: .private())
+      let window = try #require(controller.window)
+      #expect(!window.isRestorable, "\(session.kind)")
+    }
+  }
+
   @Test func newWindowGivesTheSourcesEqualWidthsAndMoreThanHalfTheHeight() async throws {
     let controller = makeController(try await SampleMerges.helloWorld())
     let widths = controller.layout.sourcePanes.map(\.pane.frame.width)
