@@ -5,6 +5,10 @@ public import Foundation
 /// The entries can be shown as `git config` commands for the user to copy, compared with the
 /// current configuration, and written. Writing changes only these entries; entries of other tools
 /// stay, so switching back means setting `merge.tool` and `diff.tool` again.
+///
+/// Configurations that released versions wrote stay in use after every update. Whoever changes the
+/// value of an entry adds the value it had to ``earlierValues``, so that setting up and removing
+/// still know the setup of an earlier version.
 public struct GitConfiguration: Sendable {
   /// One entry of the configuration.
   public struct Entry: Sendable, Hashable {

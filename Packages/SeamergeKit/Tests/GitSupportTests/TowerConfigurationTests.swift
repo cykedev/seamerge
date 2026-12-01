@@ -28,6 +28,36 @@ struct TowerConfigurationTests {
     }
   }
 
+  /// Tower finds the tools of version 3 and later in this folder of the home folder.
+  @Test func folderIsTheOneOfTowerThreeAndLater() {
+    let home = URL(filePath: "/Users/ada", directoryHint: .isDirectory)
+    #expect(
+      TowerConfiguration.folder(inHome: home).path
+        == "/Users/ada/Library/Application Support/com.fournova.Tower3/CompareTools")
+  }
+
+  /// An entry that an earlier version wrote, whatever else it says, is the entry of the tool
+  /// by its identifier: removing takes it and its script out.
+  @Test func removingFindsTheEntryByItsIdentifierAlone() throws {
+    try withSandbox { sandbox in
+      let tower = configuration(in: sandbox)
+      let earlier: [[String: Any]] = [
+        ["Identifier": "mytool", "DisplayName": "My Tool", "LaunchScript": "mytool.sh"],
+        ["Identifier": "seamerge", "DisplayName": "Seamerge 0.1", "LaunchScript": "seamerge.sh"],
+      ]
+      try FileManager.default.createDirectory(at: tower.folder, withIntermediateDirectories: true)
+      try PropertyListSerialization.data(fromPropertyList: earlier, format: .xml, options: 0)
+        .write(to: tower.folder.appending(path: "CompareTools.plist"))
+      try Data("#!/bin/sh\n".utf8).write(to: tower.folder.appending(path: "seamerge.sh"))
+
+      try tower.remove()
+
+      #expect(try list(of: tower).compactMap { $0["Identifier"] as? String } == ["mytool"])
+      #expect(
+        !FileManager.default.fileExists(atPath: tower.folder.appending(path: "seamerge.sh").path))
+    }
+  }
+
   @Test func otherToolsOfTheListStayWhenAddingAndRemoving() throws {
     try withSandbox { sandbox in
       let tower = configuration(in: sandbox)

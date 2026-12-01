@@ -91,6 +91,45 @@ struct GitIntegrationTests {
     }
   }
 
+  /// What earlier versions of the setup wrote for entries whose value has changed since, word for
+  /// word, by key.
+  private static let earlierValues = [
+    "difftool.seamerge.cmd": [
+      #"/Applications/Seamerge.app/Contents/Helpers/seamerge diff --path "$MERGED" -- "$LOCAL" "#
+        + #""$REMOTE""#
+    ]
+  ]
+
+  /// A setup that an earlier version made is still the setup: Set Up offers to renew it and makes
+  /// it current, and Remove takes it back as it would take back the current one.
+  @Test func everyValueOfAnEarlierVersionIsKnownToSetUpAndRemove() throws {
+    #expect(GitConfiguration(helper: helper).earlierValues == Self.earlierValues)
+    for (key, values) in Self.earlierValues {
+      for value in values {
+        try withSandbox { sandbox in
+          try writeGlobalConfiguration("[merge]\n\ttool = Kaleidoscope\n", in: sandbox)
+          let git = sandbox.git()
+          let before = try entries(of: git)
+          let integration = GitIntegration(helper: helper, git: git)
+          let backup = try integration.setUp(keeping: nil)
+          _ = try git.run(["config", "--global", key, value])
+
+          let state = try integration.state()
+          #expect(
+            (key.hasPrefix("merge") ? state.merge : state.diff) == .outdatedSeamerge, "\(key)")
+          try integration.remove(restoring: backup)
+          #expect(try entries(of: git) == before, "\(key)")
+
+          _ = try integration.setUp(keeping: nil)
+          _ = try git.run(["config", "--global", key, value])
+          #expect(try integration.setUp(keeping: backup) == backup, "\(key)")
+          #expect(try integration.state().merge == .seamerge, "\(key)")
+          #expect(try integration.state().diff == .seamerge, "\(key)")
+        }
+      }
+    }
+  }
+
   @Test func commandTheUserChangedIsNotTakenForAnEarlierVersion() throws {
     try withSandbox { sandbox in
       let git = sandbox.git()
