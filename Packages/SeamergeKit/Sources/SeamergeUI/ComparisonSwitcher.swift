@@ -17,8 +17,8 @@ struct ShownComparison {
   var blockAfterPlace: Int?
 
   /// The runs of unchanged rows as they were collapsed, which the undo or redo of a copy brings
-  /// back.
-  var collapsed: CollapsedRows
+  /// back, or `nil` to collapse them as a new window does.
+  var collapsed: CollapsedRows?
 }
 
 /// A step of undo or redo that takes back a copy of changes or carries it out again.
@@ -49,6 +49,7 @@ struct CopyReturn: Sendable {
 /// The comparison shown before the one in view keeps the texts of its panes, so that undo
 /// brings it back at once; the one shown before that lets go of them, unless it is shown again.
 /// Every switch would keep a copy of the files otherwise, for as long as the window stays open.
+/// Likewise only the step registered last keeps its comparison whole (see ``KeptComparison``).
 @MainActor
 final class ComparisonSwitcher {
   /// Shows a comparison brought back and what the comparison under way changes.
@@ -67,6 +68,10 @@ final class ComparisonSwitcher {
 
   /// The comparison the window showed before the one it shows now.
   private var shownBefore: Session?
+
+  /// The comparison of the step registered last, while the step is on a stack of the undo
+  /// manager.
+  private weak var newestReturn: KeptComparison?
 
   /// The task that says that the comparison under way takes a moment, once it has.
   private var progress: Task<Void, Never>?
@@ -150,8 +155,11 @@ final class ComparisonSwitcher {
   func registerReturn(
     to comparison: ShownComparison, named name: String, copy: CopyReturn? = nil
   ) {
+    let kept = KeptComparison(comparison)
+    newestReturn?.reduce()
+    newestReturn = kept
     undoManager.registerUndo(withTarget: self) { switcher in
-      switcher.bringBack(comparison, named: name, copy: copy)
+      switcher.bringBack(kept, named: name, copy: copy)
     }
     undoManager.setActionName(name)
     // The mark stays with the group of the step, whatever names a later step in it gives it.
@@ -167,29 +175,53 @@ final class ComparisonSwitcher {
   /// each would change what the step registered for this comparison, which it brings back as it
   /// was. Once the window shows another file or closes meanwhile, it shows nothing.
   ///
-  /// The return of a copy brings back the runs collapsed as they were as well.
+  /// The return of a copy brings back the runs collapsed as they were as well. A comparison
+  /// that the step kept reduced is compared anew first; should that fail, the window keeps what
+  /// it shows, and the delegate says why.
   ///
   /// - Precondition: No other comparison is under way.
-  private func bringBack(_ comparison: ShownComparison, named name: String, copy: CopyReturn?) {
+  private func bringBack(_ kept: KeptComparison, named name: String, copy: CopyReturn?) {
     guard let delegate else { return }
+    // Taken before the step that comes back here reduces it.
+    let content = kept.content
     resultUndo.endTypingRun()
     registerReturn(to: delegate.shownComparison(for: self), named: name, copy: copy?.reversed)
     presentation.acceptsEdits = false
     beginComparing()
     bringingBack = Task {
-      var prepared: PreparedSession?
-      while prepared == nil, !Task.isCancelled {
-        prepared = await presentation.prepare(
-          comparison.shown, collapsed: copy == nil ? nil : comparison.collapsed)
-      }
-      if let prepared, !Task.isCancelled {
-        self.delegate?.comparisonSwitcher(self, bringsBack: comparison, as: prepared, copy: copy)
-      }
+      await bringBack(content, copy: copy)
       bringingBack = nil
       presentation.acceptsEdits = true
       endComparing()
     }
     delegate.comparisonSwitcherDidBeginBringingBack(self)
+  }
+
+  /// Makes the panes of `content` ready away from the main actor and has the delegate show
+  /// them, unless the task is cancelled meanwhile.
+  private func bringBack(_ content: KeptComparison.Content, copy: CopyReturn?) async {
+    let comparison: ShownComparison
+    switch content {
+    case .whole(let whole):
+      comparison = whole
+    case .reduced(let reduced):
+      do throws(MergeModelError) {
+        comparison = try await reduced.comparison()
+      } catch {
+        if !Task.isCancelled {
+          await delegate?.comparisonSwitcher(self, didFailToBringBack: error)
+        }
+        return
+      }
+    }
+    var prepared: PreparedSession?
+    while prepared == nil, !Task.isCancelled {
+      prepared = await presentation.prepare(
+        comparison.shown, collapsed: copy == nil ? nil : comparison.collapsed)
+    }
+    if let prepared, !Task.isCancelled {
+      delegate?.comparisonSwitcher(self, bringsBack: comparison, as: prepared, copy: copy)
+    }
   }
 
   /// Stops bringing back an earlier comparison, as the window shows another file or closes.

@@ -238,6 +238,12 @@ extension SessionWindowController: ComparisonSwitcherDelegate {
     usesIgnoreRules = comparison.usesIgnoreRules
   }
 
+  func comparisonSwitcher(
+    _ switcher: ComparisonSwitcher, didFailToBringBack error: MergeModelError
+  ) async {
+    await comparisonFailed(error)
+  }
+
   /// Takes the presses from the buttons at the seams while the files are compared anew.
   func comparisonSwitcherDidBegin(_ switcher: ComparisonSwitcher) {
     updateCopyControls()

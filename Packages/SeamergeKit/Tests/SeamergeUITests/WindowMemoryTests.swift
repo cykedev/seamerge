@@ -145,6 +145,36 @@ import Testing
     }
   }
 
+  /// Copies change after change in one window and keeps little more for undo than the files.
+  ///
+  /// The steps of undo before the one registered last keep about the bytes of the file each copy
+  /// changed, which a copy needs to come back, and the comparison shown before keeps the texts of
+  /// its panes. Each step kept three times the size of the file when it kept its whole comparison.
+  @Test func copiesKeepLittleMoreForUndoThanTheFilesTheyChanged() async throws {
+    let largeCase = LargeFileCase(
+      name: "memory", lineCount: Self.lineCount, kind: .manySmallChanges)
+    let texts = largeCase.texts()
+    let fileSize = texts.b.utf8.count
+    let undoManager = UndoManager()
+    undoManager.groupsByEvent = false
+    let controller = try Windows.controller(
+      for: try await WritableComparisons.diff(old: texts.a, new: texts.b),
+      undoManager: undoManager)
+    defer { controller.window?.close() }
+    for _ in 0..<2 {
+      try await copyChange(in: controller, undoManager: undoManager)
+    }
+    let before = Self.bytesInUse()
+    let copies = 8
+    for _ in 0..<copies {
+      try await copyChange(in: controller, undoManager: undoManager)
+    }
+    let growth = Self.bytesInUse() - before
+    #expect(
+      growth < copies * fileSize * 3 / 2,
+      "\(growth) bytes more in use after \(copies) copies in files of \(fileSize) bytes")
+  }
+
   /// Copies the change in the middle of the comparison of `controller` to the right, as a step
   /// of undo of `undoManager`.
   private func copyChange(

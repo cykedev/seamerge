@@ -343,6 +343,88 @@ import Testing
     #expect(presentation.collapsed.runs == before.runs)
   }
 
+  /// A step that kept only the files brings back the current block and the collapsed runs when
+  /// the files come out as before, and none of them when they come out otherwise, as when an
+  /// ignore rule meets its time limit only now; they would name blocks of another comparison.
+  @Test func reducedStepBringsBackThePlaceOnlyInTheSameComparison() async throws {
+    let lines = (0..<30).map { "line \($0)\n" }
+    let old = SourceFile(bytes: Data(lines.joined().utf8), label: "old")
+    var changed = lines
+    changed[15] = "changed\n"
+    let new = SourceFile(bytes: Data(changed.joined().utf8), label: "new")
+    let rules = [IgnoreRule(name: "Empty", pattern: ".*")]
+    let session = try await Session.diff(old: old, new: new, ignoring: rules)
+    try #require(!session.ignoreRuleProblems.isEmpty, "the rule for empty text takes no effect")
+    let collapsed = CollapsedRows(session: session)
+    try #require(!collapsed.runs.isEmpty)
+    let reduced = ReducedComparison(
+      ShownComparison(
+        shown: .comparison(session), usesIgnoreRules: true, currentBlock: 1, blockAfterPlace: nil,
+        collapsed: collapsed))
+
+    let same = reduced.comparison(of: try await session.setup.session())
+    let other = reduced.comparison(of: try await Session.diff(old: old, new: new))
+
+    #expect(same.currentBlock == 1)
+    #expect(same.collapsed?.runs == collapsed.runs)
+    #expect(other.currentBlock == nil && other.blockAfterPlace == nil && other.collapsed == nil)
+    #expect(other.usesIgnoreRules)
+  }
+
+  /// Only the step registered last keeps its comparison whole; the steps before keep the files,
+  /// which undo compares anew, and bring back the same as the step registered last does.
+  @Test func undoAndRedoOfSeveralCopiesBringBackEachComparison() async throws {
+    let undoManager = UndoManager()
+    undoManager.groupsByEvent = false
+    let settings = UserSettings.private()
+    settings.goesToNextChange = false
+    let controller = try Windows.controller(
+      for: try await WritableComparisons.manyChanges(), undoManager: undoManager,
+      settings: settings)
+    let presentation = controller.presentation
+    struct Shown: Equatable {
+      var a: Data
+      var b: Data
+      var blocks: [Int]
+      var current: Int?
+      var runs: [CollapsedRows.Run]
+    }
+    func shown() -> Shown {
+      Shown(
+        a: text(of: .a, in: controller), b: text(of: .b, in: controller),
+        blocks: presentation.changes.blocks.map(\.id), current: presentation.currentBlock,
+        runs: presentation.collapsed.runs)
+    }
+    var states = [shown()]
+    for block in [6, 3, 1] {
+      presentation.jump(to: block)
+      if let run = presentation.collapsed.runs.first {
+        presentation.collapsed.expand(run)
+        presentation.showCollapsedRuns()
+      }
+      states[states.count - 1] = shown()
+      undoManager.beginUndoGrouping()
+      controller.copyToRight(nil)
+      await untilCopied(controller)
+      undoManager.endUndoGrouping()
+      states.append(shown())
+    }
+    #expect(Set(states.map(\.b)).count == 4, "each copy changed the right file")
+
+    for state in states.dropLast().reversed() {
+      undoManager.undo()
+      await controller.comparisonSwitcher.bringingBack?.value
+      #expect(shown() == state)
+    }
+    #expect(!undoManager.canUndo)
+    for state in states.dropFirst() {
+      undoManager.redo()
+      await controller.comparisonSwitcher.bringingBack?.value
+      #expect(shown() == state)
+    }
+    #expect(!undoManager.canRedo)
+  }
+
   @Test func copyAllChangesIsOneStep() async throws {
     let undoManager = UndoManager()
     undoManager.groupsByEvent = false
