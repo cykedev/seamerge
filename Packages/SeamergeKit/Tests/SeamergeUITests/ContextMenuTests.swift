@@ -159,6 +159,61 @@ import Testing
     #expect(!controller.canPerform(.copyBlock))
   }
 
+  @Test func copyBlockIsValidExactlyWhereItCopiesTextInAMerge() async throws {
+    let controller = try Windows.controller(for: try await SampleMerges.example())
+    let presentation = controller.presentation
+    // A conflict that takes nothing has no text in the result, a decided one has.
+    let conflicts = presentation.changes.blocks.indices.filter {
+      presentation.navigation.isOpenConflict[$0]
+    }
+    #expect(conflicts.count >= 2)
+    presentation.setCurrentBlock(conflicts[0])
+    controller.perform(.useNone)
+    controller.endEvent()
+    presentation.setCurrentBlock(conflicts[1])
+    controller.perform(.useA)
+    controller.endEvent()
+    #expect(try copyBlockAnswers(in: controller) == [true, false])
+  }
+
+  @Test func copyBlockIsValidExactlyWhereItCopiesTextInEachArrangementOfAComparison() async throws {
+    let controller = try Windows.controller(for: try await SampleDiffs.everyKindOfChange())
+    var answers: Set<Bool> = []
+    for arrangement in LineArrangement.allCases {
+      controller.perform(arrangement.command)
+      #expect(controller.presentation.lineArrangement == arrangement)
+      answers.formUnion(try copyBlockAnswers(in: controller))
+    }
+    #expect(answers == [true, false])
+  }
+
+  @Test func copyBlockCopiesTheLinesOfThePaneWithoutItsFillerRowsInEachArrangement() async throws {
+    let controller = try Windows.controller(
+      for: try await SampleDiffs.diff(
+        old: "one\ntwo\nthree\nfour\nfive\n", new: "one\nTWO\nTWO more\nthree\nfive\n"))
+    let window = try #require(controller.window)
+    var copied: [LineArrangement: [String]] = [:]
+    for arrangement in LineArrangement.allCases {
+      controller.perform(arrangement.command)
+      for pane in controller.presentation.allPanes where pane.isShown {
+        window.makeFirstResponder(pane.documentView)
+        for block in pane.content.blocks.indices {
+          controller.presentation.setCurrentBlock(block)
+          controller.pasteboard.clearContents()
+          controller.copyBlock(nil)
+          copied[arrangement, default: []].append(
+            controller.pasteboard.string(forType: .string) ?? "nothing")
+        }
+      }
+    }
+    // The old file's pane, then the new file's, each block by block; the single column shows
+    // the old lines of a block above its new ones.
+    let sideBySide = ["two\n", "four\n", "TWO\nTWO more\n", "nothing"]
+    #expect(copied[.aligned] == sideBySide)
+    #expect(copied[.connected] == sideBySide)
+    #expect(copied[.singleColumn] == ["two\nTWO\nTWO more\n", "four\n"])
+  }
+
   @Test func headerOffersToCopyThePathAndShowTheFileInTheFinder() async throws {
     let folder = FileManager.default.temporaryDirectory
       .appending(path: "SeamergeUITests-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -203,6 +258,31 @@ import Testing
     let controller = try Windows.controller(for: try await SampleMerges.manyBlocks())
     #expect(controller.headerMenu(for: .a) == nil)
     #expect(controller.headerMenu(for: nil) == nil)
+  }
+
+  /// Expects Copy Block to be valid for each block of each pane in view exactly where it copies
+  /// text, and returns the answers of the check that occurred.
+  private func copyBlockAnswers(
+    in controller: SessionWindowController, sourceLocation: SourceLocation = #_sourceLocation
+  ) throws -> Set<Bool> {
+    let window = try #require(controller.window)
+    var answers: Set<Bool> = []
+    for pane in controller.presentation.allPanes where pane.isShown {
+      window.makeFirstResponder(pane.documentView)
+      for block in pane.content.blocks.indices {
+        controller.presentation.setCurrentBlock(block)
+        controller.pasteboard.clearContents()
+        let isValid = controller.canPerform(.copyBlock)
+        controller.copyBlock(nil)
+        let copied = controller.pasteboard.string(forType: .string)
+        #expect(
+          isValid == (copied != nil),
+          "Block \(block) of \(pane.accessibilityLabel() ?? "the result")",
+          sourceLocation: sourceLocation)
+        answers.insert(isValid)
+      }
+    }
+    return answers
   }
 
   /// The menu that a secondary click on the first row of `block` of `pane` opens.

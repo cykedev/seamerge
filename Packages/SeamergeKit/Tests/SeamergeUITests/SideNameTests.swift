@@ -54,6 +54,6 @@ import Testing
     -> String
   {
     let result = try controller.mergeResult
-    return result.content.text(ofLinesIn: result.content.blocks[block].rows)
+    return result.text(ofLinesIn: result.content.blocks[block].rows)
   }
 }

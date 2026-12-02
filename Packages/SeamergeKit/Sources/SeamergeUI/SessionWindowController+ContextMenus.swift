@@ -213,7 +213,7 @@ extension SessionWindowController {
     }
     let copy = item(Self.copyTitle, action: SessionCommand.copyBlock.action, target: self)
     copy.representedObject = place
-    copy.isEnabled = !blockText(at: place).isEmpty
+    copy.isEnabled = hasBlockText(at: place)
     return copy
   }
 
@@ -258,7 +258,20 @@ extension SessionWindowController {
       let end = text.index(start, offsetBy: range.count)
       return String(result.text[start..<end])
     }
-    return place.pane.content.text(ofLinesIn: place.pane.content.blocks[block].rows)
+    return place.pane.text(ofLinesIn: place.pane.content.blocks[block].rows)
+  }
+
+  /// Whether the block at `place` has text that Copy copies where nothing is selected, as
+  /// ``blockText(at:)`` would make it: told without making the text, since AppKit asks before it
+  /// shows each menu.
+  func hasBlockText(at place: CopiedPlace) -> Bool {
+    guard let block = place.block else { return false }
+    if place.pane === layout.resultPane, let result = presentation.result {
+      let segment = result.document.segment(for: presentation.changes.blocks[block])
+      return segment.state != .open && segment.length > 0
+    }
+    let content = place.pane.content
+    return content.blocks[block].rows.contains { content.lineNumbers[$0] >= 0 }
   }
 
   /// The file behind the pane of `role`, or behind the result for `nil`.
@@ -307,18 +320,22 @@ final class CopiedPlace: NSObject {
   }
 }
 
-extension PaneContent {
-  /// The lines of `rows`, without the filler rows, each with a line feed.
+extension PaneView {
+  /// The lines that `rows` show, without the filler rows, each with a line feed.
+  ///
+  /// The pane knows where each of its rows starts, so the time goes with the rows rather than
+  /// with the whole text.
+  ///
+  /// - Precondition: The rows lie within the rows of the content, and the pane shows the text of
+  ///   its content, as a pane that cannot be edited always does.
   func text(ofLinesIn rows: Range<Int>) -> String {
-    var lines: [Substring] = []
-    var row = 0
-    for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
-      defer { row += 1 }
-      guard row < rows.upperBound else { break }
-      if rows.contains(row) && lineNumbers[row] >= 0 {
-        lines.append(line)
-      }
+    let lineNumbers = content.lineNumbers
+    let shownText = documentView.string as NSString
+    var lines = ""
+    for row in rows where lineNumbers[row] >= 0 {
+      lines += shownText.substring(with: textRange(ofRows: row..<row + 1))
+      lines += "\n"
     }
-    return lines.map { $0 + "\n" }.joined()
+    return lines
   }
 }

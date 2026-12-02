@@ -817,7 +817,7 @@ extension SessionWindowController: NSUserInterfaceValidations {
     case .fileOnDisk:
       editableFileURL != nil
     case .blockText:
-      !blockText(at: CopiedPlace(pane: focusedPane, block: presentation.currentBlock)).isEmpty
+      hasBlockText(at: CopiedPlace(pane: focusedPane, block: presentation.currentBlock))
     case .patch:
       hasPatch
     case .resultPane:
