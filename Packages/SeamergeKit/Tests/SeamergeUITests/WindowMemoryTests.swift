@@ -106,6 +106,59 @@ import Testing
     }
   }
 
+  @Test func comparisonWithCopiesGivesBackItsMemoryOnceClosed() async throws {
+    let largeCase = LargeFileCase(
+      name: "memory", lineCount: Self.lineCount, kind: .manySmallChanges)
+    let texts = largeCase.texts()
+    try await expectEveryRoundGivesBackItsMemory(fileSize: texts.a.utf8.count) {
+      let session = try await WritableComparisons.diff(old: texts.a, new: texts.b)
+      let undoManager = UndoManager()
+      undoManager.groupsByEvent = false
+      let controller = try Windows.controller(for: session, undoManager: undoManager)
+      for _ in 0..<3 {
+        try await copyChange(in: controller, undoManager: undoManager)
+      }
+      undoManager.undo()
+      await controller.comparisonSwitcher.bringingBack?.value
+      return try close(controller)
+    }
+  }
+
+  @Test func mergeWithDecisionsGivesBackItsMemoryOnceClosed() async throws {
+    let largeCase = LargeFileCase(
+      name: "memory", lineCount: Self.lineCount * 5, kind: .conflictingLines)
+    let texts = largeCase.texts()
+    try await expectEveryRoundGivesBackItsMemory(fileSize: texts.a.utf8.count) {
+      let session = try await SampleMerges.merge(base: texts.base, a: texts.a, b: texts.b)
+      let undoManager = UndoManager()
+      undoManager.groupsByEvent = false
+      let controller = try Windows.controller(for: session, undoManager: undoManager)
+      for _ in 0..<3 {
+        let conflict = try #require(controller.presentation.navigation.firstOpenConflict)
+        controller.presentation.jump(to: conflict)
+        undoManager.beginUndoGrouping()
+        controller.perform(.useB)
+        undoManager.endUndoGrouping()
+      }
+      undoManager.undo()
+      return try close(controller)
+    }
+  }
+
+  /// Copies the change in the middle of the comparison of `controller` to the right, as a step
+  /// of undo of `undoManager`.
+  private func copyChange(
+    in controller: SessionWindowController, undoManager: UndoManager
+  ) async throws {
+    let presentation = controller.presentation
+    presentation.jump(to: presentation.changes.blocks.count / 2)
+    undoManager.beginUndoGrouping()
+    controller.copyToRight(nil)
+    await controller.copying?.value
+    undoManager.endUndoGrouping()
+    autoreleasepool { controller.window?.contentView?.layoutSubtreeIfNeeded() }
+  }
+
   // MARK: - Rounds
 
   /// What a window was made of, held weakly, to tell whether it is gone.
@@ -113,10 +166,10 @@ import Testing
     weak var controller: SessionWindowController?
     weak var window: NSWindow?
     weak var collection: FileCollection?
-    var textViews: [WeakTextView]
+    var views: [WeakView]
 
-    struct WeakTextView {
-      weak var view: NSTextView?
+    struct WeakView {
+      weak var view: NSView?
     }
 
     var remaining: [String] {
@@ -124,8 +177,10 @@ import Testing
       if controller != nil { names.append("controller") }
       if window != nil { names.append("window") }
       if collection != nil { names.append("collection") }
-      let views = textViews.filter { $0.view != nil }.count
-      if views > 0 { names.append("\(views) text views") }
+      let classes = views.compactMap { $0.view.map { String(describing: type(of: $0)) } }
+      for name in Set(classes).sorted() {
+        names.append("\(classes.count { $0 == name }) \(name)")
+      }
       return names
     }
   }
@@ -214,9 +269,24 @@ import Testing
     let window = try #require(controller.window)
     let parts = Parts(
       controller: controller, window: window, collection: controller.collection,
-      textViews: Windows.panes(of: controller).map { Parts.WeakTextView(view: $0.documentView) })
+      views: Self.descendants(of: window.contentView).filter(Self.isOfTheApp)
+        .map(Parts.WeakView.init))
     autoreleasepool { window.close() }
     return parts
+  }
+
+  /// Whether `view` is of a class of the app rather than of the system.
+  ///
+  /// AppKit keeps a few views of its own past the window, such as those that TextKit drew the
+  /// last text with; how many stays the same however many windows close.
+  private static func isOfTheApp(_ view: NSView) -> Bool {
+    !Bundle(for: type(of: view)).bundlePath.hasPrefix("/System/")
+  }
+
+  /// `view` and every view inside it.
+  private static func descendants(of view: NSView?) -> [NSView] {
+    guard let view else { return [] }
+    return [view] + view.subviews.flatMap { descendants(of: $0) }
   }
 
   /// The bytes that the process has allocated and not freed.
