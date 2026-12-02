@@ -248,6 +248,11 @@ final class PaneTextView: NSTextView {
     self.content = content
     self.theme = theme
     self.grid = grid
+    if !keepsText {
+      // The rows shown whole are rows of the old text, which the selection may leave as the text
+      // changes; the rows that wrap are worked out with the lines of the new text cut.
+      wholeRows = (IndexSet(), 0)
+    }
     if let lineWrapping {
       // The width of characters may have changed with the theme.
       self.lineWrapping = makeLineWrapping(width: lineWrapping.width)

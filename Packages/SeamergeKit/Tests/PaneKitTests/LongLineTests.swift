@@ -99,6 +99,48 @@ import Testing
     #expect(cut.attributedString.string.hasSuffix("…\n"))
   }
 
+  /// A shorter text that comes while the insertion point is in a long line shown whole has no
+  /// row of that line; the long line no longer shows whole.
+  @Test func newTextForgetsTheLongLineShownWholeInTheTextBefore() {
+    let (pane, window, recorder) = EditingTests.editablePane(
+      text: Self.text, size: CGSize(width: 600, height: 300))
+    defer { window.close() }
+    defer { withExtendedLifetime(recorder) {} }
+    let textView = pane.textView
+    textView.setSelectedRange(NSRange(location: 6, length: 0))
+    #expect(textView.wholeRows.rows == [1])
+
+    pane.content = EditingTests.content("one")
+
+    #expect(textView.string == "one")
+    #expect(textView.wholeRows.rows.isEmpty)
+  }
+
+  /// While lines wrap, a long line of the new text in the row of a long line shown whole of the
+  /// text before takes the screen lines of its shown part, as in a pane that showed it first.
+  @Test func newTextWrapsALongLineInTheRowOfOneShownWholeBeforeAsCut() {
+    let size = CGSize(width: 600, height: 300)
+    let (pane, window, recorder) = EditingTests.editablePane(text: Self.text, size: size)
+    defer { window.close() }
+    defer { withExtendedLifetime(recorder) {} }
+    pane.wrapsLines = true
+    window.contentView?.layoutSubtreeIfNeeded()
+    pane.textView.setSelectedRange(NSRange(location: 6, length: 0))
+    #expect(pane.textView.wholeRows.rows == [1])
+    // The insertion point stays at its offset, now in the longer first line.
+    let text = "the first line\n" + Self.longLine + "\nlast"
+
+    pane.content = EditingTests.content(text)
+
+    let reference = PaneView()
+    reference.wrapsLines = true
+    reference.content = EditingTests.content(text)
+    let referenceWindow = Rendering.host(reference, size: size)
+    defer { referenceWindow.close() }
+    #expect(pane.textView.wholeRows.rows.isEmpty)
+    #expect(pane.displayRows.lines(ofRows: 1..<2) == reference.displayRows.lines(ofRows: 1..<2))
+  }
+
   @Test func longLineOfAPaneThatCannotBeEditedStaysCutUnderTheSelection() throws {
     let pane = Self.pane()
     let window = Rendering.host(pane, size: CGSize(width: 600, height: 200))
