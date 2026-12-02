@@ -144,11 +144,15 @@ extension SessionWindowController {
   /// Shows `prepared` as ``show(_:named:)`` does, with `placing` putting it in the panes; the
   /// step of undo takes back `copy` or carries it out again, if it is one.
   ///
+  /// A comparison that ends once the window has closed is not shown: the panes have let go of
+  /// their texts for good.
+  ///
   /// - Precondition: `prepared` was made for the setup of the panes now.
   func show(
     _ prepared: PreparedSession, named name: String?, copy: CopyReturn? = nil,
     placing: () -> Void
   ) {
+    guard !hasFinished else { return }
     let previous = shownComparison
     let session = prepared.changes.session
     resultUndo.endTypingRun()

@@ -155,17 +155,25 @@ final class PaneTextView: NSTextView {
     nil
   }
 
-  /// Lets go of the text and of its layout as the view goes.
+  /// Lets go of the layout of its text for good, as the window of the pane closes.
   ///
   /// AppKit keeps the content storage and the layout manager of a text view on TextKit 2 alive
   /// once the view is gone, not every time but most times (seen on macOS 27), and with them the
   /// text and every fragment laid out: closing a window would keep the text of each of its panes
   /// several times over. Without its layout manager and its characters, what stays is small.
-  isolated deinit {
+  ///
+  /// The view lets go while it is still whole, not as it is deallocated: taking the layout
+  /// manager away makes AppKit set the text container of the view anew, which takes a weak
+  /// reference to the view (macOS 26).
+  ///
+  /// - Precondition: The view shows no text, so that whatever still reaches it once its window
+  ///   has closed, such as tokens lexed meanwhile, finds its rows and its text alike.
+  func letGoOfLayout() {
+    precondition(grid.rowCount == 1 && contentStorage.textStorage?.length == 0, "Text is shown")
+    pauseDiscarding()
     for textLayoutManager in contentStorage.textLayoutManagers {
       contentStorage.removeTextLayoutManager(textLayoutManager)
     }
-    contentStorage.textStorage?.setAttributedString(NSAttributedString())
   }
 
   /// Sets up the view as a pane; called once, before any content is shown.

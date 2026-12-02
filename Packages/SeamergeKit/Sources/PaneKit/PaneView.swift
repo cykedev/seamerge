@@ -423,6 +423,13 @@ package final class PaneView: NSView {
     scrollSync?.remove(self)
   }
 
+  /// Lets go of the text and of its layout for good, as the window of the pane closes; the pane
+  /// shows nothing afterwards and is not shown again.
+  package func close() {
+    show(.empty, collapsedRuns: [])
+    textView.letGoOfLayout()
+  }
+
   package override var isFlipped: Bool { true }
 
   package override func layout() {

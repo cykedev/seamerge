@@ -213,6 +213,8 @@ extension SessionWindowController {
         session, collapsingUnchangedRows: collapsesUnchangedRows,
         expanding: expandedLines + [place].compactMap(\.self), in: source)
       let prepared = await prepared(.comparison(session), collapsed: collapsed)
+      // A copy that ends once the window has closed has nothing to show.
+      guard !hasFinished else { return }
       let blocks = prepared.changes.blocks
       let (current, blockAfterPlace) = Self.currentBlock(
         after: place, of: source, among: blocks, goingOn: goesToNextChange)

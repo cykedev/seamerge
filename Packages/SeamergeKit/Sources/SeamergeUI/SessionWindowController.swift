@@ -599,10 +599,11 @@ extension SessionWindowController: NSWindowDelegate {
     return false
   }
 
-  /// Ends the search, remembers the place of the window for the next of its kind and reports
-  /// the end of the session, once: a merge counts as saved if what the window shows was written
-  /// to its file, and closing a comparison means it was seen, so that Git goes on to the next
-  /// file.
+  /// Ends the search, remembers the place of the window for the next of its kind, reports the
+  /// end of the session, once, and has the panes let go of their texts.
+  ///
+  /// A merge counts as saved if what the window shows was written to its file, and closing a
+  /// comparison means it was seen, so that Git goes on to the next file.
   public func windowWillClose(_ notification: Notification) {
     comparisonSwitcher.stopBringingBack()
     fileLoad?.cancel()
@@ -618,6 +619,10 @@ extension SessionWindowController: NSWindowDelegate {
       && (saving.map { $0.url != nil && $0.saved != nil && !isResultEdited }
         ?? (presentation.changes.session.kind == .diff))
     finish(isSaved ? .saved : .cancelled)
+    // AppKit may keep the text and the layout of a text view past the window.
+    for pane in presentation.allPanes {
+      pane.close()
+    }
   }
 }
 
