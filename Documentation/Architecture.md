@@ -23,7 +23,7 @@ The packages require Swift tools 6.2 and macOS 27.0. Warnings are errors in ever
 | `SessionIPC` | nothing | The socket between the command and the app: requests, events, the client and the server. |
 | `SyntaxKit` | nothing | Language descriptions and lexers for syntax highlighting. |
 | `PaneKit` | `TextBasics` | The text panes, the row grid that aligns them, the connected layout (seams, bands and the common scroll track), the decision column and the overview bar. |
-| `SeamergeCLI` | `SessionIPC`, `GitSupport` | The logic of the `seamerge` command: arguments, file checks, starting the app, the exit code. |
+| `SeamergeCLI` | `SessionIPC`, `GitSupport`, `TextIO` | The logic of the `seamerge` command: arguments, file checks, starting the app, the exit code. |
 | `FolderCompare` | `MergeModel`, `GitSupport` | The files that one window compares (`FileCollection`, `CollectedFile`): those of the calls of a run of Git, or those of two folders, which it pairs, compares and watches on disk; and the cache of the temporary files of Git (`CollectionCache`). |
 | `Integration` | `GitSupport` | What Seamerge changes outside itself: the settings of Git and Git-Tower that make it their tool (`SystemIntegrationStore`, `IntegrationStatus`), the link of the `seamerge` command (`CommandLineToolStatus`, `CommandLineToolChange`), the shell that changes the link with the rights of an administrator (`AdministratorShell`), and the texts of the sheets that offer these changes. |
 | `SeamergeUI` | `PaneKit`, `MergeModel`, `SyntaxKit`, `GitSupport`, `TextBasics`, `FolderCompare`, `Integration` | The windows: the session window with its toolbar and menus, the list of a collection, the settings (`UserSettings`), the keyboard shortcut window, the welcome window with its sheets of files, and the sheets of the Git integration and the `seamerge` command. |
@@ -86,6 +86,18 @@ A merge that is closed before it is finished keeps its work, so that the same me
 - **Restoring.** `ResultDocument.planRestoring(_:)` (`MergeModel/ResultDocument+Restore.swift`) returns a `WorkRestoration`, which is applied as one undo step. With a matching fingerprint, the text and the table come back section by section, and the previews are built anew. Otherwise the decisions move to the blocks with the same byte ranges, through `planCarrying(_:to:)`, which `ModeSwitch` shares. A decision whose sources do not take part in the new blocks counts as restarted. The method returns `nil` when a block already differs from the loaded merge, and then nothing is restored.
 - **Storing.** `MergeWorkKeeper` (`SeamergeUI/MergeWorkKeeper.swift`) follows each session window. After a step, the main actor takes a `WorkSnapshot`, and `MergeWork(capturing:)` and the write run in the background, one at a time per window. Saves happen at most once per second and within a second of the last step; `keepNow()` saves at once. `MergeWorkStore` (`SeamergeUI/MergeWorkStore.swift`) is an actor that writes each file atomically to `~/Library/Application Support/Seamerge/Merges/`. Its JSON keys are written sorted, so that the head of a file, the version and the time, can be read without decoding the file. At launch, it removes work older than 30 days from `savedAt`, and everything beyond the 100 newest of the current format version. Files of other versions and unreadable files are left alone and do not count.
 - **Finishing.** `SessionWindowController+Work.swift` removes the work of a merge that is saved, has a path, is not edited and has no open conflicts, and removes it on Reset All Decisions. The window answers the caller, Git or the command line, only after the write or the removal has finished. The app holds one `MergeWorkStore` and waits for every window to write before it quits.
+
+## Why there is no NSDocument
+
+Seamerge does not use `NSDocument`. A merge or a comparison belongs to the call that opened it: the `seamerge` command, which Git runs, waits until its window is closed and reports the outcome as its exit status. A window has no life of its own beyond that call, and it is not restored at the next launch (`SessionWindow` sets `isRestorable` to false). The files of a merge are Git's: Git hands over copies of the inputs and reads the result from the output file it names, so a window has no file of its own to save except that result.
+
+What outlives a window is the unfinished work, not the window. It is kept per merge, as described in Keeping unfinished merges.
+
+## Saving and background work
+
+Saving checks on the main actor that a file has not changed on disk since it was read, then exports, encodes and writes the files in the background (`ResultSaving`, `SessionWindowController+Saving.swift`). `SaveSequence` (`SeamergeUI/SaveSequence.swift`) runs the saves of a window one after another, so no two write at once and the later save writes last. Editing continues while a save runs; text changed meanwhile counts as unsaved.
+
+Work that is due later, such as the storing of unfinished merges, is scheduled through the `WorkTimer` protocol. `SleepingWorkTimer` sleeps in a `Task` on the main actor rather than in a run loop timer. The loggers of `SeamergeUI` share the subsystem of the app and each name a category of their own, through `Logger(category:)` in `SeamergeUI/Logger+Subsystem.swift`.
 
 ## The session window
 
@@ -250,6 +262,10 @@ A copy is a value, `ChangeCopy` (`MergeModel/ChangeCopy.swift`): the changed blo
 - `registerServiceIfInstalled()` calls `NSUpdateDynamicServices` only for an app in `/Applications` or `~/Applications`, at each start, so an update refreshes the entry.
 - At launch, the welcome window appears only if neither the service nor an open event arrived in time (`hasReceivedTask`) and no session window is open (`startWindowTask`).
 - Files and folders dropped on the Dock icon fill the sheet Compare Files, or Merge Files for three files, and open nothing.
+
+## Known limits
+
+- The run of the engine cannot be cancelled. A comparison or a merge that has started runs to its end, and the window waits for it.
 
 ## Tests
 
