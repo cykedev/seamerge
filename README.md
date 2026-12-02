@@ -76,7 +76,7 @@ Seamerge also keeps the panes aligned row by row and gives an editable result, w
 
 ## Requirements
 
-- macOS 27.0 or later
+- macOS 26.1 or later, on a Mac with Apple silicon
 - Xcode 27, with `xcodebuild`, to build from source. The Command Line Tools alone are not enough.
 
 ## Install
@@ -251,12 +251,12 @@ The full list is in the menus and in the window **Help ▸ Keyboard Shortcuts**.
 
 The diff and merge engine is built on the Perforce Helix Core (p4) source, release 2025.1, patch 3079941, available at <https://ftp.perforce.com/perforce/r25.1/bin.tools/p4source.tgz>. The vendored code is in `Packages/MergeEngine/Sources/CMergeEngine/Vendor/Perforce`; [VENDORING.md](Packages/MergeEngine/VENDORING.md) describes what was taken over and what was changed.
 
-Seamerge is licensed under the [MIT License](LICENSE). The vendored Perforce code is third-party code under its own license, found in [its license file](Packages/MergeEngine/Sources/CMergeEngine/Vendor/Perforce/LICENSE).
+Seamerge is licensed under the [MIT License](LICENSE). The name Seamerge and its symbol (the app icon) are not covered by it: a modified version needs its own name and its own symbol. The vendored Perforce code is third-party code under its own license, found in [its license file](Packages/MergeEngine/Sources/CMergeEngine/Vendor/Perforce/LICENSE).
 
 Seamerge checks for new versions with [Sparkle](https://sparkle-project.org), only after you agree; Sparkle is used under the MIT License, and its license is in the app's About window.
 
 ## Status and limits
 
-The current release is Seamerge 0.10.0. It runs on macOS 27 only. Files of up to about 100,000 lines open in a third of a second; files of around 500,000 lines and lines of a few thousand characters work, but noticeably slower. The [user guide](Documentation/UserGuide.md#large-files) gives the figures.
+Seamerge 1.0.0 is the first stable release: from then on its interface changes only with a new major version, and the [user guide](Documentation/UserGuide.md#the-seamerge-command) says what stays compatible. It runs on macOS 26.1 or later, on Apple silicon only. Files of up to about 100,000 lines open in a third of a second; files of around 500,000 lines and lines of a few thousand characters work, but noticeably slower. The [user guide](Documentation/UserGuide.md#large-files) gives the figures.
 
 Read [CHANGELOG.md](CHANGELOG.md) for what changed in each release, and [CONTRIBUTING.md](CONTRIBUTING.md) if you want to work on the code. The [user guide](Documentation/UserGuide.md) describes the window in more detail, and [Documentation/Architecture.md](Documentation/Architecture.md) describes how the code is organized.

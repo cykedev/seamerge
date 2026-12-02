@@ -10,7 +10,7 @@ The repository has two Swift packages.
 - `Packages/SeamergeKit` holds the Swift modules of the app and of the `seamerge` command. Its module graph is declared as a table in `Packages/SeamergeKit/Package.swift`. Every module has a test target next to it.
 - `App/` holds the Xcode project and the app-level code: the app (`App/Seamerge`), the `seamerge` command-line executable (`App/SeamergeTool`), code both share (`App/Shared`), the build settings (`App/Config`) and the app tests (`App/SeamergeTests`).
 
-The packages require Swift tools 6.2 and macOS 27.0. Warnings are errors in every target except the vendored Perforce code. Both packages turn on `InternalImportsByDefault` and `MemberImportVisibility`: an import is internal unless a public or package interface needs the module, which the file marks with `public import` or `package import`, and a file imports every module whose members it uses.
+The packages require Swift tools 6.2 and macOS 26.1, and the app is built for Apple silicon only. Warnings are errors in every target except the vendored Perforce code. Both packages turn on `InternalImportsByDefault` and `MemberImportVisibility`: an import is internal unless a public or package interface needs the module, which the file marks with `public import` or `package import`, and a file imports every module whose members it uses.
 
 ## Modules
 
