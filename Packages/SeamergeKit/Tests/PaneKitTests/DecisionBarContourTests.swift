@@ -26,8 +26,8 @@ import Testing
     for (name, decision, theme) in states {
       for appearance in [NSAppearance.Name.aqua, .darkAqua] {
         let row = DecisionRow(
-          block: 0, theme: theme, toggleAction: (NSObject(), #selector(NSObject.description)),
-          resetAction: (NSObject(), #selector(NSObject.description)))
+          block: 0, theme: theme, target: NSObject(), toggleAction: #selector(NSObject.description),
+          resetAction: #selector(NSObject.description))
         row.show(decision, place: "")
         let size = CGSize(width: Self.layout.rowWidth, height: Self.layout.height)
         let window = Rendering.host(row, size: size, appearance: NSAppearance(named: appearance))

@@ -25,8 +25,8 @@ import Testing
         help: "")
     }
     let row = DecisionRow(
-      block: 0, theme: Theme(), toggleAction: (NSObject(), #selector(NSObject.description)),
-      resetAction: (NSObject(), #selector(NSObject.description)))
+      block: 0, theme: Theme(), target: NSObject(), toggleAction: #selector(NSObject.description),
+      resetAction: #selector(NSObject.description))
     row.show(BlockDecision(state: state, toggles: toggles), place: "")
     let size = CGSize(width: Self.layout.rowWidth, height: Self.layout.height)
     let window = Rendering.host(row, size: size, appearance: NSAppearance(named: .aqua))

@@ -157,8 +157,18 @@ final class DecisionToggleButton: DecisionControl {
     }
   }
 
-  /// The other segments of the same toggle, which are pressed with this one.
-  var partners: [DecisionToggleButton] = []
+  /// The other segments of the same toggle in the row, which are pressed with this one.
+  ///
+  /// Taken from the row each time rather than kept, since segments that held each other would
+  /// keep each other alive once the row is gone.
+  private var partners: [DecisionToggleButton] {
+    superview?.subviews.compactMap { view in
+      guard let segment = view as? DecisionToggleButton, segment !== self,
+        segment.index == index
+      else { return nil }
+      return segment
+    } ?? []
+  }
 
   /// Whether a partner is being pressed.
   private var isPressedWithPartner = false {

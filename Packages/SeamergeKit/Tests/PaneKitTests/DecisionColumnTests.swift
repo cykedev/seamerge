@@ -6,7 +6,7 @@ import Testing
 /// Checks the decision column: its width, the rows of toggles at every block, what they tell the
 /// delegate and VoiceOver, and that nothing in it changes under the pointer.
 @MainActor
-@Suite struct DecisionColumnTests {
+@Suite(.timeLimit(.minutes(1))) struct DecisionColumnTests {
   /// Where the parts of a row stand for the rows of the standard theme.
   static var layout: DecisionColumnLayout {
     DecisionColumnLayout(theme: Theme())
@@ -384,6 +384,45 @@ import Testing
       try Clicking.click(column, at: CGPoint(x: column.bounds.width - 1, y: row.frame.midY))
     }
     #expect(recorder.clicked == [0, 1, 2, 3])
+  }
+
+  /// The rows send the presses of their controls to the column that holds them, and the
+  /// segments of a toggle press together; neither may hold the other.
+  @Test func closedWindowLetsGoOfTheColumnItsRowsAndTheirSegments() async throws {
+    struct WeakView {
+      weak var view: NSView?
+    }
+    var views: [WeakView] = []
+    try autoreleasepool {
+      let pane = PaneView()
+      pane.content = PaneContent(
+        text: "a\nb\nc", lineNumbers: [0, 1, 2],
+        blocks: [
+          PaneBlock(rows: 0..<1, style: .tinted(.a)), PaneBlock(rows: 1..<3, style: .unchanged),
+        ])
+      let column = DecisionColumnView()
+      // A and B share a toggle, whose two segments are partners; the chosen block has an arrow.
+      column.decisions = [
+        0: BlockDecision(
+          state: .chosen([.a, .b]),
+          toggles: [
+            SampleResult.toggle([.a, .b], isOn: true), SampleResult.toggle([.base], isOn: false),
+          ])
+      ]
+      pane.decisionColumn = column
+      let window = Rendering.host(pane, size: CGSize(width: 400, height: 200))
+      let row = try #require(column.rows.first)
+      let segments = row.subviews.compactMap { $0 as? DecisionToggleButton }
+      try #require(segments.count == 3)
+      views = ([column, row] + row.subviews).map { WeakView(view: $0) }
+      window.close()
+    }
+    let deadline = ContinuousClock.now + .seconds(2)
+    while views.contains(where: { $0.view != nil }) && ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    let left = views.compactMap { $0.view.map { String(describing: type(of: $0)) } }
+    #expect(left.isEmpty, "\(left)")
   }
 
   @Test func rowsOfAChainStayInPlaceOnTheTextWhileThePaneScrolls() throws {

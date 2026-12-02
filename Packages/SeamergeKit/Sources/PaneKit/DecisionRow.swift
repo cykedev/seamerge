@@ -40,18 +40,24 @@ final class DecisionRow: NSView {
   /// Whether the block is an open conflict, whose bar the row draws red.
   private var isOpenConflict = false
 
-  /// What the segments tell when they are pressed.
-  private let toggleAction: (target: AnyObject, action: Selector)
+  /// What the segments and the arrow tell their action when they are pressed.
+  ///
+  /// Held weakly, as a control holds its target, since the target is the view that holds the
+  /// row.
+  private weak var target: AnyObject?
 
-  /// What the arrow tells when it is pressed.
-  private let resetAction: (target: AnyObject, action: Selector)
+  /// The action of the segments.
+  private let toggleAction: Selector
+
+  /// The action of the arrow that resets the block.
+  private let resetAction: Selector
 
   init(
-    block: Int, theme: Theme, toggleAction: (target: AnyObject, action: Selector),
-    resetAction: (target: AnyObject, action: Selector)
+    block: Int, theme: Theme, target: AnyObject, toggleAction: Selector, resetAction: Selector
   ) {
     self.block = block
     self.theme = theme
+    self.target = target
     self.toggleAction = toggleAction
     self.resetAction = resetAction
     super.init(frame: .zero)
@@ -89,11 +95,10 @@ final class DecisionRow: NSView {
     var shown: [DecisionColumnLayout.Slot: DecisionToggleButton] = [:]
     for (index, toggle) in decision.toggles.enumerated() {
       let face = Self.face(of: toggle, in: decision.state)
-      var toggleSegments: [DecisionToggleButton] = []
+      var isPrimary = true
       for slot in DecisionColumnLayout.Slot.allCases {
         guard let role = toggle.roles.first(where: { DecisionColumnLayout.slot(of: $0) == slot })
         else { continue }
-        let isPrimary = toggleSegments.isEmpty
         let segment: DecisionToggleButton
         if let existing = segmentsBySlot[slot], existing.index == index {
           segment = existing
@@ -104,15 +109,12 @@ final class DecisionRow: NSView {
           segment = DecisionToggleButton(
             block: block, role: role, index: index, toggle: toggle, face: face,
             isPrimary: isPrimary, theme: theme)
-          segment.target = toggleAction.target
-          segment.action = toggleAction.action
+          segment.target = target
+          segment.action = toggleAction
           addSubview(segment)
         }
         shown[slot] = segment
-        toggleSegments.append(segment)
-      }
-      for segment in toggleSegments {
-        segment.partners = toggleSegments.filter { $0 !== segment }
+        isPrimary = false
       }
     }
     for (slot, segment) in segmentsBySlot where shown[slot] !== segment {
@@ -153,8 +155,8 @@ final class DecisionRow: NSView {
       return
     }
     let button = ResetBlockButton(block: block, theme: theme)
-    button.target = resetAction.target
-    button.action = resetAction.action
+    button.target = target
+    button.action = resetAction
     addSubview(button)
     resetButton = button
   }

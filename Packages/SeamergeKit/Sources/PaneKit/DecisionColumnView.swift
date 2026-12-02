@@ -170,8 +170,8 @@ package final class DecisionColumnView: NSView {
 
   private func makeRow(for block: Int) -> DecisionRow {
     let row = DecisionRow(
-      block: block, theme: theme, toggleAction: (self, #selector(toggleWasPressed(_:))),
-      resetAction: (self, #selector(resetWasPressed(_:))))
+      block: block, theme: theme, target: self, toggleAction: #selector(toggleWasPressed(_:)),
+      resetAction: #selector(resetWasPressed(_:)))
     addSubview(row)
     rowsByBlock[block] = row
     return row
