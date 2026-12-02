@@ -2,7 +2,14 @@
 
 Work through this list in order before a release is tagged. The version number is set in one place, `App/Config/Version.xcconfig`; the app and the `seamerge` command read it from there, and `seamerge --version` prints it.
 
-The project uses [Semantic Versioning](https://semver.org/). Before 1.0.0, a minor version may break the interface. The interface is the command line and exit codes of `seamerge`, the lines of the Git configuration it writes, the keys of its settings, and the public API of `MergeEngine`.
+The project uses [Semantic Versioning](https://semver.org/). Before 1.0.0, any version may change the interface. From 1.0.0 on, only a new major version may change it. The interface consists of:
+
+- the forms, the options, the exit codes and the output of `--version` of the `seamerge` command;
+- the place of the command in the app bundle, `Seamerge.app/Contents/Helpers/seamerge`;
+- the lines that Seamerge writes into the Git configuration, which Set Up and Remove also recognize in every form a release wrote, and the entry it adds to Git-Tower;
+- the update feed, its signing key, the bundle identifier, the Homebrew cask and the title of the Finder service.
+
+Settings are not part of the interface, but an update within 1.x reads them as an earlier 1.x wrote them. Unfinished merges that Seamerge keeps carry no such promise.
 
 ## Before the commit
 
@@ -10,6 +17,7 @@ The project uses [Semantic Versioning](https://semver.org/). Before 1.0.0, a min
 - [ ] `CHANGELOG.md` has a section for the version, in the format of Keep a Changelog, with the headings Added, Changed, Fixed and Removed. Every entry describes something that is in the release, and it is written for people who use Seamerge, not per commit.
 - [ ] `Scripts/release-ready.sh` exits with 0. It checks the changelog section and the upstream branch.
 - [ ] `App/Config/Version.xcconfig` holds the version, and `CURRENT_PROJECT_VERSION` is one higher than in the previous release. Sparkle compares this build number, so it must rise with every release and never reset.
+- [ ] Interface tests pass and no line of the interface changed without a major version.
 
 ## Installation from a clean clone
 

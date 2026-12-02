@@ -1,6 +1,6 @@
 # Contributing to Seamerge
 
-Seamerge is in development, so interfaces and structure are still changing.
+The interface of Seamerge is the command line of `seamerge`, the lines it writes into the Git configuration, and the other items that the [release checklist](Documentation/ReleaseChecklist.md) lists under the interface. From version 1.0.0 on, a change to that interface needs a new major version. The [user guide](Documentation/UserGuide.md#the-seamerge-command) describes the command and what stays compatible.
 
 ## Setup
 
