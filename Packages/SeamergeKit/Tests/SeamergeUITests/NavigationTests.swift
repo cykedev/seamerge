@@ -78,6 +78,50 @@ import Testing
     #expect(!controller.canPerform(.firstChange))
   }
 
+  @Test func conflictJumpsFollowEachDecisionAndItsUndoAndRedo() async throws {
+    let controller = try Windows.controller(for: try await SampleMerges.manyBlocks())
+    let presentation = controller.presentation
+    let undoManager = controller.sessionUndoManager
+    let conflicts = try Self.openConflicts(of: controller)
+    let first = conflicts[0]
+    // Seen from the second conflict, the first is the one before as long as it is open, and
+    // the count of the toolbar is that of the result as it stands.
+    func expectFirstConflict(isOpen: Bool, sourceLocation: SourceLocation = #_sourceLocation)
+      throws
+    {
+      presentation.setCurrentBlock(conflicts[1])
+      #expect(
+        presentation.navigation.target(of: .previousOpenConflict) == (isOpen ? first : nil),
+        sourceLocation: sourceLocation)
+      #expect(controller.canPerform(.previousConflict) == isOpen, sourceLocation: sourceLocation)
+      #expect(
+        presentation.navigation.openConflictCount == (try Self.openConflicts(of: controller)).count,
+        sourceLocation: sourceLocation)
+    }
+    try expectFirstConflict(isOpen: true)
+
+    presentation.setCurrentBlock(first)
+    controller.perform(.useA)
+    controller.endEvent()
+    try expectFirstConflict(isOpen: false)
+    undoManager.undo()
+    try expectFirstConflict(isOpen: true)
+    undoManager.redo()
+    try expectFirstConflict(isOpen: false)
+
+    presentation.setCurrentBlock(first)
+    controller.perform(.resetChange)
+    controller.endEvent()
+    try expectFirstConflict(isOpen: true)
+    controller.perform(.resolveAllWithB)
+    controller.endEvent()
+    #expect(presentation.navigation.openConflictCount == 0)
+    #expect(!controller.canPerform(.nextConflict) && !controller.canPerform(.previousConflict))
+    undoManager.undo()
+    try expectFirstConflict(isOpen: true)
+    #expect(presentation.navigation.openConflictCount == conflicts.count)
+  }
+
   @Test func jumpPutsTheBlockAtTheReadingLineOfEveryPane() async throws {
     let controller = try Windows.controller(for: try await SampleMerges.manyBlocks())
     let presentation = controller.presentation
@@ -91,6 +135,16 @@ import Testing
         #expect(abs(top - readingLine) <= pane.theme.rowHeight, "block \(block)")
         #expect(pane.currentBlock == block)
       }
+    }
+  }
+
+  /// The indices of the changed blocks of the window whose conflict is open in its result as it
+  /// stands.
+  private static func openConflicts(of controller: SessionWindowController) throws -> [Int] {
+    let presentation = controller.presentation
+    let document = try presentation.mergeResult.document
+    return presentation.changes.blocks.indices.filter {
+      document.segment(for: presentation.changes.blocks[$0]).state == .open
     }
   }
 

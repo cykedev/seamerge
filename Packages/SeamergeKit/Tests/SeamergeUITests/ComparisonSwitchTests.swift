@@ -43,6 +43,48 @@ import Testing
     #expect(controller.comparisonOptions.mode == .exact)
   }
 
+  @Test(arguments: [true, false])
+  func jumpsFollowTheBlocksOfTheNewComparisonAndOfTheOneUndoBringsBack(merges: Bool) async throws {
+    let session: Session
+    var context = SessionContext()
+    if merges {
+      let scenario = try #require(Scenario.merges.first { $0.name == "whitespace" })
+      (session, context) = try await scenario.load()
+    } else {
+      // Two lines that differ only in their spaces, which the window starts out ignoring.
+      session = try await SampleDiffs.diff(
+        old: "one\ntwo  three\nfour\nfive six\n", new: "one\ntwo three\nfour\nfive  six\n")
+    }
+    let undoManager = UndoManager()
+    undoManager.groupsByEvent = false
+    let controller = try Windows.controller(
+      for: session, context: context, undoManager: undoManager)
+    let presentation = controller.presentation
+    // From no block, the jumps reach the last change and count the open conflicts shown now.
+    func expectJumpsKnowTheBlocks(sourceLocation: SourceLocation = #_sourceLocation) {
+      presentation.setCurrentBlock(nil)
+      #expect(
+        presentation.navigation.target(of: .lastChange) == presentation.changes.blocks.indices.last,
+        sourceLocation: sourceLocation)
+      #expect(
+        presentation.navigation.openConflictCount
+          == presentation.result?.document.openConflictCount ?? 0,
+        sourceLocation: sourceLocation)
+    }
+    let blocksBefore = presentation.changes.blocks.count
+    expectJumpsKnowTheBlocks()
+
+    undoManager.beginUndoGrouping()
+    await controller.switchComparison(to: ComparisonOptions(mode: .exact))
+    undoManager.endUndoGrouping()
+    #expect(presentation.changes.blocks.count > blocksBefore)
+    expectJumpsKnowTheBlocks()
+    undoManager.undo()
+    await controller.comparisonSwitcher.bringingBack?.value
+    #expect(presentation.changes.blocks.count == blocksBefore)
+    expectJumpsKnowTheBlocks()
+  }
+
   @Test func switchRebuildsTheWindowOfABigFileQuicklyAndKeepsTheLineOfB() async throws {
     let scenario = try #require(Scenario.merges.first { $0.name == "big" })
     let (session, context) = try await scenario.load()

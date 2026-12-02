@@ -17,13 +17,24 @@ import os
 @MainActor
 final class SessionPresentation {
   /// The changed blocks, as every pane numbers them.
-  private(set) var changes: SessionChanges
+  private(set) var changes: SessionChanges {
+    didSet { openConflicts = nil }
+  }
 
   /// Which input each pane shows, and whether a result stands below them.
   private(set) var arrangement: PaneArrangement
 
   /// The result of a merge as it stands, or `nil` for a comparison.
-  private(set) var result: ResultState?
+  private(set) var result: ResultState? {
+    didSet { openConflicts = nil }
+  }
+
+  /// Whether each changed block is a conflict that is still open, once worked out after the
+  /// changed blocks or the result last changed; `nil` until then.
+  ///
+  /// The commands of the Go menu and the toolbar ask for it after every step and before every
+  /// menu, so it is worked out once for each change rather than for each question.
+  private var openConflicts: [Bool]?
 
   /// The session, with the result of a merge as it stands.
   ///
@@ -329,8 +340,20 @@ final class SessionPresentation {
   /// Where the current block lies among the changed blocks, and where the others lie.
   var navigation: BlockNavigation {
     BlockNavigation(
-      isOpenConflict: changes.blocks.map { result?.document.segment(for: $0).state == .open },
-      current: currentBlock, blockAfterPlace: blockAfterPlace)
+      isOpenConflict: isOpenConflict, current: currentBlock, blockAfterPlace: blockAfterPlace)
+  }
+
+  /// Whether each changed block is a conflict that is still open, in the order of the blocks.
+  private var isOpenConflict: [Bool] {
+    if let openConflicts { return openConflicts }
+    let isOpen =
+      if let document = result?.document {
+        changes.blocks.map { document.segment(for: $0).state == .open }
+      } else {
+        Array(repeating: false, count: changes.blocks.count)
+      }
+    openConflicts = isOpen
+    return isOpen
   }
 
   /// The block at the other end of the move that the current block is an end of, if it is one.
