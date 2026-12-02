@@ -120,7 +120,9 @@ The list groups the files by folder, as in a window of several files. **Filter F
 
 ### Large files
 
-Files of up to about 100,000 lines open in about a third of a second. Jumping between changes then takes a few milliseconds, and switching the line arrangement or the comparison mode a fraction of a second. Files of around 500,000 lines, about 27 MB each, open in one to one and a half seconds; switching the comparison mode or the arrangement then takes up to a second, and Seamerge may use more than 1 GB of memory. Searching takes a fraction of a second in 100,000 lines and up to about a second in 500,000. Very long lines are the costlier case: from about 2,000 characters per line, scrolling and searching become noticeably slower. These times were measured on a Mac with an M2 Pro.
+Files of up to about 100,000 lines open in about a third of a second. Jumping between changes then takes a few milliseconds, and switching the line arrangement or the comparison mode, or copying a change, a fraction of a second. Files of around 500,000 lines, about 27 MB each, open in 0.8 to 1.4 seconds. Switching the comparison mode or the arrangement then takes up to about 1.1 seconds, copying up to 1.3 seconds, and Seamerge may use 1.0 to 1.5 GB of memory. Searching takes a fraction of a second in 100,000 lines and up to about 1.1 seconds in 500,000. Very long lines are the costlier case: from about 2,000 characters per line, scrolling and searching become noticeably slower.
+
+Scrolling is smooth in practice in files of up to 100,000 lines. In a large merge, and in files with very long lines, it is not always smooth: in a merge of 50,000 lines with 40 conflicts, a few scroll steps in a hundred stutter, and in files with very long lines about one step in four. These times were measured on a Mac with an M2 Pro.
 
 ### Long lines
 
