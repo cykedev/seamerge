@@ -45,6 +45,17 @@ public struct CollapsedRows: Sendable {
   /// reaches the start or the end of the files.
   public static let contextRowCount = 3
 
+  /// Which runs a grid collapses, without the grid: whether long runs of unchanged rows collapse,
+  /// and which runs are expanded.
+  ///
+  /// It takes a few bytes per expanded run, where the runs themselves hold the grid and with it
+  /// the files.
+  public struct Expansion: Sendable {
+    fileprivate let collapsesUnchangedRows: Bool
+    fileprivate let expandedBlocks: Set<Int>
+    fileprivate let blocksWithWork: Set<Int>
+  }
+
   /// The grid whose rows collapse.
   public let rowLayout: RowLayout
 
@@ -79,6 +90,30 @@ public struct CollapsedRows: Sendable {
     session: Session, collapsesUnchangedRows: Bool = true, document: ResultDocument? = nil,
     caretRow: Int? = nil
   ) {
+    self.init(grid: session, collapsesUnchangedRows: collapsesUnchangedRows)
+    blocksWithWork = document.map { Self.blocks(withWorkIn: $0, candidates: candidates) } ?? []
+    expandedBlocks = blocksWithWork
+    if collapsesUnchangedRows, let caretRow,
+      let run = Self.run(in: candidates, containingRow: caretRow)
+    {
+      expandedBlocks.insert(run.block.id)
+    }
+    update()
+  }
+
+  /// Collapses the runs of the grid of `session` as `expansion` says, which was taken from runs
+  /// found in a session of the same files compared the same way.
+  ///
+  /// - Precondition: `session` has the blocks of the session of `expansion`.
+  public init(session: Session, expansion: Expansion) {
+    self.init(grid: session, collapsesUnchangedRows: expansion.collapsesUnchangedRows)
+    expandedBlocks = expansion.expandedBlocks
+    blocksWithWork = expansion.blocksWithWork
+    update()
+  }
+
+  /// Finds the runs that may collapse in the grid of `session`, with none collapsed yet.
+  private init(grid session: Session, collapsesUnchangedRows: Bool) {
     rowLayout = session.rowLayout
     self.collapsesUnchangedRows = collapsesUnchangedRows
     let rowCount = session.rowLayout.rowCount
@@ -104,14 +139,13 @@ public struct CollapsedRows: Sendable {
         return Run(block: block, rows: start..<end)
       }
     }
-    blocksWithWork = document.map { Self.blocks(withWorkIn: $0, candidates: candidates) } ?? []
-    expandedBlocks = blocksWithWork
-    if collapsesUnchangedRows, let caretRow,
-      let run = Self.run(in: candidates, containingRow: caretRow)
-    {
-      expandedBlocks.insert(run.block.id)
-    }
-    update()
+  }
+
+  /// Which runs the grid collapses, to collapse the runs of the same files compared anew alike.
+  public var expansion: Expansion {
+    Expansion(
+      collapsesUnchangedRows: collapsesUnchangedRows, expandedBlocks: expandedBlocks,
+      blocksWithWork: blocksWithWork)
   }
 
   /// The collapsed run that hides `row`, if any.

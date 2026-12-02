@@ -235,6 +235,25 @@ struct CollapsedRowsTests {
     #expect(collapsed.runs.isEmpty)
   }
 
+  @Test func expansionCollapsesTheFilesComparedAnewAlike() async throws {
+    let session = try await diff(
+      Self.lines("u", 10) + "old\n" + Self.lines("v", 10) + "old\n" + Self.lines("w", 10),
+      Self.lines("u", 10) + "new\n" + Self.lines("v", 10) + "new\n" + Self.lines("w", 10))
+    var collapsed = CollapsedRows(session: session)
+    try #require(collapsed.runs.count == 3)
+    collapsed.expand(collapsed.runs[1])
+    let compared = try await session.setup.session()
+
+    let alike = CollapsedRows(session: compared, expansion: collapsed.expansion)
+
+    #expect(alike.runs == collapsed.runs)
+    #expect(alike.expandedRuns == collapsed.expandedRuns)
+    collapsed.showAllRows()
+    let showingAll = CollapsedRows(session: compared, expansion: collapsed.expansion)
+    #expect(showingAll.runs.isEmpty)
+    #expect(!showingAll.collapsesUnchangedRows)
+  }
+
   @Test func runWithWorkInTheResultNeverCollapsesOnItsOwn() async throws {
     let session = try await merge(
       base: "x\n" + Self.lines("u", 20) + "y\n", a: "a\n" + Self.lines("u", 20) + "y\n",
