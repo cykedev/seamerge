@@ -287,6 +287,59 @@ Exit status: 0 when the window shows the patch, or when it was closed with `--wa
 
 Examples: `seamerge old.txt new.txt` compares two files; `seamerge <old folder> <new folder>` compares two folders in the folder window.
 
+The command takes the forms and options below. The text is the output of `seamerge --help`:
+
+    Usage:
+      seamerge merge [--base <file>] --local <file> --remote <file> --output <file>
+                     [--label-base <name>] [--label-local <name>]
+                     [--label-remote <name>] [--from-git]
+      seamerge diff [--path <path>] [--label-left <name>] [--label-right <name>]
+                    [--collect] [--] <old> <new>
+      seamerge [--] <old> <new>
+      seamerge patch [--wait] [<file> | -]
+      <command> | seamerge
+      seamerge --version | --help
+
+    Opens a merge or a comparison in Seamerge and waits until its window is closed.
+    A collected comparison of several files only waits until Seamerge has them.
+    A patch, a unified diff such as git diff writes, opens in a window that shows
+    its changes; without a file or with -, it is read from standard input.
+
+    Merge options:
+      --base <file>          Common ancestor, if there is one
+      --local <file>         Version Git calls LOCAL, shown on the right
+      --remote <file>        Version Git calls REMOTE, shown on the left
+      --output <file>        File the result is saved to
+      --label-base <name>    Name shown above the base
+      --label-local <name>   Name shown above LOCAL
+      --label-remote <name>  Name shown above REMOTE
+      --from-git             Git runs the command and waits for it
+
+    Diff options:
+      --path <path>          Path shown for both files
+      --label-left <name>    Name shown above the old file
+      --label-right <name>   Name shown above the new file
+      --collect              Show the files of one Git run in one window, and end
+                             as soon as Seamerge has them
+
+    <old> and <new> may be the two folders of git difftool --dir-diff.
+    If <old> is named like a command, put -- before it: seamerge -- merge other
+
+    Patch options:
+      --wait                 Wait until the window is closed, rather than ending
+                             as soon as it shows
+
+    Exit status:
+      0  The merge was saved, the comparison or the patch was closed, Seamerge
+         took over the files of a collected comparison, or it shows the patch.
+      1  The merge was not saved, or the connection to Seamerge was lost.
+      2  The arguments are invalid, a file cannot be read, or the patch is not
+         a unified diff.
+      3  Seamerge cannot be opened or does not answer, or cannot open the window
+         of a patch.
+
+**Compatibility.** Within version 1.x, the command, its exit codes, the output of `--version`, its place in the app (`Seamerge.app/Contents/Helpers/seamerge`), the lines that Seamerge writes into the Git configuration and its entry in Git-Tower stay as they are. New subcommands, options and settings may be added. An option that is not known keeps exiting with status 2. Settings survive an update of Seamerge.
+
 ### Compare with Seamerge in Finder
 
 Select files or folders in Finder and choose **Compare with Seamerge** from the Services menu:
