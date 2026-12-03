@@ -51,7 +51,7 @@ Seamerge shows two files side by side, or a three-way merge with its base, and l
 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Documentation/Images/screenshot-decisions-dark.png">
-    <img src="Documentation/Images/screenshot-decisions-light.png" alt="A merge with six conflicts left: a resolved conflict that takes both sides, a block taken from A on its own, and an open conflict ringed in red.">
+    <img src="Documentation/Images/screenshot-decisions-light.png" alt="A merge with six conflicts left: the open conflict on the shipping fee, ringed in red in the decision column and marked in all three panes, between blocks taken from A or from B on their own.">
   </picture>
 
 - **Unfinished merges come back.** A merge that you close before you finish keeps your decisions and typed text on this Mac, and they return when the same merge opens again. See [Picking up an unfinished merge](Documentation/UserGuide.md#picking-up-an-unfinished-merge).
