@@ -4,6 +4,30 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-03
+
+Users of 0.10.0 and earlier get this version through Seamerge ▸ Check for Updates… or the automatic check. This is the first stable release: from now on, the `seamerge` command, its exit codes, its place in the app and the lines it writes into the Git configuration change only with a new major version. Seamerge now also runs on macOS 26.1, and it uses less memory and responds faster in large files.
+
+### Added
+
+- The user guide describes every form and option of the `seamerge` command and its exit codes, and says what stays compatible within version 1.x.
+- `seamerge --help` says to put `--` before a file that is named like a command, as in `seamerge -- merge other`.
+
+### Changed
+
+- Seamerge requires macOS 26.1 or later, instead of macOS 27, on a Mac with Apple silicon.
+- Saving a merge or a side of a comparison writes the file in the background; the window takes edits meanwhile, and they count as unsaved.
+- Copying changes between the sides of a large file keeps much less memory for undo. Undo of the latest copy stays as fast as before; undoing an earlier copy compares the files again and takes about as long as the copy did.
+- In large merges, menus, the context menu, Copy Block and the moves between changes respond at once, where they took up to half a second in files of 500,000 lines.
+- The licenses in the About window are set in the system font.
+
+### Fixed
+
+- Reloading one side of a file in a window of several files no longer drops, without asking, the changes copied into the other side.
+- Closing a merge window no longer leaves its column of decisions in memory.
+- Comparison and merge windows no longer come back at the next launch through window restoration, since the files and the caller they belonged to may be gone.
+- Showing a shorter text in a pane no longer crashes when the insertion point was in a very long line shown whole.
+
 ## [0.10.0] - 2026-11-24
 
 Users of 0.9.0 and earlier get this version through Seamerge ▸ Check for Updates… or the automatic check. This release opens patches, says more about a comparison in its subtitle and footer, and describes how to use Seamerge with Fork and Sourcetree.
