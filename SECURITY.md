@@ -6,7 +6,7 @@ Seamerge is in its first release line. Only the latest release receives security
 
 | Version | Supported |
 |---|---|
-| 0.1.x | yes |
+| 1.0.x | yes |
 
 ## Reporting a vulnerability
 
