@@ -51,15 +51,18 @@ final class LineConnection: Sendable {
   /// Writes bytes to the connection and returns once they are written.
   ///
   /// - Throws: ``SessionError/disconnected`` if the other side has closed the connection or the
-  ///   connection was closed.
+  ///   connection was closed before all bytes were written.
   func write(_ bytes: Data) async throws(SessionError) {
     let data = bytes.withUnsafeBytes { DispatchData(bytes: $0) }
-    let error: Int32 = await withCheckedContinuation { continuation in
-      channel.write(offset: 0, data: data, queue: queue) { done, _, error in
-        if done { continuation.resume(returning: error) }
+    let (error, isWritten): (Int32, Bool) = await withCheckedContinuation { continuation in
+      channel.write(offset: 0, data: data, queue: queue) { done, unwritten, error in
+        // A write whose bytes have all reached the socket still reports `ECANCELED` if the
+        // connection is closed before Dispatch hands over the result, as when the other side
+        // hangs up once it has read them; the bytes left unwritten tell the two apart.
+        if done { continuation.resume(returning: (error, unwritten?.isEmpty == true)) }
       }
     }
-    guard error == 0 else {
+    guard error == 0 || isWritten else {
       if error != EPIPE && error != ECANCELED {
         Logger.sessionIPC.error("Writing to a session connection failed: errno \(error)")
       }
