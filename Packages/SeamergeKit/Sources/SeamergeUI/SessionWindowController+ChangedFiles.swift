@@ -1,6 +1,7 @@
 import AppKit
 import FolderCompare
 import MergeModel
+import TextIO
 import os
 
 /// The files of a comparison with copied changes: which they are, how the window marks them, and

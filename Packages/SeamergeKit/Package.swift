@@ -32,8 +32,8 @@ let modules: [(name: String, dependencies: [Target.Dependency])] = [
   (
     "SeamergeUI",
     [
-      "PaneKit", "MergeModel", "SyntaxKit", "GitSupport", "TextBasics", "FolderCompare",
-      "Integration",
+      "PaneKit", "MergeModel", "SyntaxKit", "GitSupport", "TextBasics", "TextIO",
+      "FolderCompare", "Integration",
     ]
   ),
 ]

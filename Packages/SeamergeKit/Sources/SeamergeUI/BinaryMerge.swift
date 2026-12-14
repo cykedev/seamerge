@@ -1,6 +1,7 @@
 import AppKit
 public import Foundation
 public import MergeModel
+import TextIO
 
 /// A merge of a file that is not text, such as an image, which Seamerge cannot merge line by
 /// line: its window offers to take one side as a whole, or to leave the file unresolved.

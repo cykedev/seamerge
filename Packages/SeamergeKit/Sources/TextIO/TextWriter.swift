@@ -1,11 +1,10 @@
 package import Foundation
 package import TextBasics
-import os
 
-/// Writes text to a file with one encoding and one line ending.
+/// Encodes text for a file with one encoding and one line ending.
+///
+/// ``FileReplacement`` writes the bytes to the file.
 package struct TextWriter: Sendable {
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "TextIO")
-
   /// The encoding the file is written in.
   package let encoding: TextEncoding
 
@@ -38,49 +37,6 @@ package struct TextWriter: Sendable {
   package func encode(_ text: String) throws(TextIOError) -> Data {
     try encoding.encode(
       utf8: unifyingLineEndings(of: text), withByteOrderMark: writesByteOrderMark)
-  }
-
-  /// Writes `text` to the file at `url`, encoded as ``encode(_:)`` describes.
-  ///
-  /// The file is replaced atomically: readers see either the old or the new content. An existing
-  /// file keeps its permissions and other metadata; a symbolic link is followed, so the file it
-  /// points to is replaced.
-  ///
-  /// - Throws: ``TextIOError/unrepresentableText(_:)`` before anything is written, or the error of
-  ///   the file system if the file cannot be written.
-  package func write(_ text: String, to url: URL) throws {
-    try write(encode(text), to: url)
-  }
-
-  /// Writes `bytes`, the content of a file as ``encode(_:)`` gives it, to the file at `url`.
-  ///
-  /// The file is replaced atomically and keeps its permissions and other metadata, as with
-  /// text; a symbolic link is followed.
-  ///
-  /// - Throws: The error of the file system if the file cannot be written.
-  package func write(_ bytes: Data, to url: URL) throws {
-    let destination = url.resolvingSymlinksInPath()
-    let fileManager = FileManager.default
-    guard fileManager.fileExists(atPath: destination.path(percentEncoded: false)) else {
-      try bytes.write(to: destination, options: .atomic)
-      return
-    }
-    // Swapping in a file written next to the original keeps the original's extended attributes,
-    // such as Finder tags, which an atomic `Data.write` drops.
-    let scratchDirectory = try fileManager.url(
-      for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: destination,
-      create: true)
-    defer {
-      do {
-        try fileManager.removeItem(at: scratchDirectory)
-      } catch {
-        Self.logger.error(
-          "Could not remove \(scratchDirectory.path, privacy: .public): \(error, privacy: .public)")
-      }
-    }
-    let replacement = scratchDirectory.appending(path: destination.lastPathComponent)
-    try bytes.write(to: replacement)
-    _ = try fileManager.replaceItemAt(destination, withItemAt: replacement)
   }
 
   private func unifyingLineEndings(of text: String) -> [UInt8] {

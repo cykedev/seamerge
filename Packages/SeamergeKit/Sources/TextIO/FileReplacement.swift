@@ -1,19 +1,20 @@
-import Foundation
+package import Foundation
 import os
 
 /// Replaces the content of a file atomically: readers see either the old or the new content,
 /// and a failure leaves the file as it was.
 ///
 /// A symbolic link is followed, so that the file it leads to is replaced and the link stays, as
-/// the links of `git difftool --dir-diff` must. An existing file keeps its permissions; the
-/// file system keeps its other metadata, such as Finder tags, as it swaps the files.
-enum FileReplacement {
-  private static let logger = Logger(category: "SeamergeUI")
+/// the links of `git difftool --dir-diff` must. A missing file is created. An existing file keeps
+/// its permissions and its other metadata, such as Finder tags, as the file system swaps the
+/// files. Replacing breaks hard links and makes the writing user the owner.
+package enum FileReplacement {
+  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "TextIO")
 
   /// Replaces the file at `url`, or the file a link there leads to, with `bytes`.
   ///
   /// - Throws: The error of the file system if the file cannot be written.
-  static func replace(_ url: URL, with bytes: Data) throws {
+  package static func replace(_ url: URL, with bytes: Data) throws {
     try replace(url) { try bytes.write(to: $0) }
   }
 
@@ -21,7 +22,7 @@ enum FileReplacement {
   /// writes at the location it is given, beside the file on the same volume.
   ///
   /// - Throws: The error of `write`, or of the file system if the file cannot be replaced.
-  static func replace(_ url: URL, writing write: (URL) throws -> Void) throws {
+  package static func replace(_ url: URL, writing write: (URL) throws -> Void) throws {
     let fileManager = FileManager.default
     let destination = url.resolvingSymlinksInPath()
     let scratch = try fileManager.url(
@@ -30,17 +31,12 @@ enum FileReplacement {
     defer { removeScratch(scratch) }
     let replacement = scratch.appending(path: destination.lastPathComponent)
     try write(replacement)
-    let path = destination.path(percentEncoded: false)
-    guard fileManager.fileExists(atPath: path) else {
+    guard fileManager.fileExists(atPath: destination.path(percentEncoded: false)) else {
       try fileManager.moveItem(at: replacement, to: destination)
       return
     }
-    // A copied file brings the permissions of its source, which the file it replaces keeps.
-    if let permissions = try fileManager.attributesOfItem(atPath: path)[.posixPermissions] {
-      try fileManager.setAttributes(
-        [.posixPermissions: permissions],
-        ofItemAtPath: replacement.path(percentEncoded: false))
-    }
+    // Swapping keeps the permissions of the file replaced, also for a copy that brings those
+    // of its source, and its extended attributes, which an atomic write of `Data` drops.
     _ = try fileManager.replaceItemAt(destination, withItemAt: replacement)
   }
 

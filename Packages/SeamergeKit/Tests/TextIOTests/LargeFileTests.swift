@@ -21,7 +21,7 @@ struct LargeFileTests {
       #expect(text.utf8.count == bytes.count)
 
       let writer = TextWriter(encoding: .utf8, writesByteOrderMark: false, lineEnding: .crlf)
-      try writer.write(text.text, to: url)
+      try FileReplacement.replace(url, with: writer.encode(text.text))
 
       #expect(try Data(contentsOf: url) == bytes)
     }

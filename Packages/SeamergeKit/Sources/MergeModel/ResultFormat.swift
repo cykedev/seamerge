@@ -80,7 +80,7 @@ public struct ResultFormat: Sendable, Hashable {
   public func write(_ text: String, to url: URL) throws(MergeModelError) -> Data {
     let bytes = try encode(text)
     do {
-      try writer.write(bytes, to: url)
+      try FileReplacement.replace(url, with: bytes)
       return bytes
     } catch {
       throw .writingFailed(
