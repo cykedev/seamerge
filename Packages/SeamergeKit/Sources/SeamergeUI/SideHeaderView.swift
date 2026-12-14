@@ -33,8 +33,9 @@ struct SideHeaderView: View {
   }
 }
 
-/// What a header says about a side: its badge, its real name and role, whether its file has
-/// unsaved changes, and its line endings and encoding where they differ from the other sides.
+/// What a header says about a side: its badge, its real name and role, or the role alone where
+/// both sides share the name, whether its file has unsaved changes, and its line endings and
+/// encoding where they differ from the other sides.
 struct SideNamesView: View {
   let header: SideHeader
   let theme: Theme
@@ -46,9 +47,11 @@ struct SideNamesView: View {
         .font(.subheadline)
         .layoutPriority(1)
     }
-    Text(header.name)
-      .font(.headline)
-      .truncationMode(.middle)
+    if let help = header.headlineHelp {
+      headline.help(Text(verbatim: help))
+    } else {
+      headline
+    }
     if let roleText = header.roleText, header.rolePlacement == .afterName {
       Text(roleText)
         .font(.subheadline)
@@ -83,6 +86,12 @@ struct SideNamesView: View {
             "Differs from the encoding of the other files", bundle: .module,
             comment: "Help tag of the encoding in a header, shown only where it differs."))
     }
+  }
+
+  private var headline: some View {
+    Text(header.headline)
+      .font(.headline)
+      .truncationMode(.middle)
   }
 }
 

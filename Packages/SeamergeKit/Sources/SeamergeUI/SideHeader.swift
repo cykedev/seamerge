@@ -15,6 +15,10 @@ struct SideHeader: Equatable {
     /// Before the name, as prominent as the name, as in a rebase, a cherry-pick, a revert and a
     /// stash, where the sides lie otherwise than expected.
     case beforeName
+    /// In place of the name, where both sides of a comparison share it: the role is then what
+    /// tells them apart, and the name, which the title shows already, stands in the help tag of
+    /// the role and in the details.
+    case insteadOfName
   }
 
   /// The facts the popover of the header shows.
@@ -92,7 +96,8 @@ struct SideHeader: Equatable {
   /// name, the label of the file stands in. A missing side of a comparison, `/dev/null` for a
   /// file that is new or deleted, is the new or the deleted file. Where both sides of a
   /// comparison have the same name, as the copies Git and Tower pass, the role tells them apart:
-  /// the working copy, or else the earlier and the later version.
+  /// the working copy, or else the earlier and the later version, or the folder each comes from;
+  /// the role then stands in place of the name.
   private init(role: Role, file: SourceFile, session: Session, context: SessionContext) {
     let side = context.git.map { git in
       switch role {
@@ -105,13 +110,19 @@ struct SideHeader: Equatable {
     name = Self.name(of: role, session: session, context: context)
     distinctName =
       side?.name == nil ? Self.distinctLabel(of: role, in: session) : name
-    roleText =
-      side?.role.map(Self.text(of:))
-      ?? Self.comparisonRole(of: role, named: name, session: session, context: context)
+    let operationRole = side?.role.map(Self.text(of:))
+    let comparisonRole =
+      operationRole == nil
+      ? Self.comparisonRole(of: role, named: name, session: session, context: context) : nil
+    roleText = operationRole ?? comparisonRole
     rolePlacement =
-      switch context.git?.operation {
-      case .merge, nil: .afterName
-      case .rebase, .cherryPick, .revert, .stash: .beforeName
+      if comparisonRole != nil {
+        .insteadOfName
+      } else {
+        switch context.git?.operation {
+        case .merge, nil: .afterName
+        case .rebase, .cherryPick, .revert, .stash: .beforeName
+        }
       }
     differingLineEndingStyle = session.lineEndingsDiffer ? file.lineEndingStyle : nil
     let encodings = Set(session.inputs.values.compactMap(\.encoding))
@@ -124,6 +135,19 @@ struct SideHeader: Equatable {
       lineEndingStyle: file.lineEndingStyle, encoding: file.encoding)
   }
 
+  /// What the header shows in bold: the role where it stands in place of the name, else the
+  /// name.
+  var headline: String {
+    guard rolePlacement == .insteadOfName, let roleText else { return name }
+    return roleText
+  }
+
+  /// The help tag of the headline: the name where the role stands in its place, since the header
+  /// shows it nowhere else.
+  var headlineHelp: String? {
+    rolePlacement == .insteadOfName ? name : nil
+  }
+
   /// The name of the side as a whole, for VoiceOver and the help tag: letter, role and name in
   /// the order the header shows them.
   var spokenName: String {
@@ -133,7 +157,9 @@ struct SideHeader: Equatable {
       comment: "VoiceOver: a pane whose file has unsaved changes, such as B, main.swift, Edited.")
   }
 
-  /// The letter, the role and the name of the side in the order the header shows them.
+  /// The letter, the role and the name of the side in the order the header shows them; a role
+  /// in place of the name comes first, as it does in the header, and the name the help tag holds
+  /// follows it.
   private var spokenSide: String {
     guard let roleText else {
       return String(

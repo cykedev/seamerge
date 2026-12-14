@@ -14,6 +14,9 @@ import Testing
     let a = try #require(SideHeader.headers(of: session, context: context)[.a])
     #expect(a.distinctName == "feature")
     #expect(a.distinctName == a.name)
+    // A merge names its sides as before: the name in bold, the role after it.
+    #expect(a.headline == "feature")
+    #expect(a.headlineHelp == nil)
   }
 
   @Test func fileNamesThatDifferNameTheSides() async throws {
@@ -33,8 +36,10 @@ import Testing
     let controller = try Windows.controller(for: session)
     let headers = controller.presentation.headers
     #expect([Role.base, .a, .b].map { headers[$0]?.distinctName } == ["Base", "A", "B"])
-    // The header still shows the file's name beside the letter.
+    // The header still shows the file's name beside the letter, as a merge has no role to
+    // put in its place.
     #expect(headers[.a]?.name == "Order.java")
+    #expect(headers[.a]?.headline == "Order.java")
     let conflict = try #require(controller.presentation.navigation.firstOpenConflict)
     #expect(try Self.preview(ofBlock: conflict, in: controller).contains("A removed these lines"))
     // The help tags of the toggles and the context menu above use the letters too.

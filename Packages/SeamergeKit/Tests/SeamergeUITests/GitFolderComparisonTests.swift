@@ -102,7 +102,7 @@ import Testing
     #expect(controller.window?.subtitle.contains("left ↔ right") == false)
     #expect(
       controller.layout.sourcePanes.map { $0.pane.accessibilityLabel() } == [
-        "A, sub/a.txt, Earlier Version", "B, sub/a.txt, Working Copy",
+        "A, Earlier Version, sub/a.txt", "B, Working Copy, sub/a.txt",
       ])
     #expect(controller.canPerform(.toggleIdenticalFiles))
     #expect(controller.canPerform(.filterFiles))

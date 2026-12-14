@@ -42,6 +42,24 @@ import Testing
     #expect(controller.canPerform(.nextFile))
   }
 
+  @Test func sidesOfAFileAreNamedByTheirFoldersAlone() async throws {
+    let path = "Sources/Orders/OrderService.swift"
+    let folders = try SampleFolders()
+    try folders.write(path, left: SampleCollections.orderOld, right: SampleCollections.orderNew)
+    let collection = await FileCollection.compared(folders)
+
+    let controller = try await Windows.controller(for: collection)
+
+    let headers = try [Role.a, .b].map { try #require(controller.presentation.headers[$0]) }
+    #expect(headers.map(\.headline) == ["Orders 1.0", "Orders 1.1"])
+    #expect(headers.map(\.headlineHelp) == [path, path])
+    #expect(controller.window?.title == path)
+    #expect(
+      controller.layout.sourcePanes.map { $0.pane.accessibilityLabel() } == [
+        "A, Orders 1.0, \(path)", "B, Orders 1.1, \(path)",
+      ])
+  }
+
   @Test func progressCountsTheComparedFiles() async throws {
     let folders = try SampleFolders()
     try folders.fillWithProject()

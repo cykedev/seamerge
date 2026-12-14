@@ -6,8 +6,8 @@ import Testing
 @testable import SeamergeUI
 
 /// How the window names the sides of a comparison that Git or Tower hands over as copies: the
-/// path in the repository as title, a role only where the names are the same, and a missing side
-/// as the new or the deleted file.
+/// path in the repository as title, a role in place of the name only where the names are the
+/// same, and a missing side as the new or the deleted file.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1))) struct ComparisonNamesTests {
   private static let temporary = URL(
@@ -75,10 +75,37 @@ import Testing
 
     #expect(
       labels(of: controller) == [
-        "A, notes.txt, Earlier Version", "B, notes.txt, Later Version",
+        "A, Earlier Version, notes.txt", "B, Later Version, notes.txt",
       ])
     let header = try #require(SideHeader.headers(of: session, context: SessionContext())[.a])
     #expect(header.details.location == "/private/var/folders/xy/T/git-blob-QQ1247/notes.txt")
+  }
+
+  @Test func sharedPathGivesWayToTheRoleAndStaysInTheHelpTagAndTheDetails() async throws {
+    let path = "src/main/java/com/example/shop/orders/OrderService.java"
+    let session = try await Session.diff(
+      old: SourceFile(
+        bytes: Data("a\n".utf8), label: path,
+        url: Self.temporary.appending(path: "git-blob-QQ1247/OrderService.java")),
+      new: SourceFile(
+        bytes: Data("b\n".utf8), label: path,
+        url: URL(filePath: "/Users/ada/shop/\(path)")),
+      mode: .windowDefault)
+    let context = SessionContext(
+      difftool: DifftoolContext(path: path, leftRole: .before, rightRole: .workingCopy))
+
+    let controller = try Windows.controller(for: session, context: context)
+
+    let headers = try [Role.a, .b].map { try #require(controller.presentation.headers[$0]) }
+    #expect(headers.map(\.headline) == ["Earlier Version", "Working Copy"])
+    #expect(headers.map(\.rolePlacement) == [.insteadOfName, .insteadOfName])
+    #expect(headers.map(\.headlineHelp) == [path, path])
+    // The details name the side by its path, as the title does.
+    #expect(headers.map(\.name) == [path, path])
+    #expect(headers[1].details.location == "/Users/ada/shop/\(path)")
+    #expect(try #require(controller.window).title == path)
+    #expect(
+      labels(of: controller) == ["A, Earlier Version, \(path)", "B, Working Copy, \(path)"])
   }
 
   @Test func filesOfDifferentNamesNeedNoRole() async throws {
@@ -89,6 +116,9 @@ import Testing
     let controller = try Windows.controller(for: session)
 
     #expect(labels(of: controller) == ["A, old.txt", "B, new.txt"])
+    let headers = try [Role.a, .b].map { try #require(controller.presentation.headers[$0]) }
+    #expect(headers.map(\.headline) == ["old.txt", "new.txt"])
+    #expect(headers.map(\.headlineHelp) == [nil, nil])
   }
 
   /// A change in the working tree as Fork hands it over: the copy of the index from its
@@ -114,7 +144,7 @@ import Testing
     #expect(window.accessibilityTitle() == "\(path), 1 change")
     #expect(
       labels(of: controller) == [
-        "A, \(path), Earlier Version", "B, \(path), Working Copy",
+        "A, Earlier Version, \(path)", "B, Working Copy, \(path)",
       ])
   }
 

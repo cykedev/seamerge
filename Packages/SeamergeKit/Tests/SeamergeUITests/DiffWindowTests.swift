@@ -208,7 +208,7 @@ import Testing
     let labels = controller.layout.sourcePanes.map { $0.pane.accessibilityLabel() }
     #expect(
       labels == [
-        "A, Sources/Greeting.swift, Earlier Version", "B, Sources/Greeting.swift, Working Copy",
+        "A, Earlier Version, Sources/Greeting.swift", "B, Working Copy, Sources/Greeting.swift",
       ])
   }
 
@@ -356,7 +356,7 @@ import Testing
     #expect(controller.layout.sourcePanes.allSatisfy { $0.pane.isHidden })
     let labels = controller.layout.sourcePanes.map { $0.pane.accessibilityLabel() }
     #expect(
-      labels == ["A, Assets/logo.png, Earlier Version", "B, Assets/logo.png, Working Copy"])
+      labels == ["A, Earlier Version, Assets/logo.png", "B, Working Copy, Assets/logo.png"])
     // Hide Footer holds for every window, this one too.
     for command in SessionCommand.allCases {
       let acts = command == .skipRemainingFiles || command == .toggleFooter
