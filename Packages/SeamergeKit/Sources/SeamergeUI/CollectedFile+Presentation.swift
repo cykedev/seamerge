@@ -3,24 +3,20 @@ import FolderCompare
 import PaneKit
 
 extension CollectedFile.Change {
-  /// How the list shows what happened to a file: a sign, its color, and a word for VoiceOver and
-  /// the help tag.
+  /// How the list shows what happened to a file: a letter as in Git on a field in the color of
+  /// the change, and a word for VoiceOver and the help tag.
   struct Presentation {
-    /// The name of the symbol of the sign, or `nil` for a file that only changed, which most files
-    /// of a list are; the signs stand out for the others.
-    let symbolName: String?
+    /// The letter on the field, as Git writes it; an equals sign for a file whose sides are the
+    /// same, a question mark for one that cannot be read.
+    let letter: String
 
     /// The word for what happened.
     let word: String
 
-    private let colorRole: ColorRole?
-
-    /// The color of the sign: that of the side that has the file alone, the color of the earlier
-    /// side for a deleted file and of the later side for a new one, as in the panes; a quiet
-    /// gray for the others.
-    func color(in theme: Theme) -> NSColor {
-      colorRole.map(theme.symbolColor(for:)) ?? .secondaryLabelColor
-    }
+    /// The side whose color the field takes: that of the side that has the file alone, the
+    /// earlier side for a deleted file and the later side for an added one, as in the panes;
+    /// `nil` for a gray field.
+    let colorRole: ColorRole?
 
     /// Why a side cannot be read, for a file whose sides cannot be compared.
     let reason: String?
@@ -42,10 +38,8 @@ extension CollectedFile.Change {
       )
     }
 
-    fileprivate init(
-      symbolName: String?, word: String, colorRole: ColorRole?, reason: String? = nil
-    ) {
-      self.symbolName = symbolName
+    fileprivate init(letter: String, word: String, colorRole: ColorRole?, reason: String? = nil) {
+      self.letter = letter
       self.word = word
       self.colorRole = colorRole
       self.reason = reason
@@ -57,35 +51,45 @@ extension CollectedFile.Change {
     switch self {
     case .modified:
       Presentation(
-        symbolName: nil,
+        letter: String(
+          localized: "file-status.modified", defaultValue: "M", bundle: .module,
+          comment: "Sidebar: the letter of a modified file, as Git writes it."),
         word: String(
           localized: "Modified", bundle: .module,
           comment: "A file in the sidebar whose two sides differ."),
         colorRole: nil)
     case .added:
       Presentation(
-        symbolName: "plus.circle",
+        letter: String(
+          localized: "file-status.added", defaultValue: "A", bundle: .module,
+          comment: "Sidebar: the letter of an added file, as Git writes it."),
         word: String(
-          localized: "New", bundle: .module,
+          localized: "Added", bundle: .module,
           comment: "A file in the sidebar that has no earlier side."),
         colorRole: .b)
     case .deleted:
       Presentation(
-        symbolName: "minus.circle",
+        letter: String(
+          localized: "file-status.deleted", defaultValue: "D", bundle: .module,
+          comment: "Sidebar: the letter of a deleted file, as Git writes it."),
         word: String(
           localized: "Deleted", bundle: .module,
           comment: "A file in the sidebar that has no later side."),
         colorRole: .a)
     case .identical:
       Presentation(
-        symbolName: "equal.circle",
+        letter: String(
+          localized: "file-status.identical", defaultValue: "=", bundle: .module,
+          comment: "Sidebar: the sign of a file whose two sides hold the same bytes."),
         word: String(
           localized: "Identical", bundle: .module,
           comment: "A file in the sidebar whose two sides hold the same bytes."),
         colorRole: nil)
     case .unreadable(let reason):
       Presentation(
-        symbolName: "exclamationmark.circle",
+        letter: String(
+          localized: "file-status.unreadable", defaultValue: "?", bundle: .module,
+          comment: "Sidebar: the sign of a file or folder of which a side cannot be read."),
         word: String(
           localized: "Can’t Read", bundle: .module,
           comment: "A file or folder in the sidebar of which a side cannot be read."),

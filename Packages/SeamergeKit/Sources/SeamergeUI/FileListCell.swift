@@ -2,17 +2,15 @@ import AppKit
 import FolderCompare
 import PaneKit
 
-/// A row of the file list: the sign of what happened to the file, its name, and a dot while it
-/// has copied changes that are not saved.
-///
-/// A file that only changed has no sign, since most files of a list did; its name lines up with
-/// the others all the same. The dot stands at the end of the row, and in a wide list no further
-/// from the start than in a sidebar of the standard width, unless the name pushes it on.
+/// A row of the file list: the icon of the kind of file, its name, a dot while it has copied
+/// changes that are not saved, and at the end a field with a letter that says what happened to
+/// the file.
 @MainActor
 final class FileListCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("FileListCell")
 
-  private let sign = NSImageView()
+  /// The icon of the kind of file, as the system shows it.
+  let icon = NSImageView()
 
   /// The name of the file, shortened in its middle where the row is too narrow for it.
   let name = NSTextField(labelWithString: "")
@@ -20,55 +18,58 @@ final class FileListCell: NSTableCellView {
   /// The dot of a file with copied changes that are not saved.
   let changedDot = NSImageView()
 
+  /// The field that says what happened to the file.
+  let statusField = FileStatusField()
+
   /// Where the dot stands while it shows.
   private var dotConstraints: [NSLayoutConstraint] = []
 
   init() {
     super.init(frame: .zero)
     identifier = Self.identifier
-    sign.setAccessibilityElement(false)
+    icon.imageScaling = .scaleProportionallyUpOrDown
+    icon.setAccessibilityElement(false)
     name.lineBreakMode = .byTruncatingMiddle
     name.font = .preferredFont(forTextStyle: .body)
     name.textColor = .labelColor
     name.setAccessibilityElement(false)
-    // The name pushes the dot on beyond its column, but gives way to the end of the row.
-    name.setContentCompressionResistancePriority(.defaultHigh + 10, for: .horizontal)
-    name.setContentHuggingPriority(.required, for: .horizontal)
+    name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     // The dot of a document with unsaved changes, as in the close button: a template image that
     // takes the color of the text, also in a selected row.
     changedDot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)?
       .withSymbolConfiguration(
         NSImage.SymbolConfiguration(pointSize: WindowMetrics.changedFileDotSize, weight: .regular))
     changedDot.setAccessibilityElement(false)
-    for view in [sign, name, changedDot] {
+    for view in [icon, name, changedDot, statusField] {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
     }
-    imageView = sign
+    imageView = icon
     textField = name
     let spacing = WindowMetrics.fileRowSpacing
-    let end = WindowMetrics.changedFileDotInset
-    let atTheEnd = changedDot.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -end)
-    atTheEnd.priority = .defaultHigh - 50
-    let inTheColumn = changedDot.trailingAnchor.constraint(
-      lessThanOrEqualTo: leadingAnchor, constant: WindowMetrics.sidebarWidth - end)
-    inTheColumn.priority = .defaultHigh
     dotConstraints = [
-      changedDot.leadingAnchor.constraint(
-        greaterThanOrEqualTo: name.trailingAnchor, constant: spacing),
-      changedDot.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -end),
-      inTheColumn, atTheEnd,
+      name.trailingAnchor.constraint(
+        lessThanOrEqualTo: changedDot.leadingAnchor, constant: -spacing)
     ]
     NSLayoutConstraint.activate([
-      sign.leadingAnchor.constraint(equalTo: leadingAnchor, constant: WindowMetrics.fileRowInset),
-      sign.centerYAnchor.constraint(equalTo: centerYAnchor),
-      sign.widthAnchor.constraint(equalToConstant: WindowMetrics.fileSignWidth),
-      name.leadingAnchor.constraint(equalTo: sign.trailingAnchor, constant: spacing),
-      name.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -end),
+      icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: WindowMetrics.fileRowInset),
+      icon.centerYAnchor.constraint(equalTo: centerYAnchor),
+      icon.widthAnchor.constraint(equalToConstant: WindowMetrics.fileIconSize),
+      icon.heightAnchor.constraint(equalToConstant: WindowMetrics.fileIconSize),
+      name.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: spacing),
+      name.trailingAnchor.constraint(
+        lessThanOrEqualTo: statusField.leadingAnchor, constant: -spacing),
       name.centerYAnchor.constraint(equalTo: centerYAnchor),
+      changedDot.trailingAnchor.constraint(
+        equalTo: statusField.leadingAnchor, constant: -spacing),
       changedDot.centerYAnchor.constraint(equalTo: centerYAnchor),
       changedDot.widthAnchor.constraint(equalToConstant: WindowMetrics.changedFileDotSize),
       changedDot.heightAnchor.constraint(equalToConstant: WindowMetrics.changedFileDotSize),
+      statusField.trailingAnchor.constraint(
+        equalTo: trailingAnchor, constant: -WindowMetrics.fileRowEndInset),
+      statusField.centerYAnchor.constraint(equalTo: centerYAnchor),
+      statusField.widthAnchor.constraint(equalToConstant: WindowMetrics.fileStatusFieldWidth),
+      statusField.heightAnchor.constraint(equalToConstant: WindowMetrics.fileStatusFieldHeight),
     ])
     setAccessibilityElement(true)
     setAccessibilityRole(.cell)
@@ -78,10 +79,15 @@ final class FileListCell: NSTableCellView {
     nil
   }
 
-  /// Shows `file` with the sign of what happened to it in the colors of `theme`, and a dot if it
-  /// `isChanged`; VoiceOver reads its name, its folder, what happened and Edited.
-  func show(_ file: CollectedFile, isChanged: Bool, theme: Theme) {
+  override var backgroundStyle: NSView.BackgroundStyle {
+    didSet { statusField.isEmphasized = backgroundStyle == .emphasized }
+  }
+
+  /// Shows `file` with `icon`, the field of what happened to it in the colors of `theme`, and a
+  /// dot if it `isChanged`; VoiceOver reads its name, its folder, what happened and Edited.
+  func show(_ file: CollectedFile, icon: NSImage, isChanged: Bool, theme: Theme) {
     let path = file.path as NSString
+    self.icon.image = icon
     name.stringValue = path.lastPathComponent
     changedDot.isHidden = !isChanged
     // A hidden dot takes no room from the name.
@@ -91,11 +97,7 @@ final class FileListCell: NSTableCellView {
       NSLayoutConstraint.deactivate(dotConstraints)
     }
     let presentation = file.change.presentation
-    sign.image = presentation.symbolName.flatMap {
-      NSImage(systemSymbolName: $0, accessibilityDescription: nil)?
-        .withSymbolConfiguration(NSImage.SymbolConfiguration(scale: .medium))
-    }
-    sign.contentTintColor = presentation.color(in: theme)
+    statusField.show(presentation, theme: theme)
     toolTip = presentation.toolTip(for: file.path)
     setAccessibilityLabel(
       [
@@ -130,7 +132,7 @@ final class FolderHeadingCell: NSTableCellView {
     NSLayoutConstraint.activate([
       label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: WindowMetrics.fileRowInset),
       label.trailingAnchor.constraint(
-        lessThanOrEqualTo: trailingAnchor, constant: -WindowMetrics.changedFileDotInset),
+        lessThanOrEqualTo: trailingAnchor, constant: -WindowMetrics.fileRowEndInset),
       label.centerYAnchor.constraint(equalTo: centerYAnchor),
     ])
     setAccessibilityElement(true)

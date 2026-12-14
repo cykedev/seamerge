@@ -160,7 +160,7 @@ import Testing
       table.view(atColumn: 0, row: $0, makeIfNecessary: true)?.accessibilityLabel() ?? ""
     }
 
-    #expect(labels.contains("Discount.swift, Sources/Orders, New"))
+    #expect(labels.contains("Discount.swift, Sources/Orders, Added"))
     #expect(labels.contains("prices.txt, Deleted"))
     #expect(labels.contains("README.md, Modified"))
   }

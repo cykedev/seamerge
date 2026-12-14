@@ -177,7 +177,7 @@ import Testing
     #expect(controller.context.patch != nil)
     #expect(!controller.canPerform(.copyAllChangesToLeft))
     let names = [Role.a, .b].map { controller.presentation.headers[$0]?.name }
-    #expect(names == ["New File", "a/added.txt"])
+    #expect(names == ["Added File", "a/added.txt"])
   }
 
   @Test func binaryFileSaysThatThePatchHoldsNoLinesOfIt() async throws {

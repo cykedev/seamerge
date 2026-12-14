@@ -203,6 +203,12 @@ enum Palette {
   static let offToggleLabelOpacity = AppearanceValues<CGFloat>(
     light: 0.5, dark: 0.5, lightHighContrast: 0.65, darkHighContrast: 0.65)
 
+  /// The opacity of the label color for the field of a file that neither came nor went: darker
+  /// than the secondary label color, so that a white letter on it reaches 4.5 : 1, and in dark
+  /// appearances light enough for a black one.
+  static let fileStatusFieldOpacity = AppearanceValues<CGFloat>(
+    light: 0.54, dark: 0.55, lightHighContrast: 0.62, darkHighContrast: 0.7)
+
   /// The opacity of the label color behind the places where a line differs in a way that the
   /// comparison ignores: about as quiet as the tint of typed text.
   static let ignoredDifferenceOpacity = AppearanceValues<CGFloat>(

@@ -10,7 +10,7 @@ import Testing
 
 /// Draws the list of files grouped by folder: a comparison of two versions of a project with
 /// files at the top and in deep folders, every state, unsaved changes, at the standard width of
-/// the sidebar and at the widest, in every look, filtered and scrolled.
+/// the sidebar and at the widest, in every look with and without focus, filtered and scrolled.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1))) struct FileListPicturesTests {
   private static let paths = [
@@ -109,6 +109,63 @@ import Testing
   @Test(arguments: Look.all)
   func listIsPicturedAtTheStandardWidth(look: Look) async throws {
     try await picture(look: look, named: "list-220-\(look.name)")
+  }
+
+  /// The selected row as it looks while the list has the focus in the key window, which a window
+  /// without a screen never is: the selection in the accent color, the row drawn on it.
+  @Test(arguments: Look.all)
+  func listIsPicturedWithTheSelectionInAListWithFocus(look: Look) async throws {
+    let collection = try Self.collection()
+    let controller = try await Windows.controller(
+      for: collection, options: DisplayOptions(increasesContrast: look.increasesContrast),
+      window: KeySessionWindow())
+    let window = try #require(controller.window)
+    defer { window.close() }
+    Rendering.prepare(window, size: WindowMetrics.defaultContentSize, appearance: look.appearance)
+    controller.layout.placeDividers()
+    controller.stateDidChange()
+    let layout = try #require(controller.collectionLayout)
+    controller.showFile(at: try #require(collection.files.firstIndex { $0.path == Self.selected }))
+    await controller.fileLoad?.value
+    layout.fileList.changedPaths = Self.edited
+    let table = layout.fileList.tableView
+    let row = try #require(table.rowView(atRow: table.selectedRow, makeIfNecessary: false))
+    row.isEmphasized = true
+    window.contentView?.layoutSubtreeIfNeeded()
+    let bitmap = try Rendering.bitmap(of: window)
+    let frameView = try #require(window.contentView?.superview)
+    let cell = try #require(row.view(atColumn: 0) as? FileListCell)
+    var selection = NSColor.selectedContentBackgroundColor
+    look.appearance.performAsCurrentDrawingAppearance {
+      selection = NSColor.selectedContentBackgroundColor.usingColorSpace(.sRGB) ?? selection
+    }
+    NSGraphicsContext.saveGraphicsState()
+    defer { NSGraphicsContext.restoreGraphicsState() }
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+    selection.setFill()
+    let rowRect = row.convert(row.bounds, to: frameView)
+    NSBezierPath(roundedRect: rowRect.insetBy(dx: 10, dy: 0), xRadius: 6, yRadius: 6).fill()
+    // The row alone, without the window behind it that caching its display would draw.
+    let origin = cell.convert(cell.bounds, to: frameView).origin
+    let transform = NSAffineTransform()
+    transform.translateX(by: origin.x, yBy: origin.y)
+    transform.concat()
+    if let context = NSGraphicsContext.current {
+      cell.displayIgnoringOpacity(cell.bounds, in: context)
+    }
+    try Rendering.write(bitmap, named: "list-220-focused-\(look.name)")
+  }
+
+  @Test(arguments: [Look.light, .dark])
+  func listIsPicturedWithAnAddedFileSelectedBesideItsMissingSide(look: Look) async throws {
+    let collection = FileCollection(
+      files: try SampleCollections.commit(in: try SampleCollections.folder()))
+    try await Windows.picture(collection, look: look, named: "list-added-\(look.name)") {
+      controller in
+      let index = try #require(collection.files.firstIndex { $0.change == .added })
+      controller.showFile(at: index)
+      await controller.fileLoad?.value
+    }
   }
 
   @Test(arguments: [Look.light, .dark])

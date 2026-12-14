@@ -198,8 +198,8 @@ struct SideHeader: Equatable {
     if session.kind == .diff, let url = file?.url, FileOrigin(url: url) == .missing {
       return role == .a
         ? String(
-          localized: "New File", bundle: .module,
-          comment: "Header of the missing earlier side of a comparison of a new file.")
+          localized: "Added File", bundle: .module,
+          comment: "Header of the missing earlier side of a comparison of an added file.")
         : String(
           localized: "Deleted File", bundle: .module,
           comment: "Header of the missing later side of a comparison of a deleted file.")

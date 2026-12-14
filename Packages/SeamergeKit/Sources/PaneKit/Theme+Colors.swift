@@ -345,7 +345,7 @@ extension Theme {
 
   /// A color that takes the value that `resolve` gives for the appearance it is drawn in, with
   /// increased contrast if the theme asks for it.
-  private func color(
+  func color(
     _ resolve: @escaping @Sendable (PaletteAppearance, NSAppearance) -> NSColor
   ) -> NSColor {
     let increasesContrast = increasesContrast

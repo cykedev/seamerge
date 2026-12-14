@@ -99,22 +99,36 @@ enum WindowMetrics {
   /// The distance of the filter field from the edges of the sidebar.
   static let sidebarFilterInset: CGFloat = 8
 
-  /// The distance of the sign of a file, and of the heading of a folder, from the start of their
+  /// The distance of the icon of a file, and of the heading of a folder, from the start of their
   /// row in the list of the sidebar.
   static let fileRowInset: CGFloat = 2
 
-  /// The width of the sign of what happened to a file in the list of the sidebar, which a file
-  /// without a sign keeps free, so that the names line up.
-  static let fileSignWidth: CGFloat = 16
+  /// The size of the icon of a file in the list of the sidebar, as in the sidebars of the system.
+  static let fileIconSize: CGFloat = 16
 
-  /// The room between the sign, the name and the dot of a file in the list of the sidebar.
+  /// The room between the icon, the name, the dot and the field of a file in the list of the
+  /// sidebar.
   static let fileRowSpacing: CGFloat = 6
+
+  /// The width of the field that says with a letter what happened to a file in the list of the
+  /// sidebar.
+  static let fileStatusFieldWidth: CGFloat = 15
+
+  /// The height of that field.
+  static let fileStatusFieldHeight: CGFloat = 14
+
+  /// The radius of the corners of that field.
+  static let fileStatusFieldCornerRadius: CGFloat = 3.5
+
+  /// The size of the letter on that field, the smallest the app uses.
+  static let fileStatusLetterSize: CGFloat = 10
 
   /// The size of the dot of a file with unsaved changes in the list of the sidebar, in points.
   static let changedFileDotSize: CGFloat = 8
 
-  /// The distance of that dot from the end of its row.
-  static let changedFileDotInset: CGFloat = 8
+  /// The distance of the field of a file from the end of its row, and of the heading of a
+  /// folder.
+  static let fileRowEndInset: CGFloat = 8
 
   /// The narrowest the list of files gets before it collapses.
   static let minimumSidebarWidth: CGFloat = 160

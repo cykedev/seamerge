@@ -52,7 +52,7 @@ import Testing
     #expect(
       try Self.labels(in: controller) == [
         "README.md, Modified", "prices.txt, Deleted", "Folder, Sources/Orders",
-        "OrderService.swift, Sources/Orders, Modified", "Discount.swift, Sources/Orders, New",
+        "OrderService.swift, Sources/Orders, Modified", "Discount.swift, Sources/Orders, Added",
         "Folder, \(deep)", "prices-and-discounts-for-every-region.json, \(deep), Modified",
       ])
     let table = try #require(controller.collectionLayout?.fileList.tableView)
@@ -263,15 +263,14 @@ import Testing
     let cell = try #require(
       fileList.tableView.view(atColumn: 0, row: 4, makeIfNecessary: true) as? FileListCell)
     cell.layoutSubtreeIfNeeded()
-    #expect(cell.accessibilityLabel() == "Discount.swift, Sources/Orders, New, Edited")
+    #expect(cell.accessibilityLabel() == "Discount.swift, Sources/Orders, Added, Edited")
     #expect(!cell.changedDot.isHidden)
-    #expect(cell.changedDot.frame.maxX == cell.bounds.width - WindowMetrics.changedFileDotInset)
+    #expect(
+      cell.changedDot.frame.maxX == cell.statusField.frame.minX - WindowMetrics.fileRowSpacing)
     #expect(try Self.labels(in: controller)[3] == "OrderService.swift, Sources/Orders, Modified")
   }
 
-  @Test func dotStandsWhereItWouldInASidebarOfTheStandardWidthUnlessTheNamePushesIt()
-    async throws
-  {
+  @Test func fieldStandsAtTheEndOfEveryRowWithTheDotBeforeItAndTheNameGivesWay() async throws {
     let collection = FileCollection(
       files: try SampleCollections.commit(in: try SampleCollections.folder()))
     let controller = try await Windows.controller(for: collection)
@@ -291,24 +290,29 @@ import Testing
     // Where the text of the name ends; the frame of a label reaches a little beyond.
     let nameRect = { (cell: FileListCell) in cell.name.alignmentRect(forFrame: cell.name.frame) }
     let spacing = WindowMetrics.fileRowSpacing
-    let end = WindowMetrics.changedFileDotInset
+    let end = WindowMetrics.fileRowEndInset
 
-    let short = try cell(0)
+    for width in [WindowMetrics.sidebarWidth, WindowMetrics.maximumSidebarWidth] {
+      layout.splitView.setPosition(width, ofDividerAt: 0)
+      layout.view.layoutSubtreeIfNeeded()
+      let short = try cell(0)
+      let unchanged = try cell(1)
+      let long = try cell(6)
+      for row in [short, unchanged, long] {
+        #expect(row.statusField.frame.maxX == row.bounds.width - end, "\(width)")
+        #expect(row.icon.frame.minX == WindowMetrics.fileRowInset)
+        #expect(nameRect(row).minX >= row.icon.frame.maxX + spacing - 1)
+      }
+      #expect(short.changedDot.frame.maxX == short.statusField.frame.minX - spacing)
+      #expect(unchanged.changedDot.isHidden)
+      #expect(nameRect(long).maxX <= long.changedDot.frame.minX - spacing)
+    }
     let long = try cell(6)
-    #expect(short.changedDot.frame.maxX == short.bounds.width - end)
-    #expect(long.changedDot.frame.maxX == long.bounds.width - end)
-    #expect(nameRect(long).maxX <= long.changedDot.frame.minX - spacing)
-    #expect(nameRect(long).width < long.name.intrinsicContentSize.width, "Shortened")
-
-    layout.splitView.setPosition(WindowMetrics.maximumSidebarWidth, ofDividerAt: 0)
+    #expect(nameRect(long).width == long.name.intrinsicContentSize.width, "Whole when wide")
+    layout.splitView.setPosition(WindowMetrics.sidebarWidth, ofDividerAt: 0)
     layout.view.layoutSubtreeIfNeeded()
-
-    let wideShort = try cell(0)
-    let wideLong = try cell(6)
-    #expect(wideShort.bounds.width > WindowMetrics.sidebarWidth)
-    #expect(wideShort.changedDot.frame.maxX == WindowMetrics.sidebarWidth - end)
-    #expect(nameRect(wideLong).width == wideLong.name.intrinsicContentSize.width)
-    #expect(wideLong.changedDot.frame.minX == nameRect(wideLong).maxX + spacing)
+    let narrow = try cell(6)
+    #expect(nameRect(narrow).width < narrow.name.intrinsicContentSize.width, "Shortened")
   }
 }
 

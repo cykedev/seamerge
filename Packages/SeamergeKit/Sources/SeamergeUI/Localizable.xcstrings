@@ -514,6 +514,12 @@
     "Add to Tower" : {
       "comment" : "Set Up Git Integration: the button that adds the app to Tower's tools."
     },
+    "Added" : {
+      "comment" : "A file in the sidebar that has no earlier side."
+    },
+    "Added File" : {
+      "comment" : "Header of the missing earlier side of a comparison of an added file."
+    },
     "After Use A, Use B and the like on an open conflict, and after Copy to Right or Copy to Left." : {
       "comment" : "Settings: when the window goes on to the next change."
     },
@@ -1079,6 +1085,61 @@
     "File %lld of %lld" : {
       "comment" : "Subtitle: which file of a git difftool run is compared, such as File 3 of 12."
     },
+    "file-status.added" : {
+      "comment" : "Sidebar: the letter of an added file, as Git writes it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A"
+          }
+        }
+      }
+    },
+    "file-status.deleted" : {
+      "comment" : "Sidebar: the letter of a deleted file, as Git writes it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D"
+          }
+        }
+      }
+    },
+    "file-status.identical" : {
+      "comment" : "Sidebar: the sign of a file whose two sides hold the same bytes.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "="
+          }
+        }
+      }
+    },
+    "file-status.modified" : {
+      "comment" : "Sidebar: the letter of a modified file, as Git writes it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "M"
+          }
+        }
+      }
+    },
+    "file-status.unreadable" : {
+      "comment" : "Sidebar: the sign of a file or folder of which a side cannot be read.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "?"
+          }
+        }
+      }
+    },
     "Files" : {
       "comment" : "VoiceOver: the list of the files in the sidebar of a window that compares several."
     },
@@ -1318,12 +1379,6 @@
     },
     "Narrow the list to files whose name or folder contains a text" : {
       "comment" : "Help tag of Edit > Find > Filter Files."
-    },
-    "New" : {
-      "comment" : "A file in the sidebar that has no earlier side."
-    },
-    "New File" : {
-      "comment" : "Header of the missing earlier side of a comparison of a new file."
     },
     "New Windows" : {
       "comment" : "Settings: heading of the group of how a new window starts."

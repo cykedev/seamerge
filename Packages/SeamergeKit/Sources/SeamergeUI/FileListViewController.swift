@@ -16,8 +16,8 @@ protocol FileListDelegate: AnyObject {
 /// The list of the files of a window that compares several, in its sidebar, grouped by folder.
 ///
 /// The files at the top come first, then each folder as a heading above its files. A row shows
-/// the sign of what happened to the file, its name, and a dot while it has copied changes that
-/// are not saved.
+/// the icon of the kind of file, its name, a dot while it has copied changes that are not saved,
+/// and a letter for what happened to the file.
 ///
 /// The list knows the files by their index among the files it was given, never by their row,
 /// so that the selection stays with its file as files come, go or are filtered out.
@@ -50,7 +50,7 @@ final class FileListViewController: NSViewController {
     }
   }
 
-  /// The theme whose colors the signs take.
+  /// The theme whose colors the fields of the files take.
   var theme: Theme {
     didSet { reloadRows() }
   }
@@ -94,6 +94,9 @@ final class FileListViewController: NSViewController {
 
   /// The row of each file the list shows, by its index among the files.
   private var rowOfFile: [Int?] = []
+
+  /// The icons of the kinds of files the list shows.
+  private var icons = FileIcons()
 
   private let statusLabel = NSTextField(labelWithString: "")
   private let statusIndicator = NSProgressIndicator()
@@ -384,7 +387,9 @@ extension FileListViewController: NSTableViewDataSource, NSTableViewDelegate {
       let cell =
         tableView.makeView(withIdentifier: FileListCell.identifier, owner: self) as? FileListCell
         ?? FileListCell()
-      cell.show(file, isChanged: changedPaths.contains(file.path), theme: theme)
+      cell.show(
+        file, icon: icons.icon(forPath: file.path), isChanged: changedPaths.contains(file.path),
+        theme: theme)
       return cell
     }
   }

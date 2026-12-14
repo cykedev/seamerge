@@ -23,7 +23,7 @@ import Testing
     let controller = try Windows.controller(for: session, context: context)
 
     #expect(try #require(controller.window).title == "added.txt")
-    #expect(labels(of: controller) == ["A, New File", "B, added.txt"])
+    #expect(labels(of: controller) == ["A, Added File", "B, added.txt"])
     #expect(session.inputs.a.text == "")
   }
 
@@ -44,7 +44,7 @@ import Testing
     #expect(session.inputs.a.text == "")
     #expect(session.inputs.b.text?.hasPrefix("{") == true)
     #expect(try #require(controller.window).title == "tsconfig.storybook.json")
-    #expect(labels(of: controller) == ["A, New File", "B, tsconfig.storybook.json"])
+    #expect(labels(of: controller) == ["A, Added File", "B, tsconfig.storybook.json"])
   }
 
   @Test func missingLaterSideIsTheDeletedFile() async throws {
