@@ -182,6 +182,14 @@ enum Palette {
   /// How much stronger the rows of the current block are tinted.
   static let currentBlockFactor: CGFloat = 1.5
 
+  /// How much weaker the rows of every other block are tinted.
+  ///
+  /// A file of many changes stays calm, and the current block stands out further. The bar at the
+  /// leading edge of the pane says the side of these rows at full strength, and the hairlines at
+  /// the edges of the blocks keep theirs, so that each block still reads as a band.
+  static let otherBlockFactor = AppearanceValues<CGFloat>(
+    light: 0.7, dark: 0.7, lightHighContrast: 0.7, darkHighContrast: 0.7)
+
   /// How much weaker filler rows are tinted than the rows of their block.
   static let fillerFactor: CGFloat = 0.5
 

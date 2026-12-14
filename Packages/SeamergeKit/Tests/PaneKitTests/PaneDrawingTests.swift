@@ -37,6 +37,8 @@ import Testing
   }
 
   @Test func currentBlockIsTintedMoreStronglyWithLineNumberCellsInTheSelectionColor() throws {
+    // Beyond the bar at the left edge, which lies on top of tint and cell.
+    let gutterX: CGFloat = 6
     let pane = PaneView(theme: theme)
     pane.content = PaneContent(
       text: "first\nsecond\nthird", lineNumbers: [0, 1, 2],
@@ -60,20 +62,22 @@ import Testing
     pane.currentBlock = 0
     var bitmap = try Rendering.bitmap(of: pane)
     try expectColor(in: bitmap, at: CGPoint(x: 290, y: row(0)), current, "current text area")
-    try expectColor(in: bitmap, at: CGPoint(x: 2, y: row(0)), cell(false), "cell without focus")
+    try expectColor(
+      in: bitmap, at: CGPoint(x: gutterX, y: row(0)), cell(false), "cell without focus")
     try expectColor(in: bitmap, at: CGPoint(x: 290, y: row(2)), plain)
-    try expectColor(in: bitmap, at: CGPoint(x: 2, y: row(2)), plain, "gutter of another block")
+    try expectColor(
+      in: bitmap, at: CGPoint(x: gutterX, y: row(2)), plain, "gutter of another block")
 
     window.makeFirstResponder(pane.documentView)
     bitmap = try Rendering.bitmap(of: pane)
-    try expectColor(in: bitmap, at: CGPoint(x: 2, y: row(0)), cell(true), "cell with focus")
+    try expectColor(in: bitmap, at: CGPoint(x: gutterX, y: row(0)), cell(true), "cell with focus")
 
     pane.currentBlock = 1
     bitmap = try Rendering.bitmap(of: pane)
     try expectColor(in: bitmap, at: CGPoint(x: 290, y: row(0)), plain, "former current block")
-    try expectColor(in: bitmap, at: CGPoint(x: 2, y: row(0)), plain, "former current cell")
+    try expectColor(in: bitmap, at: CGPoint(x: gutterX, y: row(0)), plain, "former current cell")
     try expectColor(in: bitmap, at: CGPoint(x: 290, y: row(2)), current)
-    try expectColor(in: bitmap, at: CGPoint(x: 2, y: row(2)), cell(true), "new current cell")
+    try expectColor(in: bitmap, at: CGPoint(x: gutterX, y: row(2)), cell(true), "new current cell")
   }
 
   @Test func textSitsInTheMiddleOfItsRow() throws {

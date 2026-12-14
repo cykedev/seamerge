@@ -273,16 +273,25 @@ extension Theme {
 
   /// The fill behind a row, or `nil` if the row stays on the text background.
   ///
-  /// Filler rows are tinted at half the strength of their block, and the rows of the current
-  /// block more strongly, so that it stands out on every pane; where the block leaves a pane
-  /// untinted, its rows get a quiet neutral tone while it is current.
+  /// Filler rows are tinted at half the strength of their block, the rows of the current block
+  /// more strongly and those of every other block more weakly, so that the current block stands
+  /// out on every pane; where the block leaves a pane untinted, its rows get a quiet neutral tone
+  /// while it is current.
   package func rowFill(for style: BlockStyle, isFiller: Bool, isCurrent: Bool) -> NSColor? {
     guard let tint = tint(for: style) ?? (isCurrent ? .quiet : nil) else { return nil }
-    let factor = Self.rowFactor(isFiller: isFiller, isCurrent: isCurrent)
     return color { appearance, nsAppearance in
-      tint.color(appearance, nsAppearance)
+      let factor = Self.rowFactor(isFiller: isFiller, isCurrent: isCurrent, in: appearance)
+      return tint.color(appearance, nsAppearance)
         .withAlphaComponent(tint.rowOpacity(appearance) * factor)
     }
+  }
+
+  /// The color of the bar at the leading edge of the pane beside a row of `style`, or `nil` if
+  /// the row stays on the text background: the color of signs in the tint of the row, so that
+  /// the bar says the side of the row at full strength where its tint is faint.
+  package func blockBarColor(for style: BlockStyle) -> NSColor? {
+    guard let tint = tint(for: style) else { return nil }
+    return color { appearance, nsAppearance in tint.symbolColor(appearance, nsAppearance) }
   }
 
   /// The color of the hairline at an edge between rows of `upper` and rows of `lower`, either of
@@ -323,8 +332,8 @@ extension Theme {
   /// the palette, so that text on it stays legible in the current block too.
   package func runFill(for style: BlockStyle, isCurrent: Bool) -> NSColor? {
     guard let tint = tint(for: style), tint.highlightsRuns else { return nil }
-    let factor = Self.rowFactor(isFiller: false, isCurrent: isCurrent)
     return color { appearance, nsAppearance in
+      let factor = Self.rowFactor(isFiller: false, isCurrent: isCurrent, in: appearance)
       let row = tint.rowOpacity(appearance) * factor
       let overlay = max(Palette.runOpacity[appearance] - row, 0) / (1 - row)
       return tint.color(appearance, nsAppearance).withAlphaComponent(overlay)
@@ -354,8 +363,11 @@ extension Theme {
     }
   }
 
-  private static func rowFactor(isFiller: Bool, isCurrent: Bool) -> CGFloat {
-    (isCurrent ? Palette.currentBlockFactor : 1) * (isFiller ? Palette.fillerFactor : 1)
+  private static func rowFactor(
+    isFiller: Bool, isCurrent: Bool, in appearance: PaletteAppearance
+  ) -> CGFloat {
+    (isCurrent ? Palette.currentBlockFactor : Palette.otherBlockFactor[appearance])
+      * (isFiller ? Palette.fillerFactor : 1)
   }
 
   /// The tint that a style stands for.

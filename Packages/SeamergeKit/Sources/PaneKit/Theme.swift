@@ -118,6 +118,9 @@ package struct Theme {
   /// comparison in one column.
   static let gutterNumberColumnSpacing: CGFloat = 8
 
+  /// The width of the bar at the leading edge of a pane beside the rows of a block.
+  static let blockBarWidth: CGFloat = 3
+
   /// The width of the slot that one gutter marker is centered in.
   static let markerSlotWidth: CGFloat = 16
 

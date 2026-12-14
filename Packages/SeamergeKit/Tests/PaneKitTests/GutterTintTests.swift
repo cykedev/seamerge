@@ -5,8 +5,8 @@ import Testing
 
 /// Checks that the tint of every row runs from the left edge of the pane to its text: the gutter
 /// shows the same fill and the same hairlines as the text beside it, for every kind of row, and
-/// keeps them below the sign that collapses a run; only the filled cells of the current block lie
-/// on top.
+/// keeps them below the sign that collapses a run; only the filled cells of the current block and
+/// the bar at the left edge lie on top.
 @MainActor
 @Suite struct GutterTintTests {
   /// One row of every kind, from the top: plain, a block of A with a filler row, plain, an open
@@ -16,6 +16,9 @@ import Testing
     "let plain = 0", "let a = 1", "let aa = 2", "", "let plain = 3", "let conflict = 4",
     "let original = 5", "let combined = 6", "let typed = 7", "let preview = 8", "let plain = 9",
   ]
+
+  /// Where the gutter shows the ground of a row: just beyond the bar at its left edge.
+  private static let groundX = Theme.blockBarWidth + 2
 
   private static func pane(
     appearance: NSAppearance, height: CGFloat = 280
@@ -46,15 +49,83 @@ import Testing
     defer { window.close() }
     pane.theme = Theme(increasesContrast: look.increasesContrast)
     let bitmap = try Rendering.bitmap(of: pane)
-    let ground = try Rendering.color(in: bitmap, at: CGPoint(x: 2, y: middle(of: 0, pane)))
+    let ground = try Rendering.color(
+      in: bitmap, at: CGPoint(x: Self.groundX, y: middle(of: 0, pane)))
     for row in Self.lines.indices {
       let y = middle(of: row, pane)
-      let gutter = try Rendering.color(in: bitmap, at: CGPoint(x: 2, y: y))
+      let gutter = try Rendering.color(in: bitmap, at: CGPoint(x: Self.groundX, y: y))
       let text = try Rendering.color(in: bitmap, at: CGPoint(x: pane.bounds.maxX - 4, y: y))
       #expect(difference(gutter, text) < 0.02, "row \(row): \(gutter) beside \(text)")
       let isTinted = ![0, 4, 10].contains(row)
       #expect(
         (difference(gutter, ground) > 0.01) == isTinted, "row \(row) is tinted: \(isTinted)")
+    }
+  }
+
+  /// A bar in the color of the side runs along the left edge beside every tinted row that holds
+  /// a line and joins across the rows of a block; plain rows, the filler row and the filled cells
+  /// of the current block have none.
+  @Test(arguments: Look.all)
+  func barMarksTheSideOfEveryTintedRowThatHoldsALine(look: Look) throws {
+    let (pane, window) = Self.pane(appearance: look.appearance)
+    defer { window.close() }
+    let theme = Theme(increasesContrast: look.increasesContrast)
+    pane.theme = theme
+    // The conflict is current: its filled cell says the side itself.
+    pane.currentBlock = 1
+    let bitmap = try Rendering.bitmap(of: pane)
+    let roles: [Int: ColorRole] = [1: .a, 2: .a, 6: .base, 9: .a]
+    let neutral: Set = [7, 8]
+    for row in Self.lines.indices {
+      let y = middle(of: row, pane)
+      let bar = try Rendering.color(in: bitmap, at: CGPoint(x: 1, y: y))
+      let beside = try Rendering.color(in: bitmap, at: CGPoint(x: Self.groundX, y: y))
+      if let role = roles[row] {
+        let symbol = try #require(
+          Contrast.resolve(theme.symbolColor(for: role), in: look.appearance))
+        #expect(difference(bar, symbol) < 0.02, "row \(row): \(bar) instead of \(symbol)")
+      } else if neutral.contains(row) {
+        let color = theme.blockBarColor(for: pane.textView.style(ofRow: row))
+        let expected = Contrast.over(Contrast.resolve(color, in: look.appearance), beside)
+        #expect(difference(bar, expected) < 0.02, "row \(row): \(bar) instead of \(expected)")
+      } else {
+        #expect(difference(bar, beside) < 0.02, "row \(row) has no bar: \(bar) beside \(beside)")
+      }
+    }
+    // The bars of the two rows of A meet without a gap at the edge between them.
+    let edge = 2 * theme.rowHeight
+    let pixel = 1 / window.backingScaleFactor
+    for y in [edge - pixel / 2, edge + pixel / 2] {
+      let bar = try Rendering.color(in: bitmap, at: CGPoint(x: 1, y: y))
+      let symbol = try #require(Contrast.resolve(theme.symbolColor(for: .a), in: look.appearance))
+      #expect(difference(bar, symbol) < 0.02, "at \(y): \(bar)")
+    }
+  }
+
+  /// The cells of the current block carry no bar; the rows of a block get theirs back once
+  /// another block is current.
+  @Test func barLeavesTheCellsOfTheCurrentBlockAndReturnsWhenItIsNoLongerCurrent() throws {
+    let appearance = try #require(NSAppearance(named: .aqua))
+    let (pane, window) = Self.pane(appearance: appearance)
+    defer { window.close() }
+    let symbol = try #require(Contrast.resolve(pane.theme.symbolColor(for: .a), in: appearance))
+    func bar(atRow row: Int) throws -> (bar: NSColor, beside: NSColor) {
+      let bitmap = try Rendering.bitmap(of: pane)
+      let y = middle(of: row, pane)
+      return (
+        try Rendering.color(in: bitmap, at: CGPoint(x: 1, y: y)),
+        try Rendering.color(in: bitmap, at: CGPoint(x: Self.groundX, y: y))
+      )
+    }
+    pane.currentBlock = 0
+    for row in [1, 2] {
+      let probe = try bar(atRow: row)
+      #expect(difference(probe.bar, probe.beside) < 0.02, "row \(row) of the current block")
+    }
+    pane.currentBlock = 1
+    for row in [1, 2] {
+      let probe = try bar(atRow: row)
+      #expect(difference(probe.bar, symbol) < 0.02, "row \(row) once another block is current")
     }
   }
 
@@ -73,10 +144,10 @@ import Testing
       [1, 5, 6, 7].map { (CGFloat($0) * rowHeight + pixel / 2, CGFloat(1)) }
       + [(4 * rowHeight - pixel / 2, CGFloat(-1))]
     for (y, inward) in edges {
-      let gutter = try Rendering.color(in: bitmap, at: CGPoint(x: 2, y: y))
+      let gutter = try Rendering.color(in: bitmap, at: CGPoint(x: Self.groundX, y: y))
       let text = try Rendering.color(in: bitmap, at: CGPoint(x: pane.bounds.maxX - 4, y: y))
       let inside = try Rendering.color(
-        in: bitmap, at: CGPoint(x: 2, y: y + inward * 2 * pixel))
+        in: bitmap, at: CGPoint(x: Self.groundX, y: y + inward * 2 * pixel))
       #expect(difference(gutter, text) < 0.02, "edge at \(y): \(gutter) beside \(text)")
       #expect(difference(gutter, inside) > 0.01, "the edge at \(y) shows in the gutter")
     }
@@ -112,7 +183,7 @@ import Testing
       for step in -3...3 {
         let y = edge + (CGFloat(step) + 0.5) * pixel
         guard y > 0, y < pane.bounds.height else { continue }
-        let gutter = try Rendering.color(in: bitmap, at: CGPoint(x: 2, y: y))
+        let gutter = try Rendering.color(in: bitmap, at: CGPoint(x: Self.groundX, y: y))
         let text = try Rendering.color(in: bitmap, at: CGPoint(x: pane.bounds.maxX - 4, y: y))
         if difference(gutter, text) >= 0.02 {
           mismatches.append("y \(y): \(gutter) beside \(text)")
@@ -130,8 +201,8 @@ import Testing
     let bitmap = try Rendering.bitmap(of: pane)
     let pixel = bitmap.size.width / CGFloat(bitmap.pixelsWide)
     let top = pane.theme.rowHeight + pixel / 2
-    let cell = try Rendering.color(in: bitmap, at: CGPoint(x: 2, y: middle(of: 1, pane)))
-    let edge = try Rendering.color(in: bitmap, at: CGPoint(x: 2, y: top))
+    let cell = try Rendering.color(in: bitmap, at: CGPoint(x: Self.groundX, y: middle(of: 1, pane)))
+    let edge = try Rendering.color(in: bitmap, at: CGPoint(x: Self.groundX, y: top))
     let text = try Rendering.color(in: bitmap, at: CGPoint(x: pane.bounds.maxX - 4, y: top))
     #expect(difference(edge, cell) < 0.02, "the cell covers the top edge in the gutter")
     #expect(difference(text, cell) > 0.05, "the top edge still runs beside the text")
@@ -190,7 +261,8 @@ import Testing
     let pixel = 1 / window.backingScaleFactor
     let bandEnd = try Rendering.color(
       in: bitmap, at: CGPoint(x: layout.seam.frame.maxX - 1.5 * pixel, y: y))
-    let gutter = try Rendering.color(in: bitmap, at: CGPoint(x: layout.right.frame.minX + 2, y: y))
+    let gutter = try Rendering.color(
+      in: bitmap, at: CGPoint(x: layout.right.frame.minX + Self.groundX, y: y))
     #expect(difference(bandEnd, gutter) < 0.03, "\(bandEnd) beside \(gutter)")
   }
 

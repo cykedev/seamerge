@@ -117,6 +117,9 @@ import Testing
         if case .tinted(let role) = style, role != .conflict {
           entries.append("marker \(ratio(theme.markerColor(for: style), on: tint))")
         }
+        if let bar = theme.blockBarColor(for: style) {
+          entries.append("bar \(ratio(bar, on: tint)), on the ground \(ratio(bar, on: ground))")
+        }
         entries.append("open ! \(ratio(theme.color(for: .open), on: tint))")
         entries.append("ring \(ratio(Theme.secondaryMarkColor, on: tint))")
         return "\(style): \(entries.joined(separator: ", "))"
@@ -475,6 +478,15 @@ import Testing
       pair("sign that collapses a run", theme.lineNumberColor, minimum: Self.sign)
       if !isFiller {
         pair("line number", theme.lineNumberColor, minimum: Self.text)
+      }
+      // The bar says the side at the left edge, between the tint of its row and whatever lies
+      // left of the pane, which is at most as dark or light as the text background.
+      if !isFiller, let bar = theme.blockBarColor(for: style) {
+        pair("bar", bar, minimum: Self.sign)
+        pairs.append(
+          Pair(
+            description: "bar of \(style) against the text background",
+            foreground: Contrast.over(resolve(bar), ground), surface: ground, minimum: Self.sign))
       }
     }
     return pairs

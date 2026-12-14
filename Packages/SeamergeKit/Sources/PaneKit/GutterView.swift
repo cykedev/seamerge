@@ -11,9 +11,11 @@ import TextBasics
 /// row times the row height, minus the scroll offset of the text. It shades each row as the text
 /// does, from the same source, so that the tint of a block and its hairlines run on from the left
 /// edge of the pane to the text; the filled cells of the current block lie on top and end the
-/// hairlines, which they take the place of. The bars of collapsed runs cover their rows across
-/// the gutter; it leaves them empty. While the pointer is over the rows of a run that the user
-/// expanded, a quiet sign beside its first row collapses it again.
+/// hairlines, which they take the place of. A bar at the left edge, in the color of the side, runs
+/// beside every other tinted row that holds a line; on the cells, the cell says side and current
+/// block itself. The bars of collapsed runs cover their rows across the gutter; it leaves them
+/// empty. While the pointer is over the rows of a run that the user expanded, a quiet sign beside
+/// its first row collapses it again.
 final class GutterView: NSView {
   var theme = Theme() {
     didSet {
@@ -488,7 +490,8 @@ final class GutterView: NSView {
   }
 
   /// Draws what lies below the number and the marks of `row` at `rowRect`: the filled cell of the
-  /// current block, or else the row's tint and hairlines as the text beside it draws them.
+  /// current block, or else the row's tint and hairlines as the text beside it draws them, with
+  /// the bar of its block on top.
   private func drawGround(ofRow row: Int, in rowRect: CGRect, hasFocus: Bool) {
     let shading = shading(row)
     if isInCurrentBlock(row) {
@@ -500,6 +503,17 @@ final class GutterView: NSView {
     shading.draw(
       in: rowRect, textLines: textLines(row), rowHeight: theme.rowHeight,
       hairline: RowShading.hairline(in: window), context: context)
+    drawBar(ofRow: row, style: shading.style, in: rowRect)
+  }
+
+  /// Draws the bar at the left edge of `row`, tinted in `style`, over the full height of the row,
+  /// so that the bars of the rows of a block join; a row that stays on the text background, and a
+  /// filler row, which holds no line of this side, have none.
+  private func drawBar(ofRow row: Int, style: BlockStyle, in rowRect: CGRect) {
+    guard !content.isFiller(row: row), let color = theme.blockBarColor(for: style) else { return }
+    color.setFill()
+    CGRect(x: rowRect.minX, y: rowRect.minY, width: Theme.blockBarWidth, height: rowRect.height)
+      .fill(using: .sourceOver)
   }
 
   /// The zero-based line numbers that the gutter shows beside `row`, one per column, -1 where a

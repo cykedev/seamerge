@@ -75,7 +75,8 @@ import Testing
 
     func hasInk(row: Int, column: Int) throws -> Bool {
       let rect = gutter.rect(ofRow: row)
-      let ground = try Rendering.color(in: bitmap, at: CGPoint(x: 1, y: rect.midY))
+      let ground = try Rendering.color(
+        in: bitmap, at: CGPoint(x: Theme.blockBarWidth + 1, y: rect.midY))
       let start =
         Theme.gutterLeadingInset + CGFloat(column) * (columnWidth + Theme.gutterNumberColumnSpacing)
       return try stride(from: start, to: start + columnWidth, by: 0.5).contains { x in
