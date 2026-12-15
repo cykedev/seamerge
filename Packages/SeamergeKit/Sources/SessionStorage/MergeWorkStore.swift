@@ -19,6 +19,14 @@ public actor MergeWorkStore {
   /// How many merges the folder keeps work for.
   static let capacity = 100
 
+  /// The largest file of work the store reads, in bytes: 4 GiB, twice the largest input a
+  /// comparison takes.
+  ///
+  /// Work holds the text of a result, which is about as long as the inputs it
+  /// is made of, and JSON writes it with an escape before each quote and backslash; a larger file
+  /// holds no work that the app wrote, and reading it would only fill the memory.
+  static let largestFileSize = 4 << 30
+
   /// The folder that holds a file for each merge.
   let folder: URL
 
@@ -67,11 +75,19 @@ public actor MergeWorkStore {
   ///
   /// - Throws: ``MergeWorkStoreError/unknownFormatVersion(_:)`` for work that another version of
   ///   the app wrote, or ``MergeWorkStoreError/unreadable(reason:)`` for a file that holds no work
-  ///   of this merge; the file stays either way.
+  ///   of this merge or is larger than ``largestFileSize``; the file stays either way.
   func read(_ key: MergeKey) throws(MergeWorkStoreError) -> MergeWork? {
+    let url = fileURL(for: key)
     let data: Data
     do {
-      data = try Data(contentsOf: fileURL(for: key))
+      let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+      guard size <= Self.largestFileSize else {
+        throw MergeWorkStoreError.unreadable(
+          reason: "The file is larger than \(Self.largestFileSize >> 30) GB.")
+      }
+      data = try Data(contentsOf: url)
+    } catch let error as MergeWorkStoreError {
+      throw error
     } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
       return nil
     } catch {

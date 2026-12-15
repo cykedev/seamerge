@@ -220,6 +220,21 @@ struct MergeWorkTests {
     }
   }
 
+  /// Lengths whose sum does not fit into an integer, as only a damaged file holds, make the work
+  /// unreadable instead of ending the app.
+  @Test func workWhoseLengthsOverflowIsNotDecoded() async throws {
+    let buffer = try await Self.handWorkInNineBlocks()
+    let work = try #require(try buffer.capturedWork())
+
+    #expect(throws: DecodingError.self) {
+      try Self.decoding(work) { object in
+        var segments = try #require(object["segments"] as? [[String: Any]])
+        segments[1]["length"] = Int.max
+        object["segments"] = segments
+      }
+    }
+  }
+
   @Test func workIsNotRestoredIntoAResultThatChangedSinceLoading() async throws {
     let work = try #require(try await Self.handWorkInNineBlocks().capturedWork())
     var buffer = ResultBuffer(try await MergeFixture.nineBlocks())

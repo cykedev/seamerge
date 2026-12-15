@@ -100,19 +100,28 @@ extension MergeWork: Codable {
         byteRanges: try place.decodeByteRanges(forKey: .bytes))
     }
     let text = try container.decode(String.self, forKey: .text)
+    let textLength = text.utf16.count
     var segmentsContainer = try container.nestedUnkeyedContainer(forKey: .segments)
     var segments: [SavedSegment] = []
     var keptLength = 0
     while !segmentsContainer.isAtEnd {
       let segment = try Self.decodeSegment(
         from: segmentsContainer.nestedContainer(keyedBy: SegmentKeys.self))
-      keptLength += segment.length ?? 0
+      // Comparing each length with what is left of the text, rather than adding first, keeps
+      // the sum from overflowing, whatever lengths a damaged file holds.
+      let length = segment.length ?? 0
+      guard length <= textLength - keptLength else {
+        throw DecodingError.dataCorruptedError(
+          forKey: .segments, in: container,
+          debugDescription: "The segments hold more than the \(textLength) code units of the text")
+      }
+      keptLength += length
       segments.append(segment)
     }
-    guard keptLength == text.utf16.count else {
+    guard keptLength == textLength else {
       throw DecodingError.dataCorruptedError(
         forKey: .segments, in: container,
-        debugDescription: "The segments hold \(keptLength) of \(text.utf16.count) code units")
+        debugDescription: "The segments hold \(keptLength) of \(textLength) code units")
     }
     self.init(
       key: key, savedAt: Date(timeIntervalSinceReferenceDate: savedAt),

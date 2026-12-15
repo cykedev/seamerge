@@ -193,6 +193,26 @@ struct MergeWorkStoreTests {
     }
   }
 
+  /// A file larger than any work the app writes is not read, so that it cannot fill the memory;
+  /// the file of the test holds no data, only its length.
+  @Test func workFileLargerThanAnyWorkIsReportedUnreadAndStays() async throws {
+    try await Self.withFolder { folder in
+      let store = MergeWorkStore(folder: folder, now: { Self.now })
+      let work = try await Self.work(1)
+      try await store.write(work)
+      let url = folder.appending(path: Self.fileName(of: work))
+      let handle = try FileHandle(forWritingTo: url)
+      try handle.truncate(atOffset: UInt64(MergeWorkStore.largestFileSize) + 1)
+      try handle.close()
+
+      await #expect(throws: MergeWorkStoreError.unreadable(reason: "The file is larger than 4 GB."))
+      {
+        try await store.read(work.key)
+      }
+      #expect(try Self.fileNames(in: folder) == [Self.fileName(of: work)])
+    }
+  }
+
   @Test func workWrittenMoreThanThirtyDaysAgoIsRemovedAndOtherFilesStay() async throws {
     try await Self.withFolder { folder in
       let store = MergeWorkStore(folder: folder, now: { Self.now })
