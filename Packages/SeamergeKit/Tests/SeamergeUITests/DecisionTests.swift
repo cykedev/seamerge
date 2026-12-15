@@ -235,6 +235,7 @@ import Testing
     var announcements: [String] = []
     controller.presentation.announce = { announcements.append($0) }
     controller.presentation.setCurrentBlock(1)
+    let nextConflict = try #require(controller.layout.sourcePane(.a)).placeDescription(ofBlock: 3)
 
     controller.perform(.useB)
     controller.endEvent()
@@ -248,7 +249,8 @@ import Testing
 
     #expect(
       announcements == [
-        "Chosen: B. 1 Conflict Left", "Chosen: B. All Conflicts Resolved",
+        "Chosen: B. 1 Conflict Left. Conflict 2 of 2, open, \(nextConflict)",
+        "Chosen: B. All Conflicts Resolved",
         "Open conflict. 1 Conflict Left", "Reopen All Conflicts. 2 Conflicts Left",
         "Undo Reopen All Conflicts. 1 Conflict Left",
         "Resolve All Open Conflicts with A. All Conflicts Resolved",

@@ -12,6 +12,7 @@ extension SessionPresentation: PaneViewDelegate {
       let otherEnd = changes.otherEndOfMove(fromBlock: block)
     {
       jump(to: otherEnd)
+      announcePlace(ofBlock: otherEnd)
       return
     }
     select(hit, in: pane)
@@ -52,9 +53,11 @@ extension SessionPresentation: PaneViewDelegate {
 }
 
 extension SessionPresentation: OverviewBarDelegate {
-  /// A click on a mark makes its block current; the bar scrolls to it on its own.
+  /// A click on a mark makes its block current and says which it is; the bar scrolls to it on
+  /// its own.
   func overviewBar(_ overviewBar: OverviewBar, didSelectBlock block: Int) {
     setCurrentBlock(block)
+    announcePlace(ofBlock: block)
   }
 }
 

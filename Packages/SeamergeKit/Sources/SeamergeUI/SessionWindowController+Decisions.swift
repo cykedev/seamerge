@@ -161,12 +161,15 @@ extension SessionWindowController {
     else { return }
     let wasOpen = presentation.navigation.isOpenConflict[block]
     resultUndo.carryOut(plan, named: command.undoName ?? command.title)
-    announceState(ofBlock: block)
-    if wasOpen, settings.goesToNextChange,
+    guard wasOpen, settings.goesToNextChange,
       let next = presentation.navigation.target(of: .nextOpenConflict)
-    {
-      presentation.jump(to: next)
+    else {
+      announceState(ofBlock: block)
+      return
     }
+    presentation.jump(to: next)
+    // One announcement, so that the place does not cut the decision off.
+    announceState(ofBlock: block, then: presentation.spokenPlace(ofBlock: next))
   }
 
   /// Carries out `command`, which switches a toggle of the current block; the selection stays,
@@ -189,11 +192,11 @@ extension SessionWindowController {
   }
 
   /// Tells VoiceOver how changed block `block` stands after a command, with the open
-  /// conflicts that are left.
-  func announceState(ofBlock block: Int) {
+  /// conflicts that are left, and then `place`, where the selection went on to, if it did.
+  func announceState(ofBlock block: Int, then place: String? = nil) {
     guard let state = presentation.decisionColumn?.decisions[block]?.state.spokenName else {
       return
     }
-    presentation.announceOutcome(state)
+    presentation.announceOutcome(state, then: place)
   }
 }

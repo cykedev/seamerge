@@ -153,6 +153,7 @@ extension SessionWindowController {
         let navigation = presentation.navigation
         if let conflict = navigation.nextOpenConflict ?? navigation.firstOpenConflict {
           presentation.jump(to: conflict)
+          presentation.announcePlace(ofBlock: conflict)
         }
         return false
       case .cancel:

@@ -778,7 +778,9 @@ extension PaneView: DecisionColumnHost {
     textView.doCommand(by: command)
   }
 
-  func placeDescription(ofBlock block: Int) -> String {
+  /// Where `block` starts in words for VoiceOver, such as “Line 14”, or for a block without
+  /// rows “After line 2”.
+  package func placeDescription(ofBlock block: Int) -> String {
     let rows = content.blocks[block].rows
     if let sides = content.sideLineNumbers, !rows.isEmpty {
       return sides.placeDescription(ofRow: rows.lowerBound)

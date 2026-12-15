@@ -81,9 +81,24 @@ final class BlockRotors: NSObject, @MainActor NSAccessibilityCustomRotorItemSear
     return item
   }
 
+  /// What VoiceOver says for changed block `block`, in the words of the rotor that holds it:
+  /// the rotor of conflicts for a conflict of a merge, such as “Conflict 2 of 3, open”, and the
+  /// rotor of changes for any other block, such as “Change 4 of 9”; `nil` for a block that no
+  /// rotor holds, which has no number to say.
+  static func name(ofBlock block: Int, in presentation: SessionPresentation) -> String? {
+    guard presentation.changes.blocks.indices.contains(block) else { return nil }
+    let isConflict =
+      presentation.changes.session.kind == .merge
+      && presentation.changes.blocks[block].kind == .conflict
+    let kind: Kind = isConflict ? .conflicts : .changes
+    let blocks = blocks(of: kind, in: presentation)
+    guard let position = blocks.firstIndex(of: block) else { return nil }
+    return name(of: kind, at: position, among: blocks, in: presentation)
+  }
+
   /// The pane whose text the items are: the pane that has the focus, or else the result, the
   /// single column while it shows, or the last pane side by side.
-  private static func targetPane(in presentation: SessionPresentation) -> PaneView? {
+  static func targetPane(in presentation: SessionPresentation) -> PaneView? {
     presentation.allPanes.first { $0.holdsFocus && $0.isShown }
       ?? presentation.layout.resultPane
       ?? (presentation.columnLayout == nil ? nil : presentation.layout.columnPane)

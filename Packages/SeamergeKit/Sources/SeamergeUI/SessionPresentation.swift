@@ -241,6 +241,10 @@ final class SessionPresentation {
     decisionColumn?.theme = theme
     decisionColumn?.navigatesWithKeyboard = displayOptions.navigatesWithKeyboard
     decisionColumn?.delegate = self
+    decisionColumn?.currentBlockName = { [weak self] in
+      guard let self, let currentBlock else { return nil }
+      return spokenPlace(ofBlock: currentBlock)
+    }
     layout.resultPane?.decisionColumn = decisionColumn
     for pane in allPanes {
       pane.delegate = self
@@ -359,6 +363,25 @@ final class SessionPresentation {
   /// The block at the other end of the move that the current block is an end of, if it is one.
   var otherEndOfMove: Int? {
     currentBlock.flatMap { changes.otherEndOfMove(fromBlock: $0) }
+  }
+
+  /// Where changed block `block` is, in words for VoiceOver: its name in the rotor that holds it
+  /// and where it starts in the pane with the focus, such as “Conflict 2 of 3, open, Line 14”;
+  /// `nil` for a block that no rotor holds.
+  func spokenPlace(ofBlock block: Int) -> String? {
+    guard let name = BlockRotors.name(ofBlock: block, in: self) else { return nil }
+    guard let pane = BlockRotors.targetPane(in: self) else { return name }
+    return String(
+      localized: "\(name), \(pane.placeDescription(ofBlock: block))", bundle: .module,
+      comment:
+        "VoiceOver: where a jump landed, a block and its line, such as Conflict 2 of 3, open, Line 14."
+    )
+  }
+
+  /// Tells VoiceOver where a jump that the user asked for landed: on changed block `block`.
+  func announcePlace(ofBlock block: Int) {
+    guard let place = spokenPlace(ofBlock: block) else { return }
+    announce(place)
   }
 
   /// Makes `block` the current block in every pane and both overview bars.

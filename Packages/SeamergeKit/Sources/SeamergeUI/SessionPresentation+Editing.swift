@@ -33,16 +33,26 @@ extension SessionPresentation {
   }
 
   /// Tells VoiceOver `outcome`, what a command or undo did, with the open conflicts that are
-  /// left, in the words of the toolbar.
-  func announceOutcome(_ outcome: String) {
+  /// left, in the words of the toolbar, and then `place`, where the selection went on to, if it
+  /// did.
+  func announceOutcome(_ outcome: String, then place: String? = nil) {
     guard let document = result?.document else { return }
     let count = SessionToolbar.countText(
       openConflictCount: document.openConflictCount,
       hasConflicts: changes.blocks.contains { $0.kind == .conflict })
+    guard let place else {
+      announce(
+        String(
+          localized: "\(outcome). \(count)", bundle: .module,
+          comment: "VoiceOver after a decision, such as Chosen: B. 2 Conflicts Left."))
+      return
+    }
     announce(
       String(
-        localized: "\(outcome). \(count)", bundle: .module,
-        comment: "VoiceOver after a decision, such as Chosen: B. 2 Conflicts Left."))
+        localized: "\(outcome). \(count). \(place)", bundle: .module,
+        comment:
+          "VoiceOver after a decision that went on to the next open conflict, such as Chosen: B. 2 Conflicts Left. Conflict 2 of 3, open, Line 14."
+      ))
   }
 }
 

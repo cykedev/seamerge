@@ -35,10 +35,39 @@ extension SessionWindowController {
   @objc func goToOtherEndOfMove(_ sender: Any?) {
     guard let block = presentation.otherEndOfMove else { return }
     presentation.jump(to: block)
+    presentation.announcePlace(ofBlock: block)
   }
 
   private func jump(_ jump: BlockNavigation.Jump) {
     guard let block = presentation.navigation.target(of: jump) else { return }
     presentation.jump(to: block)
+    presentation.announcePlace(ofBlock: block)
+  }
+
+  /// What VoiceOver hears for a key of block mode that jumps nowhere, as no block lies in its
+  /// direction.
+  static func noTargetAnnouncement(of jump: BlockNavigation.Jump) -> String {
+    switch jump {
+    case .nextOpenConflict:
+      String(
+        localized: "No next conflict", bundle: .module,
+        comment: "VoiceOver: a key that jumps to the next open conflict found none.")
+    case .previousOpenConflict:
+      String(
+        localized: "No previous conflict", bundle: .module,
+        comment: "VoiceOver: a key that jumps to the previous open conflict found none.")
+    case .nextChange:
+      String(
+        localized: "No next change", bundle: .module,
+        comment: "VoiceOver: a key that jumps to the next change found none.")
+    case .previousChange:
+      String(
+        localized: "No previous change", bundle: .module,
+        comment: "VoiceOver: a key that jumps to the previous change found none.")
+    case .firstChange, .lastChange:
+      String(
+        localized: "No changes", bundle: .module,
+        comment: "VoiceOver: a key that jumps to the first or last change found no change.")
+    }
   }
 }

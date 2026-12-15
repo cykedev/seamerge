@@ -52,6 +52,10 @@ package final class DecisionColumnView: NSView {
   /// Learns what the user presses; the column does not retain it.
   package weak var delegate: (any DecisionColumnDelegate)?
 
+  /// The name of the current block for VoiceOver, such as “Conflict 2 of 3, open, Line 14”, or
+  /// `nil` without one; the owner gives it, since it knows the words of the window.
+  package var currentBlockName: () -> String? = { nil }
+
   /// The pane that the column stands in.
   weak var host: (any DecisionColumnHost)?
 
@@ -331,6 +335,11 @@ package final class DecisionColumnView: NSView {
     String(
       localized: "Decisions", bundle: .module,
       comment: "VoiceOver: the column beside the result that shows how each block was decided.")
+  }
+
+  /// The current block, as VoiceOver hears it while the column has the focus.
+  package override func accessibilityValue() -> Any? {
+    currentBlockName()
   }
 
   /// The rows of the blocks in view, from top to bottom.

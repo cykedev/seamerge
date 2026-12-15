@@ -121,9 +121,15 @@ extension SessionWindowController: SessionKeyHandling {
     presentation.allPanes.filter(\.isShown)
   }
 
-  /// Carries out `command`, as its menu item does, if it can have an effect now.
+  /// Carries out `command`, as its menu item does, if it can have an effect now; a jump that
+  /// lands nowhere says so.
   func perform(_ command: SessionCommand) {
-    guard canPerform(command) else { return }
+    guard canPerform(command) else {
+      if case .jumpTarget(let jump) = command.requirement {
+        presentation.announce(Self.noTargetAnnouncement(of: jump))
+      }
+      return
+    }
     NSApplication.shared.sendAction(command.action, to: self, from: nil)
   }
 
