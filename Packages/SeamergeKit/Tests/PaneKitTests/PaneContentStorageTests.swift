@@ -1,4 +1,5 @@
 import AppKit
+import RandomTestSupport
 import Testing
 
 @testable import PaneKit

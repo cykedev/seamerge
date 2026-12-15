@@ -1,4 +1,5 @@
 import MergeModel
+import RandomTestSupport
 import Testing
 
 /// Random sequences of decisions, typing, resets and undo, between which the work is captured

@@ -38,12 +38,15 @@ let modules: [(name: String, dependencies: [Target.Dependency])] = [
   ),
 ]
 
-/// Samples on disk that the tests of more than one module share, with the modules whose tests
-/// use them.
-let testSupport: (name: String, dependencies: [Target.Dependency], users: Set<String>) = (
-  "FolderCompareTestSupport", ["FolderCompare", "MergeModel", "GitSupport"],
-  ["FolderCompare", "SeamergeUI"]
-)
+/// What the tests of more than one module share, with the modules whose tests use it: samples
+/// on disk, and the generator of random numbers that makes random tests repeatable.
+let testSupport: [(name: String, dependencies: [Target.Dependency], users: Set<String>)] = [
+  (
+    "FolderCompareTestSupport", ["FolderCompare", "MergeModel", "GitSupport"],
+    ["FolderCompare", "SeamergeUI"]
+  ),
+  ("RandomTestSupport", [], ["MergeModel", "PaneKit", "SeamergeUI", "SyntaxKit", "TextIO"]),
+]
 
 let package = Package(
   name: "SeamergeKit",
@@ -73,17 +76,18 @@ let package = Package(
       .testTarget(
         name: "\(module.name)Tests",
         dependencies: [.target(name: module.name)] + module.dependencies
-          + (testSupport.users.contains(module.name) ? [.target(name: testSupport.name)] : []),
+          + testSupport.filter { $0.users.contains(module.name) }.map { .target(name: $0.name) },
         swiftSettings: swiftSettings
       ),
     ]
-  } + [
-    .target(
-      name: testSupport.name,
-      dependencies: testSupport.dependencies,
-      path: "Tests/\(testSupport.name)",
-      swiftSettings: swiftSettings
-    )
-  ],
+  }
+    + testSupport.map { support in
+      .target(
+        name: support.name,
+        dependencies: support.dependencies,
+        path: "Tests/\(support.name)",
+        swiftSettings: swiftSettings
+      )
+    },
   swiftLanguageModes: [.v6]
 )

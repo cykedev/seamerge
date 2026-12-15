@@ -1,6 +1,7 @@
 import Foundation
 import MergeEngine
 import MergeModel
+import RandomTestSupport
 import Testing
 
 struct ExportTests {

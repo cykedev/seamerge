@@ -1,5 +1,6 @@
 import MergeModel
 import PaneKit
+import RandomTestSupport
 import Testing
 import TextBasics
 
@@ -84,7 +85,7 @@ struct ResultTextTests {
   /// visible form of the file, and the returned edits carry it from one to the next.
   @Test func randomReplacementsKeepBothFormsInStep() {
     let seed: UInt64 = 2026
-    var generator = SeededGenerator(seed: seed)
+    var generator = SplitMix64(seed: seed)
     let pieces = [
       "a", "bc", "\n", "\r", "\r\n", "\u{2028}", "\u{85}", "é", "e", "\u{301}", "😀", "",
     ]
@@ -139,24 +140,6 @@ extension ResultTextTests {
       scalars.removeLast()
     }
     return String(String.UnicodeScalarView(scalars))
-  }
-}
-
-/// A generator of random numbers that starts from a fixed seed, so that a random test can be
-/// repeated: SplitMix64.
-struct SeededGenerator: RandomNumberGenerator {
-  private var state: UInt64
-
-  init(seed: UInt64) {
-    state = seed
-  }
-
-  mutating func next() -> UInt64 {
-    state &+= 0x9E37_79B9_7F4A_7C15
-    var value = state
-    value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
-    value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
-    return value ^ (value >> 31)
   }
 }
 

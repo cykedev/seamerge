@@ -2,6 +2,7 @@ import AppKit
 import FolderCompareTestSupport
 import MergeModel
 import PaneKit
+import RandomTestSupport
 import Testing
 
 @testable import FolderCompare
@@ -406,7 +407,7 @@ struct SearchWindowTests {
   @Test func rowsOfMatchesOfPanesSideBySideJoinAsTheirUnion() {
     // The seed of the random rows, which a failure names.
     let seed: UInt64 = 0x0B5E_4A44
-    var generator = SeededGenerator(seed: seed)
+    var generator = SplitMix64(seed: seed)
     for _ in 0..<20 {
       let sets = (0..<Int.random(in: 0...3, using: &generator)).map { _ in
         IndexSet(

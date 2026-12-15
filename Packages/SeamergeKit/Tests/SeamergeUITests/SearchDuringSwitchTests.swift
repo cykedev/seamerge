@@ -1,6 +1,7 @@
 import AppKit
 import MergeModel
 import PaneKit
+import RandomTestSupport
 import Testing
 
 @testable import SeamergeUI
@@ -236,7 +237,7 @@ struct SearchDuringSwitchTests {
   static let seed: UInt64 = 0x5EA2_C44D
 
   /// A random line that holds a rare text in both files, as one search after another needs.
-  private static func randomUnchangedLine(using generator: inout SeededGenerator) -> Int {
+  private static func randomUnchangedLine(using generator: inout SplitMix64) -> Int {
     let line = Int.random(in: 0..<lineCount / 2, using: &generator)
     return line % 40 == 20 ? line + 1 : line
   }
@@ -251,7 +252,7 @@ struct SearchDuringSwitchTests {
       let controller = try Windows.controller(for: session)
       defer { controller.window?.close() }
       let undoManager = controller.sessionUndoManager
-      var generator = SeededGenerator(seed: Self.seed)
+      var generator = SplitMix64(seed: Self.seed)
       let modes: [ComparisonMode] = [.exact, .ignoreAllWhitespace, .ignoreWhitespaceAmount]
       let driver = try startSearch(in: controller)
       for step in 0..<24 {

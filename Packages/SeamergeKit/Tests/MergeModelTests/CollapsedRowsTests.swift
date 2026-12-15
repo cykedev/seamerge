@@ -1,4 +1,5 @@
 import MergeModel
+import RandomTestSupport
 import Testing
 
 struct CollapsedRowsTests {

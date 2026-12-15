@@ -1,6 +1,7 @@
 import AppKit
 import MergeModel
 import PaneKit
+import RandomTestSupport
 import SyntaxKit
 import Testing
 import TextBasics
@@ -71,7 +72,7 @@ import TextBasics
 
   @Test func rowsOfSeveralEditsAreThoseOfTheTextTheyLeave() throws {
     let seed: UInt64 = 1913
-    var generator = SeededGenerator(seed: seed)
+    var generator = SplitMix64(seed: seed)
     let pieces = ["", "x", "\n", "ab\n", "\n\n", "cd"]
     for round in 0..<300 {
       var text = (0..<6).map { _ in pieces.randomElement(using: &generator) ?? "" }.joined()

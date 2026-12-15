@@ -1,4 +1,5 @@
 import Foundation
+import RandomTestSupport
 import Testing
 
 // The masks of a comparison are internal; a trial promises to match them exactly, which only

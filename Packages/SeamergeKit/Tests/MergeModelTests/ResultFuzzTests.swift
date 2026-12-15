@@ -1,4 +1,5 @@
 import MergeModel
+import RandomTestSupport
 import Testing
 
 /// Random sequences of edits, decisions, resets, mode switches, undo and redo.

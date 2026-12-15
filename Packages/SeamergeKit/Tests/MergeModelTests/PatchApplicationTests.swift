@@ -1,5 +1,6 @@
 import Foundation
 import MergeModel
+import RandomTestSupport
 import Testing
 
 /// Patches tried in throwaway repositories: `git apply` and `patch -p1` take them and make the

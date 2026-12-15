@@ -1,5 +1,6 @@
 import AppKit
 import PaneKit
+import RandomTestSupport
 import Testing
 
 /// Checks that coupled panes stand where the pane that scrolls stands, vertically and sideways,

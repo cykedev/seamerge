@@ -1,6 +1,7 @@
 import AppKit
 import MergeModel
 import PaneKit
+import RandomTestSupport
 import Testing
 
 @testable import SeamergeUI
@@ -21,7 +22,7 @@ import Testing
 
   @Test func randomSequencesKeepTheResultAndItsPaneInStep() async throws {
     let seed: UInt64 = 1608
-    var generator = SeededGenerator(seed: seed)
+    var generator = SplitMix64(seed: seed)
     let session = try await EditingFixture.nineBlocks()
     // One window for all sequences: each starts where undoing the one before led back to.
     let controller = try Windows.controller(for: session)
@@ -58,7 +59,7 @@ import Testing
 
   /// Carries out a random action on the window and returns whether it was typing.
   private func act(
-    on controller: SessionWindowController, using generator: inout SeededGenerator
+    on controller: SessionWindowController, using generator: inout SplitMix64
   ) throws -> Bool {
     let undoManager = controller.sessionUndoManager
     switch Int.random(in: 0..<10, using: &generator) {
