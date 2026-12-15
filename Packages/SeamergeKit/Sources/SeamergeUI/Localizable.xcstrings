@@ -120,17 +120,26 @@
     "%@, %@, or %@" : {
       "comment" : "VoiceOver, Keyboard Shortcuts: a command, its shortcut and its single keys."
     },
+    "%@, %lld points" : {
+      "comment" : "VoiceOver after a command that sizes the text, such as Zoom In, 14 points."
+    },
     "%@, in %@" : {
       "comment" : "VoiceOver: the file in a field, such as LoginView.swift, in ~/Projects/app."
     },
     "%@, line %lld" : {
       "comment" : "VoiceOver: a mark in the overview bar of the result, such as From A, line 12."
     },
+    "%@, off" : {
+      "comment" : "VoiceOver after a command that switches something off, such as Wrap Lines, off."
+    },
+    "%@, on" : {
+      "comment" : "VoiceOver after a command that switches something on, such as Wrap Lines, on."
+    },
     "%@, read-only" : {
       "comment" : "VoiceOver: a pane that takes no edits, after its name, such as A, feature/login, incoming, read-only."
     },
     "%@. %@" : {
-      "comment" : "VoiceOver after a decision, such as Chosen: B. 2 Conflicts Left."
+      "comment" : "VoiceOver after a command that compares anew, such as Ignore Whitespace Changes. 3 Changes.\nVoiceOver after a decision, such as Chosen: B. 2 Conflicts Left."
     },
     "%@. %@. %@" : {
       "comment" : "VoiceOver after a decision that went on to the next open conflict, such as Chosen: B. 2 Conflicts Left. Conflict 2 of 3, open, Line 14."
@@ -538,6 +547,9 @@
     "All Conflicts Resolved" : {
       "comment" : "Toolbar: every conflict is resolved."
     },
+    "All lines shown" : {
+      "comment" : "VoiceOver after View > Show All Lines."
+    },
     "All whitespace ignored" : {
       "comment" : "Subtitle: the comparison ignores spaces and tabs entirely."
     },
@@ -561,6 +573,12 @@
     },
     "Base" : {
       "comment" : "The badge of the common ancestor."
+    },
+    "Base hidden" : {
+      "comment" : "VoiceOver after View > Hide Base."
+    },
+    "Base shown" : {
+      "comment" : "VoiceOver after View > Show Base."
     },
     "Can’t Read" : {
       "comment" : "A file or folder in the sidebar of which a side cannot be read."
@@ -1079,6 +1097,29 @@
     "Exact" : {
       "comment" : "Compare menu: compare every byte."
     },
+    "Expanded %lld unchanged lines" : {
+      "comment" : "VoiceOver: a run of unchanged lines was shown, such as 12.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Expanded %lld unchanged line"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Expanded %lld unchanged lines"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Export as Patch…" : {
       "comment" : "File menu command: save the changes as a unified diff in a file."
     },
@@ -1278,6 +1319,12 @@
     "Ignore Whitespace Changes" : {
       "comment" : "Compare menu command."
     },
+    "Ignored changes hidden" : {
+      "comment" : "VoiceOver after View > Hide Ignored Changes."
+    },
+    "Ignored changes shown" : {
+      "comment" : "VoiceOver after View > Show Ignored Changes."
+    },
     "Ignored Text" : {
       "comment" : "Settings: the page of the ignore rules, and its toolbar item."
     },
@@ -1289,6 +1336,12 @@
     },
     "Invisibles" : {
       "comment" : "VoiceOver: the footer toggle that shows spaces, tabs and line endings."
+    },
+    "Invisibles hidden" : {
+      "comment" : "VoiceOver after View > Hide Invisibles."
+    },
+    "Invisibles shown" : {
+      "comment" : "VoiceOver after View > Show Invisibles."
     },
     "ISO 8859-1" : {
       "comment" : "Encoding: ISO Latin 1."
@@ -1307,6 +1360,9 @@
     },
     "Later Version" : {
       "comment" : "Role: the file after the change, shown when both sides have the same name."
+    },
+    "Layout restored" : {
+      "comment" : "VoiceOver after View > Restore Layout."
     },
     "Leave out the text that the rules in Settings match" : {
       "comment" : "Help tag of Compare > Use Ignore Rules."
@@ -1602,6 +1658,9 @@
     "Result Encoding" : {
       "comment" : "File menu: the submenu of the encodings the result can be saved in."
     },
+    "Result maximized" : {
+      "comment" : "VoiceOver after View > Maximize Result."
+    },
     "Result, %@" : {
       "comment" : "VoiceOver: the result pane and the file it is written to."
     },
@@ -1760,6 +1819,9 @@
     },
     "Side by Side" : {
       "comment" : "Settings: how a new window lays out the files side by side."
+    },
+    "Sides swapped, %@ on the left" : {
+      "comment" : "VoiceOver after Compare > Swap Sides, such as Sides swapped, B on the left."
     },
     "Single Column" : {
       "comment" : "View menu, toolbar and Settings: both files of a comparison in one column."
@@ -1967,6 +2029,9 @@
     },
     "Typing" : {
       "comment" : "Undo menu: text typed in the result."
+    },
+    "Unchanged lines collapsed" : {
+      "comment" : "VoiceOver after View > Collapse Unchanged Lines."
     },
     "Update" : {
       "comment" : "Install the seamerge Command: the button that points the link to this copy."

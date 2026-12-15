@@ -26,12 +26,16 @@ extension SessionPresentation: PaneViewDelegate {
     return delegate?.presentation(self, menuFor: hit, in: pane)
   }
 
-  /// Expands the run in every pane that shows it.
+  /// Expands the run in every pane that shows it and says so.
   func pane(_ pane: PaneView, didAskToExpand run: CollapsedRun) {
     let row = gridRow(ofRow: run.rows.lowerBound, in: pane)
     guard let collapsedRun = collapsed.run(containingRow: row) else { return }
     collapsed.expand(collapsedRun)
     showCollapsedRuns()
+    announce(
+      String(
+        localized: "Expanded \(run.rows.count) unchanged lines", bundle: .module,
+        comment: "VoiceOver: a run of unchanged lines was shown, such as 12."))
   }
 
   /// Collapses the run again in every pane that shows it, says so and leaves the focus on its

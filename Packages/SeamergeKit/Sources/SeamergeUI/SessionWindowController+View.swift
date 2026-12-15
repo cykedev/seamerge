@@ -19,6 +19,7 @@ extension SessionWindowController {
     }
     updateMinimumSize()
     updateFooter()
+    announceOutcome(of: .toggleBase)
   }
 
   /// Gives the result the whole window, or restores the layout; without a result it does
@@ -33,6 +34,7 @@ extension SessionWindowController {
     }
     updateMinimumSize()
     updateFooter()
+    announceOutcome(of: .toggleResultMaximized)
   }
 
   /// Turns the coupling of the panes while they scroll off or on.
@@ -40,6 +42,7 @@ extension SessionWindowController {
     guard canPerform(.toggleScrollSynchronization) else { return }
     presentation.scrollSync.isEnabled.toggle()
     updateFooter()
+    announceOutcome(of: .toggleScrollSynchronization)
   }
 
   /// Lines up the lines of the panes side by side.
@@ -103,12 +106,14 @@ extension SessionWindowController {
       pane.showsInvisibles = showsInvisibles
     }
     updateFooter()
+    announceOutcome(of: .toggleInvisibles)
   }
 
   /// Highlights the places where lines differ in a way that the comparison ignores, or stops.
   @objc func toggleIgnoredChanges(_ sender: Any?) {
     guard canPerform(.toggleIgnoredChanges) else { return }
     presentation.showsIgnoredChanges.toggle()
+    announceOutcome(of: .toggleIgnoredChanges)
   }
 
   /// Wraps long lines at the width of their panes, or lets them run on.
@@ -118,17 +123,20 @@ extension SessionWindowController {
       layout.view.layoutSubtreeIfNeeded()
     }
     updateFooter()
+    announceOutcome(of: .toggleLineWrapping)
   }
 
   /// Shows every line of every pane.
   @objc func showAllLines(_ sender: Any?) {
     presentation.showAllRows()
+    announceOutcome(of: .showAllLines)
   }
 
   /// Collapses long runs of unchanged lines again, except where the result is worked on and the
   /// run of the insertion point.
   @objc func collapseUnchangedLines(_ sender: Any?) {
     presentation.collapseUnchangedRows(caretLine: caretLineInTextMode)
+    announceOutcome(of: .collapseUnchangedLines)
   }
 
   /// The line of the result that the insertion point is on in text mode, or `nil` in block
@@ -140,17 +148,25 @@ extension SessionWindowController {
 
   /// Makes the text larger, by a step of the font sizes.
   @objc func zoomIn(_ sender: Any?) {
-    fontSize = Self.fontSizes.first { $0 > fontSize } ?? fontSize
+    zoom(to: Self.fontSizes.first { $0 > fontSize } ?? fontSize, by: .zoomIn)
   }
 
   /// Makes the text smaller, by a step of the font sizes.
   @objc func zoomOut(_ sender: Any?) {
-    fontSize = Self.fontSizes.last { $0 < fontSize } ?? fontSize
+    zoom(to: Self.fontSizes.last { $0 < fontSize } ?? fontSize, by: .zoomOut)
   }
 
   /// Shows the text at the size of the settings.
   @objc func actualSize(_ sender: Any?) {
-    fontSize = settings.fontSize
+    zoom(to: settings.fontSize, by: .actualSize)
+  }
+
+  /// Shows the text at `size` and says so, as `command` asks; at the size it has, as at the end
+  /// of the steps, nothing changes and nothing is said.
+  private func zoom(to size: CGFloat, by command: SessionCommand) {
+    guard size != fontSize else { return }
+    fontSize = size
+    announceOutcome(of: command)
   }
 
   /// Draws the code anew whenever Settings change its font, size, line spacing or tab width.

@@ -28,6 +28,7 @@ extension SessionWindowController {
       }
       guard presentation.result != nil else {
         show(await prepared(.comparison(switched)), named: Self.switchName)
+        announceComparisonMode()
         return
       }
       // The user may decide or type while the new comparison is made ready; it then starts
@@ -44,9 +45,19 @@ extension SessionWindowController {
         let prepared = await prepared(.merge(modeSwitch.result))
         guard isShowing(result) else { continue }
         show(prepared, named: Self.switchName)
+        announceComparisonMode()
         return
       }
     }
+  }
+
+  /// Tells VoiceOver the comparison mode the window shows now, with its count, after a switch.
+  private func announceComparisonMode() {
+    let mode = comparisonOptions.mode
+    guard let command = SessionCommand.allCases.first(where: { $0.comparisonMode == mode }) else {
+      return
+    }
+    announceOutcome(of: command)
   }
 
   /// What switching `result` to `session`, the same files compared anew, makes of it: the
@@ -120,6 +131,7 @@ extension SessionWindowController {
     presentation.swapSides()
     sessionDidChange()
     stateDidChange()
+    announceOutcome(of: .swapSides)
   }
 
   /// Shows `prepared`, made for the same files compared anew, in place of what the window shows

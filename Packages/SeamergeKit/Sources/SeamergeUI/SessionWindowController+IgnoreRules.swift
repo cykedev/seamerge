@@ -77,6 +77,9 @@ extension SessionWindowController {
       let rules = ignoreRules(whenUsing: uses)
       guard session.kind == .diff, !rules.hasTheSameEffect(as: session.ignoreRules) else {
         usesIgnoreRules = uses
+        if usingIgnoreRules != nil {
+          announceOutcome(of: .toggleIgnoreRules)
+        }
         return
       }
       let switched: Session
@@ -91,6 +94,9 @@ extension SessionWindowController {
         await prepared(.comparison(switched)),
         named: usingIgnoreRules == nil ? nil : Self.switchName)
       usesIgnoreRules = uses
+      if usingIgnoreRules != nil {
+        announceOutcome(of: .toggleIgnoreRules)
+      }
     }
   }
 }

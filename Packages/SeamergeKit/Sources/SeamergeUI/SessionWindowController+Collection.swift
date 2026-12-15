@@ -140,6 +140,7 @@ extension SessionWindowController {
     collectionNavigator.changeFilter { $0.showsIdenticalFiles.toggle() }
     settings.showsIdenticalFiles = collectionNavigator.filter.showsIdenticalFiles
     showList(scrolling: true)
+    announceOutcome(of: .toggleIdenticalFiles)
   }
 
   /// Puts the focus into the field that filters the list, and shows the list if it is hidden.
