@@ -29,6 +29,7 @@ func withSocketURL(_ body: (URL) async throws -> Void) async throws {
 /// The handler of each connection hands it to the test and keeps it open until the tool
 /// disconnects or the server stops.
 struct RunningServer {
+  let server: SessionServer
   let task: Task<Void, Never>
   private var connections: AsyncStream<SessionConnection>.Iterator
 
@@ -43,6 +44,7 @@ struct RunningServer {
       socketURL: url, clientRequirement: try clientRequirement ?? requirementOfTheTestProcess(),
       requestTimeout: requestTimeout, waitingConnectionLimit: waitingConnectionLimit)
     let (connections, sink) = AsyncStream.makeStream(of: SessionConnection.self)
+    self.server = server
     task = Task {
       await server.run { connection in
         sink.yield(connection)
@@ -84,10 +86,11 @@ struct RawPeer {
 
   /// Listens at `url` as the app would, and returns the first tool that connects.
   static func acceptFirstConnection(at url: URL) async throws -> RawPeer {
-    let listener = try SocketListener(url: url)
+    let (connections, accepted) = AsyncStream.makeStream(of: SocketDescriptor.self)
+    let listener = try SocketListener(url: url) { accepted.yield($0) }
     defer { listener.close() }
-    var connections = listener.connections.makeAsyncIterator()
-    return RawPeer(try #require(await connections.next()))
+    var iterator = connections.makeAsyncIterator()
+    return RawPeer(try #require(await iterator.next()))
   }
 
   /// Writes `request` as the tool does.

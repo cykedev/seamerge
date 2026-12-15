@@ -8,16 +8,12 @@ import os
 /// it, or releasing it, stops accepting, removes the socket file if it is still the one the
 /// listener created, and closes the socket.
 final class SocketListener: Sendable {
-  /// The connections accepted so far and from now on, in the order they arrived.
-  ///
-  /// The sequence ends when the listener is closed. It has one reader.
-  let connections: AsyncStream<SocketDescriptor>
-
   private let path: String
   private let socketFile: FileIdentity
   private let source: any DispatchSourceRead
 
-  /// Binds a socket at `url` and starts accepting connections.
+  /// Binds a socket at `url` and starts accepting connections, each of which goes to
+  /// `accepted` in the order they arrived.
   ///
   /// A socket file that no server listens on any more is replaced: it is left behind by a server
   /// that ended without removing it. A missing directory for the socket is created; the directory
@@ -27,7 +23,7 @@ final class SocketListener: Sendable {
   ///   ``SessionError/socketPathOccupied(path:)`` if another kind of file is at `url`,
   ///   ``SessionError/socketDirectoryNotPrivate(path:)`` if its directory is not the user's, and
   ///   other ``SessionError`` cases if the socket cannot be set up.
-  init(url: URL) throws(SessionError) {
+  init(url: URL, accepted: @escaping @Sendable (SocketDescriptor) -> Void) throws(SessionError) {
     let address = try SocketAddress(path: url.path(percentEncoded: false))
     try Self.createDirectory(for: url)
     try Self.removeAbandonedSocket(at: address)
@@ -45,14 +41,13 @@ final class SocketListener: Sendable {
       throw error
     }
 
-    let (connections, continuation) = AsyncStream.makeStream(of: SocketDescriptor.self)
     let source = DispatchSource.makeReadSource(
       fileDescriptor: descriptor.rawValue,
       queue: DispatchQueue(label: "app.eiden.seamerge.session-listener"))
     source.setEventHandler {
       do {
         while let connection = try descriptor.accept() {
-          continuation.yield(connection)
+          accepted(connection)
         }
       } catch {
         Logger.sessionIPC.error(
@@ -62,11 +57,9 @@ final class SocketListener: Sendable {
     // The handlers hold the descriptor; Dispatch releases them after the cancel handler has run,
     // which is the first moment the descriptor may be closed.
     source.setCancelHandler {
-      continuation.finish()
       withExtendedLifetime(descriptor) {}
     }
     source.activate()
-    self.connections = connections
     self.path = address.path
     self.socketFile = socketFile
     self.source = source
@@ -76,12 +69,18 @@ final class SocketListener: Sendable {
     close()
   }
 
+  /// Whether the socket file the listener created is still in its place; once it is gone, no
+  /// program can connect any more.
+  var isSocketFileInPlace: Bool {
+    FileIdentity(path: path) == socketFile
+  }
+
   /// Stops accepting connections and removes the socket file.
   ///
   /// The file is gone when this method returns, unless another server has replaced it, in which
   /// case it stays. The socket closes shortly afterwards. Closing again does nothing.
   func close() {
-    if FileIdentity(path: path) == socketFile, unlink(path) != 0 {
+    if isSocketFileInPlace, unlink(path) != 0 {
       Logger.sessionIPC.error("Removing the socket at \(self.path, privacy: .public) failed")
     }
     source.cancel()

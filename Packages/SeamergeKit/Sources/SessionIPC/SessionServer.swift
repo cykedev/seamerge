@@ -12,13 +12,20 @@ import os
 /// instead, as does a tool that sends nothing for too long, or one that connects while too many
 /// others wait for their requests to be read.
 public final class SessionServer: Sendable {
-  private let listener: SocketListener
+  private let socketURL: URL
   private let clientRequirement: ClientRequirement
   private let requestTimeout: Duration
   private let waitingConnectionLimit: Int
 
   /// How many connections wait for their requests to be read.
   private let waitingConnectionCount = Mutex(0)
+
+  /// The listener at the socket, until the server stops.
+  private let listener: Mutex<SocketListener?>
+
+  /// The connections that the listeners accepted, in the order they arrived.
+  private let connections: AsyncStream<SocketDescriptor>
+  private let accepted: AsyncStream<SocketDescriptor>.Continuation
 
   /// Creates the socket at `socketURL` and starts accepting connections.
   ///
@@ -43,10 +50,31 @@ public final class SessionServer: Sendable {
     socketURL: URL = SessionSocket.defaultURL, clientRequirement: String,
     requestTimeout: Duration = .seconds(30), waitingConnectionLimit: Int = 64
   ) throws(SessionError) {
+    self.socketURL = socketURL
     self.clientRequirement = try ClientRequirement(clientRequirement)
     self.requestTimeout = requestTimeout
     self.waitingConnectionLimit = waitingConnectionLimit
-    self.listener = try SocketListener(url: socketURL)
+    let (connections, accepted) = AsyncStream.makeStream(of: SocketDescriptor.self)
+    self.listener = Mutex(try SocketListener(url: socketURL) { accepted.yield($0) })
+    self.connections = connections
+    self.accepted = accepted
+  }
+
+  /// Listens at a new socket file if the file of the socket is gone, as when something cleared
+  /// it away, and tells whether it did; connections to the former socket are served as before.
+  ///
+  /// A server that has stopped does nothing.
+  ///
+  /// - Throws: ``SessionError/socketInUse(path:)`` if another server listens at the place of the
+  ///   socket by now, and other ``SessionError`` cases if the socket cannot be set up; the
+  ///   server then goes on as before.
+  public func listenAgainIfSocketIsGone() throws(SessionError) -> Bool {
+    try listener.withLock { (listener) throws(SessionError) -> Bool in
+      guard let current = listener, !current.isSocketFileInPlace else { return false }
+      listener = try SocketListener(url: socketURL) { [accepted] in accepted.yield($0) }
+      current.close()
+      return true
+    }
   }
 
   /// Serves connections until the calling task is cancelled.
@@ -59,7 +87,7 @@ public final class SessionServer: Sendable {
   ///   is closed when the handler returns.
   public func run(handler: @escaping @Sendable (SessionConnection) async -> Void) async {
     await withDiscardingTaskGroup { group in
-      for await descriptor in listener.connections {
+      for await descriptor in connections {
         let mayWait = waitingConnectionCount.withLock { count in
           guard count < waitingConnectionLimit else { return false }
           count += 1
@@ -75,7 +103,11 @@ public final class SessionServer: Sendable {
           await self.serve(descriptor, handler: handler)
         }
       }
-      listener.close()
+      listener.withLock { listener in
+        listener?.close()
+        listener = nil
+      }
+      accepted.finish()
     }
   }
 

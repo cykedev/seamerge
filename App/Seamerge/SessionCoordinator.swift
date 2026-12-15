@@ -54,6 +54,7 @@ final class SessionCoordinator {
   private let presentError: (any Error) -> Void
   private var collections: [OpenCollection] = []
   private var kinds: [ObjectIdentifier: Session.Kind] = [:]
+  private var server: SessionServer?
   private var serverTask: Task<Void, Never>?
   private var isFinishing = false
   private var servingCount = 0
@@ -87,6 +88,7 @@ final class SessionCoordinator {
   ///   another copy of the app listens.
   func start() throws(SessionError) {
     let server = try SessionServer(socketURL: socketURL, clientRequirement: clientRequirement)
+    self.server = server
     // Only the copy of the app that listens owns the cache; copies left there are from a crash.
     cache.removeAll()
     // The task keeps the coordinator until it stops listening in finish().
@@ -94,6 +96,21 @@ final class SessionCoordinator {
       await server.run { connection in
         await self.serve(connection)
       }
+    }
+  }
+
+  /// Listens at a new socket file if the file of the socket is gone, so that the helper reaches
+  /// the app again.
+  ///
+  /// Nothing else removes the file while the app runs, but the system may clear its folder. A look
+  /// at the file is all it takes while it is there.
+  func listenAgainIfSocketIsGone() {
+    do {
+      if try server?.listenAgainIfSocketIsGone() == true {
+        Self.logger.notice("The socket file was gone; listening at a new one")
+      }
+    } catch {
+      Self.logger.error("Cannot listen at a new socket file: \(String(describing: error))")
     }
   }
 
@@ -126,6 +143,7 @@ final class SessionCoordinator {
     serverTask?.cancel()
     await serverTask?.value
     serverTask = nil
+    server = nil
     cache.removeAll()
   }
 
@@ -498,7 +516,10 @@ final class SessionCoordinator {
     delegate?.sessionCoordinatorDidChangeWindows(self)
   }
 
+  /// Answers the helper of `connection` with `event`, after making sure that the next helper can
+  /// reach the app.
   private func send(_ event: SessionEvent, on connection: SessionConnection) async {
+    listenAgainIfSocketIsGone()
     do {
       try await connection.send(event)
     } catch {

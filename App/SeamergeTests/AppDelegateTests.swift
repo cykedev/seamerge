@@ -77,6 +77,26 @@ struct AppDelegateTests {
     await delegate.coordinator.finish()
   }
 
+  /// The helper brings the app to the front before it connects; by then the app listens again
+  /// if the file of its socket is gone, as when the system cleared its folder.
+  @Test func appThatBecomesActiveListensAgainOnceItsSocketFileIsGone() async throws {
+    let sandbox = try AppSandbox()
+    let delegate = makeDelegate(in: sandbox, arguments: ["Seamerge", HelperLaunch.argument])
+    delegate.applicationDidFinishLaunching(
+      Notification(name: NSApplication.didFinishLaunchingNotification))
+    try FileManager.default.removeItem(at: sandbox.socketURL)
+
+    delegate.applicationDidBecomeActive(
+      Notification(name: NSApplication.didBecomeActiveNotification))
+
+    let attributes = try FileManager.default.attributesOfItem(
+      atPath: sandbox.socketURL.path(percentEncoded: false))
+    #expect(attributes[.type] as? FileAttributeType == .typeSocket)
+    #expect(sandbox.presenter.errors.isEmpty)
+    await delegate.coordinator.finish()
+    #expect(!FileManager.default.fileExists(atPath: sandbox.socketURL.path(percentEncoded: false)))
+  }
+
   @Test func clickOnTheDockIconWithoutAWindowShowsTheWelcomeWindow() throws {
     let sandbox = try AppSandbox()
     let delegate = makeDelegate(in: sandbox, arguments: ["Seamerge", HelperLaunch.argument])

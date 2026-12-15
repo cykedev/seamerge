@@ -303,6 +303,12 @@ extension AppDelegate: NSApplicationDelegate {
     clearingWork = Task(priority: .utility) { [workStore] in await workStore.removeExpired() }
   }
 
+  /// Makes sure the helper can reach the app, which it brings to the front before each attempt
+  /// to connect.
+  func applicationDidBecomeActive(_ notification: Notification) {
+    coordinator.listenAgainIfSocketIsGone()
+  }
+
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
     if !hasVisibleWindows {
       showWelcome()
