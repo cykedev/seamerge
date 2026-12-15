@@ -129,14 +129,17 @@ struct SocketFileTests {
     }
   }
 
-  @Test func defaultSocketLiesInTheTemporaryFolderOfTheUserWhateverTheHomeIsCalled() throws {
+  /// The socket lies in the folder of the user below `/var/folders`, not in the temporary
+  /// folder next to it, which the system clears of files older than three days.
+  @Test func defaultSocketLiesInTheFolderOfTheUserWhateverTheHomeIsCalled() throws {
     let longHome = "/Users/" + String(repeating: "h", count: 120)
-    let folder = try temporaryFolderOfTheUser(home: nil)
+    let folder = try folderOfTheUser(home: nil)
 
     let path = SessionSocket.defaultURL.path(percentEncoded: false)
 
     #expect(path == folder + "Seamerge/seamerge.sock")
-    #expect(try temporaryFolderOfTheUser(home: longHome) == folder)
+    #expect(try folderOfTheUser(home: longHome) == folder)
+    #expect(folder.hasSuffix("/0/"))
     #expect(!path.contains(NSHomeDirectory()))
     #expect(path.utf8.count < 104)
     // The former place below the home folder would not fit with a home folder this long.
@@ -178,12 +181,12 @@ struct SocketFileTests {
     }
   }
 
-  /// The temporary folder of the user as `getconf` names it, with `home` as the home folder if
-  /// one is given.
-  private func temporaryFolderOfTheUser(home: String?) throws -> String {
+  /// The folder of the user's own programs as `getconf` names it, with `home` as the home folder
+  /// if one is given.
+  private func folderOfTheUser(home: String?) throws -> String {
     let process = Process()
     process.executableURL = URL(filePath: "/usr/bin/getconf")
-    process.arguments = ["DARWIN_USER_TEMP_DIR"]
+    process.arguments = ["DARWIN_USER_DIR"]
     var environment = ProcessInfo.processInfo.environment
     environment["HOME"] = home ?? environment["HOME"]
     process.environment = environment
