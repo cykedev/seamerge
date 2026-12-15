@@ -380,6 +380,22 @@ struct GitContextTests {
     }
   }
 
+  /// A count of no commits or fewer, as only a damaged state or another tool writes, leaves out
+  /// the progress instead of ending the helper.
+  @Test(arguments: ["0", "-1"])
+  func rebaseCountOfNoCommitsLeavesOutOnlyTheProgress(count: String) throws {
+    try withSandbox { sandbox in
+      let repository = try sandbox.makeRepository("rebase")
+      let state = repository.appending(path: ".git/rebase-merge")
+      try Data("\(count)\n".utf8).write(to: state.appending(path: "end"))
+
+      let context = detect(in: repository, file: "notes.txt", git: sandbox.git())
+
+      #expect(context.operation == .rebase)
+      #expect(context.rebaseProgress == nil)
+    }
+  }
+
   @Test func olderRebaseBackendSwapsTheSidesAndCountsTheCommits() throws {
     try withSandbox { sandbox in
       let repository = try sandbox.makeRepository("rebase")

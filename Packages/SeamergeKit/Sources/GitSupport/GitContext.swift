@@ -194,7 +194,7 @@ private struct Detection {
     ]
     for (numberFile, countFile) in counters {
       if let number = repository.number(in: numberFile),
-        let count = repository.number(in: countFile), (1...count).contains(number)
+        let count = repository.number(in: countFile), count >= 1, (1...count).contains(number)
       {
         return RebaseProgress(targetName: targetName, commitNumber: number, commitCount: count)
       }
