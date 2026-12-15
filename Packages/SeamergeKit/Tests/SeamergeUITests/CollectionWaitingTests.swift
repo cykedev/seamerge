@@ -13,7 +13,8 @@ import Testing
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1))) struct CollectionWaitingTests {
   /// A window of `collection` that waits for the comparison of its first file, which the test
-  /// finishes when it likes.
+  /// finishes when it likes; `failing`, the comparison then finds that the file cannot even be
+  /// shown as one that cannot be compared.
   @MainActor
   private struct Waiting {
     let controller: SessionWindowController
@@ -21,7 +22,7 @@ import Testing
   }
 
   private func waiting(
-    for collection: FileCollection, settings: UserSettings = .private()
+    for collection: FileCollection, settings: UserSettings = .private(), failing: Bool = false
   ) async throws -> Waiting {
     let (go, continuation) = AsyncStream.makeStream(of: Void.self)
     let opening = try await SessionWindowController.opening(collection, settings: settings)
@@ -29,6 +30,7 @@ import Testing
     let held = PendingFile {
       var iterator = go.makeAsyncIterator()
       await iterator.next()
+      guard !failing else { return nil }
       return await comparison.value
     }
     WindowAnimations.turnOff()
@@ -212,6 +214,58 @@ import Testing
     await controller.fileLoad?.value
     #expect(controller.phase.placeholder == .sameFiles)
     #expect(!controller.waitsForComparison)
+  }
+
+  /// The window says why in place of the lines of a file it waited for that cannot even be shown
+  /// as one that cannot be compared, and leaves that file as it leaves any other: it keeps its
+  /// place there.
+  @Test func fileThatCannotBeShownOnceWaitedForSaysWhyAndIsLeftAsAnyOther() async throws {
+    let collection = try Self.commit()
+    let waiting = try await waiting(for: collection, failing: true)
+    let controller = waiting.controller
+    defer { controller.window?.close() }
+    let first = try #require(controller.collectionNavigator?.shownFile)
+    #expect(controller.waitsForComparison)
+
+    waiting.finish()
+    await controller.fileLoad?.value
+
+    #expect(controller.phase.unavailable?.reason == .comparisonFailed)
+    #expect(!controller.waitsForComparison)
+    #expect(controller.toolbarCount == .nothing)
+    let other = try #require(collection.files.firstIndex { $0 != first })
+    controller.showFile(at: other)
+    await controller.fileLoad?.value
+    #expect(controller.collectionNavigator?.place(of: first) != nil)
+  }
+
+  /// A file that the window goes on from while it waits for its lines keeps the place the window
+  /// left it at before, not that of its empty panes.
+  @Test func fileLeftWhileItWaitsKeepsThePlaceLeftBefore() async throws {
+    let collection = try Self.commitInFolders()
+    let controller = try await Windows.controller(for: collection)
+    defer { controller.window?.close() }
+    let navigator = try #require(controller.collectionNavigator)
+    let first = try #require(navigator.shownFile)
+    let firstIndex = try #require(collection.files.firstIndex(of: first))
+    let other = try #require(collection.files.indices.first { $0 != firstIndex })
+    let lastBlock = try #require(controller.presentation.changes.blocks.indices.last)
+    try #require(controller.presentation.currentBlock != lastBlock)
+    controller.presentation.setCurrentBlock(lastBlock)
+    controller.showFile(at: other)
+    await controller.fileLoad?.value
+    let left = try #require(navigator.place(of: first))
+    #expect(left.currentBlock == lastBlock)
+
+    controller.fileWait = 0
+    controller.showFile(at: firstIndex)
+    while !controller.waitsForComparison {
+      await Task.yield()
+    }
+    controller.showFile(at: other)
+    await controller.fileLoad?.value
+
+    #expect(navigator.place(of: first) == left)
   }
 
   /// Making the sides of the file in view equal on disk changes only what the list says about

@@ -222,7 +222,7 @@ struct CollectionSavingTests {
     while !fixture.controller.waitsForComparison {
       await Task.yield()
     }
-    #expect(fixture.controller.showsHeadersOnly)
+    #expect(fixture.controller.toolbarCount == .waiting)
     #expect(fixture.controller.presentation.headers[.b]?.isEdited == false)
   }
 

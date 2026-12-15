@@ -215,10 +215,13 @@ extension SessionWindowController {
   }
 
   /// Shows `file` once `ready` has it: at once if that is within ``fileWait``, otherwise after
-  /// waiting for it with the headers of the file and empty panes.
+  /// waiting for it with the headers of the file and empty panes; a file that cannot be shown
+  /// says so below its headers either way.
   private func show(from ready: Task<ReadyFile?, Never>, of file: CollectedFile) async {
-    if fileWait > 0, let outcome = await Self.outcome(of: ready, within: fileWait) {
-      await show(outcome, of: file, from: ready)
+    if fileWait > 0, let outcome = await Self.outcome(of: ready, within: fileWait),
+      let made = outcome
+    {
+      await show(made, of: file, from: ready)
       return
     }
     guard await showWithoutLines(file), !ready.isCancelled else { return }
@@ -272,23 +275,21 @@ extension SessionWindowController {
     guard !Task.isCancelled, collectionNavigator?.shows(file) == true, !hasFinished else {
       return false
     }
-    showsHeadersOnly = true
     show(
       CollectedComparison(session: empty, unavailable: nil), prepared: prepared, of: file,
-      placing: false)
+      withoutLines: true)
     return true
   }
 
-  /// Shows `ready`, the file in view ready to show, or, for `nil`, that it cannot be shown; a
-  /// window that waited for it lets the lines fade in, does what it put off meanwhile, and tells
-  /// VoiceOver once it shows.
+  /// Shows `ready`, the file in view ready to show, or, for `nil`, that it cannot be shown below
+  /// its headers, which the window shows by then; a window that waited for it lets the lines
+  /// fade in, does what it put off meanwhile, and tells VoiceOver once it shows.
   private func show(_ ready: ReadyFile?, of file: CollectedFile) {
     let waited = waitsForComparison
     if waited {
       endWaiting()
     }
     guard let ready else {
-      guard waited else { return }
       // The headers of the file stand above empty panes; they say why they stay empty.
       let comparison = UnavailableComparison(
         old: file.old, new: file.new, reason: .comparisonFailed)
@@ -303,7 +304,6 @@ extension SessionWindowController {
     if waited {
       fadeInTheLines()
     }
-    showsHeadersOnly = false
     show(ready.collected, prepared: ready.prepared, of: file)
     guard waited else { return }
     diskWatch.lookAgainIfAsked()
@@ -473,10 +473,11 @@ extension SessionWindowController {
   }
 
   /// Shows `collected`, the comparison of `file` whose panes show `prepared`, in place of the file
-  /// in view; with `placing`, where the window left the file, or at its first change.
+  /// in view, where the window left the file, or at its first change; `withoutLines`, only the
+  /// headers of the file above empty panes, until the window waits for its lines.
   private func show(
     _ collected: CollectedComparison, prepared: PreparedSession, of file: CollectedFile,
-    placing: Bool = true
+    withoutLines: Bool = false
   ) {
     guard let collectionNavigator else { return }
     comparisonSwitcher.stopBringingBack()
@@ -486,8 +487,9 @@ extension SessionWindowController {
       difftool: difftool, folders: collectionNavigator.collection.namingFolders,
       patch: context.patch)
     let session = collected.session
-    phase = collected.unavailable.map(SessionPhase.unavailable) ?? .ready
-    if placing {
+    phase =
+      withoutLines ? .loading(nil) : collected.unavailable.map(SessionPhase.unavailable) ?? .ready
+    if !withoutLines {
       takeFiles(of: collected)
     }
     if let unavailable = collected.unavailable {
@@ -510,7 +512,7 @@ extension SessionWindowController {
     if let readSince = collected.readSince {
       diskWatch.lookIfModified(since: readSince)
     }
-    if placing {
+    if !withoutLines {
       restorePlace(of: file)
     }
     window?.representedURL = editableFileURL
@@ -527,12 +529,15 @@ extension SessionWindowController {
   /// another file or to read it anew; a window that waits for the file has neither yet, and the
   /// navigator still keeps the changes it waits to show.
   private func keepShownFile() {
-    guard let collectionNavigator, collectionNavigator.shownFile != nil, !waitsForComparison,
-      !showsHeadersOnly
-    else { return }
-    collectionNavigator.keepPlace(currentPlace)
-    if case .ready = phase {
+    guard let collectionNavigator, collectionNavigator.shownFile != nil else { return }
+    switch phase {
+    case .loading:
+      return
+    case .ready:
+      collectionNavigator.keepPlace(currentPlace)
       collectionNavigator.keepChanges(changedSides.shownChanges)
+    case .unavailable, .placeholder:
+      collectionNavigator.keepPlace(currentPlace)
     }
   }
 

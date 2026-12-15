@@ -140,10 +140,6 @@ public final class SessionWindowController: NSWindowController {
   /// which are changed, and writing them.
   let changedSides: ChangedSides
 
-  /// Whether the panes stand empty below the headers of a file of the collection, which the
-  /// window shows while it waits for the lines of the file; its files count as unchanged then.
-  var showsHeadersOnly = false
-
   /// The pane above the result that had the focus last, which gets it back when text mode ends.
   private(set) weak var lastSourcePane: PaneView?
 

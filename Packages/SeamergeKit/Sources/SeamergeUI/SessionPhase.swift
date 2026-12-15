@@ -3,8 +3,9 @@
 /// The window takes the commands of the lines only while it shows them and brings back no earlier
 /// comparison; otherwise it takes those of a window of several files and of the footer.
 enum SessionPhase {
-  /// The headers of the files above empty panes, while the task gets the lines ready.
-  case loading(Task<Void, Never>)
+  /// The headers of the files above empty panes, while the task gets the lines ready; without
+  /// one, before the window begins to wait for the lines of a file of its collection.
+  case loading(Task<Void, Never>?)
 
   /// Why the files cannot be compared, in place of their lines.
   case unavailable(UnavailableComparison)
@@ -17,7 +18,7 @@ enum SessionPhase {
 
   /// The task that gets the lines ready while the window waits for them, or `nil`.
   var filling: Task<Void, Never>? {
-    if case .loading(let filling) = self { filling } else { nil }
+    if case .loading(let filling?) = self { filling } else { nil }
   }
 
   /// The comparison whose files cannot be compared, or `nil`.

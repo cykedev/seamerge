@@ -13,7 +13,7 @@ extension SessionWindowController {
   /// Only the files of a comparison whose lines the window shows count; while it waits for the
   /// lines of a file of its collection, its panes stand empty below the headers.
   func updateEditedFiles() {
-    if case .ready = phase, !showsHeadersOnly, presentation.changes.session.kind == .diff,
+    if case .ready = phase, presentation.changes.session.kind == .diff,
       binaryMerge == nil
     {
       changedSides.findEditedSides(context: context)
