@@ -4,6 +4,16 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Each file in the list of a folder or Git comparison shows the icon of its kind and, at the end of the row, the letter Git uses for its state: M for modified, A for added, D for deleted, = for identical and ? for a file that cannot be read. The help tag and VoiceOver say the state in words.
+
+### Changed
+
+- When both sides of a comparison share a path, the header of each pane names the side, such as Earlier Version or Working Copy, instead of repeating the path that the window title already shows. In a folder comparison each side is named by its folder alone. The full path stays in the help tag and in the details.
+- Changes other than the current one are tinted more quietly, and a thin bar in the color of their side runs at the left edge of the line numbers, so the current change stands out while the side of every other change stays visible. This looks the same in the diff, the merge, the connected view and the single column.
+- The empty side of a file that was added is called Added File, the same word the file list uses.
+
 ## [1.0.0] - 2026-12-03
 
 Users of 0.10.0 and earlier get this version through Seamerge ▸ Check for Updates… or the automatic check. This is the first stable release: from now on, the `seamerge` command, its exit codes, its place in the app and the lines it writes into the Git configuration change only with a new major version. Seamerge now also runs on macOS 26.1, and it uses less memory and responds faster in large files.
