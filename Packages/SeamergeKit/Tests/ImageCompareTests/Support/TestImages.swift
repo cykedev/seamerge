@@ -68,6 +68,39 @@ enum TestImages {
     )
   }
 
+  /// An image in extended linear sRGB with a 32-bit float per channel, opaque, whose color
+  /// channels `pixel` gives; values above 1 are brighter than white.
+  static func floatImage(
+    width: Int, height: Int, pixel: (_ x: Int, _ y: Int) -> [Float]
+  ) throws -> CGImage {
+    var values: [Float] = []
+    for y in 0..<height {
+      for x in 0..<width {
+        values += pixel(x, y) + [1]
+      }
+    }
+    let bytes = values.withUnsafeBytes { Data($0) }
+    let space = try #require(CGColorSpace(name: CGColorSpace.extendedLinearSRGB))
+    let provider = try #require(CGDataProvider(data: bytes as CFData))
+    return try #require(
+      CGImage(
+        width: width,
+        height: height,
+        bitsPerComponent: 32,
+        bitsPerPixel: 128,
+        bytesPerRow: width * 16,
+        space: space,
+        bitmapInfo: CGBitmapInfo(
+          rawValue: CGImageAlphaInfo.premultipliedLast.rawValue
+            | CGBitmapInfo.floatComponents.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
+        provider: provider,
+        decode: nil,
+        shouldInterpolate: false,
+        intent: .defaultIntent
+      )
+    )
+  }
+
   /// An opaque image of `width` by `height` pixels whose channels are noise from `seed`, so that
   /// its file is about as large as its pixels.
   static func noise(width: Int, height: Int, seed: Int = 0) throws -> CGImage {
@@ -112,5 +145,31 @@ enum TestImages {
   /// The image that `bytes` hold, read as a file would be.
   static func imageFile(_ bytes: Data) throws -> ImageFile {
     try #require(ImageFile(file: LoadedFile(bytes: bytes)))
+  }
+
+  /// A copy of the sRGB profile under another name: the same colors, other bytes.
+  static func renamedSRGB() throws -> CGColorSpace {
+    var profile = try #require(sRGB?.copyICCData() as Data?)
+    // The name is in the description, once in ASCII and once in UTF-16.
+    let ascii = Data("sRGB IEC61966-2.1".utf8)
+    let utf16 = Data("sRGB IEC61966-2.1".utf16.flatMap { [UInt8($0 >> 8), UInt8($0 & 0xFF)] })
+    for name in [ascii, utf16] {
+      var searched = profile.startIndex..<profile.endIndex
+      while let range = profile.range(of: name, in: searched) {
+        profile.replaceSubrange(
+          range, with: name.map { $0 == UInt8(ascii: "B") ? UInt8(ascii: "b") : $0 })
+        searched = range.upperBound..<profile.endIndex
+      }
+    }
+    // The profile ID is a digest of the profile; zero says it was not computed.
+    profile.replaceSubrange(84..<100, with: Data(count: 16))
+    return try #require(CGColorSpace(iccData: profile as CFData))
+  }
+}
+
+extension [PixelRect] {
+  /// Whether one of the rectangles holds the pixel at column `x` and row `y`.
+  func cover(x: Int, y: Int) -> Bool {
+    contains { ($0.x..<$0.x + $0.width).contains(x) && ($0.y..<$0.y + $0.height).contains(y) }
   }
 }
