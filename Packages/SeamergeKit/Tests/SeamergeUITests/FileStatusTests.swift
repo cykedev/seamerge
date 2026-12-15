@@ -119,7 +119,8 @@ import UniformTypeIdentifiers
   }
 
   @Test func iconsComeFromTheKindOfTheNameOnceForEachKindWithoutAFileOnDisk() throws {
-    var icons = FileIcons()
+    let workspace = IconRecordingWorkspace()
+    var icons = FileIcons(workspace: workspace)
     let first = icons.icon(forPath: "/nowhere/Sources/App.swift")
     let second = icons.icon(forPath: "Tests/OTHER.SWIFT")
     let other = icons.icon(forPath: "README.md")
@@ -128,26 +129,22 @@ import UniformTypeIdentifiers
     #expect(first === second)
     #expect(first !== other)
     #expect(plain === icons.icon(forPath: "LICENSE"), "Files without a kind share one icon")
-    let swiftIcon = NSWorkspace.shared.icon(for: try #require(UTType(filenameExtension: "swift")))
-    #expect(Self.pixels(of: first) == Self.pixels(of: swiftIcon))
+    let markdown = try #require(UTType(filenameExtension: "md"))
+    #expect(workspace.askedKinds == [.swiftSource, markdown, .data])
+    #expect(workspace.icons == [first, other, plain])
   }
+}
 
-  /// The pixels of `image` drawn at 32 × 32 points in one scale.
-  ///
-  /// The images of the workspace realise their representations lazily, so their TIFF data
-  /// depends on what has drawn them before; the drawing at one size does not.
-  static func pixels(of image: NSImage) -> Data? {
-    guard
-      let bitmap = NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: 32, pixelsHigh: 32, bitsPerSample: 8,
-        samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
-        bytesPerRow: 0, bitsPerPixel: 0),
-      let context = NSGraphicsContext(bitmapImageRep: bitmap)
-    else { return nil }
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = context
-    image.draw(in: NSRect(x: 0, y: 0, width: 32, height: 32))
-    NSGraphicsContext.restoreGraphicsState()
-    return bitmap.bitmapData.map { Data(bytes: $0, count: bitmap.bytesPerRow * 32) }
+/// A workspace that gives a new icon each time it is asked for the icon of a kind of file, and
+/// records the kinds and the icons.
+private final class IconRecordingWorkspace: NSWorkspace {
+  private(set) var askedKinds: [UTType] = []
+  private(set) var icons: [NSImage] = []
+
+  override func icon(for contentType: UTType) -> NSImage {
+    let icon = NSImage(size: CGSize(width: 16, height: 16))
+    askedKinds.append(contentType)
+    icons.append(icon)
+    return icon
   }
 }
