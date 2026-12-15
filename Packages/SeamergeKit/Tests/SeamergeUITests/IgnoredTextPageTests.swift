@@ -109,6 +109,32 @@ struct IgnoredTextPageTests {
     #expect(settings.customIgnoreRules.first?.pattern == #"\d+"#)
   }
 
+  @Test func warningThatAppearsSaysItsReasonAndThePatternCarriesItAsHelp() throws {
+    let settings = UserSettings.private()
+    settings.customIgnoreRules = [IgnoreRule(name: "Build", pattern: #"\d+"#)]
+    let (_, page) = try page(for: settings)
+    var announcements: [String] = []
+    page.announce = { announcements.append($0) }
+    page.tableView.selectRowIndexes(IndexSet(integer: 3), byExtendingSelection: false)
+    let pattern = try #require(
+      page.tableView.view(atColumn: 2, row: 3, makeIfNecessary: true)?.subviews
+        .compactMap { $0 as? NSTextField }.first)
+
+    page.patternIsBeingTyped("(")
+    page.reloadWarning(ofRow: 3)
+    page.reloadWarning(ofRow: 3)
+
+    let reason = IgnoreRule.Problem.invalidPattern.reason
+    #expect(announcements == [reason], "once, as the warning appears")
+    #expect(pattern.accessibilityHelp() == reason)
+
+    page.patternIsBeingTyped("B[a-z]+")
+    page.reloadWarning(ofRow: 3)
+
+    #expect(announcements == [reason])
+    #expect(pattern.accessibilityHelp() == nil)
+  }
+
   @Test func duplicateMakesAnOwnCopyThatCanBeChanged() throws {
     let settings = UserSettings.private()
     settings.enabledBuiltInIgnoreRules = [.uuids]

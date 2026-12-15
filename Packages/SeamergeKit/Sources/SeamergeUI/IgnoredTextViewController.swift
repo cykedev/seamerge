@@ -36,6 +36,14 @@ final class IgnoredTextViewController: NSViewController {
   /// Why the selected rule leaves nothing out, below the field, or empty.
   let reasonLabel: NSTextField
 
+  /// Tells VoiceOver what changed; by default an announcement of the window of the page.
+  lazy var announce: (String) -> Void = { [weak self] text in
+    guard let window = self?.view.window else { return }
+    NSAccessibility.post(
+      element: window, notification: .announcementRequested,
+      userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+  }
+
   /// The trial of the selected rule on the text of the field while it runs.
   private(set) var trialTask: Task<Void, Never>?
 

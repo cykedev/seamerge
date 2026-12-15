@@ -131,7 +131,7 @@ extension IgnoredTextViewController: NSTableViewDataSource, NSTableViewDelegate,
     field.setAccessibilityLabel(titleOfColumn(.pattern))
     if isBuiltIn { field.toolTip = Self.builtInHelp }
     let warning = NSImageView()
-    showWarning(problem(ofRow: row), in: warning)
+    showWarning(problem(ofRow: row), in: warning, of: field)
     return textCell(field, accessory: warning)
   }
 
@@ -167,26 +167,37 @@ extension IgnoredTextViewController: NSTableViewDataSource, NSTableViewDelegate,
     return cell
   }
 
-  /// Shows the warning of `problem` in `warning`, or hides it.
-  private func showWarning(_ problem: IgnoreRule.Problem?, in warning: NSImageView) {
+  /// Shows the warning of `problem` in `warning`, or hides it, and gives its reason to `field`,
+  /// the pattern, as its help, which VoiceOver reads with the field.
+  private func showWarning(
+    _ problem: IgnoreRule.Problem?, in warning: NSImageView, of field: NSTextField
+  ) {
     warning.isHidden = problem == nil
     warning.image = problem.flatMap {
       NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: $0.reason)
     }
     warning.toolTip = problem?.reason
+    field.setAccessibilityHelp(problem?.reason)
   }
 
   /// Shows anew whether the rule of row `row` warns, as after a trial found it too slow or
-  /// while its pattern is typed.
+  /// while its pattern is typed, and tells VoiceOver why once it does.
   func reloadWarning(ofRow row: Int) {
     guard
       let column = tableView.tableColumns.firstIndex(where: {
         $0.identifier == Column.pattern.identifier
       }),
       let cell = tableView.view(atColumn: column, row: row, makeIfNecessary: false),
-      let warning = cell.subviews.compactMap({ $0 as? NSImageView }).first
+      let warning = cell.subviews.compactMap({ $0 as? NSImageView }).first,
+      let field = cell.subviews.compactMap({ $0 as? NSTextField }).first
     else { return }
-    showWarning(problem(ofRow: row), in: warning)
+    let shownReason = warning.isHidden ? nil : warning.toolTip
+    let problem = problem(ofRow: row)
+    showWarning(problem, in: warning, of: field)
+    // A warning that appears, or gives another reason, comes without a move of the focus.
+    if let reason = problem?.reason, reason != shownReason {
+      announce(reason)
+    }
   }
 
   /// `view` in the middle of a cell.
