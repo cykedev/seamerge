@@ -1,5 +1,6 @@
 import AppKit
 public import MergeModel
+import SessionStorage
 import os
 
 extension SessionWindowController {

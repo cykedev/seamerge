@@ -2,6 +2,7 @@ public import AppKit
 import FolderCompare
 import GitSupport
 import MergeModel
+public import SessionStorage
 
 extension SessionWindowController {
   /// Opens a window that shows the patch kept in `copy`: a comparison of the sides of its file,

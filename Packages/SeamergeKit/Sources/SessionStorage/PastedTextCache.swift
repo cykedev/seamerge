@@ -10,7 +10,7 @@ import os
 /// starts.
 public struct PastedTextCache: Sendable {
   /// The folder that holds a folder for each copy.
-  public let folder: URL
+  package let folder: URL
 
   private static let logger = Logger(category: "SeamergeUI")
 
@@ -34,7 +34,9 @@ public struct PastedTextCache: Sendable {
   /// its own.
   ///
   /// - Throws: ``PastedTextCacheError/writingFailed(reason:)`` if the copy cannot be written.
-  func keep(_ text: String, pastedAt date: Date) throws(PastedTextCacheError) -> PastedTextCopy {
+  package func keep(_ text: String, pastedAt date: Date) throws(PastedTextCacheError)
+    -> PastedTextCopy
+  {
     let copyFolder = folder.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     let url = copyFolder.appending(path: Self.fileName)
     let bytes = Data(text.utf8)

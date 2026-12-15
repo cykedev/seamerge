@@ -4,6 +4,7 @@ import MergeModel
 import Testing
 
 @testable import SeamergeUI
+@testable import SessionStorage
 
 /// Measures keeping the work of a large merge: the snapshot the main actor takes, then capturing,
 /// encoding and writing it in the background, and reading and restoring it again, with the size

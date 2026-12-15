@@ -1,5 +1,5 @@
 public import Foundation
-import MergeModel
+package import MergeModel
 import os
 
 /// A patch that a window shows, kept as files: the two sides of each of its files, built from
@@ -9,32 +9,32 @@ import os
 /// window has no file to save or to open elsewhere. No list of recent comparisons keeps it.
 public struct PatchCopy: Sendable {
   /// A file of the patch, as the window compares it.
-  struct File: Sendable {
+  package struct File: Sendable {
     /// The older side, `/dev/null` for a file the patch adds.
-    let old: SessionFile
+    package let old: SessionFile
 
     /// The newer side, `/dev/null` for a file the patch deletes.
-    let new: SessionFile
+    package let new: SessionFile
 
     /// The path the list and the headers name the file by: the newer one, or the older one for
     /// a deleted file.
-    let path: String
+    package let path: String
   }
 
   /// The folder that holds the copy.
-  let folder: URL
+  package let folder: URL
 
   /// The name of the file the patch was read from, without its folders, or `nil` for a patch
   /// from standard input.
-  let fileName: String?
+  package let fileName: String?
 
   /// The files of the patch, in its order.
-  let files: [File]
+  package let files: [File]
 
   private static let logger = Logger(category: "SeamergeUI")
 
   /// Whether the file at `url` is a side of the copy.
-  func holds(_ url: URL) -> Bool {
+  package func holds(_ url: URL) -> Bool {
     let folder = folder.standardizedFileURL.pathComponents
     let components = url.standardizedFileURL.pathComponents
     return components.count > folder.count && components.starts(with: folder)

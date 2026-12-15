@@ -1,5 +1,6 @@
 import AppKit
 import MergeModel
+import SessionStorage
 import SyntaxKit
 import Testing
 

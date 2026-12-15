@@ -3,6 +3,7 @@ import FolderCompare
 import Integration
 import MergeModel
 import SeamergeUI
+import SessionStorage
 import os
 
 /// The delegate of the app: builds the main menu, starts the coordinator of the sessions, and

@@ -4,6 +4,7 @@ import GitSupport
 import MergeModel
 import SeamergeUI
 import SessionIPC
+import SessionStorage
 import os
 
 /// Learns when session windows open and close.

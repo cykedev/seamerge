@@ -3,6 +3,7 @@ import MergeModel
 import Testing
 
 @testable import SeamergeUI
+@testable import SessionStorage
 
 /// Draws the pictures of a merge that put back its earlier work, with the note in the subtitle,
 /// and of the sheet before closing a merge that a command waits for, which says that the work

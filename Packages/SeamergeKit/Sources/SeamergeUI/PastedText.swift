@@ -1,4 +1,5 @@
 import Foundation
+import SessionStorage
 
 /// Text pasted from the clipboard into a field of the sheet Compare Files, kept as a file so
 /// that it is compared as one.

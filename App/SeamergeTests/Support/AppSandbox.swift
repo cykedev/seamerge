@@ -4,6 +4,7 @@ import Foundation
 import Integration
 import SeamergeUI
 import SessionIPC
+import SessionStorage
 import Testing
 
 /// A temporary folder for one test of the app: its socket, its user defaults and the files it

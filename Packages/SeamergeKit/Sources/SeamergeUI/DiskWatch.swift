@@ -1,4 +1,5 @@
 import Foundation
+import SessionStorage
 
 /// Watches the files of a session window on disk and has its delegate reload them once they may
 /// have changed: once for every burst of changes, and once more after the window was busy.

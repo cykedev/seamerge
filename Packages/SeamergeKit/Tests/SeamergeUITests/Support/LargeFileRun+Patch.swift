@@ -1,5 +1,6 @@
 import Foundation
 import MergeModel
+import SessionStorage
 import Testing
 
 @testable import SeamergeUI

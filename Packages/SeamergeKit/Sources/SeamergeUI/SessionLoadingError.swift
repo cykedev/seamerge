@@ -1,5 +1,6 @@
 public import Foundation
 import MergeModel
+public import SessionStorage
 
 /// Why the files of a session cannot be opened in a window.
 public enum SessionLoadingError: LocalizedError, Equatable {

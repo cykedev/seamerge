@@ -2,6 +2,7 @@ import AppKit
 import FolderCompare
 import GitSupport
 import MergeModel
+import SessionStorage
 import Testing
 
 @testable import SeamergeUI

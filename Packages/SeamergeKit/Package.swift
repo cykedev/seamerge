@@ -29,11 +29,12 @@ let modules: [(name: String, dependencies: [Target.Dependency])] = [
   ("PaneKit", ["TextBasics"]),
   ("FolderCompare", ["MergeModel", "GitSupport"]),
   ("Integration", ["GitSupport"]),
+  ("SessionStorage", ["MergeModel", "TextBasics"]),
   (
     "SeamergeUI",
     [
       "PaneKit", "MergeModel", "SyntaxKit", "GitSupport", "TextBasics", "TextIO",
-      "FolderCompare", "Integration",
+      "FolderCompare", "Integration", "SessionStorage",
     ]
   ),
 ]
@@ -57,6 +58,7 @@ let package = Package(
     .library(name: "SeamergeUI", targets: ["SeamergeUI"]),
     .library(name: "FolderCompare", targets: ["FolderCompare"]),
     .library(name: "Integration", targets: ["Integration"]),
+    .library(name: "SessionStorage", targets: ["SessionStorage"]),
     .library(name: "MergeModel", targets: ["MergeModel"]),
     .library(name: "SeamergeCLI", targets: ["SeamergeCLI"]),
     .library(name: "SessionIPC", targets: ["SessionIPC"]),

@@ -1,5 +1,6 @@
 import AppKit
 import MergeModel
+import SessionStorage
 
 /// The work of a merge kept on disk: put back as the window opens, captured after each step, and
 /// removed once the merge is finished.

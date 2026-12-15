@@ -1,5 +1,6 @@
 import AppKit
 import MergeModel
+import SessionStorage
 import os
 
 /// The sheet Compare Files, Merge Files or Change Files: fields for the files of a session in

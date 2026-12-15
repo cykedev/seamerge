@@ -1,5 +1,5 @@
 import Dispatch
-import Foundation
+package import Foundation
 import Synchronization
 import os
 
@@ -9,9 +9,9 @@ import os
 /// The watcher observes the file and the folder that holds it. It tells more often than the
 /// file changes, such as when another file of the folder changes, and never says what changed;
 /// whoever it tells reads the file and compares. It stops when it is released.
-final class FileWatcher: Sendable {
+package final class FileWatcher: Sendable {
   /// The file watched.
-  let url: URL
+  package let url: URL
 
   private let path: String
   private let folderPath: String
@@ -30,7 +30,7 @@ final class FileWatcher: Sendable {
 
   /// Watches the file at `url` from now on and calls `onChange` on the main actor whenever it
   /// may have changed.
-  init(url: URL, onChange: @escaping @MainActor @Sendable () -> Void) {
+  package init(url: URL, onChange: @escaping @MainActor @Sendable () -> Void) {
     self.url = url
     path = url.path(percentEncoded: false)
     folderPath = url.deletingLastPathComponent().path(percentEncoded: false)

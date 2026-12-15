@@ -3,7 +3,7 @@ import Foundation
 /// Runs an action once after a delay, on the main actor: the pace at which a merge window keeps
 /// its work on disk.
 @MainActor
-protocol WorkTimer {
+package protocol WorkTimer {
   /// Calls `action` once, `delay` from now.
   func schedule(after delay: Duration, _ action: @escaping @MainActor () -> Void)
 }

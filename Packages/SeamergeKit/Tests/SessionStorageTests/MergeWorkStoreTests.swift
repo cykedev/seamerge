@@ -2,7 +2,7 @@ import Foundation
 import MergeModel
 import Testing
 
-@testable import SeamergeUI
+@testable import SessionStorage
 
 @Suite(.timeLimit(.minutes(1)))
 struct MergeWorkStoreTests {

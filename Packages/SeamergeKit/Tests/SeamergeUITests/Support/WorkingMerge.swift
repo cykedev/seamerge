@@ -3,6 +3,7 @@ import MergeModel
 import Testing
 
 @testable import SeamergeUI
+@testable import SessionStorage
 
 /// A merge of three files in a temporary folder with three conflicts, in a window that keeps its
 /// work in a folder of work, and what the window reports as it ends.

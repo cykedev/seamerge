@@ -4,6 +4,7 @@ import MergeModel
 import Testing
 
 @testable import SeamergeUI
+@testable import SessionStorage
 
 /// A folder of work of merges for one test, removed when the test ends, with a timer that the
 /// test fires by hand and a clock that stands still unless the test moves it.

@@ -4,6 +4,7 @@ import PaneKit
 import Testing
 
 @testable import SeamergeUI
+@testable import SessionStorage
 
 /// A merge window that keeps its work on disk: a second after each step at most once a second,
 /// at once as it closes and before it reports its end, and never once the merge is finished.

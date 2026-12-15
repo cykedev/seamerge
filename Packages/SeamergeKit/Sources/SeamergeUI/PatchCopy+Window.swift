@@ -1,6 +1,7 @@
 import FolderCompare
 import Foundation
 import GitSupport
+import SessionStorage
 
 /// What a window makes of the copy of a patch: its title, and the files it lists.
 extension PatchCopy {

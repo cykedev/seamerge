@@ -1,5 +1,5 @@
-import Foundation
-import MergeModel
+package import Foundation
+package import MergeModel
 import os
 
 /// Keeps the work of a merge window on disk while the window is open, so that the same merge
@@ -14,19 +14,19 @@ import os
 /// The keeper removes only work it knows to be there: work it wrote or that the window restored.
 /// A file it cannot read, or one of another format version, stays for the store to expire.
 @MainActor
-final class MergeWorkKeeper {
+package final class MergeWorkKeeper {
   /// The least time between two captures, which is also the most time a step waits for one.
   static let interval: Duration = .seconds(1)
 
   /// The folder that holds the work.
-  let store: MergeWorkStore
+  package let store: MergeWorkStore
 
   /// The time now, which dates the work and tells whether it is from today.
-  let now: () -> Date
+  package let now: () -> Date
 
   /// Takes the snapshot of the work in the window, or `nil` while the window shows no result
   /// whose work it keeps, such as while it waits for its comparison.
-  var snapshot: () -> WorkSnapshot? = { nil }
+  package var snapshot: () -> WorkSnapshot? = { nil }
 
   private let timer: any WorkTimer
 
@@ -54,7 +54,7 @@ final class MergeWorkKeeper {
   nonisolated private static let logger = Logger(category: "SeamergeUI")
 
   /// Creates a keeper that writes to `store` at the pace of `timer`, dating the work by `now`.
-  init(
+  package init(
     store: MergeWorkStore, timer: any WorkTimer = SleepingWorkTimer(),
     now: @escaping () -> Date = { Date() }
   ) {
@@ -67,21 +67,21 @@ final class MergeWorkKeeper {
   /// out in the background.
   ///
   /// Work kept under an earlier key stays: it belongs to a merge of other files.
-  func keepWork(of inputs: Session.Inputs<SourceFile>) {
+  package func keepWork(of inputs: Session.Inputs<SourceFile>) {
     key = Task.detached(priority: .utility) { MergeKey(inputs) }
     mayHoldWork = false
   }
 
   /// Keeps the work under the key that `earlierWork` found when the window opened; the folder
   /// holds work of the merge if it found some.
-  func keepWork(as earlierWork: EarlierWork) {
+  package func keepWork(as earlierWork: EarlierWork) {
     let key = earlierWork.key
     self.key = Task { key }
     mayHoldWork = earlierWork.work != nil
   }
 
   /// Notes that a step changed the work, which the keeper captures a second later at the latest.
-  func workDidChange() {
+  package func workDidChange() {
     hasChanges = true
     guard !isScheduled else { return }
     isScheduled = true
@@ -100,7 +100,7 @@ final class MergeWorkKeeper {
   /// - Returns: The task that ends once the work is written, together with every write before,
   ///   or `nil` if nothing is being written.
   @discardableResult
-  func keepNow() -> Task<Void, Never>? {
+  package func keepNow() -> Task<Void, Never>? {
     hasChanges = false
     guard let key, let snapshot = snapshot() else { return lastOperation }
     if snapshot.document.canResetAll {
@@ -115,7 +115,7 @@ final class MergeWorkKeeper {
   /// - Returns: The task that ends once the work is removed, together with every write before,
   ///   or `nil` if nothing is being written or removed.
   @discardableResult
-  func removeWork() -> Task<Void, Never>? {
+  package func removeWork() -> Task<Void, Never>? {
     hasChanges = false
     guard let key else { return lastOperation }
     self.key = nil
@@ -180,7 +180,7 @@ final class MergeWorkKeeper {
   ///
   /// Work that cannot be read counts as none and stays where it is.
   @concurrent
-  static func earlierWork(
+  package static func earlierWork(
     of inputs: Session.Inputs<SourceFile>, in store: MergeWorkStore
   ) async -> EarlierWork {
     let key = MergeKey(inputs)
@@ -196,28 +196,41 @@ final class MergeWorkKeeper {
 
 /// The work in a merge window as the main actor hands it to the background: values, taken in an
 /// instant, whatever the size of the result.
-struct WorkSnapshot: Sendable {
+package struct WorkSnapshot: Sendable {
   /// The result of the merge.
-  let document: ResultDocument
+  package let document: ResultDocument
 
   /// The text of the result, as long as the segments of ``document`` together.
-  let text: String
+  package let text: String
 
   /// The format the result is written in.
-  let format: ResultFormat
+  package let format: ResultFormat
 
   /// The block the cursor is in, if any.
-  let currentBlock: Block?
+  package let currentBlock: Block?
 
   /// When the snapshot was taken.
-  let savedAt: Date
+  package let savedAt: Date
+
+  /// Creates the snapshot of `document`, whose text is `text`, written in `format`, with the
+  /// cursor in `currentBlock`, taken at `savedAt`.
+  package init(
+    document: ResultDocument, text: String, format: ResultFormat, currentBlock: Block?,
+    savedAt: Date
+  ) {
+    self.document = document
+    self.text = text
+    self.format = format
+    self.currentBlock = currentBlock
+    self.savedAt = savedAt
+  }
 }
 
 /// What the folder of work holds for a merge as its window opens.
-struct EarlierWork: Sendable {
+package struct EarlierWork: Sendable {
   /// The key of the merge.
-  let key: MergeKey
+  package let key: MergeKey
 
   /// The work kept for the merge, or `nil` if there is none that this version can read.
-  let work: MergeWork?
+  package let work: MergeWork?
 }

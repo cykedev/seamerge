@@ -9,7 +9,7 @@ import os
 /// it; those that a crash left behind go the next time the app starts.
 public struct PatchCache: Sendable {
   /// The folder that holds a folder for each copy.
-  public let folder: URL
+  package let folder: URL
 
   private static let logger = Logger(category: "SeamergeUI")
 

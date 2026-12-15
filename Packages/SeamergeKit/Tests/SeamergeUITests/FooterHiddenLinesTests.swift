@@ -1,6 +1,7 @@
 import AppKit
 import MergeModel
 import PaneKit
+import SessionStorage
 import Testing
 
 @testable import SeamergeUI

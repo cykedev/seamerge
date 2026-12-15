@@ -4,6 +4,7 @@ import Synchronization
 import Testing
 
 @testable import SeamergeUI
+@testable import SessionStorage
 
 /// Paste in the sheets of files and in the welcome window: what goes into which field, with the
 /// focus and without, what Paste refuses, and how long the copy of pasted text lives.

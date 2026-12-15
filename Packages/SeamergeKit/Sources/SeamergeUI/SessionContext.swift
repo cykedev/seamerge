@@ -1,6 +1,7 @@
 public import FolderCompare
 public import Foundation
 public import GitSupport
+public import SessionStorage
 
 /// What the window knows about a session besides its files: where the result of a merge goes,
 /// and what Git is doing.

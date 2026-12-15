@@ -2,6 +2,7 @@ public import AppKit
 public import FolderCompare
 public import MergeModel
 import PaneKit
+import SessionStorage
 import SyntaxKit
 
 /// How a session window ended, which the Git command that waits for it takes as success or

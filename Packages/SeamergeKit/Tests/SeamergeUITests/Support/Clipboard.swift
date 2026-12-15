@@ -1,4 +1,5 @@
 import AppKit
+import SessionStorage
 import Testing
 
 @testable import SeamergeUI

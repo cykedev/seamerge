@@ -3,6 +3,7 @@ public import FolderCompare
 import GitSupport
 import MergeModel
 import PaneKit
+public import SessionStorage
 import os
 
 /// The comparison of the first file of a collection, which a window that opens without its lines

@@ -2,6 +2,7 @@ import AppKit
 import Integration
 import SeamergeUI
 import SessionIPC
+import SessionStorage
 
 let application = NSApplication.shared
 let delegate = AppDelegate(

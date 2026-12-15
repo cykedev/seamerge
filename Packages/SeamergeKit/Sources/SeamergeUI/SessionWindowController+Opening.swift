@@ -1,6 +1,7 @@
 public import AppKit
 public import MergeModel
 import PaneKit
+public import SessionStorage
 import Synchronization
 
 /// The comparison of the files of a window that opens before it is ready, which the window
