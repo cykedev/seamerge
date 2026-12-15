@@ -165,6 +165,7 @@ public final class SessionWindowController: NSWindowController {
     didSet {
       guard displayOptions != oldValue else { return }
       presentation.displayOptions = displayOptions
+      changeFilesSheet?.displayOptions = displayOptions
       applyTheme()
     }
   }

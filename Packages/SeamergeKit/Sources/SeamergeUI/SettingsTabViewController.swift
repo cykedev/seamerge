@@ -7,14 +7,23 @@ import AppKit
 /// The window keeps its top edge in place, as the window Settings of every app does.
 final class SettingsTabViewController: NSTabViewController {
   /// Whether the pages cut rather than cross-fade.
-  let reducesMotion: Bool
+  var reducesMotion: Bool {
+    didSet { transitionOptions = Self.transitionOptions(reducingMotion: reducesMotion) }
+  }
 
   /// Creates the pages, which cut if `reducesMotion` and cross-fade otherwise.
   init(reducesMotion: Bool) {
     self.reducesMotion = reducesMotion
     super.init(nibName: nil, bundle: nil)
     tabStyle = .toolbar
-    transitionOptions = reducesMotion ? [] : [.crossfade, .allowUserInteraction]
+    transitionOptions = Self.transitionOptions(reducingMotion: reducesMotion)
+  }
+
+  /// How the pages turn: they cut with Reduce Motion, and cross-fade otherwise.
+  private static func transitionOptions(
+    reducingMotion: Bool
+  ) -> NSViewController.TransitionOptions {
+    reducingMotion ? [] : [.crossfade, .allowUserInteraction]
   }
 
   /// Pages of Settings are never archived.

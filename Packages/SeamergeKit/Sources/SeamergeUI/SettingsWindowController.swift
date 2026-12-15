@@ -22,10 +22,22 @@ public final class SettingsWindowController: NSWindowController {
   /// The page of the ignore rules.
   let ignoredText: IgnoredTextViewController
 
+  /// The accessibility settings the window draws and turns its pages with.
+  var displayOptions: DisplayOptions {
+    didSet {
+      tabs.reducesMotion = displayOptions.reducesMotion
+      ignoredText.displayOptions = displayOptions
+    }
+  }
+
   /// Creates the window for `settings` and, if the app checks for updates, `updates`, which the
-  /// page General shows in a group of its own below the others.
+  /// page General shows in a group of its own below the others; it follows the accessibility
+  /// settings of the system as they change.
   public convenience init(settings: UserSettings, updates: (any AutomaticUpdateSetting)? = nil) {
     self.init(settings: settings, updates: updates, displayOptions: .current(in: .shared))
+    NSWorkspace.shared.notificationCenter.addObserver(
+      self, selector: #selector(accessibilityDisplayOptionsDidChange(_:)),
+      name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
   }
 
   /// Creates the window for `settings` and `updates`, drawn with `displayOptions`, whatever the
@@ -34,6 +46,7 @@ public final class SettingsWindowController: NSWindowController {
     settings: UserSettings, updates: (any AutomaticUpdateSetting)?, displayOptions: DisplayOptions
   ) {
     self.settings = settings
+    self.displayOptions = displayOptions
     let general = NSHostingController(
       rootView: SettingsView(
         settings: settings, fontFamilies: UserSettings.monospacedFamilies, updates: updates))
@@ -67,5 +80,9 @@ public final class SettingsWindowController: NSWindowController {
   /// Settings windows are never archived.
   public required init?(coder: NSCoder) {
     nil
+  }
+
+  @objc private func accessibilityDisplayOptionsDidChange(_ notification: Notification) {
+    displayOptions = .current(in: .shared)
   }
 }

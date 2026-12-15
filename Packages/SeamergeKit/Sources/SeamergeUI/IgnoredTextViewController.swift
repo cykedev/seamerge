@@ -58,10 +58,16 @@ final class IgnoredTextViewController: NSViewController {
     var identifier: NSUserInterfaceItemIdentifier { NSUserInterfaceItemIdentifier(rawValue) }
   }
 
+  /// The accessibility settings that the marks of the trial are drawn with.
+  var displayOptions: DisplayOptions {
+    didSet { trialField.markColor = displayOptions.theme.ignoredDifferenceFill }
+  }
+
   /// Creates the page for the rules of `settings`, with the marks of the trial drawn with
   /// `displayOptions`.
   init(settings: UserSettings, displayOptions: DisplayOptions) {
     self.settings = settings
+    self.displayOptions = displayOptions
     addButton = NSButton(image: Self.symbol("plus"), target: nil, action: nil)
     removeButton = NSButton(image: Self.symbol("minus"), target: nil, action: nil)
     duplicateButton = NSButton(
