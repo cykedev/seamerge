@@ -29,6 +29,7 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 - A patch whose file names cannot be written, such as `..`, opens with names that can.
 - Kept work of a merge with damaged lengths, and a rebase with a broken counter, no longer end the app or the `seamerge` command.
 - Settings and open sheets follow a change of Increase Contrast, Reduce Transparency and the other display options of the system at once.
+- Export as Patch replaces an existing file the way saving does, keeping its permissions and Finder tags.
 
 ### Security
 
