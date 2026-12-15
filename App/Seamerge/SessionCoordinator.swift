@@ -435,7 +435,8 @@ final class SessionCoordinator {
       await send(.rejected(.unreadablePatch), on: connection)
       return
     } catch {
-      presentError(error)
+      Self.logger.error("Cannot keep a patch: \(error, privacy: .public)")
+      presentError(SessionLoadingError(error))
       await send(.rejected(.windowNotOpened), on: connection)
       return
     }

@@ -30,7 +30,7 @@ import Testing
       for side in [left, right] {
         switch side {
         case .pasted(let text, let date):
-          let kept = try clipboard.cache.keep(text, pastedAt: date)
+          let kept = PastedText(copy: try clipboard.cache.keep(text, pastedAt: date))
           pasted[kept.url] = kept
           urls.append(kept.url)
         case .file(let text, let name):

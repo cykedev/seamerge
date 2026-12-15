@@ -31,12 +31,10 @@ public struct PatchCache: Sendable {
   ///
   /// - Parameter fileName: The name of the file the patch was read from, or `nil` for a patch
   ///   from standard input.
-  /// - Throws: ``SessionLoadingError/unreadablePatch`` if `text` is not a unified diff of two
-  ///   sides, ``SessionLoadingError/comparisonFailed`` if the copy cannot be written.
+  /// - Throws: ``PatchCacheError/unreadablePatch`` if `text` is not a unified diff of two sides,
+  ///   ``PatchCacheError/writingFailed(reason:)`` if the copy cannot be written.
   @concurrent
-  public func keep(_ text: Data, fileName: String?) async throws(SessionLoadingError)
-    -> PatchCopy
-  {
+  public func keep(_ text: Data, fileName: String?) async throws(PatchCacheError) -> PatchCopy {
     let files: [PatchFile]
     do {
       files = try PatchFile.files(in: text)
@@ -57,7 +55,7 @@ public struct PatchCache: Sendable {
     } catch {
       Self.logger.error("Cannot keep a patch: \(error, privacy: .public)")
       PatchCopy(folder: copyFolder, fileName: fileName, files: []).remove()
-      throw .comparisonFailed
+      throw .writingFailed(reason: error.localizedDescription)
     }
   }
 

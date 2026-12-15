@@ -33,6 +33,15 @@ public enum SessionLoadingError: LocalizedError, Equatable {
       }
   }
 
+  /// Why a window cannot show the patch that the cache could not keep, as `error` says.
+  public init(_ error: PatchCacheError) {
+    self =
+      switch error {
+      case .unreadablePatch: .unreadablePatch
+      case .writingFailed: .comparisonFailed
+      }
+  }
+
   /// What went wrong, naming the file where one is to blame.
   public var errorDescription: String? {
     switch self {

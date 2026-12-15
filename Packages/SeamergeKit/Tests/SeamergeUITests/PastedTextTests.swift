@@ -195,8 +195,8 @@ import Testing
 
     let field = try fixture.field(.left)
     let text = try #require(fixture.controller.selection.pastedText(in: .left))
-    let time = text.date.formatted(date: .omitted, time: .shortened)
-    #expect(text.lineCount == 12)
+    let time = text.copy.date.formatted(date: .omitted, time: .shortened)
+    #expect(text.copy.lineCount == 12)
     #expect(field.accessibilityLabel() == "Left")
     #expect(field.accessibilityValue() as? String == "Clipboard, 12 lines")
     let labels = field.subviews.compactMap { $0 as? NSStackView }.filter { !$0.isHidden }

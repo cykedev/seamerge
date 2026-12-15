@@ -1,5 +1,6 @@
 import AppKit
 import MergeModel
+import os
 
 /// The sheet Compare Files, Merge Files or Change Files: fields for the files of a session in
 /// their roles, and the default button that opens them.
@@ -129,6 +130,8 @@ final class CompareFilesWindowController: NSWindowController {
 
   /// The copies of text pasted into the sheet that no window has taken yet.
   private var ownPastedTexts: [URL: PastedText] = [:]
+
+  private static let logger = Logger(category: "SeamergeUI")
 
   /// Whether the sheet has ended.
   private var hasEnded = false
@@ -340,10 +343,11 @@ final class CompareFilesWindowController: NSWindowController {
       return
     }
     do {
-      paste(try pastedTextCache.keep(text, pastedAt: .now), into: slot)
+      paste(PastedText(copy: try pastedTextCache.keep(text, pastedAt: .now)), into: slot)
     } catch {
+      Self.logger.error("Cannot keep pasted text: \(error, privacy: .public)")
       guard let window else { return }
-      Task { await panels.showFailure(error, in: window) }
+      Task { await panels.showFailure(PastedTextError.cannotKeep, in: window) }
     }
   }
 

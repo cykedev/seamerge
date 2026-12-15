@@ -1,5 +1,4 @@
-public import Foundation
-import os
+import Foundation
 
 /// Text pasted from the clipboard into a field of the sheet Compare Files, kept as a file so
 /// that it is compared as one.
@@ -9,16 +8,13 @@ import os
 /// if no window took it. Such a side is called Clipboard; it is never written, and no list of
 /// recent comparisons keeps it.
 public struct PastedText: Sendable, Hashable {
+  /// The copy of the text that the cache keeps.
+  let copy: PastedTextCopy
+
   /// The file that holds the text, in UTF-8.
-  let url: URL
-
-  /// How many lines the text has; a last line without a line break counts.
-  let lineCount: Int
-
-  /// When the text was pasted.
-  let date: Date
-
-  private static let logger = Logger(category: "SeamergeUI")
+  var url: URL {
+    copy.url
+  }
 
   /// The name of a side that holds pasted text.
   static var name: String {
@@ -41,30 +37,24 @@ public struct PastedText: Sendable, Hashable {
   /// What a field says below the name: the number of lines and the time it was pasted.
   var details: String {
     String(
-      localized: "\(lineCount) lines · \(time)", bundle: .module,
+      localized: "\(copy.lineCount) lines · \(time)", bundle: .module,
       comment: "Compare Files: below Clipboard in a field, such as 12 lines · 14:32.")
   }
 
   /// What VoiceOver says for a field that holds the text.
   var spokenValue: String {
     String(
-      localized: "Clipboard, \(lineCount) lines", bundle: .module,
+      localized: "Clipboard, \(copy.lineCount) lines", bundle: .module,
       comment:
         "VoiceOver: a field with text pasted from the clipboard, such as Clipboard, 12 lines.")
   }
 
   private var time: String {
-    date.formatted(date: .omitted, time: .shortened)
+    copy.date.formatted(date: .omitted, time: .shortened)
   }
 
   /// Removes the copy of the text with its folder.
   func remove() {
-    let folder = url.deletingLastPathComponent()
-    guard FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) else { return }
-    do {
-      try FileManager.default.removeItem(at: folder)
-    } catch {
-      Self.logger.error("Cannot remove pasted text: \(error, privacy: .public)")
-    }
+    copy.remove()
   }
 }

@@ -79,8 +79,9 @@ import Testing
   ) async throws {
     let clipboard = Clipboard()
     let files = try SampleFiles()
-    let text = try clipboard.cache.keep(
-      Self.pasted, pastedAt: Date(timeIntervalSinceReferenceDate: 800_000_000))
+    let text = PastedText(
+      copy: try clipboard.cache.keep(
+        Self.pasted, pastedAt: Date(timeIntervalSinceReferenceDate: 800_000_000)))
     let url = files.folder.appending(path: "config.toml")
     try Data(Self.file.utf8).write(to: url)
     let comparison = FileComparison(left: text.url, right: url, pastedTexts: [text.url: text])

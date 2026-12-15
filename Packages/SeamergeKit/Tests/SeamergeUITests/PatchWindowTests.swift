@@ -235,7 +235,7 @@ import Testing
   @Test func patchThatCannotBeReadKeepsNothing() async throws {
     let fixture = try Fixture()
 
-    await #expect(throws: SessionLoadingError.unreadablePatch) {
+    await #expect(throws: PatchCacheError.unreadablePatch) {
       try await fixture.cache.keep(Data("--- a\n+++ b\n@@ -1,3 +1 @@\n".utf8), fileName: nil)
     }
     #expect(try fixture.copies.isEmpty)

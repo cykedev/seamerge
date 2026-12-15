@@ -33,8 +33,8 @@ public struct PastedTextCache: Sendable {
   /// Keeps `text`, pasted at `date`, in UTF-8 with its line breaks as they are, in a folder of
   /// its own.
   ///
-  /// - Throws: ``PastedTextError/cannotKeep`` if the copy cannot be written.
-  func keep(_ text: String, pastedAt date: Date) throws(PastedTextError) -> PastedText {
+  /// - Throws: ``PastedTextCacheError/writingFailed(reason:)`` if the copy cannot be written.
+  func keep(_ text: String, pastedAt date: Date) throws(PastedTextCacheError) -> PastedTextCopy {
     let copyFolder = folder.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     let url = copyFolder.appending(path: Self.fileName)
     let bytes = Data(text.utf8)
@@ -43,9 +43,9 @@ public struct PastedTextCache: Sendable {
       try bytes.write(to: url)
     } catch {
       Self.logger.error("Cannot keep pasted text: \(error, privacy: .public)")
-      throw .cannotKeep
+      throw .writingFailed(reason: error.localizedDescription)
     }
-    return PastedText(url: url, lineCount: Self.lineCount(of: bytes), date: date)
+    return PastedTextCopy(url: url, lineCount: Self.lineCount(of: bytes), date: date)
   }
 
   /// The number of lines of the text in `bytes`, as the panes count them: each LF, CR LF and lone
