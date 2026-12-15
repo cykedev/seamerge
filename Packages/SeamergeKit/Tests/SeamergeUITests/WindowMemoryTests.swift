@@ -283,8 +283,9 @@ import Testing
   }
 
   /// Carries out `round`, which opens a window, uses it and closes it, six times, each time
-  /// expecting the window gone afterwards, and each of the last four to leave less than three
-  /// times `fileSize` bytes more in use; `times` writes down how long each round takes.
+  /// expecting the window gone afterwards, and the rounds from the second on to leave less than
+  /// three times `fileSize` bytes more in use each; `times` writes down how long each round
+  /// takes.
   private func expectEveryRoundGivesBackItsMemory(
     fileSize: Int, times: RoundTimes = RoundTimes(named: nil), _ round: () async throws -> Parts
   ) async throws {
@@ -297,12 +298,15 @@ import Testing
         inUse.append(Self.bytesInUse())
         try times.note(bytesInUse: inUse[index])
       }
-      let growth = inUse[5] - inUse[1]
+      // The growth per round is the slope of the bytes in use over the rounds after the first,
+      // fitted by least squares: a window that stays raises every later round, while one round
+      // that ends with a little more in use, from work of the process the window did not make,
+      // tips it far less than it tips the difference of two rounds.
+      let growth = Self.slope(of: inUse[1...].map(Double.init))
       let rounds = inUse.map { String(format: "%.1f", Double($0) / 1_048_576) }
       #expect(
-        growth < 4 * 3 * fileSize,
-        "\(growth) bytes more in use after four rounds with files of \(fileSize) bytes: \(rounds)"
-      )
+        growth < Double(3 * fileSize),
+        "\(Int(growth)) bytes more in use per round with files of \(fileSize) bytes: \(rounds)")
     }
   }
 
@@ -386,6 +390,19 @@ import Testing
   private static func descendants(of view: NSView?) -> [NSView] {
     guard let view else { return [] }
     return [view] + view.subviews.flatMap { descendants(of: $0) }
+  }
+
+  /// The slope of the straight line that fits `values`, one after another, best by least squares.
+  private static func slope(of values: [Double]) -> Double {
+    let meanIndex = Double(values.count - 1) / 2
+    let meanValue = values.reduce(0, +) / Double(values.count)
+    var covariance = 0.0
+    var variance = 0.0
+    for (index, value) in values.enumerated() {
+      covariance += (Double(index) - meanIndex) * (value - meanValue)
+      variance += (Double(index) - meanIndex) * (Double(index) - meanIndex)
+    }
+    return covariance / variance
   }
 
   /// The bytes that the process has allocated and not freed.
