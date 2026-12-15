@@ -30,6 +30,29 @@ enum FileCheck {
     return url
   }
 
+  /// The file `path` names, after checking that the app can read it in its own process: a
+  /// readable regular file, or `/dev/null` for a side that does not exist.
+  ///
+  /// A pipe, such as `<(git show main:a.txt)` gives, a device and a descriptor in `/dev/fd` are
+  /// refused: the app opens the path in its own process, where it names something else or
+  /// nothing.
+  ///
+  /// - Parameter option: The option that names the file, or `nil` for a file named on its own.
+  /// - Throws: ``CommandError`` if the path is empty or does not name such a file.
+  static func fileForTheApp(
+    _ path: String, option: Option?, in directory: URL
+  ) throws(CommandError) -> URL {
+    let url = try readableFile(path, option: option, in: directory)
+    let filePath = url.path(percentEncoded: false)
+    guard filePath != "/dev/null" else { return url }
+    var status = stat()
+    guard stat(filePath, &status) == 0 else { throw .fileNotReadable(path: filePath) }
+    guard status.st_mode & S_IFMT == S_IFREG,
+      !url.resolvingSymlinksInPath().path(percentEncoded: false).hasPrefix("/dev/")
+    else { throw .notARegularFile(path: filePath) }
+    return url
+  }
+
   /// The common ancestor of a merge, or `nil` if there is none.
   ///
   /// A base that is left out, empty or names a file that does not exist means a merge without a
@@ -43,7 +66,7 @@ enum FileCheck {
       Logger.seamergeCLI.info("The base does not exist; merging without a base")
       return nil
     }
-    return try readableFile(path, option: .base, in: directory)
+    return try fileForTheApp(path, option: .base, in: directory)
   }
 
   /// The file the result of a merge is saved to, after checking that its folder exists.

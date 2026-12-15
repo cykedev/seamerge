@@ -218,8 +218,8 @@ public struct SeamergeCommand: Sendable {
   private func request(
     for arguments: MergeArguments, in directory: URL, environment: [String: String]
   ) throws(CommandError) -> SessionRequest.Merge {
-    let remote = try FileCheck.readableFile(arguments.remote, option: .remote, in: directory)
-    let local = try FileCheck.readableFile(arguments.local, option: .local, in: directory)
+    let remote = try FileCheck.fileForTheApp(arguments.remote, option: .remote, in: directory)
+    let local = try FileCheck.fileForTheApp(arguments.local, option: .local, in: directory)
     var base = try FileCheck.base(arguments.base, in: directory)
     let output = try FileCheck.outputFile(arguments.output, in: directory)
     let detected = GitContext.detect(
@@ -271,8 +271,8 @@ public struct SeamergeCommand: Sendable {
   private func diff(
     for arguments: DiffArguments, in directory: URL, environment: [String: String]
   ) throws(CommandError) -> SessionRequest.Diff {
-    let left = try FileCheck.readableFile(arguments.left, option: nil, in: directory)
-    let right = try FileCheck.readableFile(arguments.right, option: nil, in: directory)
+    let left = try FileCheck.fileForTheApp(arguments.left, option: nil, in: directory)
+    let right = try FileCheck.fileForTheApp(arguments.right, option: nil, in: directory)
     // Git writes its copies into the temporary folder of the environment it runs the tool in.
     let temporaryDirectory =
       environment["TMPDIR"].map { URL(filePath: $0, directoryHint: .isDirectory) }

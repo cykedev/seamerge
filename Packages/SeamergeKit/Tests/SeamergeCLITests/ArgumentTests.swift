@@ -172,6 +172,43 @@ struct ArgumentTests {
     }
   }
 
+  /// A pipe, as `<(git show main:a.txt)` gives, and any descriptor in `/dev/fd`, which the app
+  /// would open in its own process, end with 2 and say what works instead.
+  @Test(arguments: ["fifo", "pipe", "descriptor"])
+  func fileTheAppCannotOpenEndsWithTwo(kind: String) async throws {
+    try await withSandbox { sandbox in
+      try sandbox.makeFile("old.txt")
+      let path: String
+      let pipe = Pipe()
+      let handle = try FileHandle(forReadingFrom: try sandbox.makeFile("open.txt"))
+      defer { #expect(throws: Never.self) { try handle.close() } }
+      switch kind {
+      case "fifo":
+        path = sandbox.directory.appending(path: "fifo").path
+        try #require(mkfifo(path, 0o600) == 0, "mkfifo: errno \(errno)")
+      case "pipe":
+        path = "/dev/fd/\(pipe.fileHandleForReading.fileDescriptor)"
+      default:
+        path = "/dev/fd/\(handle.fileDescriptor)"
+      }
+
+      for arguments in [
+        ["old.txt", path],
+        [
+          "merge", "--local", path, "--remote", "old.txt",
+          "--output", "old.txt",
+        ],
+      ] {
+        let result = await sandbox.run(arguments)
+        #expect(result.exitStatus == 2)
+        #expect(
+          result.errorOutput
+            == "seamerge: '\(path)' is not a file Seamerge can open, such as a pipe or a device. "
+            + "Write its content to a file, then name that file.\n")
+      }
+    }
+  }
+
   @Test func emptyFileNameEndsWithTwo() async throws {
     try await withSandbox { sandbox in
       try sandbox.makeFile("a.txt")

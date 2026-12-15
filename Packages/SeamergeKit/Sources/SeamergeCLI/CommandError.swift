@@ -40,6 +40,10 @@ enum CommandError: Error {
   /// The file exists but the command may not read it.
   case fileNotReadable(path: String)
 
+  /// The path names no regular file, such as a pipe or a device, which the app cannot open in its
+  /// own process.
+  case notARegularFile(path: String)
+
   /// The folder the result is to be saved in does not exist.
   case outputFolderNotFound(path: String)
 
@@ -104,7 +108,8 @@ enum CommandError: Error {
       1
     case .unknownOption, .unknownOptionOrFile, .missingValue, .repeatedOption, .missingOption,
       .unexpectedArgument, .missingFiles, .emptyFileName, .fileNotFound, .folderInsteadOfFile,
-      .fileNotReadable, .outputFolderNotFound, .standardInputNotReadable, .patchTooLarge,
+      .fileNotReadable, .notARegularFile, .outputFolderNotFound, .standardInputNotReadable,
+      .patchTooLarge,
       .unreadablePatch, .patchRefused:
       2
     case .appNotOpened, .appNotAnswering, .appStillQuitting, .appRefusedRequest,
@@ -134,6 +139,9 @@ enum CommandError: Error {
     case .fileNotFound(let path): "Cannot find '\(path)'. Check the path."
     case .folderInsteadOfFile(let path): "'\(path)' is a folder. Name a file instead."
     case .fileNotReadable(let path): "Cannot read '\(path)'. Check its permissions."
+    case .notARegularFile(let path):
+      "'\(path)' is not a file Seamerge can open, such as a pipe or a device. "
+        + "Write its content to a file, then name that file."
     case .outputFolderNotFound(let path):
       "Cannot find the folder to save '\(path)' in. Check the path."
     case .standardInputNotReadable(let reason):
