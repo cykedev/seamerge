@@ -205,12 +205,14 @@ lint_format() {
   swift format lint --strict --parallel -- "${files[@]}"
 }
 
-# Starts a copy of the built app as a person does and passes if it still runs
-# after a few seconds and listens for the helper, so that a crash at launch,
-# such as a framework dyld refuses or a failure building the welcome window,
-# fails the check. The copy has a bundle identifier of its own and no services,
-# so that it touches neither the settings nor the Services menu of an installed
-# Seamerge, and it is unregistered and its settings removed afterwards.
+# Starts a copy of the built app as a person does and passes if it listens for
+# the helper within 30 seconds and still runs 3 seconds later, so that a crash
+# at launch, such as a framework dyld refuses or a failure building the welcome
+# window, fails the check. A busy machine may take long to launch a copy that
+# the system has not seen before, so the time counts from when it listens. The
+# copy has a bundle identifier of its own and no services, so that it touches
+# neither the settings nor the Services menu of an installed Seamerge, and it
+# is unregistered and its settings removed afterwards.
 #
 # Nobody at the screen notices the copy: as an agent app it has no Dock icon,
 # and it is launched hidden and in the background, so it neither comes to the
@@ -233,10 +235,13 @@ launch_app() {
     open -g -j -n "$copy" --args -SessionSocketDirectory "$folder" \
       -SUEnableAutomaticChecks NO -SUHasLaunchedBefore YES; then
     launched=true
-    sleep 3
+    for _ in {1..300}; do
+      [ -S "$folder/seamerge.sock" ] && listens=true && break
+      sleep 0.1
+    done
+    $listens && sleep 3
     pid=$(pgrep -f "^$copy/Contents/MacOS/Seamerge")
     [ -n "$pid" ] && alive=true
-    [ -S "$folder/seamerge.sock" ] && listens=true
     if $alive; then
       kill "$pid"
       for _ in {1..20}; do
@@ -253,8 +258,8 @@ launch_app() {
   rm -f "$HOME/Library/Preferences/$identifier.plist"
   rm -rf "$folder"
   $launched || return 1
-  $alive || { echo "Seamerge quit within 3 seconds of its launch"; return 1; }
-  $listens || { echo "Seamerge did not listen on a socket in $folder"; return 1; }
+  $listens || { echo "Seamerge did not listen on a socket in $folder within 30 seconds"; return 1; }
+  $alive || { echo "Seamerge quit within 3 seconds of listening"; return 1; }
 }
 
 # Runs tests of a package once more, built with sanitizers into a folder of
