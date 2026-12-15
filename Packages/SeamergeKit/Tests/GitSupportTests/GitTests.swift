@@ -130,6 +130,26 @@ struct GitTests {
     }
   }
 
+  /// A relative folder on the search path, which the working directory would decide, is passed
+  /// over, however it is written.
+  @Test func gitInARelativeFolderOfTheSearchPathDoesNotRun() throws {
+    try withSandbox { sandbox in
+      let planted = try sandbox.makeExecutable("git", in: "repository", script: "echo planted")
+      let absolute = try sandbox.makeExecutable("git", in: "tools", script: "echo tools")
+      let folders = FileManager.default.currentDirectoryPath.split(separator: "/")
+      let relative =
+        String(repeating: "../", count: folders.count)
+        + planted.deletingLastPathComponent().path(percentEncoded: false).dropFirst()
+
+      let git = Git(environment: [
+        "PATH": [".", relative, absolute.deletingLastPathComponent().path].joined(separator: ":")
+      ])
+
+      #expect(FileManager.default.isExecutableFile(atPath: relative + "/git"))
+      #expect(git.executableURL == absolute)
+    }
+  }
+
   @Test func withoutGitOnTheSearchPathTheSystemGitRuns() {
     #expect(
       Git(environment: ["PATH": "/nonexistent"]).executableURL == URL(filePath: "/usr/bin/git"))

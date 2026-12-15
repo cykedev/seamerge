@@ -16,11 +16,12 @@ public struct Git: Sendable {
   private let environment: [String: String]
   private let timeout: Duration
 
-  /// Creates a runner for the first `git` on the search path of `environment`.
+  /// Creates a runner for the first `git` in an absolute folder of the search path of
+  /// `environment`.
   ///
   /// - Parameters:
   ///   - environment: The environment the commands run in. Its `PATH` decides which `git` runs;
-  ///     without one on the path, `/usr/bin/git` runs.
+  ///     relative folders on it do not count, and without a `git` on it, `/usr/bin/git` runs.
   ///   - timeout: How long a single command may take.
   public init(
     environment: [String: String] = ProcessInfo.processInfo.environment,
@@ -111,7 +112,9 @@ public struct Git: Sendable {
 
   private static func executable(onSearchPath searchPath: String?) -> URL {
     let directories = (searchPath ?? "").split(separator: ":").map(String.init)
-    for directory in directories where !directory.isEmpty {
+    // A relative folder would be looked up from the working directory, which may be the very
+    // repository the command looks at, so only absolute folders count.
+    for directory in directories where directory.hasPrefix("/") {
       let candidate = URL(filePath: directory, directoryHint: .isDirectory).appending(path: "git")
       if FileManager.default.isExecutableFile(atPath: candidate.path) {
         return candidate
