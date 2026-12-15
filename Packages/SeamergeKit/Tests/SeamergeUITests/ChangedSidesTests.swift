@@ -190,7 +190,7 @@ struct ChangedSidesTests {
   }
 
   /// Without an answer to whether to reload, the change of the other app stays: nothing is
-  /// written.
+  /// written, and the next save asks again.
   @Test func changeByAnotherAppWithoutAnAnswerIsNotOverwritten() async throws {
     let fixture = try await Fixture()
     try await fixture.copyAllChanges(to: .b)
@@ -205,5 +205,11 @@ struct ChangedSidesTests {
     #expect(writing.writtenNames.isEmpty)
     #expect(fixture.events == ["reload Greeting.swift?"])
     #expect(try fixture.bytesOnDisk(of: .b) == written)
+
+    fixture.reloadsChangedFile = false
+    let again = await fixture.sides.write()
+
+    #expect(again.isComplete)
+    #expect(fixture.events == ["reload Greeting.swift?", "reload Greeting.swift?"])
   }
 }

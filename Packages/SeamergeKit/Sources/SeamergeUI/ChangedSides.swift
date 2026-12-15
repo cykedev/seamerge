@@ -218,13 +218,15 @@ final class ChangedSides {
       if let changed = FileManager.default.contents(atPath: url.path(percentEncoded: false)),
         changed != filesOnDisk[url]
       {
-        filesOnDisk.note(changed, at: url)
-        diskWatch.remember(changed, at: url)
         guard let reloads = await delegate?.changedSides(self, shouldReload: name) else {
           Self.logger.fault(
             "Not saving \(name, privacy: .public), changed by another app, without an answer")
           return writing
         }
+        // Only an answer makes the version of the other app known: without one, the next save
+        // asks again rather than writing over it.
+        filesOnDisk.note(changed, at: url)
+        diskWatch.remember(changed, at: url)
         guard !reloads else {
           let isShown = keptAt == nil && collectionNavigator?.shownFile?.path == shownPath
           let reloaded = SourceFile(bytes: changed, label: file.label, url: url)
