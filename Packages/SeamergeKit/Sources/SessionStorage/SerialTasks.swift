@@ -2,8 +2,8 @@
 /// one handed over before has ended, so that their work never overlaps and ends in the order it
 /// was handed over.
 ///
-/// A window saves through it, and keeps the work of a merge through it; work that leaves the main
-/// actor inside a task, such as writing a file, still ends before the next task begins.
+/// Work that leaves the main actor inside a task, such as writing a file, still ends before the
+/// next task begins.
 @MainActor
 package final class SerialTasks<Success: Sendable> {
   /// The task handed over last, while it runs or waits to run; it ends once every task before

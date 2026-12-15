@@ -33,7 +33,7 @@ public actor MergeWorkStore {
   /// The current time, by which the age of work counts.
   private let now: @Sendable () -> Date
 
-  private static let logger = Logger(category: "SeamergeUI")
+  private static let logger = Logger(category: "SessionStorage")
 
   /// Creates a store in `folder`, which it creates when it first writes.
   ///

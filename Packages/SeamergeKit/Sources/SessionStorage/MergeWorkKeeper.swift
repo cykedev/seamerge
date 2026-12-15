@@ -62,7 +62,7 @@ package final class MergeWorkKeeper {
     operations.last
   }
 
-  nonisolated private static let logger = Logger(category: "SeamergeUI")
+  nonisolated private static let logger = Logger(category: "SessionStorage")
 
   /// Creates a keeper that writes to `store` at the pace of `timer`, dating the work by `now`.
   package init(

@@ -62,7 +62,7 @@ package struct AppleScriptShell: AdministratorShell {
   /// The shell behind the dialog of macOS.
   package static let administrator = AppleScriptShell(asksForAdministrator: true)
 
-  private static let logger = Logger(category: "CommandLineTool")
+  private static let logger = Logger(category: "Integration")
 
   /// The error numbers of AppleScript that mean the user did not allow the change: a cancelled
   /// dialog, and the refusals of the authorization of macOS.

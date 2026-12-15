@@ -26,7 +26,7 @@ package final class FileWatcher: Sendable {
     var isStopped = false
   }
 
-  private static let logger = Logger(category: "SeamergeUI")
+  private static let logger = Logger(category: "SessionStorage")
 
   /// Watches the file at `url` from now on and calls `onChange` on the main actor whenever it
   /// may have changed.

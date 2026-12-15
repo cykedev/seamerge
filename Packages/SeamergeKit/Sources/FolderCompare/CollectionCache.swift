@@ -18,7 +18,7 @@ public struct CollectionCache: Sendable {
   /// `MergeModelError.inputTooLarge` says.
   static let largestCopiedFileSize = Int64(Int32.max)
 
-  private static let logger = Logger(category: "SeamergeUI")
+  private static let logger = Logger(category: "FolderCompare")
 
   /// Creates a cache in `folder`.
   public init(folder: URL) {

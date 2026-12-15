@@ -13,7 +13,7 @@ package struct PastedTextCopy: Sendable, Hashable {
   /// When the text was pasted.
   package let date: Date
 
-  private static let logger = Logger(category: "SeamergeUI")
+  private static let logger = Logger(category: "SessionStorage")
 
   /// Removes the copy with its folder.
   package func remove() {

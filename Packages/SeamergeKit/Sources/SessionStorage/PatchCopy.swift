@@ -31,7 +31,7 @@ public struct PatchCopy: Sendable {
   /// The files of the patch, in its order.
   package let files: [File]
 
-  private static let logger = Logger(category: "SeamergeUI")
+  private static let logger = Logger(category: "SessionStorage")
 
   /// Whether the file at `url` is a side of the copy.
   package func holds(_ url: URL) -> Bool {
