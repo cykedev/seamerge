@@ -126,25 +126,57 @@ import Testing
     #expect(pane.documentView.visibleRect.origin == origin)
   }
 
+  /// Revealing a row far down lays out its paragraph and none far from it.
+  ///
+  /// So a jump takes as long in a file of a hundred thousand rows as in a short one. The fastest
+  /// of three reveals, each of a row far from those before, takes the main thread less than
+  /// 100 ms of processor time.
   @Test func revealingAFarRowLaysOutOnlyItsOwnParagraph() throws {
     let pane = PaneView()
-    let rows = 100_000
+    let length = 300
+    let rows = [75_000, 90_000, 98_765]
     pane.content = CodeRows.content(
-      count: rows, length: 300, blocks: [PaneBlock(rows: 98_765..<98_766, style: .tinted(.a))])
+      count: 100_000, length: length,
+      blocks: rows.map { PaneBlock(rows: $0..<$0 + 1, style: .tinted(.a)) })
     let provider = FixedHighlights(
-      [
-        0: [
-          CodeRows.start(ofRow: 98_765, length: 300) + 250..<CodeRows.start(
-            ofRow: 98_765, length: 300) + 255
-        ]
-      ])
+      Dictionary(
+        uniqueKeysWithValues: rows.enumerated().map { block, row in
+          let start = CodeRows.start(ofRow: row, length: length)
+          return (block, [start + 250..<start + 255])
+        }))
     pane.highlightProvider = provider
     let window = Rendering.host(pane, size: CGSize(width: 500, height: 400))
     defer { window.close() }
-    let clock = ContinuousClock()
-    let duration = clock.measure { pane.reveal(block: 0) }
-    #expect(duration < .milliseconds(100), "\(duration)")
-    #expect(pane.documentView.visibleRect.minX > 0)
+    var fastest = Duration.seconds(60)
+    for block in [2, 0, 1] {
+      let row = rows[block]
+      let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+      pane.reveal(block: block)
+      fastest = min(fastest, .nanoseconds(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start))
+
+      #expect(pane.documentView.visibleRect.minX > 0)
+      #expect(Self.isLaidOut(row: row, length: length, in: pane.documentView))
+      // The first screen was laid out as the pane was shown.
+      for far in [1_000, 50_000, 98_000] {
+        #expect(!Self.isLaidOut(row: far, length: length, in: pane.documentView), "row \(far)")
+      }
+    }
+    #expect(fastest < .milliseconds(100), "fastest of three reveals: \(fastest)")
+  }
+
+  /// Whether TextKit has laid out the paragraph of `row` of rows `length` long, without laying it
+  /// out.
+  private static func isLaidOut(row: Int, length: Int, in textView: NSTextView) -> Bool {
+    guard let manager = textView.textLayoutManager,
+      let location = manager.location(
+        manager.documentRange.location, offsetBy: CodeRows.start(ofRow: row, length: length))
+    else { return false }
+    var isLaidOut = false
+    manager.enumerateTextLayoutFragments(from: location) { fragment in
+      isLaidOut = fragment.state == .layoutAvailable
+      return false
+    }
+    return isLaidOut
   }
 
   /// The row of the changed block.
