@@ -102,7 +102,8 @@ struct MergeWorkMeasurements {
       b: SourceFile(bytes: Data(texts.b.utf8), label: "b"))
     let work = WorkFolder()
     let keeper = work.keeper()
-    let controller = try Windows.controller(for: session, workKeeper: keeper)
+    let controller = try Windows.controller(
+      for: session, content: .lines(keepingWorkIn: keeper))
     let conflicts = controller.presentation.changes.blocks.indices.filter {
       controller.presentation.changes.blocks[$0].kind == .conflict
     }

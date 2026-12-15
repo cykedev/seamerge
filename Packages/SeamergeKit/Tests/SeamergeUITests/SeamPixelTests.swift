@@ -148,11 +148,9 @@ import Testing
     WindowAnimations.turnOff()
     TransparentWindows.turnOn()
     let controller = SessionWindowController(
-      session: try await SampleMerges.example(), context: SessionContext(),
-      undoManager: UndoManager(), displayOptions: DisplayOptions(reducesMotion: true),
-      pasteboard: .withUniqueName(), workspace: WorkspaceRecorder(), prompts: PromptRecorder(),
-      doneStyle: .standard, settings: settings, syntaxChoices: SyntaxChoices(), window: window,
-      unavailable: nil)
+      session: try await SampleMerges.example(), content: .lines(keepingWorkIn: nil),
+      context: SessionContext(), undoManager: UndoManager(), settings: settings,
+      environment: .recording(options: DisplayOptions(reducesMotion: true), window: window))
     Rendering.prepare(
       window, size: CGSize(width: 1000, height: 730), appearance: .init(named: .aqua)!)
     controller.layout.placeDividers()

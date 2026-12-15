@@ -183,7 +183,7 @@ import Testing
     // has no text at all. Neither window shows lines, so nothing can be copied.
     let unavailable = SampleDiffs.unavailable(isBinary: isBinary)
     let controller = try Windows.controller(
-      for: try await unavailable.emptySession(), unavailable: unavailable)
+      for: try await unavailable.emptySession(), content: .unavailable(unavailable))
     #expect(controller.copyDirections.isEmpty)
     #expect(
       SessionCommand.allCases.filter { $0.copy != nil }.allSatisfy { !controller.canPerform($0) })

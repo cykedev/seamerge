@@ -62,10 +62,9 @@ struct SearchPicturesTests {
     searchingFor needle: String, matchCount: Int?, replacing: Bool = false
   ) async throws {
     let controller = SessionWindowController(
-      session: session, context: SessionContext(), undoManager: UndoManager(),
-      displayOptions: options, pasteboard: .withUniqueName(), workspace: WorkspaceRecorder(),
-      prompts: PromptRecorder(), doneStyle: .standard, settings: .private(),
-      window: KeySessionWindow())
+      session: session, content: .lines(keepingWorkIn: nil), context: SessionContext(),
+      undoManager: UndoManager(), settings: .private(),
+      environment: .recording(options: options, window: KeySessionWindow()))
     let window = try #require(controller.window)
     defer { window.close() }
     Rendering.prepare(window, size: size ?? window.contentMinSize, appearance: look.appearance)

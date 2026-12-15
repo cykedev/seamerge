@@ -204,10 +204,8 @@ import Testing
   @Test func smallestWindowCutsNothingOff() async throws {
     for session in [try await SampleMerges.helloWorld(), try await SampleDiffs.greeting()] {
       let controller = SessionWindowController(
-        session: session, context: SessionContext(), undoManager: UndoManager(),
-        displayOptions: DisplayOptions(), pasteboard: .withUniqueName(),
-        workspace: WorkspaceRecorder(), prompts: PromptRecorder(), doneStyle: .standard,
-        settings: .private(), window: SessionWindow())
+        session: session, content: .lines(keepingWorkIn: nil), context: SessionContext(),
+        undoManager: UndoManager(), settings: .private(), environment: .recording())
       let window = try #require(controller.window)
       defer { window.close() }
       Rendering.prepare(window, size: window.contentMinSize, appearance: Look.light.appearance)

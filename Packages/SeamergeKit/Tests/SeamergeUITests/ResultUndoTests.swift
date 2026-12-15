@@ -336,10 +336,10 @@ import Testing
     now: @escaping () -> ContinuousClock.Instant
   ) throws -> SessionWindowController {
     let controller = SessionWindowController(
-      session: session, context: SessionContext(), undoManager: UndoManager(),
-      displayOptions: DisplayOptions(reducesMotion: true), pasteboard: .withUniqueName(),
-      workspace: WorkspaceRecorder(), prompts: prompts, doneStyle: .standard,
-      settings: .private(), window: SessionWindow(), now: now)
+      session: session, content: .lines(keepingWorkIn: nil), context: SessionContext(),
+      undoManager: UndoManager(), settings: .private(),
+      environment: .recording(
+        options: DisplayOptions(reducesMotion: true), prompts: prompts, now: now))
     try #require(controller.window).contentView?.layoutSubtreeIfNeeded()
     return controller
   }

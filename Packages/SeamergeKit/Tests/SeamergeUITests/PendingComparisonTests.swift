@@ -45,7 +45,7 @@ import Testing
     let empty = try await SessionWindowController.emptySession(
       of: files, kind: kind, mode: .windowDefault)
     let controller = try Windows.controller(
-      for: empty, options: options, pendingComparison: comparison)
+      for: empty, content: .pending(comparison, keepingWorkIn: nil), options: options)
     return Waiting(controller: controller) { continuation.yield($0) }
   }
 
@@ -81,7 +81,9 @@ import Testing
     let empty = try await SessionWindowController.emptySession(
       of: Self.files, kind: .diff, mode: .exact)
     let controller = try Windows.controller(
-      for: empty, pendingComparison: PendingComparison { .failure(.comparisonFailed) })
+      for: empty,
+      content: .pending(
+        PendingComparison { .failure(.comparisonFailed) }, keepingWorkIn: nil))
     defer { controller.window?.close() }
     #expect(controller.comparisonOptions.mode == .exact)
   }

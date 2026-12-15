@@ -55,8 +55,9 @@ final class WorkingMerge {
       try Data("<<<<<<< conflict\n".utf8).write(to: resultURL)
     }
     controller = try Windows.controller(
-      for: session, context: SessionContext(resultURL: resultURL, waitingCaller: waitingCaller),
-      prompts: prompts, undoManager: undoManager, workKeeper: work.keeper())
+      for: session, content: .lines(keepingWorkIn: work.keeper()),
+      context: SessionContext(resultURL: resultURL, waitingCaller: waitingCaller),
+      prompts: prompts, undoManager: undoManager)
     let workFile = work.url.appending(path: "\(MergeKey(session.inputs).rawValue).json")
     controller.onFinish = { [weak self] outcome in
       guard let self else { return }

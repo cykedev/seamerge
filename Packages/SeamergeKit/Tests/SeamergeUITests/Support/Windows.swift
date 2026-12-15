@@ -10,37 +10,34 @@ import Testing
 /// Opens session windows for the tests, laid out at their standard size without a screen.
 @MainActor
 enum Windows {
-  /// The controller of a window for `session`, laid out, with movement reduced unless
-  /// `options` say otherwise, so that every jump lands at once; for an `unavailable`
-  /// comparison, `session` is its empty session; for a `pendingComparison`, `session` names
-  /// the files without their lines.
-  ///
-  /// With a `workKeeper`, a merge keeps its work.
+  /// The controller of a window for `session` that shows `content`, laid out, with movement
+  /// reduced unless `options` say otherwise, so that every jump lands at once; for an
+  /// unavailable comparison, `session` is its empty session; for a pending comparison, `session`
+  /// names the files without their lines.
   ///
   /// Windows that share `syntaxChoices` find the languages chosen in each other.
   static func controller(
-    for session: Session, context: SessionContext = SessionContext(),
+    for session: Session, content: SessionWindowContent = .lines(keepingWorkIn: nil),
+    context: SessionContext = SessionContext(),
     options: DisplayOptions = DisplayOptions(reducesMotion: true),
     workspace: WorkspaceRecorder = WorkspaceRecorder(), prompts: PromptRecorder = PromptRecorder(),
-    undoManager: UndoManager = UndoManager(), unavailable: UnavailableComparison? = nil,
-    settings: UserSettings = .private(), syntaxChoices: SyntaxChoices = SyntaxChoices(),
-    pendingComparison: PendingComparison? = nil, workKeeper: MergeWorkKeeper? = nil
+    undoManager: UndoManager = UndoManager(), settings: UserSettings = .private(),
+    syntaxChoices: SyntaxChoices = SyntaxChoices()
   ) throws -> SessionWindowController {
     WindowAnimations.turnOff()
     TransparentWindows.turnOn()
     let controller = SessionWindowController(
-      session: session, context: context, undoManager: undoManager, displayOptions: options,
-      pasteboard: .withUniqueName(), workspace: workspace, prompts: prompts, doneStyle: .standard,
-      settings: settings, syntaxChoices: syntaxChoices, window: SessionWindow(),
-      unavailable: unavailable, pendingComparison: pendingComparison, workKeeper: workKeeper)
+      session: session, content: content, context: context, undoManager: undoManager,
+      settings: settings,
+      environment: .recording(
+        options: options, workspace: workspace, prompts: prompts, syntaxChoices: syntaxChoices))
     let window = try #require(controller.window)
     window.contentView?.layoutSubtreeIfNeeded()
     return controller
   }
 
-  /// Draws the window of `session` at `size`, or at its least size for `nil`, after `prepare`;
-  /// for a `pendingComparison`, the window that waits for it; with a `workKeeper`, a merge that
-  /// keeps its work.
+  /// Draws the window of `session` that shows `content` at `size`, or at its least size for
+  /// `nil`, after `prepare`.
   ///
   /// With `actsAsKey`, the window acts as the key
   /// window, so that the focus shows in the accent color.
@@ -49,15 +46,15 @@ enum Windows {
     options: DisplayOptions = DisplayOptions(), doneStyle: SessionToolbar.DoneStyle = .standard,
     settings: UserSettings = .private(), actsAsKey: Bool = false,
     size: CGSize? = WindowMetrics.defaultContentSize, named name: String,
-    unavailable: UnavailableComparison? = nil, pendingComparison: PendingComparison? = nil,
-    workKeeper: MergeWorkKeeper? = nil, prepare: (SessionWindowController) -> Void = { _ in }
+    content: SessionWindowContent = .lines(keepingWorkIn: nil),
+    prepare: (SessionWindowController) -> Void = { _ in }
   ) throws {
     let controller = SessionWindowController(
-      session: session, context: context, undoManager: UndoManager(), displayOptions: options,
-      pasteboard: .withUniqueName(), workspace: WorkspaceRecorder(), prompts: PromptRecorder(),
-      doneStyle: doneStyle, settings: settings,
-      window: actsAsKey ? KeySessionWindow() : SessionWindow(), unavailable: unavailable,
-      pendingComparison: pendingComparison, workKeeper: workKeeper)
+      session: session, content: content, context: context, undoManager: UndoManager(),
+      settings: settings,
+      environment: .recording(
+        options: options, doneStyle: doneStyle,
+        window: actsAsKey ? KeySessionWindow() : SessionWindow()))
     let window = try #require(controller.window)
     defer { window.close() }
     Rendering.prepare(window, size: size ?? window.contentMinSize, appearance: look.appearance)
@@ -84,6 +81,23 @@ enum Windows {
   /// The top of the visible part of the text of `pane`.
   static func scrollOffset(of pane: PaneView) -> CGFloat {
     pane.documentView.visibleRect.minY
+  }
+}
+
+extension SessionWindowEnvironment {
+  /// The environment of a window in a test: `options` in place of the settings of the system, a
+  /// pasteboard of its own, and `workspace` and `prompts`, which record what the window asks of
+  /// them.
+  static func recording(
+    options: DisplayOptions = DisplayOptions(), workspace: WorkspaceRecorder = WorkspaceRecorder(),
+    prompts: PromptRecorder = PromptRecorder(), doneStyle: SessionToolbar.DoneStyle = .standard,
+    syntaxChoices: SyntaxChoices = SyntaxChoices(), window: SessionWindow = SessionWindow(),
+    now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now }
+  ) -> SessionWindowEnvironment {
+    SessionWindowEnvironment(
+      accessibility: .fixed(options), pasteboard: .withUniqueName(), workspace: workspace,
+      prompts: prompts, doneStyle: doneStyle, syntaxChoices: syntaxChoices, window: window,
+      now: now)
   }
 }
 
@@ -383,10 +397,10 @@ extension Windows {
     let opening = try await SessionWindowController.opening(
       collection, settings: settings, patch: patch)
     let controller = SessionWindowController(
-      session: opening.session, context: opening.context, undoManager: UndoManager(),
-      displayOptions: options, pasteboard: .withUniqueName(), workspace: WorkspaceRecorder(),
-      prompts: prompts, doneStyle: .standard, settings: settings, window: window,
-      collectionNavigator: opening.navigator, pendingFile: opening.comparison)
+      session: opening.session,
+      content: .collection(opening.navigator, firstFile: opening.comparison),
+      context: opening.context, undoManager: UndoManager(), settings: settings,
+      environment: .recording(options: options, prompts: prompts, window: window))
     if fillsFirstFile {
       await controller.phase.filling?.value
     }

@@ -374,7 +374,7 @@ struct SearchWindowTests {
 
       let unavailable = try Windows.controller(
         for: try await SampleDiffs.unavailable(isBinary: true).emptySession(),
-        unavailable: SampleDiffs.unavailable(isBinary: true))
+        content: .unavailable(SampleDiffs.unavailable(isBinary: true)))
       defer { unavailable.window?.close() }
       for command in [SessionCommand.find, .findAndReplace, .findNext, .useSelectionForFind] {
         #expect(

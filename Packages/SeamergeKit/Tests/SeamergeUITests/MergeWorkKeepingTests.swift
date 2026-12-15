@@ -305,7 +305,7 @@ struct MergeWorkKeepingTests {
       of: files, kind: .merge, mode: .windowDefault)
     let comparison = PendingComparison { .failure(.comparisonFailed) }
     let controller = try Windows.controller(
-      for: empty, pendingComparison: comparison, workKeeper: keeper)
+      for: empty, content: .pending(comparison, keepingWorkIn: keeper))
     #expect(controller.workSnapshot == nil)
 
     controller.close()

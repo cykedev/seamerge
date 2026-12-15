@@ -119,7 +119,8 @@ import Testing
     let merge = try Windows.controller(for: try await SampleMerges.helloWorld())
     let unavailableComparison = SampleDiffs.unavailable(isBinary: true)
     let unavailable = try Windows.controller(
-      for: try await unavailableComparison.emptySession(), unavailable: unavailableComparison)
+      for: try await unavailableComparison.emptySession(),
+      content: .unavailable(unavailableComparison))
     let wide = try Windows.controller(
       for: try await Session.diff(
         old: SourceFile(bytes: Data("a\n".utf8), label: "wide.txt"),

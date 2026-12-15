@@ -233,10 +233,7 @@ import TextBasics
     _ session: Session, context: SessionContext = SessionContext()
   ) -> SessionWindowController {
     SessionWindowController(
-      session: session, context: context, undoManager: UndoManager(),
-      displayOptions: DisplayOptions(), pasteboard: .withUniqueName(),
-      workspace: WorkspaceRecorder(),
-      prompts: PromptRecorder(), doneStyle: .standard, settings: .private(),
-      window: SessionWindow())
+      session: session, content: .lines(keepingWorkIn: nil), context: context,
+      undoManager: UndoManager(), settings: .private(), environment: .recording())
   }
 }

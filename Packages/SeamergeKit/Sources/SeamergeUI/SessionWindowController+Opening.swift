@@ -121,12 +121,9 @@ extension SessionWindowController {
       return outcome
     }
     let controller = SessionWindowController(
-      session: try await emptySession(of: files, kind: kind, mode: mode), context: context,
-      undoManager: undoManager, displayOptions: .current(in: .shared), pasteboard: .general,
-      workspace: NSWorkspace.shared, prompts: SessionSheets(), doneStyle: .standard,
-      settings: settings, syntaxChoices: .shared, window: SessionWindow(),
-      pendingComparison: comparison, workKeeper: workKeeper)
-    controller.observeDisplayOptions()
+      session: try await emptySession(of: files, kind: kind, mode: mode),
+      content: .pending(comparison, keepingWorkIn: workKeeper), context: context,
+      undoManager: undoManager, settings: settings, environment: .standard)
     controller.diskWatch.lookIfModified(since: readSince)
     var outcome = arrived.withLock { $0 }
     let waited = (ContinuousClock.now - start) / .seconds(1)

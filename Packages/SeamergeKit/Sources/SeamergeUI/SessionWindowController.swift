@@ -198,11 +198,8 @@ public final class SessionWindowController: NSWindowController {
     settings: UserSettings
   ) {
     self.init(
-      session: session, context: context, undoManager: undoManager,
-      displayOptions: .current(in: .shared), pasteboard: .general, workspace: NSWorkspace.shared,
-      prompts: SessionSheets(), doneStyle: .standard, settings: settings, syntaxChoices: .shared,
-      window: SessionWindow())
-    observeDisplayOptions()
+      session: session, content: .lines(keepingWorkIn: nil), context: context,
+      undoManager: undoManager, settings: settings, environment: .standard)
   }
 
   /// Opens a window for `comparison`, whose files cannot be compared.
@@ -216,13 +213,9 @@ public final class SessionWindowController: NSWindowController {
     unavailable comparison: UnavailableComparison, context: SessionContext,
     undoManager: UndoManager, settings: UserSettings
   ) async throws(SessionLoadingError) {
-    let session = try await comparison.emptySession()
     self.init(
-      session: session, context: context, undoManager: undoManager,
-      displayOptions: .current(in: .shared), pasteboard: .general, workspace: NSWorkspace.shared,
-      prompts: SessionSheets(), doneStyle: .standard, settings: settings, syntaxChoices: .shared,
-      window: SessionWindow(), unavailable: comparison)
-    observeDisplayOptions()
+      session: try await comparison.emptySession(), content: .unavailable(comparison),
+      context: context, undoManager: undoManager, settings: settings, environment: .standard)
   }
 
   /// Opens a window for `merge`, whose files are not text: it names the sides in its headers,
@@ -234,18 +227,14 @@ public final class SessionWindowController: NSWindowController {
     binaryMerge merge: BinaryMerge, context: SessionContext, undoManager: UndoManager,
     settings: UserSettings
   ) async throws(SessionLoadingError) {
-    let session = try await merge.emptySession()
     self.init(
-      session: session, context: context, undoManager: undoManager,
-      displayOptions: .current(in: .shared), pasteboard: .general, workspace: NSWorkspace.shared,
-      prompts: SessionSheets(), doneStyle: .standard, settings: settings, syntaxChoices: .shared,
-      window: SessionWindow(), binaryMerge: merge)
-    observeDisplayOptions()
+      session: try await merge.emptySession(), content: .binaryMerge(merge), context: context,
+      undoManager: undoManager, settings: settings, environment: .standard)
   }
 
   /// Draws anew whenever the accessibility settings of the system change, and takes the keys
   /// anew whenever VoiceOver starts or stops.
-  func observeDisplayOptions() {
+  private func observeDisplayOptions() {
     NSWorkspace.shared.notificationCenter.addObserver(
       self, selector: #selector(accessibilityDisplayOptionsDidChange(_:)),
       name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
@@ -256,34 +245,27 @@ public final class SessionWindowController: NSWindowController {
     }
   }
 
-  /// Opens a window for `session` that draws with `displayOptions`, whatever the system's
-  /// settings are, copies to `pasteboard`, opens files with `workspace`, asks with `prompts`,
-  /// shows the button that saves and closes of a merge in `doneStyle`, draws and starts as
-  /// `settings` say, keeps the languages chosen for files in `syntaxChoices`, and lays itself
-  /// out in `window`; for an `unavailable` comparison, it says why in place of the lines. `now`
-  /// tells the time, which ends a run of typing after a pause.
+  /// Opens a window for `session` that shows `content`, with `context`, whose steps of undo go to
+  /// `undoManager`, which draws and starts as `settings` say, and works in `environment`.
   ///
-  /// With a `workKeeper`, the window keeps the work of its merge on disk; if the keeper looked up
-  /// earlier work, the window puts it back once its `pendingComparison` is ready.
-  ///
-  /// With a `pendingComparison`, `session` names the files without their lines, and the window
-  /// shows their headers and empty panes until the comparison is ready, then the session it
-  /// makes.
-  ///
-  /// With a `collectionNavigator`, the window shows `session`, one of the files of its
-  /// collection, beside the list of the files; with a `pendingFile`, `session` names that file
-  /// without its lines, and the window waits for its comparison as for a `pendingComparison`.
+  /// In the ``SessionWindowEnvironment/standard`` environment, the window draws with the
+  /// accessibility settings of the system and follows them as they change.
   init(
-    session: Session, context: SessionContext, undoManager: UndoManager,
-    displayOptions: DisplayOptions, pasteboard: NSPasteboard, workspace: any Workspace,
-    prompts: any SessionPrompts, doneStyle: SessionToolbar.DoneStyle, settings: UserSettings,
-    syntaxChoices: SyntaxChoices = SyntaxChoices(),
-    window: SessionWindow, unavailable: UnavailableComparison? = nil,
-    binaryMerge: BinaryMerge? = nil, collectionNavigator: CollectionNavigator? = nil,
-    pendingComparison: PendingComparison? = nil, pendingFile: PendingFile? = nil,
-    workKeeper: MergeWorkKeeper? = nil,
-    now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now }
+    session: Session, content: SessionWindowContent, context: SessionContext,
+    undoManager: UndoManager, settings: UserSettings, environment: SessionWindowEnvironment
   ) {
+    let collectionNavigator = content.collectionNavigator
+    let unavailable = content.unavailable
+    let binaryMerge = content.binaryMerge
+    let workKeeper = content.workKeeper
+    let isPending = if case .pending = content { true } else { false }
+    let displayOptions =
+      switch environment.accessibility {
+      case .system: DisplayOptions.current(in: .shared)
+      case .fixed(let options): options
+      }
+    let syntaxChoices = environment.syntaxChoices
+    let window = environment.window
     let collection = collectionNavigator?.collection
     let theme = displayOptions.theme(settings: settings, fontSize: settings.fontSize)
     let arrangement = PaneArrangement(session: session)
@@ -295,15 +277,15 @@ public final class SessionWindowController: NSWindowController {
       theme: theme)
     self.layout = layout
     let search = PaneSearch()
-    let content = SessionContentController(
+    let contentController = SessionContentController(
       layout: layout, findBar: search.findBar,
       footer: SessionFooterView(
         toggles: FooterToggle.allCases.filter {
           $0 != .base || arrangement.sourceRoles.contains(.base)
         }))
-    self.content = content
-    content.footer.theme = theme
-    content.footer.quietTextColor = CompareFilesColors(displayOptions).quietText
+    self.content = contentController
+    contentController.footer.theme = theme
+    contentController.footer.quietTextColor = CompareFilesColors(displayOptions).quietText
     self.settings = settings
     highlightsSyntax = settings.highlightsSyntax
     fontSize = settings.fontSize
@@ -313,17 +295,17 @@ public final class SessionWindowController: NSWindowController {
     self.detectedLanguage = detectedLanguage
     syntaxPath = SessionSyntax.path(of: session, context: context)
     self.context = context
-    self.pasteboard = pasteboard
-    self.workspace = workspace
-    self.prompts = prompts
+    pasteboard = environment.pasteboard
+    workspace = environment.workspace
+    prompts = environment.prompts
     toolbar = SessionToolbar(
-      kind: session.kind, doneStyle: doneStyle, hasSidebar: collection != nil)
+      kind: session.kind, doneStyle: environment.doneStyle, hasSidebar: collection != nil)
     self.collectionNavigator = collectionNavigator
     collectionLayout = collection.map { _ in
       CollectionSplitViewController(
         fileList: FileListViewController(
           theme: theme, folderColor: CompareFilesColors(displayOptions).quietText),
-        content: content, settings: settings)
+        content: contentController, settings: settings)
     }
     sessionUndoManager = undoManager
     self.displayOptions = displayOptions
@@ -333,7 +315,8 @@ public final class SessionWindowController: NSWindowController {
       language: settings.highlightsSyntax
         ? syntaxChoices[syntaxPath].language(detected: detectedLanguage) : nil,
       alignsLines: settings.alignsLines, search: search)
-    let resultUndo = ResultUndo(undoManager: undoManager, presentation: presentation, now: now)
+    let resultUndo = ResultUndo(
+      undoManager: undoManager, presentation: presentation, now: environment.now)
     self.resultUndo = resultUndo
     comparisonSwitcher = ComparisonSwitcher(
       undoManager: undoManager, presentation: presentation, resultUndo: resultUndo)
@@ -350,10 +333,11 @@ public final class SessionWindowController: NSWindowController {
       startMode: settings.comparisonMode, ignoredDifferences: presentation.ignoredDifferences)
     // A result comes with the comparison the window waits for.
     saving =
-      pendingComparison == nil
-      ? presentation.result.map {
+      isPending
+      ? nil
+      : presentation.result.map {
         ResultSaving(result: $0, session: session, url: context.resultURL)
-      } : nil
+      }
     phase = unavailable.map(SessionPhase.unavailable) ?? .ready
     self.binaryMerge = binaryMerge
     if let unavailable {
@@ -377,7 +361,7 @@ public final class SessionWindowController: NSWindowController {
     super.init(window: window)
     diskWatch.delegate = self
     workKeeper?.snapshot = { [weak self] in self?.workSnapshot }
-    if pendingComparison == nil {
+    if !isPending {
       workKeeper?.keepWork(of: session.inputs)
     }
     comparisonSwitcher.delegate = self
@@ -385,8 +369,8 @@ public final class SessionWindowController: NSWindowController {
     // The delegate comes first: the window asks it for its undo manager once and keeps the
     // answer.
     window.delegate = self
-    window.contentViewController = collectionLayout ?? content
-    content.showsFooter = settings.showsFooter
+    window.contentViewController = collectionLayout ?? contentController
+    contentController.showsFooter = settings.showsFooter
     window.toolbar = toolbar.toolbar
     toolbar.insertArrangementOnce(rememberingIn: settings)
     window.setContentSize(WindowMetrics.defaultContentSize)
@@ -418,9 +402,13 @@ public final class SessionWindowController: NSWindowController {
     observeFooterVisibility()
     observeTextSettings()
     observeIgnoreRules()
-    setUpCollection(comparingFirstFile: pendingFile)
-    if let pendingComparison {
-      wait(for: pendingComparison)
+    if case .system = environment.accessibility {
+      observeDisplayOptions()
+    }
+    switch content {
+    case .pending(let comparison, _): wait(for: comparison)
+    case .collection(_, let firstFile): setUpCollection(comparingFirstFile: firstFile)
+    case .lines, .unavailable, .binaryMerge: break
     }
     stateDidChange()
     watchFiles()

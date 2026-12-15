@@ -76,10 +76,9 @@ import Testing
     _ session: Session, options: DisplayOptions = DisplayOptions()
   ) -> SessionWindowController {
     SessionWindowController(
-      session: session, context: SessionContext(), undoManager: UndoManager(),
-      displayOptions: options, pasteboard: .withUniqueName(), workspace: WorkspaceRecorder(),
-      prompts: PromptRecorder(), doneStyle: .standard, settings: .private(),
-      window: KeySessionWindow())
+      session: session, content: .lines(keepingWorkIn: nil), context: SessionContext(),
+      undoManager: UndoManager(), settings: .private(),
+      environment: .recording(options: options, window: KeySessionWindow()))
   }
 
   /// The thickness of the line below each header of the panes side by side, from left to right.

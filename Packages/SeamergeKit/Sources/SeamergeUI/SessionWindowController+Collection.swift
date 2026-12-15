@@ -57,12 +57,10 @@ extension SessionWindowController {
     let start = ContinuousClock.now
     let opening = try await Self.opening(collection, settings: settings, patch: patch)
     self.init(
-      session: opening.session, context: opening.context, undoManager: undoManager,
-      displayOptions: .current(in: .shared), pasteboard: .general,
-      workspace: NSWorkspace.shared, prompts: SessionSheets(), doneStyle: .standard,
-      settings: settings, syntaxChoices: .shared, window: SessionWindow(),
-      collectionNavigator: opening.navigator, pendingFile: opening.comparison)
-    observeDisplayOptions()
+      session: opening.session,
+      content: .collection(opening.navigator, firstFile: opening.comparison),
+      context: opening.context, undoManager: undoManager, settings: settings,
+      environment: .standard)
     await fillIfReady(
       opening, within: Self.comparisonWait - (ContinuousClock.now - start) / .seconds(1))
   }

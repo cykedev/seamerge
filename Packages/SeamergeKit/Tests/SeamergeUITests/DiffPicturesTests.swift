@@ -83,7 +83,8 @@ import Testing
     let unavailable = SampleDiffs.unavailable(isBinary: true)
     try Windows.picture(
       try await unavailable.emptySession(), context: SampleDiffs.gitContext, look: look,
-      size: Self.size, named: "diff-unavailable-\(look.name)", unavailable: unavailable)
+      size: Self.size, named: "diff-unavailable-\(look.name)",
+      content: .unavailable(unavailable))
   }
 
   /// The size of the pictures of the short sample, which shows all of it.

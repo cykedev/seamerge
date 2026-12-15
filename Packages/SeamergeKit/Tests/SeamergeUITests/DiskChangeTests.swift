@@ -391,10 +391,9 @@ struct BinaryMergeTests {
       remote: MergeSide(name: .reference("feature")), local: MergeSide(name: .reference("main")))
     let session = try await merge.emptySession()
     let controller = SessionWindowController(
-      session: session, context: SessionContext(resultURL: output, git: git),
-      undoManager: UndoManager(), displayOptions: DisplayOptions(), pasteboard: .withUniqueName(),
-      workspace: WorkspaceRecorder(), prompts: prompts, doneStyle: .standard,
-      settings: .private(), window: SessionWindow(), binaryMerge: merge)
+      session: session, content: .binaryMerge(merge),
+      context: SessionContext(resultURL: output, git: git), undoManager: UndoManager(),
+      settings: .private(), environment: .recording(prompts: prompts))
     return (controller, merge)
   }
 

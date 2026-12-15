@@ -339,7 +339,8 @@ import Testing
         path: "Assets/logo.png", leftRole: .before, rightRole: .workingCopy,
         filePosition: FilePosition(number: 3, count: 12)))
     let controller = try Windows.controller(
-      for: try await unavailable.emptySession(), context: context, unavailable: unavailable)
+      for: try await unavailable.emptySession(), content: .unavailable(unavailable),
+      context: context)
     var outcomes: [SessionOutcome] = []
     controller.onFinish = { outcomes.append($0) }
     let window = try #require(controller.window)
@@ -394,7 +395,7 @@ import Testing
       old: files.0, new: files.1, reason: try #require(error))
 
     let controller = try Windows.controller(
-      for: try await unavailable.emptySession(), unavailable: unavailable)
+      for: try await unavailable.emptySession(), content: .unavailable(unavailable))
     defer { controller.window?.close() }
 
     let window = try #require(controller.window)

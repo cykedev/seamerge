@@ -1,0 +1,73 @@
+import AppKit
+
+/// What a session window works with besides its session: the accessibility settings it draws
+/// with, the pasteboard, the workspace and the prompts it uses, the style of its button that
+/// saves and closes, the languages chosen for files, the window it lays itself out in and the
+/// clock.
+///
+/// Every window of the app opens in ``standard``; the tests and the pictures for review open
+/// windows in one of their own.
+@MainActor
+struct SessionWindowEnvironment {
+  /// Where the accessibility settings a window draws with come from.
+  enum Accessibility {
+    /// The settings of the system, which the window follows as they change.
+    case system
+
+    /// The settings given, whatever those of the system are.
+    case fixed(DisplayOptions)
+  }
+
+  /// Where the accessibility settings the window draws with come from.
+  var accessibility: Accessibility
+
+  /// The pasteboard that Copy and Copy Path write to.
+  var pasteboard: NSPasteboard
+
+  /// The workspace that opens files and shows them in the Finder.
+  var workspace: any Workspace
+
+  /// What the window asks or tells in sheets and alerts.
+  var prompts: any SessionPrompts
+
+  /// How the button that saves and closes a merge shows itself.
+  var doneStyle: SessionToolbar.DoneStyle
+
+  /// The languages chosen for files, which windows that share them find in each other.
+  var syntaxChoices: SyntaxChoices
+
+  /// The window that the controller lays out.
+  var window: SessionWindow
+
+  /// Tells the time, which ends a run of typing after a pause.
+  var now: () -> ContinuousClock.Instant
+
+  /// An environment that draws with the settings of `accessibility`, copies to `pasteboard`,
+  /// opens files with `workspace`, asks with `prompts`, shows the button that saves and closes
+  /// in `doneStyle`, keeps the languages chosen for files in `syntaxChoices`, lays the window out
+  /// in `window` and tells the time with `now`.
+  init(
+    accessibility: Accessibility, pasteboard: NSPasteboard, workspace: any Workspace,
+    prompts: any SessionPrompts, doneStyle: SessionToolbar.DoneStyle = .standard,
+    syntaxChoices: SyntaxChoices = SyntaxChoices(), window: SessionWindow = SessionWindow(),
+    now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now }
+  ) {
+    self.accessibility = accessibility
+    self.pasteboard = pasteboard
+    self.workspace = workspace
+    self.prompts = prompts
+    self.doneStyle = doneStyle
+    self.syntaxChoices = syntaxChoices
+    self.window = window
+    self.now = now
+  }
+
+  /// The environment of a window of the app: the settings of the system, the general pasteboard,
+  /// the shared workspace, sheets, the languages chosen while the app runs, a new window and the
+  /// continuous clock.
+  static var standard: SessionWindowEnvironment {
+    SessionWindowEnvironment(
+      accessibility: .system, pasteboard: .general, workspace: NSWorkspace.shared,
+      prompts: SessionSheets(), syntaxChoices: .shared)
+  }
+}

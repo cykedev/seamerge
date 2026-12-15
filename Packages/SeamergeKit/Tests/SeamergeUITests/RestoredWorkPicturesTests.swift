@@ -20,7 +20,8 @@ import Testing
     let session = try await SampleMerges.helloWorld()
     let context = SampleMerges.helloWorldContext
     let work = WorkFolder()
-    let earlier = try Windows.controller(for: session, context: context, workKeeper: work.keeper())
+    let earlier = try Windows.controller(
+      for: session, content: .lines(keepingWorkIn: work.keeper()), context: context)
     for _ in 0..<2 {
       earlier.presentation.setCurrentBlock(earlier.presentation.navigation.firstOpenConflict)
       earlier.perform(.useB)
@@ -34,7 +35,7 @@ import Testing
     let keeper = work.keeper()
     try Windows.picture(
       session, context: context, look: look, options: options, size: size, named: name,
-      workKeeper: keeper
+      content: .lines(keepingWorkIn: keeper)
     ) { controller in
       controller.restore(earlierWork)
       #expect(controller.window?.subtitle.contains("Earlier work restored") == true)

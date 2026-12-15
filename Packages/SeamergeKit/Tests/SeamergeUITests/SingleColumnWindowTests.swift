@@ -184,7 +184,7 @@ import Testing
 
     let unavailable = SampleDiffs.unavailable(isBinary: true)
     let nothing = try Windows.controller(
-      for: try await unavailable.emptySession(), unavailable: unavailable)
+      for: try await unavailable.emptySession(), content: .unavailable(unavailable))
     #expect(try Self.arrangementChoice(of: nothing).subitems.allSatisfy { !$0.isEnabled })
     #expect(!nothing.canPerform(.showSingleColumn))
   }
@@ -375,7 +375,8 @@ import Testing
     settings.showsSingleColumn = true
     let unavailable = SampleDiffs.unavailable(isBinary: true)
     let controller = try Windows.controller(
-      for: try await unavailable.emptySession(), unavailable: unavailable, settings: settings)
+      for: try await unavailable.emptySession(), content: .unavailable(unavailable),
+      settings: settings)
     let column = try #require(controller.layout.columnPane)
     #expect(column.isHidden)
     let root = try #require(controller.window?.contentView)

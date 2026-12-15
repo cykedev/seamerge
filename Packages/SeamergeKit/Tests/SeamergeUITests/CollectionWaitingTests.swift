@@ -34,11 +34,9 @@ import Testing
     WindowAnimations.turnOff()
     TransparentWindows.turnOn()
     let controller = SessionWindowController(
-      session: opening.session, context: opening.context, undoManager: UndoManager(),
-      displayOptions: DisplayOptions(reducesMotion: true), pasteboard: .withUniqueName(),
-      workspace: WorkspaceRecorder(), prompts: PromptRecorder(), doneStyle: .standard,
-      settings: settings, window: SessionWindow(), collectionNavigator: opening.navigator,
-      pendingFile: held)
+      session: opening.session, content: .collection(opening.navigator, firstFile: held),
+      context: opening.context, undoManager: UndoManager(), settings: settings,
+      environment: .recording(options: DisplayOptions(reducesMotion: true)))
     return Waiting(controller: controller) {
       continuation.yield()
       continuation.finish()

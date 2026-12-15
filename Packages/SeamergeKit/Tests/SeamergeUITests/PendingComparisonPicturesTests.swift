@@ -37,7 +37,7 @@ import Testing
     options.increasesContrast = look.increasesContrast
     try Windows.picture(
       empty, context: SessionContext(), look: look, options: options, size: size, named: name,
-      pendingComparison: comparison)
+      content: .pending(comparison, keepingWorkIn: nil))
   }
 
   @Test(arguments: Look.all)
