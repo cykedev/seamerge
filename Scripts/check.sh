@@ -303,10 +303,10 @@ sanitize() {
       ;;
     SeamergeKit)
       run_sanitized address "$1" \
-        --filter '^(MergeModelTests|SyntaxKitTests|TextBasicsTests|TextIOTests)\.' \
+        --filter '^(ImageCompareTests|MergeModelTests|SyntaxKitTests|TextBasicsTests|TextIOTests)\.' \
         --filter '^PaneKitTests\.PaneSearch' --skip '^SyntaxKitTests\.RobustnessTests'
       run_sanitized thread "$1" \
-        --filter '^(FolderCompareTests|GitSupportTests|IntegrationTests|SeamergeCLITests|SessionIPCTests|SessionStorageTests)\.'
+        --filter '^(FolderCompareTests|GitSupportTests|ImageCompareTests|IntegrationTests|SeamergeCLITests|SessionIPCTests|SessionStorageTests)\.'
       run_sanitized --part panes thread "$1" --filter '^PaneKitTests\.PaneSearch' --no-parallel
       ;;
   esac
