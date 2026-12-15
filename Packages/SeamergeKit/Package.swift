@@ -30,6 +30,7 @@ let modules: [(name: String, dependencies: [Target.Dependency])] = [
   ("FolderCompare", ["MergeModel", "GitSupport"]),
   ("Integration", ["GitSupport"]),
   ("SessionStorage", ["MergeModel", "TextBasics"]),
+  ("ImageCompare", ["TextIO"]),
   (
     "SeamergeUI",
     [
