@@ -128,9 +128,26 @@ import UniformTypeIdentifiers
     #expect(first === second)
     #expect(first !== other)
     #expect(plain === icons.icon(forPath: "LICENSE"), "Files without a kind share one icon")
-    #expect(
-      first.tiffRepresentation
-        == NSWorkspace.shared.icon(for: try #require(UTType(filenameExtension: "swift")))
-        .tiffRepresentation)
+    let swiftIcon = NSWorkspace.shared.icon(for: try #require(UTType(filenameExtension: "swift")))
+    #expect(Self.pixels(of: first) == Self.pixels(of: swiftIcon))
+  }
+
+  /// The pixels of `image` drawn at 32 × 32 points in one scale.
+  ///
+  /// The images of the workspace realise their representations lazily, so their TIFF data
+  /// depends on what has drawn them before; the drawing at one size does not.
+  static func pixels(of image: NSImage) -> Data? {
+    guard
+      let bitmap = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: 32, pixelsHigh: 32, bitsPerSample: 8,
+        samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+        bytesPerRow: 0, bitsPerPixel: 0),
+      let context = NSGraphicsContext(bitmapImageRep: bitmap)
+    else { return nil }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = context
+    image.draw(in: NSRect(x: 0, y: 0, width: 32, height: 32))
+    NSGraphicsContext.restoreGraphicsState()
+    return bitmap.bitmapData.map { Data(bytes: $0, count: bitmap.bytesPerRow * 32) }
   }
 }
