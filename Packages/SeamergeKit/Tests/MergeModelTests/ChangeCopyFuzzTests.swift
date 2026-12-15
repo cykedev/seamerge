@@ -8,8 +8,8 @@ import TextBasics
 struct ChangeCopyFuzzTests {
   /// One step of a sequence.
   enum Action: CustomStringConvertible {
-    case copy(block: Int, from: Role)
-    case copyAll(from: Role)
+    case copy(block: Int, from: Side)
+    case copyAll(from: Side)
     case undo
 
     var description: String {
@@ -46,7 +46,7 @@ struct ChangeCopyFuzzTests {
       for _ in 0..<Int.random(in: 1...8, using: &generator) {
         let session = history[history.count - 1].session
         let changed = session.blocks.filter { $0.kind == .changed }
-        let source: Role = Bool.random(using: &generator) ? .a : .b
+        let source: Side = Bool.random(using: &generator) ? .a : .b
         let action: Action =
           switch Int.random(in: 0..<10, using: &generator) {
           case 0..<2 where history.count > 1: .undo
@@ -71,7 +71,7 @@ struct ChangeCopyFuzzTests {
         case .copyAll(let source):
           copy = ChangeCopy(allChangesFrom: source)
         }
-        let target = try #require(session.inputs[copy.target])
+        let target = session.inputs[copy.target]
         if let encoding = Self.encodingLacking(copy, in: session) {
           await #expect(throws: MergeModelError.unrepresentableText(encoding), context) {
             try await session.copying(copy)
@@ -83,14 +83,14 @@ struct ChangeCopyFuzzTests {
         switch action {
         case .copy(let block, let source):
           try Self.checkCopy(
-            of: session.blocks[block], from: source, in: session, to: copied, context)
+            of: session.blocks[block], from: source.role, in: session, to: copied, context)
         default:
-          try Self.checkCopyAll(from: copy.source, in: session, to: copied, context)
+          try Self.checkCopyAll(from: copy.source.role, in: session, to: copied, context)
         }
         try Self.checkEncoding(of: copied.inputs[copy.target], like: target, context)
         if target.encoding == .utf16LittleEndian { coverage.copiesToUTF16 += 1 }
         if target.encoding == .windows1252 { coverage.copiesToWindows1252 += 1 }
-        history.append((copied, copy.target))
+        history.append((copied, copy.target.role))
       }
     }
     let summary = Comment(rawValue: "seed \(seed), \(coverage)")
@@ -103,9 +103,8 @@ struct ChangeCopyFuzzTests {
   /// The encoding of the target of `copy` if it cannot represent the text that the copy takes
   /// from the source, else `nil`.
   static func encodingLacking(_ copy: ChangeCopy, in session: Session) -> FileEncoding? {
-    guard let source = session.inputs[copy.source], let target = session.inputs[copy.target],
-      let encoding = target.encoding
-    else { return nil }
+    let source = session.inputs[copy.source]
+    guard let encoding = session.inputs[copy.target].encoding else { return nil }
     let blocks: [Block]
     switch copy.extent {
     case .block(let id): blocks = [session.blocks[id]]
@@ -117,8 +116,8 @@ struct ChangeCopyFuzzTests {
       String(
         decoding: text[
           lines[
-            block.lines(in: copy.source).lowerBound]..<lines[
-              block.lines(in: copy.source).upperBound]], as: UTF8.self)
+            block.lines(in: copy.source.role).lowerBound]..<lines[
+              block.lines(in: copy.source.role).upperBound]], as: UTF8.self)
     }.joined()
     return copied.data(using: encoding.foundationEncoding, allowLossyConversion: false) == nil
       ? encoding : nil

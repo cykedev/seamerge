@@ -190,9 +190,11 @@ extension SessionWindowController {
     let changes = presentation.changes
     let arrangement = presentation.arrangement
     let source = direction == .toRight ? arrangement.leadingRole : arrangement.trailingRole
+    guard let side = Side(source) else {
+      preconditionFailure("The panes at the edges show A and B")
+    }
     let copied = block.map { changes.blocks[$0] }
-    let copy =
-      copied.map { ChangeCopy(block: $0, from: source) } ?? ChangeCopy(allChangesFrom: source)
+    let copy = copied.map { ChangeCopy(block: $0, from: side) } ?? ChangeCopy(allChangesFrom: side)
     let place = copied?.lines(in: source)
     let targetName = copyTargetName(direction)
     let expandedLines = presentation.collapsed.expandedRuns.map {
@@ -200,7 +202,7 @@ extension SessionWindowController {
     }
     let collapsesUnchangedRows = presentation.collapsed.collapsesUnchangedRows
     let goesToNextChange = settings.goesToNextChange
-    noteFileBeforeCopying(to: copy.target)
+    noteFileBeforeCopying(to: copy.target.role)
     await comparisonSwitcher.whileComparingAnew {
       let session: Session
       do throws(MergeModelError) {
@@ -284,7 +286,8 @@ extension SessionWindowController {
     do {
       return try await session.copying(copy)
     } catch .unrepresentableText(_) {
-      guard let target = session.inputs[copy.target], let text = target.text else {
+      let target = session.inputs[copy.target]
+      guard let text = target.text else {
         preconditionFailure("A comparison compares two files of text")
       }
       let inUTF8 = SourceFile(bytes: Data(text.utf8), label: target.label, url: target.url)

@@ -17,30 +17,22 @@ public struct ChangeCopy: Sendable, Hashable {
   public let extent: Extent
 
   /// The file whose text is copied.
-  public let source: Role
+  public let source: Side
 
   /// Copies the text of `block` from the file of `source` to the other file.
-  ///
-  /// - Precondition: `source` is A or B.
-  public init(block: Block, from source: Role) {
-    self.init(extent: .block(block.id), source: source)
+  public init(block: Block, from source: Side) {
+    extent = .block(block.id)
+    self.source = source
   }
 
   /// Copies the text of every changed block from the file of `source` to the other file.
-  ///
-  /// - Precondition: `source` is A or B.
-  public init(allChangesFrom source: Role) {
-    self.init(extent: .allChanges, source: source)
-  }
-
-  private init(extent: Extent, source: Role) {
-    precondition(source != .base, "A comparison copies between A and B")
-    self.extent = extent
+  public init(allChangesFrom source: Side) {
+    extent = .allChanges
     self.source = source
   }
 
   /// The file that takes the text: the other file of the comparison.
-  public var target: Role {
-    source == .a ? .b : .a
+  public var target: Side {
+    source.other
   }
 }

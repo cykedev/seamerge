@@ -29,6 +29,14 @@ extension Session {
       }
     }
 
+    /// The value of `side`.
+    public subscript(side: Side) -> Value {
+      switch side {
+      case .a: a
+      case .b: b
+      }
+    }
+
     /// The inputs that take part, in the order base, A, B.
     public var roles: [Role] {
       base == nil ? [.a, .b] : [.base, .a, .b]

@@ -30,9 +30,8 @@ extension Session {
   ///   represent a character of the copied text.
   public func file(after copy: ChangeCopy) throws(MergeModelError) -> SourceFile {
     precondition(kind == .diff, "Only a comparison copies text between its files")
-    guard let source = files[copy.source], let target = files[copy.target] else {
-      preconditionFailure("A comparison has the files A and B")
-    }
+    let source = files[copy.source]
+    let target = files[copy.target]
     let copiedBlocks: [Block]
     switch copy.extent {
     case .block(let id):
@@ -43,11 +42,11 @@ extension Session {
     case .allChanges:
       copiedBlocks = blocks.filter { $0.kind == .changed }
     }
-    let replaced = copiedBlocks.map { target.byteRange(ofLines: $0.lines(in: copy.target)) }
+    let replaced = copiedBlocks.map { target.byteRange(ofLines: $0.lines(in: copy.target.role)) }
     var text = CopiedText(
       source: source, target: target, mode: options.mode, replacing: replaced)
     for block in copiedBlocks {
-      text.copy(lines: block.lines(in: copy.source), over: block.lines(in: copy.target))
+      text.copy(lines: block.lines(in: copy.source.role), over: block.lines(in: copy.target.role))
     }
     guard let encoding = target.file.encoding else {
       preconditionFailure("A session never compares a binary file")
