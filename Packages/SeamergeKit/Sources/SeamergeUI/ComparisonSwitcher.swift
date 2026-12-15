@@ -42,8 +42,8 @@ struct CopyReturn: Sendable {
 /// earlier comparison as a step of undo or redo.
 ///
 /// Every way to compare anew runs as the one comparison under way: a switch of the comparison
-/// mode or the ignore rules as soon as its task runs, and a return of undo or redo at once. Once
-/// it takes a moment, the delegate says so. The switcher decides nothing about what to compare;
+/// mode or the ignore rules as soon as its task runs, and a return of undo or redo at once. The
+/// delegate hears when it begins and ends. The switcher decides nothing about what to compare;
 /// the window does, and shows the outcome.
 ///
 /// The comparison shown before the one in view keeps the texts of its panes, so that undo
@@ -80,9 +80,6 @@ final class ComparisonSwitcher {
   /// manager.
   private weak var newestReturn: KeptComparison?
 
-  /// The task that says that the comparison under way takes a moment, once it has.
-  private var progress: Task<Void, Never>?
-
   private let undoManager: UndoManager
   private let presentation: SessionPresentation
   private let resultUndo: ResultUndo
@@ -90,9 +87,6 @@ final class ComparisonSwitcher {
   /// The key of the user info by which the undo manager marks a group that brings back an
   /// earlier comparison.
   static let bringsBackComparison = UndoManager.UserInfoKey("bringsBackComparison")
-
-  /// How long a comparison runs before the delegate says that it is under way.
-  static let progressDelay: Duration = .milliseconds(150)
 
   /// Creates the switcher of a window whose steps of undo go to `undoManager`, which shows
   /// its comparisons in `presentation`, and whose runs of typing `resultUndo` ends.
@@ -124,31 +118,17 @@ final class ComparisonSwitcher {
     endComparing()
   }
 
-  /// Makes the comparison that begins now the one under way, which the delegate says once it
-  /// takes a moment.
+  /// Makes the comparison that begins now the one under way, which the delegate hears.
   ///
   /// - Precondition: No other comparison is under way.
   private func beginComparing() {
     precondition(!isComparing, "One comparison runs at a time")
     isComparing = true
     delegate?.comparisonSwitcherDidBegin(self)
-    progress = Task { [weak self] in
-      do {
-        try await Task.sleep(for: Self.progressDelay)
-      } catch {
-        // The comparison ended before it took a moment.
-        return
-      }
-      // It may also have ended while the task waited for the main actor.
-      guard !Task.isCancelled, let self else { return }
-      delegate?.comparisonSwitcherTakesAMoment(self)
-    }
   }
 
   /// Ends the comparison under way.
   private func endComparing() {
-    progress?.cancel()
-    progress = nil
     isComparing = false
     delegate?.comparisonSwitcherDidEnd(self)
   }

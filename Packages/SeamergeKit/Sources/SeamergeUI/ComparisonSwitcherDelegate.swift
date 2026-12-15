@@ -25,9 +25,6 @@ protocol ComparisonSwitcherDelegate: AnyObject {
   /// Says that a comparison begins, during which no copy of a change can begin.
   func comparisonSwitcherDidBegin(_ switcher: ComparisonSwitcher)
 
-  /// Says that the comparison under way takes a moment.
-  func comparisonSwitcherTakesAMoment(_ switcher: ComparisonSwitcher)
-
   /// Says that the comparison under way ended, and looks at what changed meanwhile.
   func comparisonSwitcherDidEnd(_ switcher: ComparisonSwitcher)
 }

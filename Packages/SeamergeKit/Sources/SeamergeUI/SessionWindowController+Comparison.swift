@@ -261,26 +261,26 @@ extension SessionWindowController: ComparisonSwitcherDelegate {
     await comparisonFailed(error)
   }
 
-  /// Takes the presses from the buttons at the seams while the files are compared anew.
+  /// Takes the presses from the buttons at the seams while the files are compared anew, and
+  /// shows the progress in the toolbar once the comparison takes a moment, which VoiceOver
+  /// hears.
   func comparisonSwitcherDidBegin(_ switcher: ComparisonSwitcher) {
     updateCopyControls()
+    comparisonProgress.begin(after: ComparisonProgress.comparingAnewDelay) { [weak self] in
+      guard let self else { return }
+      stateDidChange()
+      presentation.announce(SessionToolbar.comparingText)
+    }
   }
 
   func comparisonSwitcherDidBeginBringingBack(_ switcher: ComparisonSwitcher) {
     stateDidChange()
   }
 
-  /// Shows the progress of the comparison in the toolbar, and tells VoiceOver.
-  func comparisonSwitcherTakesAMoment(_ switcher: ComparisonSwitcher) {
-    showsComparisonProgress = true
-    stateDidChange()
-    presentation.announce(SessionToolbar.comparingText)
-  }
-
   /// Looks at what changed meanwhile, the files and the ignore rules of Settings, unless the
   /// window closed.
   func comparisonSwitcherDidEnd(_ switcher: ComparisonSwitcher) {
-    showsComparisonProgress = false
+    comparisonProgress.end()
     stateDidChange()
     guard !hasFinished else { return }
     diskWatch.lookAgainIfAsked()

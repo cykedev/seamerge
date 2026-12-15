@@ -148,10 +148,6 @@ extension SessionWindowController {
   /// the time it takes to draw, the window shows within about 150 ms either way.
   static let comparisonWait: TimeInterval = 0.08
 
-  /// How long a window that opens without the lines of its files waits for their comparison
-  /// before the toolbar says that it is under way.
-  static let openingProgressDelay: Duration = .milliseconds(500)
-
   /// The outcome of `comparison` if it is there within `delay` seconds, or `nil`.
   static func outcome<Outcome: Sendable>(
     of comparison: Task<Outcome, Never>, within delay: TimeInterval
@@ -232,20 +228,8 @@ extension SessionWindowController {
       layout.show(header)
     }
     phase = .loading(filling)
-    let progress = Task { [weak self] in
-      do {
-        try await Task.sleep(for: Self.openingProgressDelay)
-      } catch {
-        // The lines were ready before it took a moment.
-        return
-      }
-      guard let self, phase.filling == filling else { return }
-      showsComparisonProgress = true
-      stateDidChange()
-    }
-    Task {
-      await filling.value
-      progress.cancel()
+    comparisonProgress.begin(after: ComparisonProgress.waitingDelay) { [weak self] in
+      self?.stateDidChange()
     }
     sessionDidChange()
   }
@@ -257,7 +241,7 @@ extension SessionWindowController {
       pane.documentView.setAccessibilityPlaceholderValue(nil)
     }
     phase = .ready
-    showsComparisonProgress = false
+    comparisonProgress.end()
   }
 
   /// Shows the outcome of the comparison the window waited for: the session in every pane, from

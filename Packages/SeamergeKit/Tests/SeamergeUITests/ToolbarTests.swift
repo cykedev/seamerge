@@ -96,7 +96,7 @@ import Testing
 
   @Test func countShowsThatAComparisonIsUnderWay() async throws {
     let controller = try Windows.controller(for: try await SampleMerges.helloWorld())
-    controller.showsComparisonProgress = true
+    controller.comparisonProgress.show()
     controller.stateDidChange()
     #expect(countLabel(of: controller) == "Comparing…")
   }

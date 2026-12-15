@@ -154,7 +154,7 @@ import Testing
     controller.presentation.announce = { announcements.append($0) }
 
     await controller.comparisonSwitcher.whileComparingAnew {}
-    try await Task.sleep(for: ComparisonSwitcher.progressDelay * 2)
+    try await Task.sleep(for: ComparisonProgress.comparingAnewDelay * 2)
 
     #expect(!controller.showsComparisonProgress)
     #expect(!announcements.contains(SessionToolbar.comparingText))

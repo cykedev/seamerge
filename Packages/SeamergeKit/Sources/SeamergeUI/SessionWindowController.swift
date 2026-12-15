@@ -129,9 +129,14 @@ public final class SessionWindowController: NSWindowController {
   /// byte.
   var comparisonHasPatch = false
 
-  /// Whether the toolbar says that the files are being compared anew, which it does once the
-  /// comparison has taken a moment.
-  var showsComparisonProgress = false
+  /// Whether the toolbar says that the files are being compared, once the comparison has taken
+  /// a moment.
+  let comparisonProgress = ComparisonProgress()
+
+  /// Whether the toolbar says now that the files are being compared.
+  var showsComparisonProgress: Bool {
+    comparisonProgress.isShown
+  }
 
   /// The toolbar of the window.
   let toolbar: SessionToolbar

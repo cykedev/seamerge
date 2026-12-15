@@ -80,7 +80,7 @@ import Testing
       session, context: SampleMerges.helloWorldContext, look: .light,
       named: "toolbar-comparing-light"
     ) { controller in
-      controller.showsComparisonProgress = true
+      controller.comparisonProgress.show()
       controller.stateDidChange()
     }
   }
