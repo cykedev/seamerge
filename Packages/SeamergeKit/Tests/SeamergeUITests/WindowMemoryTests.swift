@@ -91,17 +91,27 @@ import Testing
     try folders.write("Same.swift", left: SampleFolders.order, right: SampleFolders.order)
     let pair = folders.pair
     let linkFolder = folders.folder.appending(path: "links")
-    try await expectEveryRoundGivesBackItsMemory(fileSize: texts.a.utf8.count) {
+    let times = RoundTimes(named: "folder-memory-rounds")
+    try await expectEveryRoundGivesBackItsMemory(fileSize: texts.a.utf8.count, times: times) {
       let collection = FileCollection(
         comparer: FolderComparer(folders: pair, linkFolder: linkFolder))
-      collection.startComparing()
-      await collection.waitUntilCompared()
-      let controller = try await Windows.controller(for: collection)
-      await controller.fileLoad?.value
+      try await times.time("comparison") {
+        collection.startComparing()
+        await collection.waitUntilCompared()
+      }
+      let controller = try await times.time("opening") {
+        let controller = try await Windows.controller(for: collection)
+        await controller.fileLoad?.value
+        return controller
+      }
       #expect(controller.collectionNavigator?.shownFile?.path == "Large.swift")
-      try await use(controller, searchingFor: largeCase.searchTexts.common)
-      controller.showFile(at: 1)
-      await controller.fileLoad?.value
+      try await times.time("use") {
+        try await use(controller, searchingFor: largeCase.searchTexts.common)
+      }
+      try await times.time("file switch") {
+        controller.showFile(at: 1)
+        await controller.fileLoad?.value
+      }
       return try close(controller)
     }
   }
@@ -191,6 +201,63 @@ import Testing
 
   // MARK: - Rounds
 
+  /// How long each section of each round takes, on the clock and in processor time of the main
+  /// thread and of the process, and the memory in use after each round, written down next to the
+  /// pictures as the rounds go, so that a round that does not end shows the section it stopped
+  /// in.
+  @MainActor
+  private final class RoundTimes {
+    private let name: String?
+    private var lines: [String] = []
+    private var round = 0
+
+    /// Creates the times written into the file `name`, or nowhere if it is `nil`.
+    init(named name: String?) {
+      self.name = name
+    }
+
+    func begin(round: Int) {
+      self.round = round
+    }
+
+    /// Carries out `work` as `section` of the current round and writes down how long it took.
+    func time<Result>(
+      _ section: String, _ work: () async throws -> Result
+    ) async throws -> Result {
+      let clock = ContinuousClock()
+      let start = (clock: clock.now, mainThread: ThreadTime.now, process: Self.processTime)
+      try write("round \(round): \(section) started")
+      let result = try await work()
+      let seconds = [
+        clock.now - start.clock, ThreadTime.now - start.mainThread,
+        Self.processTime - start.process,
+      ].map { $0 / .seconds(1) }
+      lines.removeLast()
+      try write(
+        "round \(round): \(section) "
+          + String(
+            format: "%.2f s, main thread %.2f s, process %.2f s", seconds[0], seconds[1],
+            seconds[2]))
+      return result
+    }
+
+    /// Writes down `bytes` as the memory in use at the end of the current round.
+    func note(bytesInUse bytes: Int) throws {
+      try write("round \(round): " + String(format: "%.1f MB in use", Double(bytes) / 1_048_576))
+    }
+
+    /// The processor time of every thread of the process.
+    private static var processTime: Duration {
+      .nanoseconds(clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID))
+    }
+
+    private func write(_ line: String) throws {
+      lines.append(line)
+      guard let name else { return }
+      try Rendering.write(text: lines.joined(separator: "\n"), named: name)
+    }
+  }
+
   /// What a window was made of, held weakly, to tell whether it is gone.
   private struct Parts {
     weak var controller: SessionWindowController?
@@ -217,16 +284,18 @@ import Testing
 
   /// Carries out `round`, which opens a window, uses it and closes it, six times, each time
   /// expecting the window gone afterwards, and each of the last four to leave less than three
-  /// times `fileSize` bytes more in use.
+  /// times `fileSize` bytes more in use; `times` writes down how long each round takes.
   private func expectEveryRoundGivesBackItsMemory(
-    fileSize: Int, _ round: () async throws -> Parts
+    fileSize: Int, times: RoundTimes = RoundTimes(named: nil), _ round: () async throws -> Parts
   ) async throws {
     try await FindPasteboard.preserving {
       var inUse: [Int] = []
       for index in 0..<6 {
+        times.begin(round: index + 1)
         let parts = try await round()
-        await settle(until: parts)
+        try await times.time("settle") { await settle(until: parts) }
         inUse.append(Self.bytesInUse())
+        try times.note(bytesInUse: inUse[index])
         #expect(parts.remaining.isEmpty, "Round \(index + 1) left \(parts.remaining)")
       }
       let growth = inUse[5] - inUse[1]
