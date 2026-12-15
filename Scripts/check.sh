@@ -12,6 +12,10 @@
 # Prints one line per step and the errors of failed steps. The full output of
 # every step is in .build/check.log. Exits with 0 when every step passed and
 # with 1 otherwise.
+#
+# Checks take turns: one in a checkout holds it until it ends, and the steps
+# that run tests on one machine wait for each other. A check that has to wait
+# says so in a line of its own.
 
 set -u
 
@@ -33,6 +37,30 @@ cd "$root" || exit 1
 log_dir=.build
 log=$log_dir/check.log
 mkdir -p "$log_dir"
+
+# Two checks take turns through two locks, which flock(2) holds on a descriptor
+# of this shell, so that they are let go however the check ends. A check holds
+# its checkout from the first build to the last test, so that a second check
+# there does not build anew under the tests of the first; --quick holds it as
+# well, for its build. Each step that runs tests also holds the machine, since
+# the find pasteboard is shared by the whole system and the tests of a second
+# check would slow those of the first past their time limits. The checkout is
+# always taken first and the machine only for one step at a time, so that two
+# checks never wait for each other. The commands of the steps do not inherit
+# the descriptors, so that nothing they leave running holds a lock.
+checkout_lock=$log_dir/check.lock
+machine_lock=${TMPDIR:-/tmp}/seamerge-check.lock
+
+# Takes the lock on the file open as descriptor $1, waiting for the check that
+# holds it, if any; $2 says where that check runs.
+take_lock() {
+  lockf -s -t 0 "$1" && return 0
+  echo "waiting for another check $2"
+  lockf -s "$1"
+}
+
+exec 8>> "$checkout_lock" || exit 1
+take_lock 8 "in this checkout" || exit 1
 
 # Each run writes into a directory of its own and replaces the log only when it
 # ends, so that two runs at the same time neither delete nor mix their files.
@@ -61,19 +89,29 @@ noise_pattern='failed with a nonzero exit code|^error: Build failed|/Vendor/.*: 
 # whose log has a warning of the Swift compiler fails. With --tests first, the
 # step runs tests and passes only if every test run it started ended with a
 # summary that counts at least one test: a run that ends early can still exit
-# with 0.
+# with 0. With --tests or --alone first, the step holds the machine.
 run_step() {
-  local runs_tests=false
-  if [ "$1" = --tests ]; then
-    runs_tests=true
-    shift
-  fi
-  local name=$1 status=0 missing="" warnings=""
+  local runs_tests=false alone=false
+  case $1 in
+    --tests) runs_tests=true alone=true ;;
+    --alone) alone=true ;;
+  esac
+  $alone && shift
+  local name=$1 status=0 missing="" warnings="" started
   shift
   total=$((total + 1))
-  "$@" > "$raw_log" 2>&1 || status=$?
+  if $alone; then
+    exec 9>> "$machine_lock" && take_lock 9 "on this machine" || status=$?
+  fi
+  started=$(date +%T)
+  if [ "$status" -eq 0 ]; then
+    "$@" > "$raw_log" 2>&1 8>&- 9>&- || status=$?
+  else
+    echo "could not take the lock $machine_lock" > "$raw_log"
+  fi
+  $alone && exec 9>&-
   strip_escapes < "$raw_log" > "$step_log"
-  printf '\n==> %s\n$ %s\n' "$name" "$*" >> "$run_log"
+  printf '\n==> %s (%s to %s)\n$ %s\n' "$name" "$started" "$(date +%T)" "$*" >> "$run_log"
   cat "$step_log" >> "$run_log"
   if [ "$status" -eq 0 ] && $runs_tests; then
     missing=$(missing_test_summary)
@@ -302,7 +340,14 @@ if [ -d App ]; then
     # Without -quiet, so that the log has the summary of Swift Testing to count the tests.
     run_step --tests "xcodebuild test" "${xcode[@]}" test
   fi
-  run_step "app launches" launch_app "$log_dir/xcode/Build/Products/Debug/Seamerge.app"
+  # Launching the app holds the machine like a step with tests, except after
+  # --quick, which should not wait for the tests of another check.
+  launch=(launch_app "$log_dir/xcode/Build/Products/Debug/Seamerge.app")
+  if $quick; then
+    run_step "app launches" "${launch[@]}"
+  else
+    run_step --alone "app launches" "${launch[@]}"
+  fi
 fi
 
 if [ "$failed" -eq 0 ]; then

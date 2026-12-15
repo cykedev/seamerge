@@ -16,6 +16,8 @@ The build and test commands are in the [README](README.md#building-and-checking)
 
 `Scripts/check.sh` is the only check. The repository has no continuous integration, so run it yourself before you open a pull request. A change is ready when `Scripts/check.sh` exits with 0.
 
+Checks take turns. A second `Scripts/check.sh` in the same checkout waits until the first has ended, and the steps that run tests wait for those of a check in any other checkout on the Mac, so that one check neither builds under the tests of another nor slows them past their time limits. A check that waits says so.
+
 After the tests, `Scripts/check.sh` runs the tests of the engine and of the core modules once more under the address, undefined behaviour and thread sanitizers, so that memory errors in the bridge to C++ and data races in callbacks from threads fail the check as well. `Scripts/check.sh --quick` skips them, as it skips the tests. Their builds are kept in `.build/sanitize/` in the repository root.
 
 Warnings in Swift code fail the build. The vendored Perforce code keeps its own warnings; `Scripts/check.sh` leaves them out of its output but still shows errors from that code.
