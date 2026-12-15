@@ -30,6 +30,7 @@ extension SessionCommand {
     case .save: return ("s", [.command])
     case .saveAndClose: return ("\r", [.command])
     case .saveAs, .changeFiles: return nil
+    case .showDetails: return ("i", [.option, .command])
     case .toggleBase: return ("b", [.option, .command])
     case .toggleResultMaximized: return ("r", [.option, .command])
     case .toggleScrollSynchronization: return ("y", [.option, .command])

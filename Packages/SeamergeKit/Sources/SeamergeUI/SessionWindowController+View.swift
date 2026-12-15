@@ -206,6 +206,26 @@ extension SessionWindowController {
     }
   }
 
+  /// Opens the details of the side in the pane with the focus at the header of the pane, as its
+  /// button ⓘ does.
+  @objc func showDetails(_ sender: Any?) {
+    guard let (role, pane) = sideWithFocus else { return }
+    layout.showDetails(of: role, at: pane)
+  }
+
+  /// The side whose details Show Details opens, with the pane whose header shows them: the input
+  /// of the pane with the focus, or in the single column the side of the line where its
+  /// selection starts; `nil` while the focus is elsewhere, as in the result.
+  var sideWithFocus: (role: Role, pane: PaneView)? {
+    guard let pane = presentation.allPanes.first(where: { $0.isShown && $0.holdsFocus }) else {
+      return nil
+    }
+    if pane === layout.columnPane {
+      return presentation.sideAtSelection(of: pane).map { ($0, pane) }
+    }
+    return layout.sourcePanes.first { $0.pane === pane }.map { ($0.role, pane) }
+  }
+
   /// Jumps to `line`, counted from 1 as the gutter shows it, in `pane`, and puts the insertion
   /// point at its start if the pane is the result and has the focus.
   func go(toLine line: Int, in pane: PaneView) {

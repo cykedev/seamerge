@@ -30,7 +30,8 @@ extension SessionCommand {
     switch menu {
     case .file:
       [
-        [.changeFiles], [.openInEditor], [.save, .saveAs, .saveAndClose], [.exportPatch],
+        [.changeFiles], [.openInEditor, .showDetails], [.save, .saveAs, .saveAndClose],
+        [.exportPatch],
         [.leaveUnresolved, .skipRemainingFiles],
       ]
     case .edit:

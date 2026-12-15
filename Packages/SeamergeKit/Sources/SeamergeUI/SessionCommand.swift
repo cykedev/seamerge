@@ -157,6 +157,10 @@ public enum SessionCommand: CaseIterable, Sendable {
   /// Opens the file that the result is written to in the app the system has for its type.
   case openInEditor
 
+  /// Opens the details of the side in the pane with the focus, as its button ⓘ does: where the
+  /// side comes from, its commit, author and date.
+  case showDetails
+
   /// Copies the lines of the current block in the pane with the focus, or in the pane of a
   /// context menu.
   case copyBlock
@@ -349,6 +353,10 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(localized: "Go to Line…", bundle: .module, comment: "Go menu command.")
     case .openInEditor:
       String(localized: "Open in Editor", bundle: .module, comment: "File menu command.")
+    case .showDetails:
+      String(
+        localized: "Show Details", bundle: .module,
+        comment: "File menu command: opens the details of the side in the pane with the focus.")
     case .copyBlock:
       String(
         localized: "Copy Block", bundle: .module,
@@ -625,6 +633,10 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(
         localized: "Close without saving; the merge counts as not done", bundle: .module,
         comment: "Help tag of File > Leave Unresolved.")
+    case .showDetails:
+      String(
+        localized: "Show where the side in the pane with the focus comes from", bundle: .module,
+        comment: "Help tag of File > Show Details.")
     default:
       nil
     }
@@ -703,6 +715,7 @@ public enum SessionCommand: CaseIterable, Sendable {
     case .actualSize: #selector(SessionWindowController.actualSize(_:))
     case .goToLine: #selector(SessionWindowController.goToLine(_:))
     case .openInEditor: #selector(SessionWindowController.openInEditor(_:))
+    case .showDetails: #selector(SessionWindowController.showDetails(_:))
     case .copyBlock: #selector(SessionWindowController.copyBlock(_:))
     case .copyPatch: #selector(SessionWindowController.copyPatch(_:))
     case .exportPatch: #selector(SessionWindowController.exportPatch(_:))

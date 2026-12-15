@@ -213,6 +213,17 @@ extension SessionPresentation {
     return NSRange(location: lower, length: max(upper - lower, 0))
   }
 
+  /// The side of the line where the selection of `columnPane` starts: the side whose line it is,
+  /// or the second side, whose text a row both sides share shows; `nil` while the column does
+  /// not show.
+  func sideAtSelection(of columnPane: PaneView) -> Role? {
+    guard let column = columnLayout else { return nil }
+    let secondSide = PaneContent.otherSide(of: column.firstSide)
+    guard column.rowCount > 0 else { return secondSide }
+    let row = columnPane.row(containingOffset: columnPane.documentView.selectedRange().location)
+    return column.place(atRow: min(row, column.rowCount - 1)).side ?? secondSide
+  }
+
   /// The selection of `columnPane` as places in the lines of one side, with that side: of the
   /// side whose lines it touches, or of the second side, whose text a shared row shows, if it
   /// touches only rows both share; `nil` if it touches the lines of both sides.

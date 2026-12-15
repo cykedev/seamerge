@@ -12,7 +12,8 @@ struct ColumnHeaderView: View {
   let headers: [SideHeader]
   let theme: Theme
 
-  @State private var detailsShown: Role?
+  /// Which side shows its details, which Show Details asks for as well.
+  let details: HeaderDetails
 
   var body: some View {
     HStack(spacing: WindowMetrics.headerSpacing) {
@@ -37,16 +38,11 @@ struct ColumnHeaderView: View {
   private func side(_ header: SideHeader) -> some View {
     HStack(spacing: WindowMetrics.headerSpacing) {
       SideNamesView(header: header, theme: theme)
-      SideDetailsButton(header: header) { detailsShown = header.role }
+      SideDetailsButton(header: header) { details.shownRole = header.role }
     }
     .contentShape(Rectangle())
-    .onTapGesture { detailsShown = header.role }
-    .popover(
-      isPresented: Binding(
-        get: { detailsShown == header.role },
-        set: { if !$0, detailsShown == header.role { detailsShown = nil } }),
-      arrowEdge: .bottom
-    ) {
+    .onTapGesture { details.shownRole = header.role }
+    .popover(isPresented: details.isShown(header.role), arrowEdge: .bottom) {
       SideDetailsView(header: header, theme: theme)
     }
   }

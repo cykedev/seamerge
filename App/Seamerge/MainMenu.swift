@@ -105,7 +105,7 @@ final class MainMenu {
           Self.item(Titles.mergeFiles, #selector(AppDelegate.showMergeFiles(_:))),
           openRecent,
         ] + commands(.changeFiles),
-        commands(.openInEditor),
+        commands(.openInEditor, .showDetails),
         [Self.item(Titles.close, #selector(NSWindow.performClose(_:)), key: "w")]
           + commands(.save, .saveAs, .saveAndClose),
         commands(.exportPatch),

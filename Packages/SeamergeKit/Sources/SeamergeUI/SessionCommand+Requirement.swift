@@ -71,6 +71,9 @@ extension SessionCommand {
     /// Opening the file needs one on disk.
     case fileOnDisk
 
+    /// Showing the details needs the focus in a pane of an input or in the single column.
+    case sideWithFocus
+
     /// Copying a block needs a current block with text.
     case blockText
 
@@ -165,6 +168,7 @@ extension SessionCommand {
     case .zoomOut: .smallerFontSize
     case .actualSize: .otherFontSize
     case .openInEditor: .fileOnDisk
+    case .showDetails: .sideWithFocus
     case .copyBlock: .blockText
     case .copyPatch, .exportPatch: .patch
     case .toggleResultMaximized: .resultPane

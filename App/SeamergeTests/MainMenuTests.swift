@@ -168,6 +168,7 @@ import Testing
       Change Files…
       ---
       Open in Editor ⌥⌘O
+      Show Details ⌥⌘I
       ---
       Close ⌘W
       Save ⌘S

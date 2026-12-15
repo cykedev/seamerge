@@ -12,20 +12,21 @@ struct SideHeaderView: View {
   let header: SideHeader
   let theme: Theme
 
-  @State private var showsDetails = false
+  /// Whether the details show, which Show Details asks for as well.
+  let details: HeaderDetails
 
   var body: some View {
     HStack(spacing: WindowMetrics.headerSpacing) {
       SideNamesView(header: header, theme: theme)
       Spacer(minLength: 0)
-      SideDetailsButton(header: header) { showsDetails = true }
+      SideDetailsButton(header: header) { details.shownRole = header.role }
     }
     .lineLimit(1)
     .padding(.horizontal, WindowMetrics.headerInset)
     .frame(height: WindowMetrics.headerHeight)
     .contentShape(Rectangle())
-    .onTapGesture { showsDetails = true }
-    .popover(isPresented: $showsDetails, arrowEdge: .bottom) {
+    .onTapGesture { details.shownRole = header.role }
+    .popover(isPresented: details.isShown(header.role), arrowEdge: .bottom) {
       SideDetailsView(header: header, theme: theme)
     }
     .accessibilityElement(children: .contain)

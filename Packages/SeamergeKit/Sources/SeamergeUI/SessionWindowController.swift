@@ -791,6 +791,8 @@ extension SessionWindowController: NSUserInterfaceValidations {
       fontSize != settings.fontSize
     case .fileOnDisk:
       editableFileURL != nil
+    case .sideWithFocus:
+      sideWithFocus != nil
     case .blockText:
       hasBlockText(at: CopiedPlace(pane: focusedPane, block: presentation.currentBlock))
     case .patch:

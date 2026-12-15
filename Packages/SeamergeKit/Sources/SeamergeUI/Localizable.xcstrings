@@ -1686,6 +1686,9 @@
     "Show Commands" : {
       "comment" : "Set Up Git Integration: the triangle that shows the commands of the setup."
     },
+    "Show Details" : {
+      "comment" : "File menu command: opens the details of the side in the pane with the focus."
+    },
     "Show each file without gaps and connect changes with bands" : {
       "comment" : "Help tag of Connected Sides in the View menu and the toolbar."
     },
@@ -1733,6 +1736,9 @@
     },
     "Show them with View > Show All Lines" : {
       "comment" : "Help tag of the number of collapsed lines in the footer."
+    },
+    "Show where the side in the pane with the focus comes from" : {
+      "comment" : "Help tag of File > Show Details."
     },
     "Show where this side comes from" : {
       "comment" : "Help tag of ⓘ."

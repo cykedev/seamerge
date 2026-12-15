@@ -53,10 +53,14 @@ final class SessionSplitViewController: NSSplitViewController {
     columnPane = hasColumn ? PaneView(theme: theme) : nil
     columnHeaderView =
       hasColumn
-      ? HeaderHostingView(rootView: ColumnHeaderView(headers: headers, theme: theme), role: nil)
+      ? HeaderHostingView(
+        rootView: ColumnHeaderView(headers: headers, theme: theme, details: HeaderDetails()),
+        role: nil)
       : nil
     sourceHeaderViews = headers.map {
-      HeaderHostingView(rootView: SideHeaderView(header: $0, theme: theme), role: $0.role)
+      HeaderHostingView(
+        rootView: SideHeaderView(header: $0, theme: theme, details: HeaderDetails()),
+        role: $0.role)
     }
     resultHeaderView = resultHeader.map {
       HeaderHostingView(
@@ -106,11 +110,13 @@ final class SessionSplitViewController: NSSplitViewController {
       sourcePanes[index].role = header.role
       let headerView = sourceHeaderViews[index]
       headerView.role = header.role
-      headerView.rootView = SideHeaderView(header: header, theme: headerView.rootView.theme)
+      headerView.rootView = SideHeaderView(
+        header: header, theme: headerView.rootView.theme, details: headerView.rootView.details)
     }
     if let columnHeaderView {
       columnHeaderView.rootView = ColumnHeaderView(
-        headers: headers, theme: columnHeaderView.rootView.theme)
+        headers: headers, theme: columnHeaderView.rootView.theme,
+        details: columnHeaderView.rootView.details)
     }
   }
 
@@ -321,11 +327,23 @@ final class SessionSplitViewController: NSSplitViewController {
     resultPane?.theme = theme
     columnPane?.theme = theme
     for headerView in sourceHeaderViews {
-      headerView.rootView = SideHeaderView(header: headerView.rootView.header, theme: theme)
+      headerView.rootView = SideHeaderView(
+        header: headerView.rootView.header, theme: theme, details: headerView.rootView.details)
     }
     if let columnHeaderView {
       columnHeaderView.rootView = ColumnHeaderView(
-        headers: columnHeaderView.rootView.headers, theme: theme)
+        headers: columnHeaderView.rootView.headers, theme: theme,
+        details: columnHeaderView.rootView.details)
+    }
+  }
+
+  /// Opens the details of the side of `role` at the header of `pane`, the pane of the input or
+  /// the single column, which shows the details of both sides.
+  func showDetails(of role: Role, at pane: PaneView) {
+    if pane === columnPane {
+      columnHeaderView?.rootView.details.shownRole = role
+    } else if let index = sourcePanes.firstIndex(where: { $0.pane === pane }) {
+      sourceHeaderViews[index].rootView.details.shownRole = role
     }
   }
 
