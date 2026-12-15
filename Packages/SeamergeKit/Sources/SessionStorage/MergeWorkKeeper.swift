@@ -11,6 +11,9 @@ import os
 /// only takes a snapshot of values; capturing, encoding and writing run in the background, one
 /// write after another, in the order the window took the snapshots.
 ///
+/// As the window opens, the keeper looks up the work the folder holds for its merge; while the
+/// window puts that work back, its steps are no steps of the user and are not kept.
+///
 /// The keeper removes only work it knows to be there: work it wrote or that the window restored.
 /// A file it cannot read, or one of another format version, stays for the store to expire.
 @MainActor
@@ -33,6 +36,13 @@ package final class MergeWorkKeeper {
   /// The key of the merge in the window, worked out away from the main actor; `nil` until the
   /// window shows the lines of its merge.
   private var key: Task<MergeKey, Never>?
+
+  /// What the folder held for the merge as the window opened, looked up in the background; `nil`
+  /// until the keeper looks, and once the window has put it back.
+  package private(set) var earlierWork: Task<EarlierWork, Never>?
+
+  /// Whether the window puts earlier work back, which is no step of the user.
+  private var isRestoring = false
 
   /// Whether the timer runs towards a capture.
   private var isScheduled = false
@@ -73,18 +83,46 @@ package final class MergeWorkKeeper {
     mayHoldWork = false
   }
 
-  /// Keeps the work under the key that `earlierWork` found when the window opened; the folder
-  /// holds work of the merge if it found some.
-  package func keepWork(as earlierWork: EarlierWork) {
+  /// Looks up in the background what the folder holds for a merge of `inputs`, the files the
+  /// window opens, which ``earlierWork`` gives from now on.
+  ///
+  /// - Returns: The task of the lookup.
+  @discardableResult
+  package func lookUpEarlierWork(
+    of inputs: Session.Inputs<SourceFile>
+  ) -> Task<EarlierWork, Never> {
+    let store = store
+    let lookup = Task { await Self.earlierWork(of: inputs, in: store) }
+    earlierWork = lookup
+    return lookup
+  }
+
+  /// Keeps the work under the key that `earlierWork` found when the window opened, and has
+  /// `putBack` put its work into the window, whose steps meanwhile change no work to keep.
+  ///
+  /// The folder holds work of the merge from now on if `earlierWork` found some.
+  ///
+  /// - Returns: What `putBack` returns.
+  package func restore<Restored>(
+    _ earlierWork: EarlierWork, by putBack: () -> Restored
+  ) -> Restored {
     let key = earlierWork.key
     self.key = Task { key }
     mayHoldWork = earlierWork.work != nil
+    self.earlierWork = nil
+    isRestoring = true
+    defer { isRestoring = false }
+    return putBack()
   }
 
-  /// Notes that a step changed the work, which the keeper captures a second later at the latest.
-  package func workDidChange() {
+  /// Notes that a step changed the work, which the keeper captures a second later at the latest,
+  /// and tells whether it counts as a step of the user, which none does while the window puts
+  /// earlier work back.
+  @discardableResult
+  package func workDidChange() -> Bool {
+    guard !isRestoring else { return false }
     hasChanges = true
-    guard !isScheduled else { return }
+    guard !isScheduled else { return true }
     isScheduled = true
     timer.schedule(after: Self.interval) { [weak self] in
       guard let self else { return }
@@ -93,6 +131,7 @@ package final class MergeWorkKeeper {
         keepNow()
       }
     }
+    return true
   }
 
   /// Captures the work now and writes it in the background, or removes the work the folder holds

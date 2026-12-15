@@ -168,7 +168,7 @@ struct MergeWorkKeeperTests {
     await keeper.keepNow()?.value
     #expect(try await folder.work(of: merge.session.inputs) == earlier)
 
-    keeper.keepWork(as: EarlierWork(key: merge.key, work: earlier))
+    keeper.restore(EarlierWork(key: merge.key, work: earlier)) {}
     await keeper.keepNow()?.value
     #expect(try await folder.work(of: merge.session.inputs) == nil)
   }
@@ -202,6 +202,55 @@ struct MergeWorkKeeperTests {
     await keeper.keepNow()?.value
     let found = await MergeWorkKeeper.earlierWork(of: merge.session.inputs, in: folder.store)
     #expect(found.work?.savedAt == WorkFolder.start)
+  }
+
+  @Test func earlierWorkIsLookedUpOnceAndLetGoOfOnceItIsBack() async throws {
+    let merge = try await Merge()
+    let folder = WorkFolder()
+    let keeper = folder.keeper()
+    keeper.snapshot = { merge.snapshot(at: WorkFolder.start) }
+    keeper.keepWork(of: merge.session.inputs)
+    await keeper.keepNow()?.value
+    #expect(keeper.earlierWork == nil)
+
+    let lookup = keeper.lookUpEarlierWork(of: merge.session.inputs)
+    #expect(keeper.earlierWork == lookup)
+    let earlier = await lookup.value
+    #expect(earlier.key == merge.key)
+    #expect(earlier.work?.savedAt == WorkFolder.start)
+
+    keeper.restore(earlier) {}
+    #expect(keeper.earlierWork == nil)
+  }
+
+  /// The steps that put earlier work back are no steps of the user: they keep nothing and start
+  /// no timer, and the first step afterwards counts again.
+  @Test func puttingEarlierWorkBackIsNoStepOfTheUser() async throws {
+    let merge = try await Merge()
+    let folder = WorkFolder()
+    let keeper = folder.keeper()
+    var snapshotCount = 0
+    keeper.snapshot = {
+      snapshotCount += 1
+      return merge.snapshot(at: WorkFolder.start)
+    }
+    let earlier = EarlierWork(key: merge.key, work: nil)
+
+    let counted = keeper.restore(earlier) {
+      [keeper.workDidChange(), keeper.workDidChange()]
+    }
+
+    #expect(counted == [false, false])
+    #expect(folder.timer.delays.isEmpty)
+    #expect(keeper.lastOperation == nil)
+    #expect(snapshotCount == 0)
+
+    #expect(keeper.workDidChange())
+    #expect(folder.timer.delays == [MergeWorkKeeper.interval])
+    folder.timer.fire()
+    await keeper.lastOperation?.value
+    #expect(snapshotCount == 1)
+    #expect(try await folder.work(of: merge.session.inputs)?.savedAt == WorkFolder.start)
   }
 
   @Test func workThatCannotBeReadCountsAsNoneAndStays() async throws {

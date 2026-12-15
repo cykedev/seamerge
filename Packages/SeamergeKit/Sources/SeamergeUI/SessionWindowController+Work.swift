@@ -5,15 +5,11 @@ import SessionStorage
 /// The work of a merge kept on disk: put back as the window opens, captured after each step, and
 /// removed once the merge is finished.
 extension SessionWindowController {
-  /// Notes a step of the user that changed the work, which ends the note of restored work in the
-  /// subtitle and has the work captured.
+  /// Notes a step that changed the work: one of the user, rather than one that puts earlier work
+  /// back, ends the note of restored work in the subtitle and has the work captured.
   func workDidChange() {
-    guard !isRestoringWork, let workKeeper else { return }
-    if restoredWork != nil {
-      restoredWork = nil
-      sessionDidChange()
-    }
-    workKeeper.workDidChange()
+    guard let workKeeper, workKeeper.workDidChange(), restoredWorkNote.end() else { return }
+    sessionDidChange()
   }
 
   /// The work in the window as values, or `nil` while the window shows no result whose work it
@@ -44,31 +40,19 @@ extension SessionWindowController {
   /// back to how it opened. The block that was current is current again, the subtitle names the
   /// work until the user takes a step, and VoiceOver hears what is back, once the window shows.
   func restore(_ earlierWork: EarlierWork) {
-    workKeeper?.keepWork(as: earlierWork)
-    guard let work = earlierWork.work, let saving, let result = presentation.result,
-      let restoration = result.document.planRestoring(work), !restoration.plan.isEmpty
+    guard let workKeeper,
+      let restored = workKeeper.restore(earlierWork, by: { putBack(earlierWork.work) })
     else { return }
-    let name = RestoredWork.undoName
-    isRestoringWork = true
-    sessionUndoManager.beginUndoGrouping()
-    resultUndo.carryOut(restoration.plan, named: name)
-    if work.format != saving.format {
-      setResultFormat(work.format, named: name)
-    }
-    sessionUndoManager.endUndoGrouping()
-    sessionUndoManager.setActionName(name)
-    isRestoringWork = false
+    let (work, restoration) = restored
     if let block = restoration.currentBlock,
       let current = presentation.changes.blocks.firstIndex(of: block)
     {
       presentation.setCurrentBlock(current)
       presentation.showCurrentBlock()
     }
-    let restored = RestoredWork(
-      savedAt: work.savedAt, restartedBlockCount: restoration.restartedBlockCount)
-    restoredWork = restored
     if let document = presentation.result?.document {
-      restoredWorkAnnouncement = restored.announcement(
+      restoredWorkNote.note(
+        RestoredWork(savedAt: work.savedAt, restartedBlockCount: restoration.restartedBlockCount),
         conflictCount: presentation.changes.blocks.count { $0.kind == .conflict },
         openConflictCount: document.openConflictCount)
     }
@@ -76,17 +60,35 @@ extension SessionWindowController {
     stateDidChange()
   }
 
+  /// Puts `work` into the result as loaded as a single step of undo, and returns it with how it
+  /// went back; `nil` if there is none, or nothing of it goes back.
+  private func putBack(_ work: MergeWork?) -> (MergeWork, WorkRestoration)? {
+    guard let work, let saving, let result = presentation.result,
+      let restoration = result.document.planRestoring(work), !restoration.plan.isEmpty
+    else { return nil }
+    let name = RestoredWork.undoName
+    sessionUndoManager.beginUndoGrouping()
+    resultUndo.carryOut(restoration.plan, named: name)
+    if work.format != saving.format {
+      setResultFormat(work.format, named: name)
+    }
+    sessionUndoManager.endUndoGrouping()
+    sessionUndoManager.setActionName(name)
+    return (work, restoration)
+  }
+
   /// What the subtitle says about the earlier work the window put back, while it does.
-  var restoredWorkNote: String? {
-    guard let restoredWork, let workKeeper else { return nil }
-    return restoredWork.note(
-      now: workKeeper.now(), calendar: .autoupdatingCurrent, locale: .autoupdatingCurrent)
+  var restoredWorkSubtitle: String? {
+    workKeeper.flatMap {
+      restoredWorkNote.subtitle(
+        now: $0.now(), calendar: .autoupdatingCurrent, locale: .autoupdatingCurrent)
+    }
   }
 
   /// Tells VoiceOver of the earlier work the window put back, once, if the window shows.
   func announceRestoredWorkOnce() {
-    guard window?.isVisible == true, let announcement = restoredWorkAnnouncement else { return }
-    restoredWorkAnnouncement = nil
+    guard window?.isVisible == true, let announcement = restoredWorkNote.takeAnnouncement()
+    else { return }
     presentation.announce(announcement)
   }
 }

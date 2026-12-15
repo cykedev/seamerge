@@ -6,6 +6,7 @@ import Testing
 import TextBasics
 
 @testable import SeamergeUI
+@testable import SessionStorage
 
 /// The same merge opened again finds its work: in the comparison mode and at the block it was
 /// left in, named in the subtitle until the first step, told to VoiceOver, and taken back with a
@@ -98,6 +99,34 @@ struct RestoredWorkTests {
     controller.perform(.useB)
     controller.endEvent()
     #expect(!window.subtitle.contains("Earlier work"))
+    await restored.close()
+  }
+
+  /// Putting the work back is no step of the user: the window keeps nothing, so the file of the
+  /// work keeps its date, from which it ages, until the user takes a step.
+  @Test func restoredWorkIsKeptAgainOnlyAfterTheFirstStep() async throws {
+    let merge = try await leftMerge()
+    let workFile = merge.work.url.appending(path: "\(MergeKey(merge.inputs).rawValue).json")
+    let dateOfWork = {
+      try workFile.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+    }
+    let leftAt = try #require(try dateOfWork())
+    let scheduled = merge.work.timer.delays.count
+    let restored = try await RestoredMerge(copying: merge)
+    let controller = restored.controller
+
+    #expect(merge.work.timer.delays.count == scheduled)
+    merge.work.timer.fire()
+    await controller.workKeeper?.lastOperation?.value
+    #expect(try dateOfWork() == leftAt)
+
+    controller.presentation.setCurrentBlock(merge.conflicts[1])
+    controller.perform(.useB)
+    controller.endEvent()
+    #expect(merge.work.timer.delays.count == scheduled + 1)
+    merge.work.timer.fire()
+    await controller.workKeeper?.lastOperation?.value
+    #expect(try dateOfWork() != leftAt)
     await restored.close()
   }
 
@@ -209,5 +238,35 @@ struct RestoredWorkTests {
     #expect(
       work.announcement(conflictCount: 1, openConflictCount: 0)
         == "Earlier work restored: 1 of 1 conflict resolved.")
+  }
+
+  /// The note on its own: the subtitle names the work until the first step of the user, and
+  /// VoiceOver hears of it once.
+  @Test func noteNamesTheWorkUntilItEndsAndIsAnnouncedOnce() {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .gmt
+    let locale = Locale(identifier: "en_GB")
+    var note = RestoredWorkNote()
+    #expect(note.subtitle(now: WorkFolder.start, calendar: calendar, locale: locale) == nil)
+    #expect(!note.hasAnnouncement)
+    let endsNothing = note.end()
+    #expect(!endsNothing)
+
+    note.note(
+      RestoredWork(savedAt: WorkFolder.start, restartedBlockCount: 0), conflictCount: 5,
+      openConflictCount: 2)
+
+    #expect(
+      note.subtitle(now: WorkFolder.start, calendar: calendar, locale: locale)
+        == "Earlier work restored · 06:13")
+    let first = note.takeAnnouncement()
+    let second = note.takeAnnouncement()
+    #expect(first == "Earlier work restored: 3 of 5 conflicts resolved.")
+    #expect(second == nil)
+    let endsNote = note.end()
+    #expect(endsNote)
+    #expect(note.subtitle(now: WorkFolder.start, calendar: calendar, locale: locale) == nil)
+    let endsAgain = note.end()
+    #expect(!endsAgain)
   }
 }

@@ -104,10 +104,7 @@ extension SessionWindowController {
     let start = ContinuousClock.now
     let readSince = Date()
     let read = try await Session.read(files)
-    let earlierWork = workKeeper.map { workKeeper in
-      let store = workKeeper.store
-      return Task { await MergeWorkKeeper.earlierWork(of: read, in: store) }
-    }
+    let earlierWork = workKeeper?.lookUpEarlierWork(of: read)
     // The comparison may end while the window is made, before anyone can wait for it. It runs
     // detached, so that it notes its outcome the moment it is there, not once the main actor,
     // which makes the window meanwhile, is free.
@@ -128,7 +125,7 @@ extension SessionWindowController {
       undoManager: undoManager, displayOptions: .current(in: .shared), pasteboard: .general,
       workspace: NSWorkspace.shared, prompts: SessionSheets(), doneStyle: .standard,
       settings: settings, syntaxChoices: .shared, window: SessionWindow(),
-      pendingComparison: comparison, workKeeper: workKeeper, earlierWork: earlierWork)
+      pendingComparison: comparison, workKeeper: workKeeper)
     controller.observeDisplayOptions()
     controller.diskWatch.lookIfModified(since: readSince)
     var outcome = arrived.withLock { $0 }
@@ -279,7 +276,7 @@ extension SessionWindowController {
     var lookedUpWork: EarlierWork?
     switch outcome {
     case .success(let session):
-      lookedUpWork = await earlierWork?.value
+      lookedUpWork = await workKeeper?.earlierWork?.value
       guard !hasFinished else { return }
       presentation.show(SideHeader.headers(of: session, context: context))
       let prepared = await presentation.prepareLoaded(session)
@@ -328,7 +325,7 @@ extension SessionWindowController {
     // A window that fills before it shows says nothing: VoiceOver reads it as it appears, and
     // hears of earlier work once it shows.
     guard window?.isVisible == true else { return }
-    if restoredWorkAnnouncement != nil {
+    if restoredWorkNote.hasAnnouncement {
       announceRestoredWorkOnce()
     } else {
       presentation.announce(failure ?? comparedAnnouncement)

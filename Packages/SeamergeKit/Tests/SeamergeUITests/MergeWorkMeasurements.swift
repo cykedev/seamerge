@@ -222,7 +222,7 @@ struct MergeWorkMeasurements {
     for _ in 0..<Self.runs {
       let opening = try await open()
       note(opening, as: "open-without-work")
-      #expect(opening.controller.restoredWork == nil)
+      #expect(opening.controller.restoredWorkNote.work == nil)
       await close(opening.controller)
     }
     let worked = try await open().controller
@@ -233,7 +233,7 @@ struct MergeWorkMeasurements {
     for _ in 0..<Self.runs {
       let opening = try await open()
       note(opening, as: "open-with-work")
-      #expect(opening.controller.restoredWork != nil)
+      #expect(opening.controller.restoredWorkNote.work != nil)
       await close(opening.controller)
     }
     for (metric, durations) in timings.sorted(by: { $0.key < $1.key }) {
