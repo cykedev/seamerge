@@ -30,7 +30,7 @@ Seamerge shows two files side by side, or a three-way merge with its base, and l
 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Documentation/Images/screenshot-collection-dark.png">
-    <img src="Documentation/Images/screenshot-collection-light.png" alt="Several files of one commit in one window: the sidebar groups them by folder, with the files of the top folder first and the new and the deleted file marked; the selected file is shown side by side with bands between the sides.">
+    <img src="Documentation/Images/screenshot-collection-light.png" alt="Several files of one commit in one window: the sidebar groups them by folder, with the files of the top folder first, each with its icon and the letter of its state, such as A for an added and D for a deleted file; the selected file is shown side by side with bands between the sides.">
   </picture>
 - **Compare folders.** File ▸ Compare Folders… compares two folders in one window and lists the files that differ. A filter narrows the list by file name or folder.
 
@@ -191,7 +191,7 @@ Choose **Seamerge ▸ Settings…** (`⌘,`) to change how the code looks and ho
   </picture>
 
 - **Text:** the font of the code (SF Mono, or another monospaced font installed on the Mac), its size from 9 to 24 pt, the line spacing (compact, standard or spacious) and the tab width from 2 to 8 spaces. A window keeps the zoom you chose until the size in Settings changes.
-- **New Windows:** how each new window starts: the comparison mode, and whether it highlights syntax, wraps lines, aligns the sides, shows invisible characters and shows the base. The switches in a window's footer change only that window.
+- **New Windows:** how each new window starts: the comparison mode, and whether it highlights syntax, wraps lines, shows invisible characters and shows the base, and which arrangement of the lines it uses: Aligned Lines, Connected Sides or, in a comparison, Single Column. The switches in a window's footer change only that window.
 - **Merging:** **Go to Next Change After Choosing**: whether a choice on an open conflict, or a copy with Copy to Right or Copy to Left, moves on to the next open conflict or change.
 - **Ignored Text:** the rules for text that a comparison leaves out, with a field to try a rule on sample text. Three rules come with the app; each can be switched on or off.
 - **Updates:** **Check for Updates Automatically**, see [Updates](#updates).
@@ -220,13 +220,15 @@ Each window opens where the last window of its kind was closed, with the size it
 | Switch the source A, the base, B of a block on or off | ⌥⌘1, ⌥⌘2, ⌥⌘3 |
 | Reset the current block | ⌥⌘⌫ |
 | Reset all decisions | ⌥⇧⌘⌫ |
+| Resolve Manually | Return in a pane above the result |
 | Next or previous conflict | ⌥⌘↓, ⌥⌘↑ (in a pane above the result: N, ⇧N) |
-| Next or previous change | ⌥⇧⌘↓, ⌥⇧⌘↑ in a merge; in a pane above the result ↓, ↑ |
+| Next or previous change | ⌥⇧⌘↓, ⌥⇧⌘↑ in a merge, ⌥⌘↓, ⌥⌘↑ in a comparison; in a pane above the result ↓, ↑ |
 | First or last change | Home, End in a pane above the result |
 | Next or previous pane | ⌃Tab, ⇧⌃Tab |
 | Undo, redo | ⌘Z, ⇧⌘Z |
 | Copy to Right, Copy to Left (comparison; in a pane above the result →, ←) | ⌥⌘→, ⌥⌘← |
 | Next or previous file in a collection | ⇧⌘], ⇧⌘[ |
+| Swap Sides (comparison) | ⌥⌘S |
 | Filter the list of files | ⇧⌘F |
 | Show or hide the sidebar | ⌃⌘S |
 | Go to a line | ⌘L |
@@ -236,12 +238,14 @@ Each window opens where the last window of its kind was closed, with the size it
 | Show or hide the base | ⌥⌘B |
 | Find, Find and Replace (replaces in the result) | ⌘F, ⌥⌘F |
 | Find Next, Find Previous | ⌘G, ⇧⌘G |
-| Filter Files (list of files) | ⇧⌘F |
-| Aligned Lines, Connected Sides, Single Column (comparison only) | ⌥⌘A, ⌥⇧⌘A, ⌥⌘U |
+| Use Selection for Find | ⌘E |
+| Aligned Lines, Connected Sides, Single Column (Single Column in a comparison only) | ⌥⌘A, ⌥⇧⌘A, ⌥⌘U |
+| Synchronize Scrolling | ⌥⌘Y |
 | Maximize the result | ⌥⌘R |
 | Wrap lines | ⌥⌘L |
 | Show all lines, or collapse unchanged lines | ⇧⌘L, ⌥⇧⌘L |
 | Show or hide the footer | ⌘/ |
+| Open in Editor | ⌥⌘O |
 | Zoom in, zoom out, actual size (zoom steps from 9 to 24 pt) | ⌘+, ⌘-, ⌘0 |
 | Settings | ⌘, |
 

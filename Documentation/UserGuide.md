@@ -45,11 +45,11 @@ A block that was changed on one side only is already decided: its change is take
 ![The toolbar with the count of open conflicts](Images/toolbar-light.png)
 
 - **Panes** show the sources side by side. Rows that line up across the panes are the same place in the files.
-- **Tints** mark the changed text: the lines that differ are shaded, and the words that differ are highlighted within them. The tint of a block runs under the line numbers up to the text, so a block reads as one band.
+- **Tints** mark the changed text: the lines that differ are shaded, and the words that differ are highlighted within them. The tint of a block runs under the line numbers up to the text, so a block reads as one band. Blocks other than the current one are tinted more quietly and carry a thin bar in the color of their side at the left edge of the line numbers, so the current block stands out and the side of every other block stays visible.
 - **Gutter marks** at the edge of each pane show where a block starts, and explain their meaning in a tooltip.
 - **Overview bar** at the edge of the window shows where the changes are in the whole file.
 - **Toolbar** shows the number of open conflicts or changes, the navigation controls and the options.
-- **Pane headers** name each side. A side is named after its file, or by its letter where the file name tells nothing.
+- **Pane headers** name each side. When both sides of a comparison share a name, the header names each side by its role instead, such as Earlier Version or Working Copy, and in a folder comparison by its folder; the name stays in the help tag and in the details. Otherwise a side is named after its file, or by its letter where the file name tells nothing.
 - **Subtitle** under the title of a comparison counts its changes by kind, one per block, for example `4 additions · 3 changes · 1 deletion`; only the kinds that occur are named. A comparison of several files adds the position of the file, as in `File 2 of 3`. Identical files read `No changes`. While the first comparison runs, the subtitle names no count.
 
 ## The decision bar
@@ -73,7 +73,7 @@ Seamerge compares two files with `git difftool`, from Git-Tower, or from the wel
 - **File ▸ Compare Folders…** compares two folders in one window; see [Comparing folders in the app](#comparing-folders-in-the-app).
 - Under **Compare** you choose how the files are compared:
   - **Exact** compares every byte.
-  - **Ignore Line Endings** treats CRLF and LF as the same.
+  - **Ignore Line Endings** treats LF, CRLF and CR as the same.
   - **Ignore Whitespace Changes** ignores differences in the amount of whitespace.
   - **Ignore All Whitespace** ignores all differences in whitespace.
 - **Swap Sides** exchanges the left and the right file.
@@ -98,19 +98,19 @@ If the files cannot be opened, the sheet says why and keeps them.
 
 ![Several files in one window, with the sidebar](Images/hero-collection-light.png)
 
-When Git or Git-Tower compares several files in one run, Seamerge puts them into one window, and the sidebar lists the files, grouped by folder. The files of the top folder come first, then one group for each folder. Folders follow the order of Git, where each folder stands at its first file. A file that is new, deleted, identical or cannot be read has a sign and its word; a modified file has no sign. A file with copied changes that are not saved has a dot at the end of its row. The window receives the files as Git hands them over, and the sidebar says when it is still receiving. Seamerge collects the files only when Git numbers them, which `git difftool` and Git-Tower do. Otherwise each file opens its own window. The window opens at once; a large file shows "Comparing…" until its lines are ready, and you can choose another file in the meantime.
+When Git or Git-Tower compares several files in one run, Seamerge puts them into one window, and the sidebar lists the files, grouped by folder. The files of the top folder come first, then one group for each folder. Folders follow the order of Git, where each folder stands at its first file. Each file shows the icon of its kind and, at the end of the row, the letter that Git uses for its state: M for modified, A for added, D for deleted, = for identical and ? for a file that cannot be read. The help tag and VoiceOver say the state in words. A file with copied changes that are not saved has a dot before the letter. The window receives the files as Git hands them over, and the sidebar says when it is still receiving. Seamerge collects the files only when Git numbers them, which `git difftool` and Git-Tower do. Otherwise each file opens its own window. The window opens at once; a large file shows "Comparing…" until its lines are ready, and you can choose another file in the meantime.
 
 Renames are not detected: a renamed file shows as a deleted file and a new file.
 
 ### Directory diff
 
-`git difftool --dir-diff` compares two folders in one window. Seamerge pairs the files of the two folders by their path. A file only on one side is new or deleted. Links to files of the working tree are followed, so that the working copy is shown. Other links are compared by their target. If no file differs, no window opens.
+`git difftool --dir-diff` compares two folders in one window. Seamerge pairs the files of the two folders by their path. A file only on one side is added or deleted. Links to files of the working tree are followed, so that the working copy is shown. Other links are compared by their target. If no file differs, no window opens.
 
 In Git-Tower, turn on **Perform directory diff** to compare folders.
 
 ### Comparing folders in the app
 
-**File ▸ Compare Folders…** compares two folders in one window, without Git or Git-Tower. Choose **Compare Folders…** in the welcome window or in the File menu, or drop two folders on the welcome window. The list shows the files that are new, deleted, modified, identical, or cannot be read. A file that cannot be read stays in the list with the reason. The progress of the comparison is shown above the filter. **View ▸ Show Identical Files** adds the identical files to the list. Links are not followed; their targets are compared as text.
+**File ▸ Compare Folders…** compares two folders in one window, without Git or Git-Tower. Choose **Compare Folders…** in the welcome window or in the File menu, or drop two folders on the welcome window. The list shows the files that are added, deleted, modified, identical, or cannot be read. A file that cannot be read stays in the list with the reason. The progress of the comparison is shown above the filter. **View ▸ Show Identical Files** adds the identical files to the list. Links are not followed; their targets are compared as text.
 
 The list groups the files by folder, as in a window of several files. **Filter Files** (`⇧⌘F`) narrows the list. Type in the field at the foot of the sidebar, and the list keeps the files whose name or folder contains the text, ignoring case and accents. Escape clears the field. **Next File** and **Previous File** follow the filtered list.
 
@@ -663,6 +663,8 @@ Commands with a Command or Option key work in any window. The keys without them,
 | Show all lines, collapse unchanged lines | `⇧⌘L`, `⌥⇧⌘L` |
 | Show or hide the footer | `⌘/` |
 | Swap sides (comparison) | `⌥⌘S` |
+| Synchronize scrolling | `⌥⌘Y` |
+| Open in editor | `⌥⌘O` |
 | Zoom in, zoom out, actual size (steps from 9 to 24 pt) | `⌘+`, `⌘-`, `⌘0` |
 | Settings | `⌘,` |
 
