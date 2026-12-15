@@ -94,7 +94,7 @@ import Testing
     let window = try #require(controller.window)
     controller.presentation.jump(to: 0)
     controller.copyToRight(nil)
-    let copying = try #require(controller.copying)
+    let copying = try #require(controller.comparisonSwitcher.copying)
 
     window.close()
     await copying.value

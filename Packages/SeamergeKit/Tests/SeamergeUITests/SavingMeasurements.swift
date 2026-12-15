@@ -109,19 +109,19 @@ struct SavingMeasurements {
       // Each save writes the whole file: once with the copy, once as it was before it.
       if run.isMultiple(of: 2) {
         controller.perform(.copyToRight)
-        await controller.copying?.value
+        await controller.comparisonSwitcher.copying?.value
       } else {
         controller.sessionUndoManager.undo()
         await controller.comparisonSwitcher.bringingBack?.value
       }
       controller.endEvent()
-      try #require(controller.hasChangedFiles, "Run \(run) has a file to save")
+      try #require(controller.changedSides.hasChangedFiles, "Run \(run) has a file to save")
       let measured = try await Self.measureSaving {
         await controller.saveChangedFiles()
       }
       timings["save-side", default: []].append(measured.duration)
       timings["save-side-longest-hold", default: []].append(measured.longestHold)
-      try #require(!controller.hasChangedFiles, "Save wrote the newer file")
+      try #require(!controller.changedSides.hasChangedFiles, "Save wrote the newer file")
     }
     #expect(prompts.questions.isEmpty)
     Self.record(timings, in: recorder)

@@ -62,16 +62,16 @@ struct ChangedComparison {
   var session: Session
 
   /// The sides of the file with copied changes.
-  var roles: Set<Role>
+  var sides: Set<Side>
 
-  /// The files of the changed sides, as the window holds them.
+  /// The files of the changed sides, as the window holds them, A first.
   var changedFiles: [SourceFile] {
-    session.inputs.filter { roles.contains($0.role) }.map(\.value)
+    [Side.a, .b].filter(sides.contains).map { session.inputs[$0] }
   }
 
   /// Whether `other` holds the same copied changes: the same sides with the same bytes.
   func holdsTheSameChanges(as other: ChangedComparison) -> Bool {
-    roles == other.roles && changedFiles.map(\.bytes) == other.changedFiles.map(\.bytes)
+    sides == other.sides && changedFiles.map(\.bytes) == other.changedFiles.map(\.bytes)
   }
 }
 
@@ -367,6 +367,34 @@ final class CollectionNavigator {
     readFiles = readFiles.filter { $0.key.path != path }
   }
 
+  /// Takes `reloaded`, the file of `side` of the file at `path` as another app wrote it, in
+  /// place of the copied changes of that side, and keeps those of the other side, compared anew
+  /// as they were compared; forgets what the window read of the file.
+  ///
+  /// Should the files no longer compare, the navigator keeps the changes as they were, so that
+  /// nothing of the user's is lost; saving then asks about the changed side again. Nor does it
+  /// replace other changes that the window kept of the file meanwhile.
+  func reload(_ side: Side, ofChangesAt path: String, with reloaded: SourceFile) async {
+    guard let kept = changedFiles[path] else { return }
+    let session = kept.session
+    let compared: Session
+    do {
+      compared = try await Session.diff(
+        old: side == .a ? reloaded : session.inputs.a,
+        new: side == .b ? reloaded : session.inputs.b, mode: session.options.mode,
+        ignoring: session.ignoreRules)
+    } catch {
+      Self.logger.error(
+        "Cannot compare \(path, privacy: .public) after reloading: \(error, privacy: .public)")
+      return
+    }
+    // The window may have shown, saved or reloaded the file meanwhile, or kept other copies.
+    guard let current = changedFiles[path], current.holdsTheSameChanges(as: kept) else { return }
+    var sides = kept.sides
+    sides.remove(side)
+    keepChanges(ChangedComparison(session: compared, sides: sides), at: path)
+  }
+
   /// Hands the window the changes of the file in view, which it holds itself from now on.
   func takeChangesOfShownFile() {
     guard let shownFile else { return }
@@ -448,7 +476,7 @@ final class CollectionNavigator {
         old: session.inputs.a, new: session.inputs.b, mode: mode, ignoring: rules)
       // The window may have saved or reloaded the file meanwhile.
       if changedFiles[path] != nil {
-        changedFiles[path] = ChangedComparison(session: compared, roles: changed.roles)
+        changedFiles[path] = ChangedComparison(session: compared, sides: changed.sides)
       }
       return CollectedComparison(session: compared, unavailable: nil)
     } catch {

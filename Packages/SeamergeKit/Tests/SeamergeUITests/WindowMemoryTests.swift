@@ -184,7 +184,7 @@ import Testing
     presentation.jump(to: presentation.changes.blocks.count / 2)
     undoManager.beginUndoGrouping()
     controller.copyToRight(nil)
-    await controller.copying?.value
+    await controller.comparisonSwitcher.copying?.value
     undoManager.endUndoGrouping()
     autoreleasepool { controller.window?.contentView?.layoutSubtreeIfNeeded() }
   }

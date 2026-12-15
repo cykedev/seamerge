@@ -82,7 +82,7 @@ struct ComparisonSavingTests {
       case .copyAllChangesToLeft: controller.copyAllChangesToLeft(nil)
       default: Issue.record("\(command) copies nothing")
       }
-      await controller.copying?.value
+      await controller.comparisonSwitcher.copying?.value
     }
 
     var isEdited: Bool {

@@ -68,7 +68,7 @@ extension LargeFileRun {
       } else {
         button.performClick(nil)
       }
-      await controller.copying?.value
+      await controller.comparisonSwitcher.copying?.value
       contentView.layoutSubtreeIfNeeded()
       laidOut = clock.now - start
     }

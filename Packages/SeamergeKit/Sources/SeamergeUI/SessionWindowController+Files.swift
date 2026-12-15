@@ -76,7 +76,7 @@ extension SessionWindowController {
     for (role, file) in session.inputs {
       guard let url = file.url,
         let bytes = FileManager.default.contents(atPath: url.path(percentEncoded: false)),
-        bytes != filesOnDisk[url] ?? file.bytes, !diskWatch.hasSeen(bytes, at: url)
+        changedSides.isChange(bytes, of: file), !diskWatch.hasSeen(bytes, at: url)
       else { continue }
       changed[role] = SourceFile(bytes: bytes, label: file.label, url: url)
     }
@@ -91,13 +91,13 @@ extension SessionWindowController {
     }
     var reloaded = changed
     if let window {
-      for (role, file) in changed where editedRoles.contains(role) {
+      for (role, file) in changed where changedSides.isEdited(role) {
         guard let url = file.url else { continue }
         let name = url.lastPathComponent
         if !(await prompts.confirmReloadingChangedFile(name, in: window)) {
           // The file no longer holds what the window knew of it; the window's version stays
           // unsaved.
-          filesOnDisk.note(file.bytes, at: url)
+          changedSides.noteOnDisk([file])
           reloaded[role] = nil
         }
       }
@@ -117,7 +117,7 @@ extension SessionWindowController {
     let inputs = session.inputs.mapValuesWithRoles { role, file in files[role] ?? file }
     guard let reloaded = await compare(inputs, as: session) else { return }
     if session.kind == .diff {
-      filesOnDisk.noteRead(files.values)
+      changedSides.noteOnDisk(files.values)
     }
     let name =
       files.count == 1 ? files.keys.first.flatMap { presentation.headers[$0]?.distinctName } : nil
@@ -254,7 +254,7 @@ extension SessionWindowController {
     }
     guard await saveChangedFilesAskingFirst() else { return }
     if session.kind == .diff {
-      filesOnDisk.noteRead(session.inputs.values)
+      changedSides.noteOnDisk(session.inputs.values)
     }
     let isReplaced = await replaceSession(with: session) { count, window in
       await self.prompts.confirmChangingFiles(discarding: count, in: window)

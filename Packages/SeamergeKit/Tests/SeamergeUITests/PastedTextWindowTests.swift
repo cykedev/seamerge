@@ -101,7 +101,7 @@ import Testing
     #expect(!controller.canPerform(.copyToLeft))
     #expect(!controller.canPerform(.openInEditor))
     controller.copyToRight(nil)
-    await controller.copying?.value
+    await controller.comparisonSwitcher.copying?.value
 
     #expect(
       controller.presentation.changes.session.inputs.b.bytes == Data("one\nfrom the web\n".utf8))

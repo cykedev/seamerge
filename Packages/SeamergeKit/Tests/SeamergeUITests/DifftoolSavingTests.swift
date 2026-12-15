@@ -36,7 +36,7 @@ struct DifftoolSavingTests {
     #expect(controller.canPerform(.copyAllChangesToRight))
     #expect(!controller.canPerform(.copyAllChangesToLeft))
     controller.copyAllChangesToRight(nil)
-    await controller.copying?.value
+    await controller.comparisonSwitcher.copying?.value
   }
 
   @Test func savedCopyIsNoChangeForGitAnyMoreAndClosingReportsSuccess() async throws {
@@ -114,7 +114,7 @@ struct DifftoolSavingTests {
     #expect(!controller.canPerform(.copyAllChangesToRight))
     #expect(!controller.canPerform(.copyAllChangesToLeft))
     controller.copyAllChangesToRight(nil)
-    #expect(controller.copying == nil)
+    #expect(controller.comparisonSwitcher.copying == nil)
     #expect(!controller.canPerform(.save))
     controller.close()
     let (status, output) = try await run.finish()

@@ -51,7 +51,7 @@ struct CollectionSavingTests {
     /// Copies every change of the file in view to the right and waits for it.
     func copyAllToRight() async {
       controller.copyAllChangesToRight(nil)
-      await controller.copying?.value
+      await controller.comparisonSwitcher.copying?.value
     }
 
     /// Copies the first change of the file in view to the right, or to the left, and waits.
@@ -62,7 +62,7 @@ struct CollectionSavingTests {
       } else {
         controller.copyToLeft(nil)
       }
-      await controller.copying?.value
+      await controller.comparisonSwitcher.copying?.value
     }
 
     func right(_ path: String) throws -> Data {
@@ -315,7 +315,7 @@ struct CollectionSavingTests {
     let version = try #require(fixture.collection.files.firstIndex { $0.path == "VERSION" })
     fixture.controller.showFile(at: version)
 
-    #expect(fixture.controller.changedFileNames == ["README.md"])
+    #expect(fixture.controller.changedSides.changedFileNames == ["README.md"])
     #expect(fixture.markedPaths == ["README.md"])
     #expect(await fixture.controller.closeAskingFirst())
     #expect(fixture.prompts.questions == ["save changes to README.md"])
@@ -400,7 +400,7 @@ struct CollectionSavingTests {
       session: try await Session.diff(
         old: kept.session.inputs.a,
         new: SourceFile(bytes: copiedAgain, label: "b", url: kept.session.inputs.b.url)),
-      roles: [.a, .b])
+      sides: [.a, .b])
     try Data("written by another app\n".utf8).write(
       to: fixture.folders.left.appending(path: Self.service))
     fixture.prompts.reloadsChangedResult = true
@@ -411,7 +411,7 @@ struct CollectionSavingTests {
     #expect(await !fixture.controller.saveChangedFiles())
 
     let changes = try #require(navigator.changedFiles[Self.service])
-    #expect(changes.roles == [.a, .b])
+    #expect(changes.sides == [.a, .b])
     #expect(changes.session.inputs.b.bytes == copiedAgain)
   }
 }

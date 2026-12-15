@@ -197,7 +197,7 @@ struct CollectionNavigatorTests {
       let side = { (url: URL) in SourceFile(bytes: Data("x\n".utf8), label: file.path, url: url) }
       let session = try await Session.diff(
         old: side(file.old.url), new: side(URL(filePath: "/tmp/\(folder)/\(file.path)")))
-      return ChangedComparison(session: session, roles: [.b])
+      return ChangedComparison(session: session, sides: [.b])
     }
     for (index, folder) in [(0, "new"), (1, "elsewhere")] {
       _ = navigator.go(toFileAt: index)

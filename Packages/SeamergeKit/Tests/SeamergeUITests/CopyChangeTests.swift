@@ -33,7 +33,7 @@ import Testing
 
   /// Waits until the copy that a command or a button began shows.
   private func untilCopied(_ controller: SessionWindowController) async {
-    await controller.copying?.value
+    await controller.comparisonSwitcher.copying?.value
   }
 
   private func text(of role: Role, in controller: SessionWindowController) -> Data {
@@ -222,7 +222,7 @@ import Testing
     controller.presentation.jump(to: conflict)
     try press(SessionCommand.rightArrow, in: controller)
     #expect(controller.isSourceOn(.b) && !controller.isSourceOn(.a))
-    #expect(controller.copying == nil)
+    #expect(controller.comparisonSwitcher.copying == nil)
   }
 
   @Test(arguments: [true, false])

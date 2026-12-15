@@ -8,29 +8,29 @@ import PaneKit
 extension SessionWindowController {
   /// Has the file on the right take the text of the left at the current block.
   @objc func copyToRight(_ sender: Any?) {
-    copying = copy(.copyToRight, block: presentation.currentBlock)
+    copy(.copyToRight, block: presentation.currentBlock)
   }
 
   /// Has the file on the left take the text of the right at the current block.
   @objc func copyToLeft(_ sender: Any?) {
-    copying = copy(.copyToLeft, block: presentation.currentBlock)
+    copy(.copyToLeft, block: presentation.currentBlock)
   }
 
   /// Has the file on the right take the text of the left at every changed block.
   @objc func copyAllChangesToRight(_ sender: Any?) {
-    copying = copy(.copyAllChangesToRight, block: nil)
+    copy(.copyAllChangesToRight, block: nil)
   }
 
   /// Has the file on the left take the text of the right at every changed block.
   @objc func copyAllChangesToLeft(_ sender: Any?) {
-    copying = copy(.copyAllChangesToLeft, block: nil)
+    copy(.copyAllChangesToLeft, block: nil)
   }
 
   /// The sides that changes may be copied to now: in a comparison whose lines the window shows,
   /// the side on the right or the left whose file may be written.
   var copyDirections: Set<PaneSeam.CopyDirection> {
     guard case .ready = phase, binaryMerge == nil, presentation.changes.session.kind == .diff,
-      let writableSides
+      let writableSides = changedSides.writableSides
     else { return [] }
     let arrangement = presentation.arrangement
     var directions: Set<PaneSeam.CopyDirection> = []
@@ -65,7 +65,7 @@ extension SessionWindowController {
   /// Decides once which files of the session may be written, as the window shows files it did
   /// not show before, and gives the seams their buttons.
   func updateCopyControls() {
-    updateWritableSides()
+    changedSides.decideWritableSides(context: context)
     // The single column has no seam; its menu, keys and context menu copy all the same.
     let directions = presentation.lineArrangement == .singleColumn ? [] : copyDirections
     if layout.copyDirections != directions {
@@ -167,14 +167,13 @@ extension SessionWindowController {
   /// Go to Next Change After Choosing says. VoiceOver hears where the text went and how many
   /// changes are left.
   ///
-  /// - Returns: The task of the copy, which ends once the window shows its outcome, or `nil` if
-  ///   the command has no effect.
-  @discardableResult
-  func copy(_ command: SessionCommand, block: Int?) -> Task<Void, Never>? {
+  /// The switcher holds the task of the copy until the window shows its outcome; a command that
+  /// has no effect begins none.
+  func copy(_ command: SessionCommand, block: Int?) {
     guard let (direction, allChanges) = command.copy,
       canCopy(direction, block: block, allChanges: allChanges)
-    else { return nil }
-    return Task {
+    else { return }
+    comparisonSwitcher.beginCopy { [self] in
       // Another copy may have begun since, or the comparison changed; the copy acts on what the
       // window shows as it begins.
       guard canCopy(direction, block: block, allChanges: allChanges) else { return }
@@ -200,7 +199,7 @@ extension SessionWindowController {
     }
     let collapsesUnchangedRows = presentation.collapsed.collapsesUnchangedRows
     let goesToNextChange = settings.goesToNextChange
-    noteFileBeforeCopying(to: copy.target.role)
+    changedSides.noteFileBeforeCopying(to: copy.target)
     await comparisonSwitcher.whileComparingAnew {
       let session: Session
       do throws(MergeModelError) {
@@ -318,6 +317,6 @@ extension SessionWindowController: PaneSeamDelegate {
   /// Copies `block` as Copy to Right or Copy to Left would if it were current; the click does
   /// not make it current first.
   func seam(_ seam: PaneSeam, didAskToCopyBlock block: Int, in direction: PaneSeam.CopyDirection) {
-    copying = copy(.copy(direction), block: block)
+    copy(.copy(direction), block: block)
   }
 }

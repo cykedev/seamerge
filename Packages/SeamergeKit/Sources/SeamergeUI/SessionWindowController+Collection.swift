@@ -533,7 +533,7 @@ extension SessionWindowController {
     else { return }
     collectionNavigator.keepPlace(currentPlace)
     if case .ready = phase {
-      collectionNavigator.keepChanges(shownChanges)
+      collectionNavigator.keepChanges(changedSides.shownChanges)
     }
   }
 
@@ -547,7 +547,7 @@ extension SessionWindowController {
       // Another app may have written the files meanwhile, which the window did not watch.
       diskWatch.filesMayHaveChanged()
     } else {
-      filesOnDisk.forget(collected.session.inputs.values)
+      changedSides.forgetOnDisk(collected.session.inputs.values)
     }
   }
 

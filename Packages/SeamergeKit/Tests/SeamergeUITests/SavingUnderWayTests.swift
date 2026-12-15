@@ -205,7 +205,7 @@ struct SavingUnderWayTests {
     }
 
     #expect(await fixture.controller.saveChangedFiles())
-    await fixture.controller.copying?.value
+    await fixture.controller.comparisonSwitcher.copying?.value
 
     #expect(try fixture.bytes(of: fixture.right) == copied)
     #expect(fixture.shown(.b) == Data(ComparisonSavingTests.old.utf8))

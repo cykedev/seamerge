@@ -66,6 +66,13 @@ final class ComparisonSwitcher {
   /// task ends.
   private(set) var bringingBack: Task<Void, Never>?
 
+  /// The copy of changes that began last, which compares the files anew once it runs, while it
+  /// waits to run or runs; it ends once the window shows its outcome.
+  private(set) var copying: Task<Void, Never>?
+
+  /// The number of copies begun so far, which tells whether one that ends is the last.
+  private var copyCount = 0
+
   /// The comparison the window showed before the one it shows now.
   private var shownBefore: Session?
 
@@ -93,6 +100,19 @@ final class ComparisonSwitcher {
     self.undoManager = undoManager
     self.presentation = presentation
     self.resultUndo = resultUndo
+  }
+
+  /// Begins `copy`, a copy of changes, which runs once the main actor is free and compares the
+  /// files anew through ``whileComparingAnew(_:)``; ``copying`` holds it until it ends.
+  func beginCopy(_ copy: @escaping @MainActor () async -> Void) {
+    copyCount += 1
+    let number = copyCount
+    copying = Task { [weak self] in
+      await copy()
+      if let self, copyCount == number {
+        copying = nil
+      }
+    }
   }
 
   /// Carries out `body`, which compares the files anew, as the one comparison under way.

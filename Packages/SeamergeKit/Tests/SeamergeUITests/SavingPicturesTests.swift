@@ -24,7 +24,7 @@ import Testing
       } else {
         controller.copyToRight(nil)
       }
-      await controller.copying?.value
+      await controller.comparisonSwitcher.copying?.value
     }
     #expect(controller.collectionLayout?.fileList.changedPaths.count == 2)
   }

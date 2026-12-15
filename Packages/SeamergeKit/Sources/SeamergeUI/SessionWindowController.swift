@@ -136,27 +136,13 @@ public final class SessionWindowController: NSWindowController {
   /// The toolbar of the window.
   let toolbar: SessionToolbar
 
-  /// Which files of the comparison shown may be written by copying changes, decided as the
-  /// window first shows them; `nil` before, and where a file was not read from disk.
-  var writableSides: WritableSides?
-
-  /// The locations of the files that ``writableSides`` was decided for.
-  var writableFileURLs: [URL?] = []
-
-  /// The bytes of the files of the comparisons on disk, as far as the window knows them, which
-  /// tell the files whose copied changes are not saved.
-  var filesOnDisk = FilesOnDisk()
-
-  /// The roles of the files of the comparison shown whose copied changes are not saved.
-  var editedRoles: Set<Role> = []
+  /// The files of the comparisons with copied changes that are not saved: which may be written,
+  /// which are changed, and writing them.
+  let changedSides: ChangedSides
 
   /// Whether the panes stand empty below the headers of a file of the collection, which the
   /// window shows while it waits for the lines of the file; its files count as unchanged then.
   var showsHeadersOnly = false
-
-  /// The last copy of changes that a command or a button began, which ends once the window
-  /// shows its outcome.
-  var copying: Task<Void, Never>?
 
   /// The pane above the result that had the focus last, which gets it back when text mode ends.
   private(set) weak var lastSourcePane: PaneView?
@@ -341,6 +327,9 @@ public final class SessionWindowController: NSWindowController {
     self.resultUndo = resultUndo
     comparisonSwitcher = ComparisonSwitcher(
       undoManager: undoManager, presentation: presentation, resultUndo: resultUndo)
+    changedSides = ChangedSides(collectionNavigator: collectionNavigator, diskWatch: diskWatch) {
+      [presentation] in presentation.changes.session
+    }
     self.workKeeper = workKeeper
     presentation.wrapsLines = settings.wrapsLines
     for pane in presentation.allPanes {
@@ -382,6 +371,7 @@ public final class SessionWindowController: NSWindowController {
       workKeeper?.keepWork(of: session.inputs)
     }
     comparisonSwitcher.delegate = self
+    changedSides.delegate = self
     // The delegate comes first: the window asks it for its undo manager once and keeps the
     // answer.
     window.delegate = self
@@ -611,7 +601,7 @@ extension SessionWindowController {
   /// after asking whether to save the files with copied changes first.
   @objc func skipRemainingFiles(_ sender: Any?) {
     guard canPerform(.skipRemainingFiles) else { return }
-    guard hasChangedFiles || saves.state == .writing else {
+    guard changedSides.hasChangedFiles || saves.state == .writing else {
       cancel()
       return
     }
@@ -642,7 +632,7 @@ extension SessionWindowController {
   /// Whether the result of a merge, or a file of a comparison, has changes that are not saved,
   /// which closing asks about.
   public var hasUnsavedChanges: Bool {
-    isResultEdited || hasChangedFiles
+    isResultEdited || changedSides.hasChangedFiles
   }
 
   /// Closes the window and reports that the session was cancelled: Git leaves a merge unresolved
@@ -828,7 +818,7 @@ extension SessionWindowController: NSUserInterfaceValidations {
     case .result:
       saving != nil && !comparisonSwitcher.isComparing && saves.state != .asking
     case .changes:
-      (saving != nil || hasChangedFiles) && !comparisonSwitcher.isComparing
+      (saving != nil || changedSides.hasChangedFiles) && !comparisonSwitcher.isComparing
         && saves.state != .asking && !diskWatch.isReloading
     case .waitingCaller:
       saving != nil && context.waitingCaller != nil && saves.state == .idle
