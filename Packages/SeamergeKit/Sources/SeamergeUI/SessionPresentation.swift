@@ -384,11 +384,14 @@ final class SessionPresentation {
     nameSourcePanes()
   }
 
-  /// Gives each pane side by side the name of the input it shows, for VoiceOver.
+  /// Gives each pane side by side the name of the input it shows, and the single column the
+  /// names of both in the order it reads them, for VoiceOver.
   private func nameSourcePanes() {
     for (role, pane) in layout.sourcePanes {
       pane.setAccessibilityLabel(headers[role]?.spokenName)
     }
+    layout.columnPane?.setAccessibilityLabel(
+      ColumnHeaderView.spokenName(of: arrangement.sourceRoles.compactMap { headers[$0] }))
   }
 
   /// How the panes show the session now, which decides what each of them shows.

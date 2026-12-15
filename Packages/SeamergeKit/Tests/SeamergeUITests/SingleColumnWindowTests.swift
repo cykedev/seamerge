@@ -38,7 +38,9 @@ import Testing
     let header = try #require(Self.columnHeader(of: controller))
     #expect(header.rootView.headers.map(\.role) == [.a, .b])
     let names = try [Role.a, .b].map { try #require(controller.presentation.headers[$0]) }
-    #expect(header.rootView.spokenName == "\(names[0].spokenName) to \(names[1].spokenName)")
+    #expect(
+      ColumnHeaderView.spokenName(of: header.rootView.headers)
+        == "\(names[0].spokenName) to \(names[1].spokenName)")
   }
 
   @Test(arguments: [true, false])

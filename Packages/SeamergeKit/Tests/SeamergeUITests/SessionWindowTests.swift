@@ -29,6 +29,23 @@ import Testing
     #expect(try controller.mergeResult.accessibilityLabel() == "Result")
   }
 
+  @Test func nameOfEachPaneReachesVoiceOverOnItsTextAndItsScrollView() async throws {
+    let merge = makeController(try await SampleMerges.helloWorld(), context: SessionContext())
+    let diff = makeController(try await SampleDiffs.greeting())
+    let column = try #require(diff.layout.columnPane)
+    let sides = try [Role.a, .b].map { try #require(diff.presentation.headers[$0]) }
+    let named: [(PaneView, String)] = [
+      (try #require(merge.layout.sourcePane(.a)), "A, HelloWorld1.java"),
+      (try merge.mergeResult, "Result"),
+      (try #require(diff.layout.sourcePane(.b)), sides[1].spokenName),
+      (column, ColumnHeaderView.spokenName(of: sides)),
+    ]
+    for (pane, name) in named {
+      #expect(pane.documentView.accessibilityLabel() == name)
+      #expect(pane.documentView.enclosingScrollView?.accessibilityLabel() == name)
+    }
+  }
+
   @Test func mergeWithoutABaseHasNoBasePane() async throws {
     let session = try await SampleMerges.merge(
       base: nil, a: "same\nfrom a\nsame again\n", b: "same\nfrom b\nsame again\n")

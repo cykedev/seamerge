@@ -419,6 +419,16 @@ package final class PaneView: NSView {
     nil
   }
 
+  /// Names the pane for VoiceOver on its text and on the scroll view around it.
+  ///
+  /// VoiceOver lands there; the pane itself is no element of its own, so a name on it alone
+  /// reaches no one.
+  package override func setAccessibilityLabel(_ label: String?) {
+    super.setAccessibilityLabel(label)
+    textView.setAccessibilityLabel(label)
+    scrollView.setAccessibilityLabel(label)
+  }
+
   isolated deinit {
     scrollSync?.remove(self)
   }

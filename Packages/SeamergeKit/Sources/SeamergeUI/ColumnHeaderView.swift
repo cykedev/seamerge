@@ -30,7 +30,7 @@ struct ColumnHeaderView: View {
     .padding(.horizontal, WindowMetrics.headerInset)
     .frame(height: WindowMetrics.headerHeight)
     .accessibilityElement(children: .contain)
-    .accessibilityLabel(Text(spokenName))
+    .accessibilityLabel(Text(Self.spokenName(of: headers)))
   }
 
   /// The names and the button ⓘ of the side of `header`, with the popover of its details.
@@ -51,8 +51,9 @@ struct ColumnHeaderView: View {
     }
   }
 
-  /// What VoiceOver calls the header: both sides in the order of the column.
-  var spokenName: String {
+  /// What VoiceOver calls the header and the column below it: the sides of `headers` in the
+  /// order of the column.
+  static func spokenName(of headers: [SideHeader]) -> String {
     guard headers.count == 2 else { return headers.first?.spokenName ?? "" }
     return String(
       localized: "\(headers[0].spokenName) to \(headers[1].spokenName)", bundle: .module,
