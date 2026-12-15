@@ -120,11 +120,11 @@ run_step() {
     warnings=$(compiler_warnings)
   fi
   if [ "$status" -eq 0 ] && [ -z "$missing" ] && [ -z "$warnings" ]; then
-    printf '%-28s ok%s\n' "$name" "$(test_summary)"
+    printf '%-34s ok%s\n' "$name" "$(test_summary)"
     return 0
   fi
   failed=$((failed + 1))
-  printf '%-28s failed\n' "$name"
+  printf '%-34s failed\n' "$name"
   if [ -n "$missing" ]; then
     echo "  $missing" | tee -a "$run_log"
   else
@@ -150,7 +150,7 @@ strip_escapes() {
 
 skip_step() {
   total=$((total + 1))
-  printf '%-28s skipped (%s)\n' "$1" "$2"
+  printf '%-34s skipped (%s)\n' "$1" "$2"
 }
 
 # The number of tests Swift Testing ran, summed over the test targets, if the
@@ -258,19 +258,25 @@ launch_app() {
 }
 
 # Runs tests of a package once more, built with sanitizers into a folder of
-# their own so that the build above stays as it is. The first argument is
+# their own so that the build above stays as it is. With --part and a name
+# first, the step is named after that part of the tests. The next argument is
 # address, for the address sanitizer together with the one for undefined
 # behaviour, which looks at the C and C++ code of the engine, or thread, for
 # the thread sanitizer, which cannot be combined with the address sanitizer.
 # Undefined behaviour stops the run, as the other two do on their own.
 run_sanitized() {
+  local part=""
+  if [ "$1" = --part ]; then
+    part=" $2"
+    shift 2
+  fi
   local kind=$1 name=$2 sanitizers
   shift 2
   case $kind in
     address) sanitizers=(--sanitize=address --sanitize=undefined) ;;
     thread) sanitizers=(--sanitize=thread) ;;
   esac
-  run_step --tests "sanitize $name $kind" env UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
+  run_step --tests "sanitize $name $kind$part" env UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
     swift test --package-path "Packages/$name" --scratch-path "$log_dir/sanitize/$kind/$name" \
     "${sanitizers[@]}" "$@"
 }
@@ -283,7 +289,8 @@ run_sanitized() {
 # main actor, and the modules that run processes and talk over sockets. Tests
 # that show windows stay out; under the sanitizers they would only cost time.
 # So do the tests that hold the lexers to a time limit, which the slower code
-# of the address sanitizer cannot keep.
+# of the address sanitizer cannot keep. Under the thread sanitizer, the search
+# of the panes runs one test at a time, as the tests of the panes do above.
 sanitize() {
   case $1 in
     MergeEngine)
@@ -294,8 +301,8 @@ sanitize() {
         --filter '^(MergeModelTests|SyntaxKitTests|TextBasicsTests|TextIOTests)\.' \
         --filter '^PaneKitTests\.PaneSearch' --skip '^SyntaxKitTests\.RobustnessTests'
       run_sanitized thread "$1" \
-        --filter '^(FolderCompareTests|GitSupportTests|IntegrationTests|SeamergeCLITests|SessionIPCTests|SessionStorageTests)\.' \
-        --filter '^PaneKitTests\.PaneSearch'
+        --filter '^(FolderCompareTests|GitSupportTests|IntegrationTests|SeamergeCLITests|SessionIPCTests|SessionStorageTests)\.'
+      run_sanitized --part panes thread "$1" --filter '^PaneKitTests\.PaneSearch' --no-parallel
       ;;
   esac
 }
@@ -311,11 +318,14 @@ for manifest in Packages/*/Package.swift; do
     if $quick; then
       :
     elif [ "$name" = SeamergeKit ]; then
-      # The window tests share the main actor. One at a time, each of them
-      # waits for its own work only, so that its time limit stops a test that
-      # hangs rather than one that waits for its turn.
+      # The tests of the panes and of the windows share the main actor. One at
+      # a time, each of them waits for its own work only, so that its time
+      # limit stops a test that hangs rather than one that waits for its turn,
+      # and the other tests no longer queue behind them for the main actor.
       run_step --tests "test $name" swift test --package-path "$package" \
-        --skip-build --skip SeamergeUITests
+        --skip-build --skip '^(PaneKitTests|SeamergeUITests)\.'
+      run_step --tests "test $name panes" swift test --package-path "$package" \
+        --skip-build --filter '^PaneKitTests\.' --no-parallel
       run_step --tests "test $name windows" swift test --package-path "$package" \
         --skip-build --filter SeamergeUITests --no-parallel
     else
