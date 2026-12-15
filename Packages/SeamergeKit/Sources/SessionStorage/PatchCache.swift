@@ -60,8 +60,8 @@ public struct PatchCache: Sendable {
   }
 
   /// Writes `side`, the side of a file of a patch whose path is `path`, into `folder` under the
-  /// last part of the path, and returns the file that holds it; `/dev/null` for a side without a
-  /// path, and nothing written for a side without lines.
+  /// last part of the path, and returns the file that holds it, labelled with the whole path;
+  /// `/dev/null` for a side without a path, and nothing written for a side without lines.
   private static func keep(
     _ side: PatchFile.Side, path: String?, in folder: URL
   ) throws -> SessionFile {
@@ -70,13 +70,28 @@ public struct PatchCache: Sendable {
       return SessionFile(
         url: URL(filePath: "/dev/null"), label: "", patchSide: side.isBinary ? nil : side)
     }
-    let name = (path as NSString).lastPathComponent
-    let url = folder.appending(path: name.isEmpty ? "file" : name, directoryHint: .notDirectory)
+    let url = folder.appending(path: fileName(forPath: path), directoryHint: .notDirectory)
     if !side.isBinary {
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
       try Data(side.text.utf8).write(to: url)
     }
     return SessionFile(url: url, label: path, patchSide: side)
+  }
+
+  /// A name that a file can have for the side of a file whose path in a patch is `path`: the last
+  /// part of the path, as long as it names a file.
+  ///
+  /// The patch may give any path. A part that names no file, empty, `.`, `..` or `/`, becomes
+  /// `file`; a slash or NUL becomes `_`; and a name longer than the 255 bytes a file name may have
+  /// loses its last characters.
+  private static func fileName(forPath path: String) -> String {
+    let last = (path as NSString).lastPathComponent
+    guard !["", ".", "..", "/"].contains(last) else { return "file" }
+    var name = String(last.map { $0 == "/" || $0 == "\0" ? "_" : $0 })
+    while name.utf8.count > 255 {
+      name.removeLast()
+    }
+    return name
   }
 
   /// Removes the copies that were made before `date`, as those of windows that a crash left

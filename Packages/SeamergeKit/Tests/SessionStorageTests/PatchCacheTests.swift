@@ -88,6 +88,34 @@ struct PatchCacheTests {
     #expect(!copy.holds(copy.folder))
   }
 
+  /// A path whose last part names no file, holds a NUL or is too long for a file name still
+  /// gives the sides of its file, under a name that can be written, labelled with the path.
+  @Test(arguments: [
+    ("a/x/..", "b/x/..", "file", "x/.."),
+    ("a/.", "b/.", "file", "."),
+    ("/", "/", "file", "/"),
+    (#""a/x\000y""#, #""b/x\000y""#, "x_y", "x\0y"),
+    (
+      "a/" + String(repeating: "\u{E9}", count: 200),
+      "b/" + String(repeating: "\u{E9}", count: 200),
+      String(repeating: "\u{E9}", count: 127), String(repeating: "\u{E9}", count: 200)
+    ),
+  ])
+  func fileWhosePathNamesNoFileIsKeptUnderANameThatDoes(
+    old: String, new: String, name: String, label: String
+  ) async throws {
+    let fixture = Fixture()
+    let patch = Data("--- \(old)\n+++ \(new)\n@@ -1 +1 @@\n-old\n+new\n".utf8)
+
+    let copy = try await fixture.cache.keep(patch, fileName: nil)
+
+    let file = try #require(copy.files.first)
+    #expect(file.new.url.lastPathComponent == name)
+    #expect(file.new.label == label)
+    #expect(try Self.text(at: file.old.url) == "old\n")
+    #expect(try Self.text(at: file.new.url) == "new\n")
+  }
+
   @Test func copyGoesWithItsFolder() async throws {
     let fixture = Fixture()
     let copy = try await fixture.cache.keep(Self.patch, fileName: nil)
