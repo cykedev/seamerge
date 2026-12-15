@@ -249,6 +249,32 @@ import Testing
       heard == ["Copied the patch", "Exported greeting.patch", "Copied the patch of 5 files"])
   }
 
+  /// Exporting over a patch that is there replaces its content and keeps what the user set on
+  /// the file: its permissions and its tags.
+  @Test func exportOverAPatchKeepsItsPermissionsAndTags() async throws {
+    let prompts = PromptRecorder()
+    let destination = try SampleCollections.folder().appending(path: "greeting.patch")
+    try Data("old patch\n".utf8).write(to: destination)
+    try FileManager.default.setAttributes(
+      [.posixPermissions: 0o600], ofItemAtPath: destination.path(percentEncoded: false))
+    var tagged = destination
+    var values = URLResourceValues()
+    values.tagNames = ["Review"]
+    try tagged.setResourceValues(values)
+    prompts.patchDestination = destination
+    let controller = try Windows.controller(
+      for: try await SampleDiffs.greeting(), prompts: prompts)
+
+    #expect(await controller.exportPatchChoosingPlace())
+
+    #expect(try Data(contentsOf: destination) != Data("old patch\n".utf8))
+    let attributes = try FileManager.default.attributesOfItem(
+      atPath: destination.path(percentEncoded: false))
+    #expect(attributes[.posixPermissions] as? Int == 0o600)
+    let read = URL(filePath: destination.path(percentEncoded: false))
+    #expect(try read.resourceValues(forKeys: [.tagNamesKey]).tagNames == ["Review"])
+  }
+
   @Test func failuresSayWhatWentWrongAndWhatToDoNext() {
     let tooLarge = PatchError(.outOfMemory)
     let failed = PatchError(.comparisonFailed)

@@ -2,6 +2,7 @@ import FolderCompare
 import Foundation
 import GitSupport
 import MergeModel
+import TextIO
 
 /// What the patch of a window holds: the files of its comparison as read, or the files of a
 /// window that compares several, which are read only when the patch is made.
@@ -56,7 +57,8 @@ struct PatchContent: Sendable {
     }
   }
 
-  /// Writes the patch to the file at `url`, which it replaces as a whole.
+  /// Writes the patch to the file at `url`, which it replaces as a whole, atomically and with
+  /// the permissions and tags of the file it replaces.
   ///
   /// - Throws: ``PatchError/comparisonFailed(_:)`` if a comparison fails, or
   ///   ``PatchError/writingFailed(reason:)`` if the file cannot be written.
@@ -64,7 +66,7 @@ struct PatchContent: Sendable {
   func write(to url: URL) async throws(PatchError) {
     let data = try await data()
     do {
-      try data.write(to: url, options: .atomic)
+      try FileReplacement.replace(url, with: data)
     } catch {
       throw .writingFailed(reason: error.localizedDescription)
     }
