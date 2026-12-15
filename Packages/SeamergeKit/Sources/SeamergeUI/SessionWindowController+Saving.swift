@@ -98,13 +98,13 @@ extension SessionWindowController {
       close()
       return true
     }
-    guard !isAskingToClose else { return false }
-    window.makeKeyAndOrderFront(nil)
-    isAskingToClose = true
-    let choice = await prompts.confirmClosing(
-      resultName, openConflictCount: result.document.openConflictCount,
-      caller: context.waitingCaller, in: window)
-    isAskingToClose = false
+    let asked = await saves.ask {
+      window.makeKeyAndOrderFront(nil)
+      return await prompts.confirmClosing(
+        resultName, openConflictCount: result.document.openConflictCount,
+        caller: context.waitingCaller, in: window)
+    }
+    guard let choice = asked else { return false }
     switch choice {
     case .save:
       guard await save() else { return false }
@@ -356,6 +356,6 @@ extension SessionWindowController {
       case .encoding(let encoding): encoding == format.encoding ? .on : .off
       case .lineEnding(let lineEnding): lineEnding == format.lineEnding ? .on : .off
       }
-    return !isAskingToClose
+    return saves.state != .asking
   }
 }

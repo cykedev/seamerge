@@ -77,21 +77,13 @@ public final class SessionWindowController: NSWindowController {
   /// What the window knows about the file of the result of a merge; `nil` for a comparison.
   var saving: ResultSaving?
 
-  /// Whether the window is asking whether to save before it closes.
-  var isAskingToClose = false
-
   /// The watch of the files of the session and of the result on disk, which has the window
   /// reload them once they change.
   let diskWatch = DiskWatch()
 
   /// The saves of the result or of the files with copied changes, one after another, which a
-  /// reload and closing wait for.
+  /// reload and closing wait for, and the questions about saving and closing, one at a time.
   let saves = SaveSequence()
-
-  /// Whether the window is saving its result or the files with copied changes.
-  var isSaving: Bool {
-    saves.isUnderWay
-  }
 
   /// The sheet of Change Files while it is open.
   var changeFilesSheet: CompareFilesWindowController?
@@ -595,7 +587,7 @@ extension SessionWindowController: NSWindowDelegate {
   /// unsaved changes, and closes once the answer allows it; a window that saves closes once it
   /// has saved, asking only if something is still unsaved then.
   public func windowShouldClose(_ sender: NSWindow) -> Bool {
-    guard hasUnsavedChanges || isSaving, !hasFinished else { return true }
+    guard hasUnsavedChanges || saves.state == .writing, !hasFinished else { return true }
     Task { await closeAskingFirst() }
     return false
   }
@@ -632,7 +624,7 @@ extension SessionWindowController {
   /// after asking whether to save the files with copied changes first.
   @objc func skipRemainingFiles(_ sender: Any?) {
     guard canPerform(.skipRemainingFiles) else { return }
-    guard hasChangedFiles || isSaving else {
+    guard hasChangedFiles || saves.state == .writing else {
       cancel()
       return
     }
@@ -847,12 +839,12 @@ extension SessionWindowController: NSUserInterfaceValidations {
     case .openConflicts:
       (presentation.result?.document.openConflictCount ?? 0) > 0
     case .result:
-      saving != nil && !comparisonSwitcher.isComparing && !isAskingToClose
+      saving != nil && !comparisonSwitcher.isComparing && saves.state != .asking
     case .changes:
-      (saving != nil || hasChangedFiles) && !comparisonSwitcher.isComparing && !isAskingToClose
-        && !diskWatch.isReloading
+      (saving != nil || hasChangedFiles) && !comparisonSwitcher.isComparing
+        && saves.state != .asking && !diskWatch.isReloading
     case .waitingCaller:
-      saving != nil && context.waitingCaller != nil && !isAskingToClose && !isSaving
+      saving != nil && context.waitingCaller != nil && saves.state == .idle
     case .ownFiles:
       context.waitingCaller == nil && context.difftool == nil && !comparisonSwitcher.isComparing
     case .copy(let direction, let allChanges):

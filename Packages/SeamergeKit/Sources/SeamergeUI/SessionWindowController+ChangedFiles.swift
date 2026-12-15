@@ -131,11 +131,12 @@ extension SessionWindowController {
     await saves.waitUntilDone()
     let names = changedFileNames
     guard !names.isEmpty else { return true }
-    guard let window, !isAskingToClose else { return false }
-    window.makeKeyAndOrderFront(nil)
-    isAskingToClose = true
-    let choice = await prompts.confirmSavingChanges(to: names, in: window)
-    isAskingToClose = false
+    guard let window,
+      let choice = await saves.ask({
+        window.makeKeyAndOrderFront(nil)
+        return await prompts.confirmSavingChanges(to: names, in: window)
+      })
+    else { return false }
     switch choice {
     case .save: return await saveChangedFiles()
     case .discard: return true
