@@ -34,7 +34,9 @@ public struct Git: Sendable {
   /// Runs `git` with the given arguments and returns what it wrote to its standard output.
   ///
   /// The command runs without a terminal: it cannot prompt, and it does not take the optional
-  /// locks of the repository, so that it never blocks a Git command the user is running.
+  /// locks of the repository, so that it never blocks a Git command the user is running. It runs
+  /// no file system monitor either: the configuration of a repository can name any program as
+  /// one, and a repository need not be the user's own.
   ///
   /// - Parameters:
   ///   - arguments: The arguments after `git`.
@@ -44,7 +46,7 @@ public struct Git: Sendable {
   public func run(_ arguments: [String], in directory: URL? = nil) throws(GitError) -> Data {
     let process = Process()
     process.executableURL = executableURL
-    process.arguments = arguments
+    process.arguments = ["-c", "core.fsmonitor=false"] + arguments
     process.currentDirectoryURL = directory
     process.environment = environment.merging(
       ["GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"], uniquingKeysWith: { $1 })

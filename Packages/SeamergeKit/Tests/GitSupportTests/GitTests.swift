@@ -4,7 +4,7 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct GitTests {
-  @Test func argumentsReachTheProcessUnchanged() throws {
+  @Test func argumentsReachTheProcessUnchangedAfterTheMonitorIsTurnedOff() throws {
     try withSandbox { sandbox in
       let bin = try sandbox.makeExecutable("git", script: #"printf '%s\n' "$@""#)
         .deletingLastPathComponent()
@@ -14,7 +14,26 @@ struct GitTests {
 
       let output = try git.run(arguments)
 
-      #expect(String(decoding: output, as: UTF8.self) == arguments.joined(separator: "\n") + "\n")
+      #expect(
+        String(decoding: output, as: UTF8.self)
+          == (["-c", "core.fsmonitor=false"] + arguments).joined(separator: "\n") + "\n")
+    }
+  }
+
+  /// The configuration of a repository may name any program as its file system monitor, which
+  /// Git runs for the commands that look at the working tree; none runs.
+  @Test func fileSystemMonitorOfTheRepositoryDoesNotRun() throws {
+    try withSandbox { sandbox in
+      let repository = try sandbox.makeRepository("diff")
+      let ran = sandbox.directory.appending(path: "monitor-ran")
+      let monitor = try sandbox.makeExecutable("monitor", script: "touch '\(ran.path)'; exit 1")
+      let git = sandbox.git()
+      _ = try git.run(["config", "core.fsmonitor", monitor.path], in: repository)
+
+      _ = try git.run(["diff", "--name-only"], in: repository)
+      _ = try git.run(["ls-files", "--unmerged"], in: repository)
+
+      #expect(!FileManager.default.fileExists(atPath: ran.path))
     }
   }
 
