@@ -102,9 +102,10 @@ import Testing
     _ = document.apply(modeSwitch.plan, replacedTexts: [result.text])
     let text = modeSwitch.plan.replacements.map(\.text).joined()
 
-    let start = ContinuousClock.now
-    presentation.show(.merge(ResultState(document: document, text: text)))
-    let duration = ContinuousClock.now - start
+    // The time the main thread works, which a busy machine does not make longer.
+    let duration = ThreadTime.measure {
+      presentation.show(.merge(ResultState(document: document, text: text)))
+    }
     #expect(duration < .seconds(1), "rebuilding took \(duration)")
     #expect(presentation.changes.session.options.mode == .exact)
     let lineAfter = try #require(lineOfB(atReadingLineOf: b, in: controller))

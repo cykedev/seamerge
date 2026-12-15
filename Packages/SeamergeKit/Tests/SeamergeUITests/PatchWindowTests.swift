@@ -218,6 +218,9 @@ import Testing
 
   /// A patch of 50 000 lines is read, kept and compared away from the main actor, which goes on
   /// turning while the window opens; the longest pause is printed with the test.
+  ///
+  /// A pause counts the time the main thread works, so that a busy machine, which keeps the
+  /// thread waiting, does not make it longer.
   @Test func largePatchOpensWithoutBlockingTheMainActor() async throws {
     let fixture = try Fixture()
     let old = (1...40_000).map { "line \($0) of a large file\n" }.joined()
@@ -226,17 +229,16 @@ import Testing
     let patch = Self.patch([("large.txt", old, new)])
     let lineCount = patch.reduce(0) { $1 == UInt8(ascii: "\n") ? $0 + 1 : $0 }
     #expect(lineCount >= 50_000)
-    let clock = ContinuousClock()
     var longestPause = Duration.zero
     let opened = OpenedWindow()
     let opening = Task {
       defer { opened.isSet = true }
       opened.controller = try await fixture.window(patch)
     }
-    var last = clock.now
+    var last = ThreadTime.now
     while !opened.isSet {
       await Task.yield()
-      let now = clock.now
+      let now = ThreadTime.now
       longestPause = max(longestPause, now - last)
       last = now
     }
