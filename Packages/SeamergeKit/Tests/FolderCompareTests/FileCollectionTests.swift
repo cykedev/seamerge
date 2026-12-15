@@ -161,6 +161,48 @@ import Testing
     }
   }
 
+  /// A pipe, which copying would drain, and a link stay where they are.
+  @Test(arguments: ["pipe", "link"])
+  func sideThatIsNoRegularFileIsNotCopied(kind: String) async throws {
+    let folder = try SampleCollections.folder()
+    var file = try SampleCollections.file("a.txt", old: "old\n", new: "new\n", in: folder)
+    let side = folder.appending(path: kind)
+    if kind == "pipe" {
+      try #require(mkfifo(side.path, 0o600) == 0, "mkfifo: errno \(errno)")
+    } else {
+      try FileManager.default.createSymbolicLink(at: side, withDestinationURL: file.new.url)
+    }
+    file.old.url = side
+    let cache = CollectionCache(folder: folder.appending(path: "cache"))
+    let collectionFolder = cache.makeFolder()
+
+    await #expect(throws: CollectionCacheError.notARegularFile(side)) {
+      try await cache.keep(
+        file, in: collectionFolder, workingTree: folder.appending(path: "repository"))
+    }
+    #expect(!FileManager.default.fileExists(atPath: collectionFolder.path))
+  }
+
+  /// A file larger than a comparison takes stays where it is; the file of the test holds no data,
+  /// only its length.
+  @Test func sideLargerThanAComparisonTakesIsNotCopied() async throws {
+    let folder = try SampleCollections.folder()
+    var file = try SampleCollections.file("a.txt", old: "old\n", new: "new\n", in: folder)
+    let handle = try FileHandle(forWritingTo: file.new.url)
+    try handle.truncate(atOffset: UInt64(Int32.max) + 1)
+    try handle.close()
+    let cache = CollectionCache(folder: folder.appending(path: "cache"))
+
+    await #expect(throws: CollectionCacheError.tooLarge(file.new.url)) {
+      try await cache.keep(
+        file, in: cache.makeFolder(), workingTree: folder.appending(path: "repository"))
+    }
+    file.new.url = file.old.url
+    let kept = try await cache.keep(
+      file, in: cache.makeFolder(), workingTree: folder.appending(path: "repository"))
+    #expect(kept.new.url.path.hasPrefix(cache.folder.path))
+  }
+
   @Test func copiesLeftBehindByACrashGoAtOnce() throws {
     let folder = try SampleCollections.folder()
     let cache = CollectionCache(folder: folder.appending(path: "cache"))

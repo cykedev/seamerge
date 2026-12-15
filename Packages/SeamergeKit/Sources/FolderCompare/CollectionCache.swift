@@ -7,11 +7,16 @@ import os
 ///
 /// Git and Tower delete the temporary files they hand over as soon as the call ends, which for a
 /// collection is long before its window closes; so the app copies every side that is not a file
-/// of the working tree. The copies go with the window, and those that a crash left behind go the
-/// next time the app starts.
+/// of the working tree. Only regular files are copied, up to the size of the largest file a
+/// comparison takes; any other side stays where it is. The copies go with the window, and those
+/// that a crash left behind go the next time the app starts.
 public struct CollectionCache: Sendable {
   /// The folder that holds a folder for each collection.
   public let folder: URL
+
+  /// The largest file that is copied, in bytes: the largest input a comparison takes, as
+  /// `MergeModelError.inputTooLarge` says.
+  static let largestCopiedFileSize = Int64(Int32.max)
 
   private static let logger = Logger(category: "SeamergeUI")
 
@@ -36,7 +41,9 @@ public struct CollectionCache: Sendable {
   /// `file` with each side that lies outside `workingTree` and is not missing replaced by a copy
   /// in `collectionFolder`.
   ///
-  /// - Throws: ``CollectionCacheError/copyFailed(_:)`` if a side cannot be copied.
+  /// - Throws: ``CollectionCacheError/notARegularFile(_:)`` or ``CollectionCacheError/tooLarge(_:)``
+  ///   for a side that is not to be copied, ``CollectionCacheError/copyFailed(_:)`` if a side
+  ///   cannot be copied.
   @concurrent
   public func keep(
     _ file: CollectedFile, in collectionFolder: URL, workingTree: URL
@@ -68,6 +75,15 @@ public struct CollectionCache: Sendable {
     let tree = workingTree.standardizedFileURL.resolvingSymlinksInPath().path
     guard FileOrigin(url: url) != .missing, !path.hasPrefix(tree.hasSuffix("/") ? tree : tree + "/")
     else { return url }
+    // Whoever asks for a comparison names its sides, so the cache copies no more than the
+    // comparison could read: no pipe it would drain, no device, no link to elsewhere.
+    var status = stat()
+    guard lstat(url.path(percentEncoded: false), &status) == 0 else {
+      Self.logger.error("Cannot read the kind of \(path): errno \(errno)")
+      throw .copyFailed(url)
+    }
+    guard status.st_mode & S_IFMT == S_IFREG else { throw .notARegularFile(url) }
+    guard status.st_size <= Self.largestCopiedFileSize else { throw .tooLarge(url) }
     let copy = folder.appending(path: url.lastPathComponent)
     do {
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
