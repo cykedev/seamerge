@@ -2,6 +2,7 @@ import Foundation
 import GitSupport
 import Testing
 
+@Suite(.timeLimit(.minutes(1)))
 struct GitTests {
   @Test func argumentsReachTheProcessUnchanged() throws {
     try withSandbox { sandbox in
@@ -68,24 +69,30 @@ struct GitTests {
     }
   }
 
-  @Test func commandThatIgnoresTerminationIsKilled() throws {
+  @Test func commandThatIgnoresTerminationIsKilled() async throws {
+    var pid: pid_t = 0
     try withSandbox { sandbox in
       let pidFile = sandbox.directory.appending(path: "pid")
       // The script ignores SIGTERM before it reports its pid, and the time limit leaves it
-      // enough time to get there under load; otherwise SIGTERM could end it early.
+      // enough time to get there under load; otherwise SIGTERM could end it early. It would
+      // sleep past the time limit of the suite, so only SIGKILL ends it in time.
       let bin = try sandbox.makeExecutable(
-        "git", script: "trap '' TERM; echo $$ > '\(pidFile.path)'; exec /bin/sleep 30"
+        "git", script: "trap '' TERM; echo $$ > '\(pidFile.path)'; exec /bin/sleep 120"
       ).deletingLastPathComponent()
       let environment = sandbox.environment.merging(["PATH": bin.path]) { $1 }
-      let git = Git(environment: environment, timeout: .seconds(1))
+      let git = Git(environment: environment, timeout: .seconds(3))
       let start = ContinuousClock.now
 
       #expect(throws: GitError.timedOut(arguments: ["status"])) { try git.run(["status"]) }
 
-      #expect(ContinuousClock.now - start < .seconds(5))
+      #expect(ContinuousClock.now - start < .seconds(7))
       let pidText = try String(contentsOf: pidFile, encoding: .utf8)
-      let pid = try #require(Int32(pidText.trimmingCharacters(in: .whitespacesAndNewlines)))
-      #expect(kill(pid, 0) == -1 && errno == ESRCH)
+      pid = try #require(Int32(pidText.trimmingCharacters(in: .whitespacesAndNewlines)))
+    }
+    // The killed script is gone once the system has reaped it, which may take a moment longer
+    // than `Git` waits; one that stays keeps the test here until the time limit of the suite.
+    while kill(pid, 0) != -1 || errno != ESRCH {
+      try await Task.sleep(for: .milliseconds(10))
     }
   }
 
