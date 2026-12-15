@@ -197,10 +197,11 @@ enum Palette {
   static let lineNumberOpacity = AppearanceValues<CGFloat>(
     light: 0.66, dark: 0.66, lightHighContrast: 0.80, darkHighContrast: 0.80)
 
-  /// The opacity of the label color for the outline of the bar of toggles: as strong beside
-  /// the edges of the blocks as they are, which are a darker tone of their tint.
+  /// The opacity of the label color for the outline of the bar of toggles, which the toggles of
+  /// the footer take in their mixed state: as strong beside the edges of the blocks as they are,
+  /// which are a darker tone of their tint, and 3 : 1 against the bottom border of the window.
   static let toggleOutlineOpacity = AppearanceValues<CGFloat>(
-    light: 0.36, dark: 0.42, lightHighContrast: 0.5, darkHighContrast: 0.55)
+    light: 0.44, dark: 0.42, lightHighContrast: 0.5, darkHighContrast: 0.55)
 
   /// The opacity of the label color for the hairlines between the segments of the bar of
   /// toggles: a step quieter than its outline.

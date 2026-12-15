@@ -32,6 +32,12 @@ enum WindowMetrics {
   /// The width of the outline of a toggle of the footer in the mixed state.
   static let footerToggleOutlineWidth: CGFloat = 1
 
+  /// The dash of a toggle of the footer in the mixed state, as a mixed checkbox has: its width,
+  /// its thickness, and its distance from the bottom edge of the toggle, where it lies on the
+  /// outline, below the symbol.
+  static let footerMixedDashSize = CGSize(width: 10, height: 2)
+  static let footerMixedDashInset: CGFloat = 1
+
   /// The least room on either side of the symbol in a toggle of the footer.
   static let footerSymbolPadding: CGFloat = 4
 

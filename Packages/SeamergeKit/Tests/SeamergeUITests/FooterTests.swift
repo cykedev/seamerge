@@ -263,9 +263,11 @@ import Testing
     #expect(popUp.minX == WindowMetrics.footerInset)
   }
 
-  @Test(arguments: [Look.light, .dark])
+  @Test(arguments: Look.all)
   func symbolsOfTheTogglesKeepTheirContrastOnTheFooter(look: Look) async throws {
-    let controller = try Windows.controller(for: try await SampleMerges.helloWorld())
+    let options = DisplayOptions(increasesContrast: look.increasesContrast)
+    let controller = try Windows.controller(
+      for: try await SampleMerges.helloWorld(), options: options)
     let window = try #require(controller.window)
     defer { window.close() }
     Rendering.prepare(window, size: WindowMetrics.defaultContentSize, appearance: look.appearance)
@@ -296,8 +298,11 @@ import Testing
     let dimmedRatio = Contrast.ratio(dimmed, ground)
     #expect(dimmedRatio < Contrast.ratio(off, ground) - 1, "dimmed: \(dimmedRatio)")
     lines.append("dimmed \(String(format: "%.2f", dimmedRatio))")
-    let outline = Contrast.over(resolve(Theme().toggleOutlineColor), ground)
-    lines.append("outline of mixed \(String(format: "%.2f", Contrast.ratio(outline, ground)))")
+    // The outline of the mixed state tells it from off without color, so it reaches 3:1 too.
+    let outline = Contrast.over(resolve(options.theme.toggleOutlineColor), ground)
+    let outlineRatio = Contrast.ratio(outline, ground)
+    #expect(outlineRatio >= 3, "outline of mixed: \(outlineRatio)")
+    lines.append("outline of mixed \(String(format: "%.2f", outlineRatio))")
     try Rendering.write(
       text: "\(look.name): " + lines.joined(separator: ", "), named: "footer-contrast-\(look.name)")
   }

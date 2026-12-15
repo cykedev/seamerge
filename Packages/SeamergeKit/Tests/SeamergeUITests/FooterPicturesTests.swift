@@ -27,6 +27,31 @@ import Testing
       named: "footer-diff-\(look.name)")
   }
 
+  /// The toggles in every state at once: Invisibles on, Wrap Lines off, the collapsed lines
+  /// mixed after a run was expanded, and Synchronize Scrolling unavailable in the single column;
+  /// also without color.
+  @Test(arguments: Look.all)
+  func togglesInEveryStateArePicturedInEveryLook(look: Look) async throws {
+    let session = try await SampleDiffs.manyChanges()
+    for differentiatesWithoutColor in [false, true] {
+      let options = DisplayOptions(
+        increasesContrast: look.increasesContrast,
+        differentiatesWithoutColor: differentiatesWithoutColor)
+      try Windows.picture(
+        session, context: SampleDiffs.gitContext, look: look, options: options, actsAsKey: true,
+        named: "footer-states-\(look.name)\(differentiatesWithoutColor ? "-without-color" : "")"
+      ) { controller in
+        let pane = controller.layout.sourcePanes[0].pane
+        if let run = pane.collapsedRuns.first {
+          controller.presentation.pane(pane, didAskToExpand: run)
+        }
+        controller.perform(.toggleInvisibles)
+        controller.show(.singleColumn)
+        controller.stateDidChange()
+      }
+    }
+  }
+
   @Test(arguments: Look.all)
   func hiddenLinesAndTheChangesOfADiffArePicturedInEveryLook(look: Look) async throws {
     let options = DisplayOptions(increasesContrast: look.increasesContrast)

@@ -384,7 +384,8 @@ final class SessionFooterView: NSView {
 ///
 /// The symbol takes the accent color while the toggle is on. In the mixed state, where only
 /// some of what it switches is on, an outline of the same shape stands around a secondary
-/// symbol. On, mixed and off thus differ without color too: an area, an outline, nothing.
+/// symbol, with a dash below it as a mixed checkbox has. On, mixed and off thus differ without
+/// color too: an area, an outline with a dash, nothing.
 @MainActor
 final class FooterToggleButton: NSButton {
   /// The color of the outline in the mixed state.
@@ -406,10 +407,22 @@ final class FooterToggleButton: NSButton {
       outline.lineWidth = width
       outlineColor.setStroke()
       outline.stroke()
+      drawMixedDash()
     default:
       break
     }
     super.draw(dirtyRect)
+  }
+
+  /// Draws the dash of the mixed state on the bottom edge of the outline, below the middle of
+  /// the symbol, in the color of the symbol.
+  private func drawMixedDash() {
+    let size = WindowMetrics.footerMixedDashSize
+    let inset = WindowMetrics.footerMixedDashInset
+    let y = isFlipped ? bounds.maxY - inset - size.height : bounds.minY + inset
+    let dash = CGRect(x: bounds.midX - size.width / 2, y: y, width: size.width, height: size.height)
+    SessionFooterView.symbolColor(in: .mixed).setFill()
+    NSBezierPath(roundedRect: dash, xRadius: size.height / 2, yRadius: size.height / 2).fill()
   }
 
   /// The gray area behind a toggle that is on.
