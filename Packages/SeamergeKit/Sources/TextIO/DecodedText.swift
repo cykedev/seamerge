@@ -44,6 +44,7 @@ package struct DecodedText: Sendable {
     self.text = text
     self.lineEndingStyle = LineEndingStyle(lineEndings)
     self.isMissingFinalLineBreak =
-      utf8.last.map { $0 != ASCII.lineFeed && $0 != ASCII.carriageReturn } ?? false
+      !utf8.isEmpty
+      && LineBreakRule.lineEndings(breaksAtLoneCR: true).lineBreak(atEndOf: utf8) == nil
   }
 }

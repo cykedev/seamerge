@@ -16,7 +16,7 @@ The packages require Swift tools 6.2 and macOS 26.1, and the app is built for Ap
 
 | Module | Depends on | Responsibility |
 |---|---|---|
-| `TextBasics` | nothing | The vocabulary of text that the other modules share: line endings (`LineEnding`, `LineEndingCounts`, `LineEndingStyle`), the table of where lines start (`LineStarts`) and the binary searches `partitioningIndex(where:)` and `lastIndex(holding:)`. |
+| `TextBasics` | nothing | The vocabulary of text that the other modules share: line endings (`LineEnding`, `LineEndingCounts`, `LineEndingStyle`), where a line ends (`LineBreakRule`), the table of where lines start (`LineStarts`) and the binary searches `partitioningIndex(where:)` and `lastIndex(holding:)`. |
 | `TextIO` | `TextBasics` | Reading and writing text files with their encoding and line endings, and replacing a file atomically (`FileReplacement`). |
 | `MergeModel` | `MergeEngine`, `TextBasics`, `TextIO` | The model of a session, the files to read for it (`SessionFile`), its blocks, the lines that moved, the ignore rules, the single-column layout, the result document and its editing rules. |
 | `GitSupport` | nothing | Running `git`, reading the context of a merge or comparison, and writing the Git and Git-Tower configuration. |
@@ -31,6 +31,8 @@ The packages require Swift tools 6.2 and macOS 26.1, and the app is built for Ap
 The arrows point one way. The user interface knows the model, and the model knows the engine. `FolderCompare` and `Integration` sit below the windows: they show none and know nothing of the panes, so a change to a window compiles neither of them. Only `PaneKit`, `SeamergeUI` and `Integration` import AppKit; `Integration` uses it only to ask `NSWorkspace` whether Git-Tower is installed. A module that is not in the table cannot be imported, which the compiler enforces.
 
 `PaneKit` does not depend on `MergeModel`. The panes show rows and text; the window decides what they show.
+
+`LineBreakRule` (`TextBasics/LineBreakRule.swift`) is the one place that says where a line ends. `lineEndings(breaksAtLoneCR:)` splits a file as the comparison does: at LF and CRLF, and in every mode but the exact one at a CR that no LF follows; with that CR, these are also the line endings a file is read and written with. `paragraphs` adds NEL, LS and PS, where the text system of the panes breaks lines. Both scan UTF-8, and `isParagraphBreak(utf16:)` gives the paragraph rule for text in UTF-16.
 
 The package exports `SeamergeUI`, `FolderCompare`, `Integration`, `MergeModel`, `SeamergeCLI`, `SessionIPC` and `GitSupport` as libraries, the modules that the app and the command link. `PaneKit`, `SyntaxKit` and `TextIO` are used only within the package, so their declarations are `package` rather than `public`. Of `FolderCompare` and `Integration`, only what the app uses is `public`, such as `FileCollection`, `CollectionCache` and `SystemIntegrationStore`; what the windows use is `package`. `TextBasics` makes public only the three line ending types, which appear in the interface of `MergeModel` and `SeamergeUI`; apart from the cases of `LineEnding` and `LineEndingStyle`, their members and the rest of the module are `package`.
 

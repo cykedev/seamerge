@@ -22,15 +22,9 @@ struct LineText: Sendable {
   init(splitting utf8: Data, in mode: ComparisonMode) {
     var lineStarts = [0]
     utf8.withUnsafeBytes { bytes in
-      for (index, byte) in bytes.enumerated() {
-        let endsLine =
-          switch byte {
-          case UInt8(ascii: "\n"): true
-          case UInt8(ascii: "\r"):
-            mode != .exact && (index + 1 == bytes.count || bytes[index + 1] != UInt8(ascii: "\n"))
-          default: false
-          }
-        if endsLine, index + 1 < bytes.count { lineStarts.append(index + 1) }
+      let rule = LineBreakRule.lineEndings(breaksAtLoneCR: mode != .exact)
+      for lineBreak in rule.lineBreaks(in: bytes) where lineBreak.range.upperBound < bytes.count {
+        lineStarts.append(lineBreak.range.upperBound)
       }
     }
     if !utf8.isEmpty { lineStarts.append(utf8.count) }
@@ -62,11 +56,9 @@ struct LineText: Sendable {
   ///
   /// Line endings are ASCII, so their length is the same in bytes and in UTF-16.
   func lineEndingLength(before end: Int, notBefore start: Int) -> Int {
-    guard end > start else { return 0 }
-    switch utf8[end - 1] {
-    case UInt8(ascii: "\n"): return end - 1 > start && utf8[end - 2] == UInt8(ascii: "\r") ? 2 : 1
-    case UInt8(ascii: "\r"): return 1
-    default: return 0
+    utf8.withUnsafeBytes { bytes in
+      LineBreakRule.lineEndings(breaksAtLoneCR: true).lineBreak(atEndOf: bytes[start..<end])?
+        .range.count ?? 0
     }
   }
 }

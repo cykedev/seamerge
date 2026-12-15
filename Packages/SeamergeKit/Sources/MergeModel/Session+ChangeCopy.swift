@@ -138,25 +138,24 @@ private struct CopiedText {
     self.sourceText = sourceText
     self.targetText = targetText
     let ownLineEnding = target.file.predominantLineEnding
-    addedLineEnding = Self.utf8(
-      of: ownLineEnding ?? source.file.predominantLineEnding ?? .lf)
+    addedLineEnding = (ownLineEnding ?? source.file.predominantLineEnding ?? .lf).utf8
     if mode == .exact {
       let sourceIsCR = source.file.lineEndingStyle == .uniform(.cr)
       let targetIsCR = target.file.lineEndingStyle == .uniform(.cr)
-      if targetIsCR, Self.contains(UInt8(ascii: "\r"), in: targetText, outside: replaced) {
-        lineBreaks = .unified(Self.utf8(of: .cr))
+      if targetIsCR, Self.contains(ASCII.carriageReturn, in: targetText, outside: replaced) {
+        lineBreaks = .unified(LineEnding.cr.utf8)
         breaksAtLoneCR = true
       } else if sourceIsCR, !targetIsCR,
-        Self.contains(UInt8(ascii: "\n"), in: targetText, outside: replaced)
+        Self.contains(ASCII.lineFeed, in: targetText, outside: replaced)
       {
-        lineBreaks = .unified(Self.utf8(of: .lf))
+        lineBreaks = .unified(LineEnding.lf.utf8)
         breaksAtLoneCR = false
       } else {
         lineBreaks = .own
         breaksAtLoneCR = sourceIsCR
       }
     } else {
-      lineBreaks = ownLineEnding.map { .unified(Self.utf8(of: $0)) } ?? .own
+      lineBreaks = ownLineEnding.map { .unified($0.utf8) } ?? .own
       breaksAtLoneCR = true
     }
     text.reserveCapacity(targetText.count)
@@ -200,23 +199,17 @@ private struct CopiedText {
     // A line of the exact mode may hold a lone CR, which is a line break of the file all the
     // same. It takes the line ending of the target like every other one, so that no CR of the
     // source comes to stand before an LF of the target and joins it.
-    var start = bytes.lowerBound
-    var index = start
-    while index < bytes.upperBound {
-      let byte = sourceText[index]
-      guard Self.isLineEnding(byte) else {
-        index += 1
-        continue
+    let sourceText = sourceText
+    sourceText.withUnsafeBytes { source in
+      let line = source[bytes]
+      var start = bytes.lowerBound
+      for lineBreak in LineBreakRule.lineEndings(breaksAtLoneCR: true).lineBreaks(in: line) {
+        text.append(contentsOf: source[start..<lineBreak.range.lowerBound])
+        text.append(contentsOf: lineEnding)
+        start = lineBreak.range.upperBound
       }
-      text.append(contentsOf: sourceText[start..<index])
-      text.append(contentsOf: lineEnding)
-      let isPair =
-        byte == UInt8(ascii: "\r") && index + 1 < bytes.upperBound
-        && sourceText[index + 1] == UInt8(ascii: "\n")
-      index += isPair ? 2 : 1
-      start = index
+      text.append(contentsOf: source[start..<bytes.upperBound])
     }
-    text.append(contentsOf: sourceText[start..<bytes.upperBound])
   }
 
   /// Ends the last line of ``text`` if it has no line ending, before text comes after it.
@@ -229,8 +222,7 @@ private struct CopiedText {
 
   /// Whether ``text`` ends with a line break.
   private var endsWithLineBreak: Bool {
-    guard let last = text.last else { return false }
-    return last == UInt8(ascii: "\n") || (last == UInt8(ascii: "\r") && breaksAtLoneCR)
+    LineBreakRule.lineEndings(breaksAtLoneCR: breaksAtLoneCR).lineBreak(atEndOf: text) != nil
   }
 
   /// Whether `text` holds `byte` outside the ranges `excluded`, which are in order and do not
@@ -246,17 +238,5 @@ private struct CopiedText {
       start = max(start, range.upperBound)
     }
     return false
-  }
-
-  private static func isLineEnding(_ byte: UInt8) -> Bool {
-    byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r")
-  }
-
-  private static func utf8(of lineEnding: LineEnding) -> [UInt8] {
-    switch lineEnding {
-    case .lf: [UInt8(ascii: "\n")]
-    case .crlf: [UInt8(ascii: "\r"), UInt8(ascii: "\n")]
-    case .cr: [UInt8(ascii: "\r")]
-    }
   }
 }

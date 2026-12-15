@@ -8,6 +8,15 @@ public enum LineEnding: Sendable, Hashable, CaseIterable {
 
   /// A carriage return alone, as on classic Mac OS.
   case cr
+
+  /// The UTF-8 bytes of the line ending.
+  package var utf8: [UInt8] {
+    switch self {
+    case .lf: [ASCII.lineFeed]
+    case .crlf: [ASCII.carriageReturn, ASCII.lineFeed]
+    case .cr: [ASCII.carriageReturn]
+    }
+  }
 }
 
 /// How often each kind of line ending occurs in a text.
@@ -26,6 +35,19 @@ public struct LineEndingCounts: Sendable, Hashable {
     self.lf = lf
     self.crlf = crlf
     self.cr = cr
+  }
+
+  /// Counts the line endings LF, CRLF and CR in the UTF-8 text `utf8`.
+  package init(utf8: UnsafeRawBufferPointer) {
+    self.init()
+    for lineBreak in LineBreakRule.lineEndings(breaksAtLoneCR: true).lineBreaks(in: utf8) {
+      switch lineBreak.lineEnding {
+      case .lf: lf += 1
+      case .crlf: crlf += 1
+      case .cr: cr += 1
+      case nil: break
+      }
+    }
   }
 
   /// The number of line endings of any kind.

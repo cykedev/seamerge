@@ -45,20 +45,13 @@ package struct TextWriter: Sendable {
       let replacement = lineEnding.utf8
       var unified: [UInt8] = []
       unified.reserveCapacity(source.count)
-      var index = 0
-      while index < source.count {
-        let byte = source[index]
-        if byte == ASCII.lineFeed || byte == ASCII.carriageReturn {
-          unified.append(contentsOf: replacement)
-          let isPair =
-            byte == ASCII.carriageReturn && index + 1 < source.count
-            && source[index + 1] == ASCII.lineFeed
-          index += isPair ? 2 : 1
-        } else {
-          unified.append(byte)
-          index += 1
-        }
+      var lineStart = 0
+      for lineBreak in LineBreakRule.lineEndings(breaksAtLoneCR: true).lineBreaks(in: source) {
+        unified.append(contentsOf: source[lineStart..<lineBreak.range.lowerBound])
+        unified.append(contentsOf: replacement)
+        lineStart = lineBreak.range.upperBound
       }
+      unified.append(contentsOf: source[lineStart...])
       return unified
     }
   }

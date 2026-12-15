@@ -1,4 +1,5 @@
 package import Foundation
+import TextBasics
 
 extension Patch {
   /// Reads `bytes` as a unified diff: the files of `git diff` with their headers, or those of
@@ -46,7 +47,7 @@ private struct PatchReader {
       guard let base = buffer.baseAddress else { return }
       var offset = 0
       while offset < buffer.count,
-        let found = memchr(base + offset, Int32(Self.lineFeed), buffer.count - offset)
+        let found = memchr(base + offset, Int32(ASCII.lineFeed), buffer.count - offset)
       {
         offset = base.distance(to: UnsafeRawPointer(found)) + 1
         starts.append(offset)
@@ -153,8 +154,8 @@ private struct PatchReader {
       switch first {
       case Self.space where oldLeft > 0 && newLeft > 0:
         kind = .context
-      case Self.lineFeed where oldLeft > 0 && newLeft > 0,
-        Self.carriageReturn where oldLeft > 0 && newLeft > 0 && isBlank(next):
+      case ASCII.lineFeed where oldLeft > 0 && newLeft > 0,
+        ASCII.carriageReturn where oldLeft > 0 && newLeft > 0 && isBlank(next):
         // Some mail programs drop the space of an empty line of context; Git takes it back.
         kind = .context
         content = start..<lineStarts[next + 1]
@@ -300,8 +301,8 @@ private struct PatchReader {
   /// The text of `line` without its line ending, for reading a header.
   private func headerText(_ line: Int) -> ArraySlice<UInt8> {
     var end = lineStarts[line + 1]
-    if end > lineStarts[line], bytes[end - 1] == Self.lineFeed { end -= 1 }
-    if end > lineStarts[line], bytes[end - 1] == Self.carriageReturn { end -= 1 }
+    if end > lineStarts[line], bytes[end - 1] == ASCII.lineFeed { end -= 1 }
+    if end > lineStarts[line], bytes[end - 1] == ASCII.carriageReturn { end -= 1 }
     return Array(bytes[lineStarts[line]..<end])[...]
   }
 
@@ -325,8 +326,6 @@ private struct PatchReader {
     String(decoding: Array(bytes), as: UTF8.self)
   }
 
-  static let lineFeed = UInt8(ascii: "\n")
-  private static let carriageReturn = UInt8(ascii: "\r")
   private static let space = UInt8(ascii: " ")
   private static let tab = UInt8(ascii: "\t")
   private static let minus = UInt8(ascii: "-")

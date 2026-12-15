@@ -107,12 +107,8 @@ struct ComparedFile: Sendable {
   /// - Precondition: `offset` lies within `0...utf8.count`.
   func endsLineContent(at offset: Int) -> Bool {
     guard offset < utf8.count else {
-      return utf8.last.map { !Self.isLineEnding($0) } ?? true
+      return utf8.last.map { !ASCII.isLineEnding($0) } ?? true
     }
-    return Self.isLineEnding(utf8[offset])
-  }
-
-  private static func isLineEnding(_ byte: UInt8) -> Bool {
-    byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r")
+    return ASCII.isLineEnding(utf8[offset])
   }
 }

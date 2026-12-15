@@ -189,7 +189,7 @@ final class SessionSyntax {
     return (stretch.start..<stretch.oldEnd, stretch.newEnd - stretch.start, starts)
   }
 
-  private static let lineFeed = UInt16(UInt8(ascii: "\n"))
+  private static let lineFeed = UInt16(ASCII.lineFeed)
 
   /// The tokens of `text` in `language`, lexed away from the main actor.
   @concurrent

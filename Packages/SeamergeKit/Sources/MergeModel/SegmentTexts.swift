@@ -1,4 +1,5 @@
 import Foundation
+import TextBasics
 
 /// The texts that the segments of a result take from the inputs, and how they are joined.
 ///
@@ -39,8 +40,7 @@ struct SegmentTexts: Sendable {
       .first ?? "\n"
     var endingBlocks: Set<Int> = []
     for (role, file) in files {
-      guard let bytes = file.file.utf8, let last = bytes.last,
-        last != UInt8(ascii: "\n"), last != UInt8(ascii: "\r"),
+      guard let bytes = file.file.utf8, let last = bytes.last, !ASCII.isLineEnding(last),
         let block = blocks.last(where: { !$0.lines(in: role).isEmpty })
       else { continue }
       endingBlocks.insert(block.id)
@@ -175,7 +175,7 @@ struct SegmentTexts: Sendable {
 
   /// Whether `text` ends with LF or CR, the line endings the engine splits lines at.
   static func endsWithLineEnding(_ text: String) -> Bool {
-    text.utf8.last == UInt8(ascii: "\n") || text.utf8.last == UInt8(ascii: "\r")
+    text.utf8.last.map(ASCII.isLineEnding) ?? false
   }
 
   /// The toggle of `role`.
@@ -202,9 +202,9 @@ struct SegmentTexts: Sendable {
 
   /// The first line ending in `bytes`: CRLF or LF at the first LF, otherwise CR if there is one.
   private static func lineEnding(in bytes: Data) -> String? {
-    if let index = bytes.firstIndex(of: UInt8(ascii: "\n")) {
-      return index > bytes.startIndex && bytes[index - 1] == UInt8(ascii: "\r") ? "\r\n" : "\n"
-    }
-    return bytes.contains(UInt8(ascii: "\r")) ? "\r" : nil
+    var lineBreaks = LineBreakRule.lineEndings(breaksAtLoneCR: false).lineBreaks(in: bytes)
+    let lineEnding =
+      lineBreaks.next()?.lineEnding ?? (bytes.contains(ASCII.carriageReturn) ? .cr : nil)
+    return lineEnding.map { String(decoding: $0.utf8, as: UTF8.self) }
   }
 }

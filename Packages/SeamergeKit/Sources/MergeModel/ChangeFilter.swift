@@ -1,4 +1,5 @@
 import Foundation
+import TextBasics
 
 /// Decides which changed runs of a token comparison the comparison mode ignores.
 ///
@@ -31,7 +32,7 @@ struct ChangeFilter {
       return false
     case .ignoreLineEndings:
       return !firstRun.isEmpty && !secondRun.isEmpty
-        && firstRun.allSatisfy(Self.isLineEnding) && secondRun.allSatisfy(Self.isLineEnding)
+        && firstRun.allSatisfy(ASCII.isLineEnding) && secondRun.allSatisfy(ASCII.isLineEnding)
         && Self.lineBreakCount(firstRun) == Self.lineBreakCount(secondRun)
     case .ignoreWhitespaceAmount, .ignoreAllWhitespace:
       guard firstRun.allSatisfy(Self.isWhitespace), secondRun.allSatisfy(Self.isWhitespace)
@@ -42,7 +43,7 @@ struct ChangeFilter {
       let (text, range) = firstRun.isEmpty ? (second, run.second) : (first, run.first)
       guard text[range].allSatisfy(Self.isBlank) else { return false }
       return mode == .ignoreAllWhitespace || range.upperBound == text.count
-        || Self.isLineEnding(text[range.upperBound])
+        || ASCII.isLineEnding(text[range.upperBound])
     }
   }
 
@@ -51,28 +52,14 @@ struct ChangeFilter {
   /// A run never ends between the CR and the LF of a CRLF, because the comparison keeps them in
   /// one token.
   private static func lineBreakCount(_ text: Data) -> Int {
-    var count = 0
-    var previous: UInt8 = 0
-    for byte in text {
-      if byte == UInt8(ascii: "\r")
-        || (byte == UInt8(ascii: "\n") && previous != UInt8(ascii: "\r"))
-      {
-        count += 1
-      }
-      previous = byte
-    }
-    return count
+    text.withUnsafeBytes { LineEndingCounts(utf8: $0) }.total
   }
 
   private static func isBlank(_ byte: UInt8) -> Bool {
     byte == UInt8(ascii: " ") || byte == UInt8(ascii: "\t")
   }
 
-  private static func isLineEnding(_ byte: UInt8) -> Bool {
-    byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r")
-  }
-
   private static func isWhitespace(_ byte: UInt8) -> Bool {
-    isBlank(byte) || isLineEnding(byte)
+    isBlank(byte) || ASCII.isLineEnding(byte)
   }
 }

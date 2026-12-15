@@ -169,23 +169,21 @@ extension PaneContent {
   /// end in CR. Where the file splits into another number of lines, as a comparison mode that
   /// also ends lines at a lone CR does, each line counts as ending like most lines of the file.
   static func lineEndings(of file: SourceFile, lineCount: Int) -> [LineEnding?] {
-    // Line endings are ASCII, so the UTF-8 of the text finds them without a copy of it.
-    let text = file.text?.utf8 ?? "".utf8
-    let separator = file.lineEndingStyle == .uniform(.cr) ? Self.carriageReturn : Self.lineFeed
-    var endings: [LineEnding?] = []
-    endings.reserveCapacity(lineCount)
-    var previous: UInt8?
-    for unit in text {
-      defer { previous = unit }
-      guard unit == separator else { continue }
-      if separator == Self.carriageReturn {
-        endings.append(.cr)
-      } else {
-        endings.append(previous == Self.carriageReturn ? .crlf : .lf)
+    var text = file.text ?? ""
+    let endings = text.withUTF8 { utf8 in
+      // A file whose line breaks are all CR is split at them; any other only at LF and CRLF.
+      let rule = LineBreakRule.lineEndings(breaksAtLoneCR: file.lineEndingStyle == .uniform(.cr))
+      var endings: [LineEnding?] = []
+      endings.reserveCapacity(lineCount)
+      var lineStart = 0
+      for lineBreak in rule.lineBreaks(in: utf8) {
+        endings.append(lineBreak.lineEnding)
+        lineStart = lineBreak.range.upperBound
       }
-    }
-    if previous != separator && previous != nil {
-      endings.append(nil)
+      if lineStart < utf8.count {
+        endings.append(nil)
+      }
+      return endings
     }
     guard endings.count == lineCount else {
       let usual = file.lineEndingStyle?.uniformLineEnding ?? .lf
@@ -193,7 +191,4 @@ extension PaneContent {
     }
     return endings
   }
-
-  private static let lineFeed = UInt8(ascii: "\n")
-  private static let carriageReturn = UInt8(ascii: "\r")
 }

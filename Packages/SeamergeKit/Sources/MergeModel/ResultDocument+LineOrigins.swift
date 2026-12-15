@@ -1,3 +1,5 @@
+import TextBasics
+
 /// Where a line of the result comes from: the inputs whose text holds it, or nobody for a line
 /// typed by hand.
 public struct LineOrigin: Sendable, Hashable {
@@ -75,7 +77,7 @@ extension ResultDocument {
       let next = text.index(after: index)
       offset += character.utf16.count
       // CRLF is a single character in Swift, as it is a single break.
-      if Self.lineBreaks.contains(character) {
+      if LineBreakRule.isParagraphBreak(character) {
         lines.append(Line(text: text[lineStart..<index], range: lineOffset..<offset))
         lineStart = next
         lineOffset = offset
@@ -87,12 +89,6 @@ extension ResultDocument {
     }
     return lines
   }
-
-  /// The characters that break lines in the text system; unlike `Character.isNewline`, form
-  /// feed and vertical tab do not.
-  private static let lineBreaks: Set<Character> = [
-    "\n", "\r", "\r\n", "\u{85}", "\u{2028}", "\u{2029}",
-  ]
 
   /// Each of `lines` with the roles of the line of `reference` that the longest common
   /// subsequence of both pairs it with, or no roles if it pairs it with none.

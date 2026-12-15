@@ -1,4 +1,5 @@
 public import Foundation
+import TextBasics
 import TextIO
 
 /// A file of a unified diff with the two sides that its hunks give: on the left the lines of
@@ -144,7 +145,7 @@ public struct PatchFile: Sendable {
     var longest = 0
     for line in lines {
       var content = patch.content(of: line)[...]
-      while let last = content.last, last == 0x0A || last == 0x0D { content = content.dropLast() }
+      while let last = content.last, ASCII.isLineEnding(last) { content = content.dropLast() }
       guard !content.isEmpty, content.count % ellipsis.count == 0 else { continue }
       let count = content.count / ellipsis.count
       if content.elementsEqual(Array(repeating: ellipsis, count: count).joined()) {
@@ -211,14 +212,9 @@ private struct SidesBuilder {
 
     /// The line ending of `line`, or `nil` if it ends without one.
     private static func lineEnding(of line: String) -> String? {
-      let utf8 = line.utf8
-      guard let last = utf8.last else { return nil }
-      if last == 0x0D {
-        return "\r"
-      }
-      guard last == 0x0A else { return nil }
-      let end = utf8.index(before: utf8.endIndex)
-      return end > utf8.startIndex && utf8[utf8.index(before: end)] == 0x0D ? "\r\n" : "\n"
+      LineBreakRule.lineEndings(breaksAtLoneCR: true).lineBreak(
+        atEndOf: Array(line.utf8.suffix(2)))?
+        .lineEnding.map { String(decoding: $0.utf8, as: UTF8.self) }
     }
   }
 
@@ -252,11 +248,8 @@ private struct SidesBuilder {
 
   /// The line ending of `bytes`, a line of a patch, or `nil` if it ends without one.
   private static func lineEnding(of bytes: Data) -> String? {
-    guard let last = bytes.last else { return nil }
-    if last == 0x0D { return "\r" }
-    guard last == 0x0A else { return nil }
-    let isCRLF = bytes.count > 1 && bytes[bytes.index(bytes.endIndex, offsetBy: -2)] == 0x0D
-    return isCRLF ? "\r\n" : "\n"
+    LineBreakRule.lineEndings(breaksAtLoneCR: true).lineBreak(atEndOf: bytes)?.lineEnding
+      .map { String(decoding: $0.utf8, as: UTF8.self) }
   }
 
   /// Each of `lines` decoded in the encoding of the file.
@@ -269,8 +262,8 @@ private struct SidesBuilder {
     for (index, line) in lines.enumerated() {
       let content = patch.content(of: line)
       bytes.append(content)
-      if index < lines.count - 1 && content.last != 0x0A {
-        bytes.append(0x0A)
+      if index < lines.count - 1 && content.last != ASCII.lineFeed {
+        bytes.append(ASCII.lineFeed)
       }
     }
     let text: String

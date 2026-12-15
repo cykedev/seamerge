@@ -38,7 +38,9 @@ public struct ScrollMap: Sendable {
     for segmentText in document.split(text) {
       lineStarts.append(line)
       for unit in segmentText.utf16 {
-        if Self.isLineBreak(unit) && !(unit == Self.lineFeed && previous == Self.carriageReturn) {
+        if LineBreakRule.isParagraphBreak(utf16: unit)
+          && !(unit == UInt16(ASCII.lineFeed) && previous == UInt16(ASCII.carriageReturn))
+        {
           line += 1
         }
         previous = unit
@@ -83,13 +85,5 @@ public struct ScrollMap: Sendable {
     let block = (0..<blockCount).lastIndex(holding: { Double(source[$0]) <= position })
     let fraction = (position - Double(source[block])) / Double(source[block + 1] - source[block])
     return Double(target[block]) + fraction * Double(target[block + 1] - target[block])
-  }
-
-  private static let lineFeed = UInt16(UInt8(ascii: "\n"))
-  private static let carriageReturn = UInt16(UInt8(ascii: "\r"))
-
-  /// Whether a UTF-16 code unit ends a line in the text system.
-  private static func isLineBreak(_ unit: UInt16) -> Bool {
-    unit == lineFeed || unit == carriageReturn || unit == 0x85 || unit == 0x2028 || unit == 0x2029
   }
 }

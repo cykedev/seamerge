@@ -51,7 +51,7 @@ public struct DisplayText: Sendable {
     rowStarts.reserveCapacity(rowCount + 1)
     var utf16Offset = 0
     for source in rows {
-      if !rowStarts.isEmpty { bytes.append(UInt8(ascii: "\n")) }
+      if !rowStarts.isEmpty { bytes.append(ASCII.lineFeed) }
       rowStarts.append(utf16Offset)
       if let source {
         let file = files[source.file]
@@ -98,28 +98,23 @@ public struct DisplayText: Sendable {
   ) {
     let carriageReturnPicture: [UInt8] = [0xE2, 0x90, 0x8D]
     let newlinePicture: [UInt8] = [0xE2, 0x90, 0xA4]
-    var index = text.startIndex
-    var copied = index
-    while index < text.endIndex {
-      let replacedLength: Int
+    var copied = text.startIndex
+    for lineBreak in LineBreakRule.paragraphs.lineBreaks(in: text) {
+      let replaced: Range<Int>
       let picture: [UInt8]
-      switch text[index] {
-      case 0x0D:
-        (replacedLength, picture) = (1, carriageReturnPicture)
-      case 0xC2 where index + 1 < text.endIndex && text[index + 1] == 0x85:
-        (replacedLength, picture) = (2, newlinePicture)
-      case 0xE2
-      where index + 2 < text.endIndex && text[index + 1] == 0x80
-        && (text[index + 2] == 0xA8 || text[index + 2] == 0xA9):
-        (replacedLength, picture) = (3, newlinePicture)
-      default:
-        index += 1
+      switch lineBreak.lineEnding {
+      case .lf:
         continue
+      case .crlf, .cr:
+        // Only the CR; the LF of a CRLF stays a line feed.
+        let carriageReturn = lineBreak.range.lowerBound
+        (replaced, picture) = (carriageReturn..<carriageReturn + 1, carriageReturnPicture)
+      case nil:
+        (replaced, picture) = (lineBreak.range, newlinePicture)
       }
-      bytes.append(contentsOf: text[copied..<index])
+      bytes.append(contentsOf: text[copied..<replaced.lowerBound])
       bytes.append(contentsOf: picture)
-      index += replacedLength
-      copied = index
+      copied = replaced.upperBound
     }
     bytes.append(contentsOf: text[copied..<text.endIndex])
   }

@@ -1,4 +1,5 @@
 public import Foundation
+import TextBasics
 import os
 
 /// The folder that keeps the copies of text pasted from the clipboard while a sheet or a window
@@ -50,21 +51,10 @@ public struct PastedTextCache: Sendable {
   /// The number of lines of the text in `bytes`, as the panes count them: each LF, CR LF and lone
   /// CR ends one, and a last line without a line break counts as well.
   static func lineCount(of bytes: Data) -> Int {
-    let (lf, cr): (UInt8, UInt8) = (0x0A, 0x0D)
-    var count = 0
-    var previous: UInt8?
-    for byte in bytes {
-      if byte == lf, previous != cr {
-        count += 1
-      } else if byte == cr {
-        count += 1
-      }
-      previous = byte
-    }
-    if let previous, previous != lf, previous != cr {
-      count += 1
-    }
-    return count
+    let endsWithinLine =
+      !bytes.isEmpty
+      && LineBreakRule.lineEndings(breaksAtLoneCR: true).lineBreak(atEndOf: bytes) == nil
+    return bytes.withUnsafeBytes { LineEndingCounts(utf8: $0) }.total + (endsWithinLine ? 1 : 0)
   }
 
   /// Removes the copies that were made before `date`, as those of windows that a crash left

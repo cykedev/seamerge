@@ -40,7 +40,7 @@ struct ResultText: Equatable {
 
   /// Whether the text ends with a line break, which the pane does not show.
   private var endsWithLineBreak: Bool {
-    string.utf16.last.map(Self.isLineBreak) ?? false
+    string.utf16.last.map(LineBreakRule.isParagraphBreak(utf16:)) ?? false
   }
 
   /// The offset in the pane's form of `offset` of the file's form.
@@ -186,13 +186,13 @@ struct ResultText: Equatable {
     let units = string.utf16
     var index = units.index(units.startIndex, offsetBy: offset)
     while index < units.endIndex {
-      if Self.isLineBreak(units[index]) { return lineBreak(at: index) }
+      if LineBreakRule.isParagraphBreak(utf16: units[index]) { return lineBreak(at: index) }
       index = units.index(after: index)
     }
     index = units.index(units.startIndex, offsetBy: offset)
     while index > units.startIndex {
       index = units.index(before: index)
-      if Self.isLineBreak(units[index]) {
+      if LineBreakRule.isParagraphBreak(utf16: units[index]) {
         // The line feed of a CRLF pair that ends the line before.
         if units[index] == Self.lineFeed, index > units.startIndex,
           units[units.index(before: index)] == Self.carriageReturn
@@ -224,16 +224,11 @@ struct ResultText: Equatable {
     result.reserveCapacity(units.count)
     for (index, unit) in units.enumerated() {
       if unit == lineFeed && index > 0 && units[index - 1] == carriageReturn { continue }
-      result.append(isLineBreak(unit) ? lineFeed : unit)
+      result.append(LineBreakRule.isParagraphBreak(utf16: unit) ? lineFeed : unit)
     }
     return result
   }
 
-  /// Whether a UTF-16 code unit breaks a line in the text system.
-  private static func isLineBreak(_ unit: UInt16) -> Bool {
-    unit == lineFeed || unit == carriageReturn || unit == 0x85 || unit == 0x2028 || unit == 0x2029
-  }
-
-  private static let lineFeed = UInt16(UInt8(ascii: "\n"))
-  private static let carriageReturn = UInt16(UInt8(ascii: "\r"))
+  private static let lineFeed = UInt16(ASCII.lineFeed)
+  private static let carriageReturn = UInt16(ASCII.carriageReturn)
 }
