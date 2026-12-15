@@ -157,6 +157,16 @@ struct SideHeader: Equatable {
       comment: "VoiceOver: a pane whose file has unsaved changes, such as B, main.swift, Edited.")
   }
 
+  /// What VoiceOver calls the pane of `name`, a pane that takes no edits: the name, then that
+  /// the pane is read-only, as the panes of the inputs always are.
+  static func spokenPaneName(_ name: String) -> String {
+    String(
+      localized: "\(name), read-only", bundle: .module,
+      comment:
+        "VoiceOver: a pane that takes no edits, after its name, such as A, feature/login, incoming, read-only."
+    )
+  }
+
   /// The letter, the role and the name of the side in the order the header shows them; a role
   /// in place of the name comes first, as it does in the header, and the name the help tag holds
   /// follows it.

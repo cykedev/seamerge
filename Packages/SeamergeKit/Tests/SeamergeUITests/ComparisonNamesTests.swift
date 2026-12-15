@@ -162,7 +162,13 @@ import Testing
     try Windows.picture(session, context: context, look: look, named: "diff-new-file-\(look.name)")
   }
 
+  /// The name of each pane for VoiceOver, without the “, read-only” that every pane of an input
+  /// ends with.
   private func labels(of controller: SessionWindowController) -> [String] {
-    controller.layout.sourcePanes.map { $0.pane.accessibilityLabel() ?? "" }
+    controller.layout.sourcePanes.map { side in
+      let label = side.pane.accessibilityLabel() ?? ""
+      #expect(label.hasSuffix(", read-only"), "\(label)")
+      return String(label.dropLast(", read-only".count))
+    }
   }
 }

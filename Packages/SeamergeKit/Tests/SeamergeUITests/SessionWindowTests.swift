@@ -14,9 +14,10 @@ import Testing
     let controller = makeController(session, context: context)
     #expect(controller.layout.sourcePanes.map(\.role) == [.a, .base, .b])
     let names = controller.layout.sourcePanes.map { $0.pane.accessibilityLabel() }
-    #expect(names[0] == "A, feature, incoming")
+    #expect(names[0] == "A, feature, incoming, read-only")
     #expect(names[1]?.hasPrefix("Base, ") == true)
-    #expect(names[2] == "B, main, yours")
+    #expect(names[1]?.hasSuffix(", read-only") == true)
+    #expect(names[2] == "B, main, yours, read-only")
     #expect(try controller.mergeResult.accessibilityLabel()?.hasPrefix("Result, ") == true)
     #expect(try controller.mergeResult.accessibilityLabel()?.hasSuffix("story.txt") == true)
   }
@@ -25,7 +26,11 @@ import Testing
     let session = try await SampleMerges.helloWorld()
     let controller = makeController(session, context: SessionContext())
     let names = controller.layout.sourcePanes.map { $0.pane.accessibilityLabel() }
-    #expect(names == ["A, HelloWorld1.java", "Base, HelloWorld0.java", "B, HelloWorld2.java"])
+    #expect(
+      names == [
+        "A, HelloWorld1.java, read-only", "Base, HelloWorld0.java, read-only",
+        "B, HelloWorld2.java, read-only",
+      ])
     #expect(try controller.mergeResult.accessibilityLabel() == "Result")
   }
 
@@ -35,10 +40,10 @@ import Testing
     let column = try #require(diff.layout.columnPane)
     let sides = try [Role.a, .b].map { try #require(diff.presentation.headers[$0]) }
     let named: [(PaneView, String)] = [
-      (try #require(merge.layout.sourcePane(.a)), "A, HelloWorld1.java"),
+      (try #require(merge.layout.sourcePane(.a)), "A, HelloWorld1.java, read-only"),
       (try merge.mergeResult, "Result"),
-      (try #require(diff.layout.sourcePane(.b)), sides[1].spokenName),
-      (column, ColumnHeaderView.spokenName(of: sides)),
+      (try #require(diff.layout.sourcePane(.b)), "\(sides[1].spokenName), read-only"),
+      (column, "\(ColumnHeaderView.spokenName(of: sides)), read-only"),
     ]
     for (pane, name) in named {
       #expect(pane.documentView.accessibilityLabel() == name)

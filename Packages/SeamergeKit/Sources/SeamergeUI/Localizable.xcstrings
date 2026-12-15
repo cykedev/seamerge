@@ -126,6 +126,9 @@
     "%@, line %lld" : {
       "comment" : "VoiceOver: a mark in the overview bar of the result, such as From A, line 12."
     },
+    "%@, read-only" : {
+      "comment" : "VoiceOver: a pane that takes no edits, after its name, such as A, feature/login, incoming, read-only."
+    },
     "%@. %@" : {
       "comment" : "VoiceOver after a decision, such as Chosen: B. 2 Conflicts Left."
     },

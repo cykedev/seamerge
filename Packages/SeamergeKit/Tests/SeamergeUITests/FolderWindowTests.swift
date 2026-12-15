@@ -56,7 +56,7 @@ import Testing
     #expect(controller.window?.title == path)
     #expect(
       controller.layout.sourcePanes.map { $0.pane.accessibilityLabel() } == [
-        "A, Orders 1.0, \(path)", "B, Orders 1.1, \(path)",
+        "A, Orders 1.0, \(path), read-only", "B, Orders 1.1, \(path), read-only",
       ])
   }
 
