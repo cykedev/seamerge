@@ -390,30 +390,64 @@ import Testing
     #expect(controller.layout.minimumWidth < sideBySide)
   }
 
-  @Test func switchingABigComparisonTakesLessThanATenthOfASecond() async throws {
+  /// Switching to the single column and back lays out only the rows in view and a few screens
+  /// around them, however long the files are.
+  ///
+  /// Work that grew with the files would lay out the rows far below as well. How fast the switch
+  /// is, an optimized build measures.
+  @Test func switchingABigComparisonLaysOutOnlyTheRowsInView() async throws {
     let scenario = try #require(Scenario.merges.first { $0.name == "big" })
     let (merge, _) = try await scenario.load()
     let session = try await Session.diff(
       old: try #require(merge.inputs.base), new: merge.inputs.b,
       mode: .windowDefault)
     let controller = try Windows.controller(for: session)
-    let clock = ContinuousClock()
-    var times: [Duration] = []
     for _ in 0..<2 {
-      times.append(clock.measure { controller.showSingleColumn(nil) })
-      times.append(clock.measure { controller.showAlignedLines(nil) })
+      controller.showSingleColumn(nil)
+      try Self.expectOnlyTheRowsInViewLaidOut(in: [try #require(controller.layout.columnPane)])
+      controller.showAlignedLines(nil)
+      try Self.expectOnlyTheRowsInViewLaidOut(in: controller.layout.sourcePanes.map(\.pane))
     }
-    try Rendering.write(
-      text: "single column of big: " + times.map { "\($0)" }.joined(separator: ", "),
-      named: "single-column-timing")
-    #if DEBUG
-      // Unoptimized code takes several times as long; the tenth of a second holds for an
-      // optimized build, as `swift test -c release -Xswiftc -enable-testing` shows.
-      let limit = Duration.milliseconds(400)
-    #else
-      let limit = Duration.milliseconds(100)
-    #endif
-    #expect(times.allSatisfy { $0 < limit }, "\(times)")
+  }
+
+  /// Expects TextKit to have laid out no more paragraphs of each of `panes` than three times the
+  /// lines in view, those in view and a screen before and after them, and none of the rows far
+  /// from them.
+  private static func expectOnlyTheRowsInViewLaidOut(in panes: [PaneView]) throws {
+    for pane in panes {
+      pane.window?.contentView?.layoutSubtreeIfNeeded()
+      let textView = pane.textView
+      let manager = try #require(textView.textLayoutManager)
+      // Runs of unchanged rows collapse into one line each, so lines on the screen and rows
+      // differ.
+      let lineHeight = pane.theme.rowHeight
+      let visible = textView.visibleRect
+      let firstLineInView = Int(visible.minY / lineHeight)
+      let linesInView = Int((visible.height / lineHeight).rounded(.up))
+      let rowCount = textView.grid.rowCount
+      try #require(rowCount > 20 * linesInView, "The rows of the pane fill many screens")
+      var laidOut = 0
+      manager.enumerateTextLayoutFragments(from: manager.documentRange.location) { fragment in
+        if fragment.state == .layoutAvailable { laidOut += 1 }
+        return true
+      }
+      print("\(laidOut) of \(rowCount) paragraphs laid out, \(linesInView) lines in view")
+      #expect(laidOut > 0)
+      #expect(laidOut <= 3 * linesInView, "\(laidOut) paragraphs laid out, \(linesInView) in view")
+      // Rows at every eighth of the pane, but the last, whose paragraph TextKit lays out for the
+      // height of the text.
+      let farRows = (0..<8).map { $0 * rowCount / 8 }.filter {
+        abs(pane.displayRows.lines(ofRows: $0..<$0 + 1).lowerBound - firstLineInView)
+          > 4 * linesInView
+      }
+      #expect(farRows.count >= 3)
+      for row in farRows {
+        let location = try #require(
+          manager.location(
+            manager.documentRange.location, offsetBy: textView.grid.offsets(ofRow: row).lowerBound))
+        #expect(manager.textLayoutFragment(for: location)?.state != .layoutAvailable, "row \(row)")
+      }
+    }
   }
 
   /// The block of the session at the reading line of the window: of the single column, or of
