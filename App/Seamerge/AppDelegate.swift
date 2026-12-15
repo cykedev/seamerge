@@ -123,7 +123,9 @@ final class AppDelegate: NSObject {
     settings = UserSettings(defaults: defaults)
     recentComparisons = RecentComparisons(defaults: defaults)
     recentComparisonsMenu = RecentComparisonsMenu(recentComparisons: recentComparisons)
-    mainMenu = MainMenu(openRecentMenu: recentComparisonsMenu.menu)
+    mainMenu = MainMenu(
+      openRecentMenu: recentComparisonsMenu.menu,
+      userGuide: UserGuide { NSWorkspace.shared.open($0) })
     coordinator = SessionCoordinator(
       socketURL: socketURL, clientRequirement: clientRequirement, cache: collectionCache,
       patchCache: patchCache, settings: settings, workStore: workStore

@@ -30,8 +30,13 @@ final class MainMenu {
   /// Files; it is the item of both commands.
   let leaveUnresolvedItem: NSMenuItem
 
-  /// Builds the menu bar with `openRecentMenu` as File > Open Recent, keyed as in a merge window.
-  init(openRecentMenu: NSMenu) {
+  /// The guide that Help > Seamerge Help opens, the target of the item.
+  let userGuide: UserGuide
+
+  /// Builds the menu bar with `openRecentMenu` as File > Open Recent, keyed as in a merge window,
+  /// and Help > Seamerge Help opening `userGuide`.
+  init(openRecentMenu: NSMenu, userGuide: UserGuide) {
+    self.userGuide = userGuide
     leaveUnresolvedItem = Self.item(SessionCommand.leaveUnresolved.title, key: ".")
     commandItems[.leaveUnresolved] = leaveUnresolvedItem
     commandItems[.skipRemainingFiles] = leaveUnresolvedItem
@@ -242,8 +247,10 @@ final class MainMenu {
   }
 
   private func helpMenuContent() -> NSMenu {
+    let seamergeHelp = Self.item(Titles.seamergeHelp, #selector(UserGuide.showUserGuide(_:)))
+    seamergeHelp.target = userGuide
     for item in [
-      Self.item(Titles.seamergeHelp),
+      seamergeHelp,
       Self.item(Titles.keyboardShortcuts, #selector(AppDelegate.showKeyboardShortcuts(_:))),
     ] {
       helpMenu.addItem(item)

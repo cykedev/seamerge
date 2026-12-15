@@ -8,7 +8,7 @@ import Testing
 @MainActor
 @Suite struct MainMenuTests {
   @Test func everyCommandStandsInItsMenuInTheWordsAndWithTheKeysOfTheConcept() throws {
-    let menu = MainMenu(openRecentMenu: NSMenu())
+    let menu = Self.mainMenu()
 
     let outline = Self.outline(of: menu.menu)
 
@@ -17,7 +17,7 @@ import Testing
   }
 
   @Test func commandsOfTheSessionWindowSendItsActionsInTheOrderOfTheirGroups() throws {
-    let mainMenu = MainMenu(openRecentMenu: NSMenu())
+    let mainMenu = Self.mainMenu()
     let menus: [(SessionCommand.Menu, String)] = [
       (.file, "File"), (.edit, "Edit"), (.view, "View"), (.go, "Go"), (.compare, "Compare"),
       (.merge, "Merge"),
@@ -40,7 +40,7 @@ import Testing
   }
 
   @Test func jumpsAndTheLastFileCommandFollowTheKindOfWindow() throws {
-    let mainMenu = MainMenu(openRecentMenu: NSMenu())
+    let mainMenu = Self.mainMenu()
 
     mainMenu.update(for: .diff)
 
@@ -73,7 +73,7 @@ import Testing
   }
 
   @Test func noTwoItemsShareAKeyInEitherKindOfWindow() {
-    let mainMenu = MainMenu(openRecentMenu: NSMenu())
+    let mainMenu = Self.mainMenu()
     for kind in [Session.Kind.diff, .merge] {
       mainMenu.update(for: kind)
       let keys = Self.allItems(of: mainMenu.menu).map(Self.keys(of:)).filter { !$0.isEmpty }
@@ -83,7 +83,7 @@ import Testing
   }
 
   @Test func whatHasNoEffectIsDeactivatedAndNothingIsHidden() {
-    let menu = MainMenu(openRecentMenu: NSMenu()).menu
+    let menu = Self.mainMenu().menu
     let items = Self.allItems(of: menu)
 
     for submenu in items.compactMap(\.submenu) {
@@ -94,6 +94,42 @@ import Testing
     let commandsWithoutAWindow = items.filter { $0.action != nil && !$0.isEnabled }
     #expect(commandsWithoutAWindow.contains { $0.title == "Next Conflict" })
     #expect(items.filter { $0.action == nil && $0.submenu == nil }.allSatisfy { !$0.isEnabled })
+  }
+
+  @Test func seamergeHelpIsActiveAndOpensTheUserGuide() throws {
+    var opened: [URL] = []
+    let guide = URL(filePath: "/guide")
+    let mainMenu = MainMenu(
+      openRecentMenu: NSMenu(),
+      userGuide: UserGuide(url: guide) {
+        opened.append($0)
+        return true
+      })
+    let help = try #require(mainMenu.helpMenu.item(withTitle: "Seamerge Help"))
+
+    mainMenu.helpMenu.update()
+    #expect(help.isEnabled)
+    let action = try #require(help.action)
+    #expect(NSApplication.shared.sendAction(action, to: help.target, from: help))
+
+    #expect(opened == [guide])
+  }
+
+  @Test func userGuideOfAReleaseStandsAtItsTagAndOfADevelopmentBuildOnMain() {
+    #expect(
+      UserGuide.url(version: "1.2.0", isDevelopmentBuild: false).absoluteString
+        == "https://github.com/cykedev/seamerge/blob/v1.2.0/Documentation/UserGuide.md")
+    #expect(
+      UserGuide.url(version: "1.2.0", isDevelopmentBuild: true).absoluteString
+        == "https://github.com/cykedev/seamerge/blob/main/Documentation/UserGuide.md")
+    #expect(
+      UserGuide.url(version: nil, isDevelopmentBuild: false).absoluteString
+        == "https://github.com/cykedev/seamerge/blob/main/Documentation/UserGuide.md")
+  }
+
+  /// A menu bar whose Seamerge Help opens nothing.
+  private static func mainMenu() -> MainMenu {
+    MainMenu(openRecentMenu: NSMenu(), userGuide: UserGuide { _ in true })
   }
 
   /// The menu as text: one line per item, indented by its depth, with its keys, and marked when
@@ -328,7 +364,7 @@ import Testing
       ---
       Bring All to Front
     Help ▸
-      Seamerge Help (deactivated)
+      Seamerge Help
       Keyboard Shortcuts
     """
 }
