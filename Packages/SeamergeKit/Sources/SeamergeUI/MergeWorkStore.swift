@@ -5,17 +5,15 @@ import os
 /// The folder that keeps the work of unfinished merges, one file for each merge, named by its
 /// key, so that a merge opened again finds its work.
 ///
-/// Work lasts 30 days after it was captured, and the folder keeps at most the 100 newest; the
-/// store removes the rest after each write and whenever asked, the oldest first. It never
-/// touches a file it did not write: other files, files it cannot read and files of a format
-/// version it does not know stay where they are and do not count. Every file operation runs on
-/// the store's own executor, off the main actor and one after another.
-///
-/// The store writes the keys of each file in sorted order, so that the small fields, among them
-/// the format version and the time of capture, come before the segments and the text. Dating a
-/// file then takes only its head, however large the work.
+/// Work lasts 30 days after its file was last written, and the folder keeps at most the 100
+/// newest; the store removes the rest after each write and whenever asked, the oldest first. A
+/// file named `<key>.json` holds work of format version 1, the only one this store reads and
+/// writes; another format version would have a name of its own. The store never touches a file
+/// of another name: other files and files of other format versions stay where they are and do
+/// not count. Every file operation runs on the store's own executor, off the main actor and one
+/// after another.
 public actor MergeWorkStore {
-  /// How long work is kept after it was captured.
+  /// How long work is kept after its file was last written.
   static let lifetime: TimeInterval = 30 * 24 * 60 * 60
 
   /// How many merges the folder keeps work for.
@@ -26,13 +24,6 @@ public actor MergeWorkStore {
 
   /// The current time, by which the age of work counts.
   private let now: @Sendable () -> Date
-
-  /// How many bytes of a file hold its head; the head of the current format takes a few hundred,
-  /// however many segments and however much text the work has.
-  ///
-  /// Every field that sorts before `segments` must stay small; a large one would push the
-  /// segments past the head, so that no file could be dated and none would ever expire.
-  static let headLength = 4_096
 
   private static let logger = Logger(category: "SeamergeUI")
 
@@ -59,6 +50,8 @@ public actor MergeWorkStore {
   func write(_ work: MergeWork) throws(MergeWorkStoreError) {
     do {
       let encoder = JSONEncoder()
+      // Versions 1.0.x date a file by the fields before its segments, which sorted keys put
+      // first, so that they keep reading and removing the work that this version writes.
       encoder.outputFormatting = .sortedKeys
       let data = try encoder.encode(work)
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -84,15 +77,11 @@ public actor MergeWorkStore {
     } catch {
       throw .unreadable(reason: error.localizedDescription)
     }
-    let version = Self.head(of: data.prefix(Self.headLength))?.formatVersion
-    guard version == MergeWork.formatVersion else {
-      throw Self.versionError(in: data)
-    }
     let work: MergeWork
     do {
       work = try JSONDecoder().decode(MergeWork.self, from: data)
     } catch {
-      throw .unreadable(reason: error.localizedDescription)
+      throw Self.versionError(in: data, decodingFailedWith: error)
     }
     guard work.key == key else { throw .unreadable(reason: "The file holds another merge.") }
     return work
@@ -112,16 +101,16 @@ public actor MergeWorkStore {
     }
   }
 
-  /// Removes work captured longer than ``lifetime`` ago and all but the ``capacity`` newest, the
-  /// oldest first.
+  /// Removes work whose file was last written longer than ``lifetime`` ago, and all but the
+  /// ``capacity`` newest, the oldest first.
   ///
-  /// Only files named like work whose head shows work of this format version count; every other
-  /// file stays.
+  /// Only files named like work of this format version count; every other file stays.
   public func removeExpired() {
     let urls: [URL]
     do {
       urls = try FileManager.default.contentsOfDirectory(
-        at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+        at: folder, includingPropertiesForKeys: [.contentModificationDateKey],
+        options: .skipsHiddenFiles)
     } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
       return
     } catch {
@@ -129,18 +118,23 @@ public actor MergeWorkStore {
       return
     }
 
-    var files: [(url: URL, savedAt: Double)] = []
-    for url in urls where url.pathExtension == "json" {
-      guard MergeKey(rawValue: url.deletingPathExtension().lastPathComponent) != nil,
-        let head = Self.head(ofFileAt: url), head.formatVersion == MergeWork.formatVersion
-      else { continue }
-      files.append((url, head.savedAt))
+    var files: [(url: URL, writtenAt: Date)] = []
+    for url in urls where Self.holdsWorkOfThisVersion(url) {
+      do {
+        guard
+          let writtenAt = try url.resourceValues(forKeys: [.contentModificationDateKey])
+            .contentModificationDate
+        else { continue }
+        files.append((url, writtenAt))
+      } catch {
+        Self.logger.error("Cannot date a file of work: \(error, privacy: .public)")
+      }
     }
-    files.sort { $0.savedAt > $1.savedAt }
+    files.sort { $0.writtenAt > $1.writtenAt }
 
-    let oldest = now().addingTimeInterval(-Self.lifetime).timeIntervalSinceReferenceDate
+    let oldest = now().addingTimeInterval(-Self.lifetime)
     for (index, file) in files.enumerated()
-    where index >= Self.capacity || file.savedAt < oldest {
+    where index >= Self.capacity || file.writtenAt < oldest {
       do {
         try FileManager.default.removeItem(at: file.url)
       } catch {
@@ -154,61 +148,24 @@ public actor MergeWorkStore {
     folder.appending(path: "\(key.rawValue).json", directoryHint: .notDirectory)
   }
 
-  /// The head of the file at `url`, or `nil` if the file holds none that this version can read.
-  private static func head(ofFileAt url: URL) -> FileHead? {
-    do {
-      let handle = try FileHandle(forReadingFrom: url)
-      defer {
-        do {
-          try handle.close()
-        } catch {
-          logger.error("Cannot close a file of work: \(error, privacy: .public)")
-        }
-      }
-      return head(of: try handle.read(upToCount: headLength) ?? Data())
-    } catch {
-      logger.error("Cannot read a file of work: \(error, privacy: .public)")
-      return nil
-    }
+  /// Whether the file at `url` is named like the work of a merge in this format version.
+  private static func holdsWorkOfThisVersion(_ url: URL) -> Bool {
+    url.pathExtension == "json"
+      && MergeKey(rawValue: url.deletingPathExtension().lastPathComponent) != nil
   }
 
-  /// The head that the first bytes of a file hold: everything before the segments, which the
-  /// sorted keys put after the small fields, as an object of its own; `nil` if there is none.
-  ///
-  /// It relies on the fields before `segments` fitting into ``headLength``.
-  private static func head(of bytes: Data) -> FileHead? {
-    guard let segments = bytes.firstRange(of: Data(#","segments":"#.utf8)) else { return nil }
-    var object = Data(bytes[..<segments.lowerBound])
-    object.append(UInt8(ascii: "}"))
-    do {
-      return try JSONDecoder().decode(FileHead.self, from: object)
-    } catch {
-      // Not the head of the current format; the caller treats the file as none of its own.
-      return nil
-    }
-  }
-
-  /// The error for a file whose head is not that of work of this format version: the version it
-  /// names, if any, or that it is unreadable.
-  ///
-  /// This parses the whole file, which only a file that is no work of this version costs.
-  private static func versionError(in data: Data) -> MergeWorkStoreError {
+  /// The error for a file that holds no work this version can read, which decoding it failed
+  /// with: the format version it names, if that is another one, or that it is unreadable.
+  private static func versionError(
+    in data: Data, decodingFailedWith error: any Error
+  ) -> MergeWorkStoreError {
     do {
       let version = try JSONDecoder().decode(FormatVersion.self, from: data).formatVersion
       return version == MergeWork.formatVersion
-        ? .unreadable(reason: "The file does not begin with the fields of its format.")
-        : .unknownFormatVersion(version)
+        ? .unreadable(reason: error.localizedDescription) : .unknownFormatVersion(version)
     } catch {
       return .unreadable(reason: error.localizedDescription)
     }
-  }
-
-  /// The fields at the head of a file of work of the current format version.
-  private struct FileHead: Decodable {
-    let formatVersion: Int
-
-    /// The time of capture, in seconds since the reference date of `Date`.
-    let savedAt: Double
   }
 
   /// The field that every format version has.

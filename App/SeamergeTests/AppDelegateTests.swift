@@ -28,12 +28,14 @@ struct AppDelegateTests {
     let sandbox = try AppSandbox()
     let folder = sandbox.folder.appending(path: "Merges", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let now = Date().timeIntervalSinceReferenceDate
-    for (digit, savedAt) in [("a", now - 31 * 86_400), ("b", now - 86_400)] {
+    let now = Date()
+    for (digit, writtenAt) in [("a", now - 31 * 86_400), ("b", now - 86_400)] {
       let key = String(repeating: digit, count: 64)
-      let head =
-        #"{"formatVersion":1,"key":"\#(key)","savedAt":\#(savedAt),"segments":[],"text":""}"#
-      try Data(head.utf8).write(to: folder.appending(path: "\(key).json"))
+      let work = #"{"formatVersion":1,"key":"\#(key)","segments":[],"text":""}"#
+      let url = folder.appending(path: "\(key).json")
+      try Data(work.utf8).write(to: url)
+      try FileManager.default.setAttributes(
+        [.modificationDate: writtenAt], ofItemAtPath: url.path(percentEncoded: false))
     }
     let delegate = makeDelegate(in: sandbox, arguments: ["Seamerge", HelperLaunch.argument])
 

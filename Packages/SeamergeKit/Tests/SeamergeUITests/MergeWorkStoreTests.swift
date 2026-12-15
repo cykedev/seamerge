@@ -51,10 +51,25 @@ struct MergeWorkStoreTests {
       .sorted()
   }
 
-  /// Writes `text` to the file `name` in `folder`.
-  static func writeFile(_ text: String, named name: String, in folder: URL) throws {
+  /// Writes `text` to the file `name` in `folder`, last written at `date`.
+  static func writeFile(
+    _ text: String, named name: String, in folder: URL, writtenAt date: Date = now
+  ) throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     try Data(text.utf8).write(to: folder.appending(path: name))
+    try Self.date(name, in: folder, writtenAt: date)
+  }
+
+  /// Gives the file `name` in `folder` the time it was last written, `date`.
+  static func date(_ name: String, in folder: URL, writtenAt date: Date) throws {
+    try FileManager.default.setAttributes(
+      [.modificationDate: date],
+      ofItemAtPath: folder.appending(path: name).path(percentEncoded: false))
+  }
+
+  /// The name of the file of `work` in the current format version.
+  static func fileName(of work: MergeWork) -> String {
+    "\(work.key.rawValue).json"
   }
 
   @Test func workOfTheUserIsKeptInApplicationSupport() {
@@ -102,6 +117,49 @@ struct MergeWorkStoreTests {
     }
   }
 
+  /// The file that version 1.0.0 wrote for the merge of `"line\n"` as base, `"line 1 from a\n"`
+  /// as A and `"line from b\n"` as B, with its conflict taken from A.
+  static let workOfVersion1 = #"""
+    {"blocks":"91c37fc6e84500d38ee683d59d5daa0b7e908f5b46c6ea7cf759e88fcffcf241",\#
+    "byteOrderMark":false,"currentBlock":{"bytes":[[0,5],[0,14],[0,12]],"index":0},\#
+    "encoding":"utf8","formatVersion":1,\#
+    "key":"46d2c055bc89639930966f3cd641f7f8b2b8fa82ab4832394fb6c336892611e0",\#
+    "lineEnding":"lf","mode":"exact","savedAt":812345678,\#
+    "segments":[{"bytes":[[0,5],[0,14],[0,12]],"length":14,"sources":["a"],"state":"chosen"}],\#
+    "text":"line 1 from a\n"}
+    """#
+
+  @Test func workAsVersionOneZeroWroteItIsReadAndRestored() async throws {
+    try await Self.withFolder { folder in
+      let session = try await Session.merge(
+        base: SourceFile(bytes: Data("line\n".utf8), label: "base"),
+        a: SourceFile(bytes: Data("line 1 from a\n".utf8), label: "a"),
+        b: SourceFile(bytes: Data("line from b\n".utf8), label: "b"))
+      let key = MergeKey(session.inputs)
+      try Self.writeFile(Self.workOfVersion1, named: "\(key.rawValue).json", in: folder)
+      let store = MergeWorkStore(folder: folder, now: { Self.now })
+
+      let work = try #require(try await store.read(key))
+      var document = ResultDocument(session: session)
+      let restoration = try #require(document.planRestoring(work))
+      var text = document.initialText as NSString
+      var replacedTexts: [String] = []
+      for replacement in restoration.plan.replacements {
+        let range = NSRange(
+          location: replacement.range.lowerBound, length: replacement.range.count)
+        replacedTexts.append(text.substring(with: range))
+        text = text.replacingCharacters(in: range, with: replacement.text) as NSString
+      }
+      document.apply(restoration.plan, replacedTexts: replacedTexts)
+
+      #expect(work.savedAt == Date(timeIntervalSinceReferenceDate: 812_345_678))
+      #expect(restoration.restartedBlockCount == 0)
+      #expect(restoration.currentBlock == session.blocks.first { $0.kind == .conflict })
+      #expect(text as String == "line 1 from a\n")
+      #expect(document.canResetAll)
+    }
+  }
+
   @Test func unreadableWorkAndWorkOfAnotherVersionAreReportedAndStay() async throws {
     try await Self.withFolder { folder in
       let store = MergeWorkStore(folder: folder, now: { Self.now })
@@ -135,25 +193,22 @@ struct MergeWorkStoreTests {
     }
   }
 
-  @Test func workOlderThanThirtyDaysIsRemovedAndOtherFilesStay() async throws {
+  @Test func workWrittenMoreThanThirtyDaysAgoIsRemovedAndOtherFilesStay() async throws {
     try await Self.withFolder { folder in
-      let ages = [31, 29, 1]
-      var works: [MergeWork] = []
-      for (number, age) in ages.enumerated() {
-        works.append(try await Self.work(number, savedAt: Self.now - Double(age) * Self.day))
-      }
-      // Written while none of them had expired yet.
-      let earlierStore = MergeWorkStore(folder: folder, now: { Self.now - 2 * Self.day })
-      for work in works {
-        try await earlierStore.write(work)
-      }
-      let unreadable = try await Self.work(10).key.rawValue + ".json"
-      let newer = try await Self.work(11).key.rawValue + ".json"
-      try Self.writeFile("not json", named: unreadable, in: folder)
-      try Self.writeFile("{\"formatVersion\": 2}", named: newer, in: folder)
-      try Self.writeFile("notes", named: "notes.txt", in: folder)
-      try Self.writeFile("{}", named: "draft.json", in: folder)
       let store = MergeWorkStore(folder: folder, now: { Self.now })
+      var works: [MergeWork] = []
+      for (number, age) in [31, 29, 1].enumerated() {
+        let work = try await Self.work(number)
+        try await store.write(work)
+        try Self.date(
+          Self.fileName(of: work), in: folder, writtenAt: Self.now - Double(age) * Self.day)
+        works.append(work)
+      }
+      let laterVersion = try await Self.work(10).key.rawValue + ".2.json"
+      let old = Self.now - 60 * Self.day
+      try Self.writeFile("{\"formatVersion\": 2}", named: laterVersion, in: folder, writtenAt: old)
+      try Self.writeFile("notes", named: "notes.txt", in: folder, writtenAt: old)
+      try Self.writeFile("{}", named: "draft.json", in: folder, writtenAt: old)
 
       await store.removeExpired()
 
@@ -163,8 +218,8 @@ struct MergeWorkStoreTests {
       #expect(
         try Self.fileNames(in: folder)
           == [
-            "\(works[1].key.rawValue).json", "\(works[2].key.rawValue).json", unreadable, newer,
-            "notes.txt", "draft.json",
+            Self.fileName(of: works[1]), Self.fileName(of: works[2]), laterVersion, "notes.txt",
+            "draft.json",
           ].sorted())
     }
   }
@@ -174,21 +229,18 @@ struct MergeWorkStoreTests {
       let store = MergeWorkStore(folder: folder, now: { Self.now })
       var others: [String] = []
       for number in 1_000..<1_003 {
-        // Work of a later version, newer than any work of this one, as after a downgrade.
-        let name = try await Self.work(number).key.rawValue + ".json"
-        try Self.writeFile(
-          "{\"blocks\":\"\",\"formatVersion\":2,\"savedAt\":\(Self.now.timeIntervalSinceReferenceDate),"
-            + "\"segments\":[]}", named: name, in: folder)
+        // Work of a later format version, newer than any work of this one, as after a downgrade.
+        let name = try await Self.work(number).key.rawValue + ".2.json"
+        try Self.writeFile("{\"formatVersion\":2}", named: name, in: folder)
         others.append(name)
       }
-      let unreadable = try await Self.work(1_003).key.rawValue + ".json"
-      try Self.writeFile("not json", named: unreadable, in: folder)
-      others.append(unreadable)
       var works: [MergeWork] = []
       for number in 0..<(MergeWorkStore.capacity + 3) {
-        let work = try await Self.work(number, savedAt: Self.now - Double(200 - number) * 60)
+        let work = try await Self.work(number)
         works.append(work)
         try await store.write(work)
+        try Self.date(
+          Self.fileName(of: work), in: folder, writtenAt: Self.now - Double(200 - number) * 60)
       }
 
       let names = Set(try Self.fileNames(in: folder))
@@ -196,72 +248,46 @@ struct MergeWorkStoreTests {
       #expect(names.count == MergeWorkStore.capacity + others.count)
       #expect(names.isSuperset(of: others))
       for (index, work) in works.enumerated() {
-        #expect(names.contains("\(work.key.rawValue).json") == (index >= 3), "work \(index)")
+        #expect(names.contains(Self.fileName(of: work)) == (index >= 3), "work \(index)")
       }
     }
   }
 
-  @Test func ageCountsFromTheCaptureNotFromTheFile() async throws {
+  @Test func ageCountsFromTheLastWriteOfTheFileNotFromTheCapture() async throws {
     try await Self.withFolder { folder in
       let store = MergeWorkStore(folder: folder, now: { Self.now })
-      let recent = try await Self.work(1, savedAt: Self.now - Self.day)
-      let expired = try await Self.work(2, savedAt: Self.now - 31 * Self.day)
-      try await store.write(recent)
-      try FileManager.default.setAttributes(
-        [.modificationDate: Self.now - 60 * Self.day],
-        ofItemAtPath: folder.appending(path: "\(recent.key.rawValue).json")
-          .path(percentEncoded: false))
+      let capturedLongAgo = try await Self.work(1, savedAt: Self.now - 60 * Self.day)
+      let writtenLongAgo = try await Self.work(2)
+      try await store.write(writtenLongAgo)
+      try Self.date(
+        Self.fileName(of: writtenLongAgo), in: folder, writtenAt: Self.now - 31 * Self.day)
 
-      try await store.write(expired)
+      try await store.write(capturedLongAgo)
 
-      #expect(try Self.fileNames(in: folder) == ["\(recent.key.rawValue).json"])
+      #expect(try Self.fileNames(in: folder) == [Self.fileName(of: capturedLongAgo)])
     }
   }
 
-  @Test func headOfLargeWorkFitsTheBytesTheStoreReadsToDateIt() async throws {
+  @Test func workWithLargeFieldsBeforeItsSegmentsIsReadAndExpires() async throws {
     try await Self.withFolder { folder in
-      let work = try await Self.largeWork(savedAt: Self.now - 31 * Self.day)
-      // Written while it had not expired yet.
-      try await MergeWorkStore(folder: folder, now: { Self.now - 2 * Self.day }).write(work)
-      let data = try Data(contentsOf: folder.appending(path: "\(work.key.rawValue).json"))
-      let segments = try #require(data.firstRange(of: Data(#","segments":"#.utf8)))
-      try #require(data.count > 1_000_000)
+      let store = MergeWorkStore(folder: folder, now: { Self.now })
+      let work = try await Self.work(1)
+      try await store.write(work)
+      let url = folder.appending(path: Self.fileName(of: work))
+      let written = try Data(contentsOf: url)
+      // A field that no version reads, far longer than the fields that the sorted keys put
+      // before the segments.
+      let padding = Data(#"{"padding":"\#(String(repeating: "x", count: 100_000))","#.utf8)
+      try (padding + written.dropFirst()).write(to: url)
+      try #require(
+        try #require(Data(contentsOf: url).firstRange(of: Data(#","segments":"#.utf8)))
+          .lowerBound > 100_000)
 
-      #expect(segments.lowerBound < MergeWorkStore.headLength)
-      await MergeWorkStore(folder: folder, now: { Self.now }).removeExpired()
+      #expect(try await store.read(work.key) == work)
+      try Self.date(Self.fileName(of: work), in: folder, writtenAt: Self.now - 31 * Self.day)
+      await store.removeExpired()
       #expect(try Self.fileNames(in: folder).isEmpty)
     }
-  }
-
-  /// Work with thousands of segments, every conflict decided, more than a megabyte of text and
-  /// the last block current, so that every field before the segments is as large as it gets.
-  static func largeWork(savedAt: Date) async throws -> MergeWork {
-    let lines = (0..<20_000).map { "line \($0) of a long file that the merge keeps\n" }
-    func text(changingEvery step: Int, with mark: String) -> Data {
-      Data(
-        lines.enumerated().map { $0.offset % step == 0 ? mark + $0.element : $0.element }
-          .joined().utf8)
-    }
-    let session = try await Session.merge(
-      base: SourceFile(bytes: text(changingEvery: Int.max, with: ""), label: "base"),
-      a: SourceFile(bytes: text(changingEvery: 4, with: "a "), label: "a"),
-      b: SourceFile(bytes: text(changingEvery: 4, with: "b "), label: "b"))
-    var document = ResultDocument(session: session)
-    let plan = document.planResolvingOpenConflicts(with: [.a, .b])
-    let text = NSMutableString(string: document.initialText)
-    var replacedTexts: [String] = []
-    for replacement in plan.replacements {
-      let range = NSRange(location: replacement.range.lowerBound, length: replacement.range.count)
-      replacedTexts.append(text.substring(with: range))
-      text.replaceCharacters(in: range, with: replacement.text)
-    }
-    document.apply(plan, replacedTexts: replacedTexts)
-    try #require(session.blocks.count > 5_000)
-    return try #require(
-      MergeWork(
-        capturing: document, text: text as String, key: MergeKey(session.inputs),
-        format: ResultFormat(resultOf: session), currentBlock: session.blocks.last,
-        savedAt: savedAt))
   }
 
   @Test func folderThatCannotBeWrittenReportsAnError() async throws {
