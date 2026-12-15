@@ -138,21 +138,75 @@ public struct PatchFile: Sendable {
     }
   }
 
-  /// The text of the placeholder lines of a file: a midline ellipsis, repeated until no line of
-  /// the file reads the same, so that a comparison pairs the placeholders with each other alone.
+  /// The text of the placeholder lines of a file: a midline ellipsis and one to three characters
+  /// of the Private Use Area, the first such text in a fixed order that no line of the file reads
+  /// as in any comparison mode, so that a comparison pairs the placeholders with each other alone.
+  ///
+  /// The text is at most 12 bytes long, whatever the file holds. A line reads as it if it does
+  /// without its spaces and tabs, or a part of it does that a lone carriage return ends. Lines in
+  /// an encoding other than UTF-8 cannot read as it once decoded; their bytes may only rule out a
+  /// text that would have done.
   private static func placeholder(avoiding lines: [Patch.Line], of patch: Patch) -> String {
     let ellipsis = Array("\u{22EF}".utf8)
-    var longest = 0
+    // Spaces and tabs, which the modes that ignore whitespace leave out.
+    let isBlank = { (byte: UInt8) in byte == 0x20 || byte == 0x09 }
+    var taken = Set<[UInt8]>()
     for line in lines {
-      var content = patch.content(of: line)[...]
-      while let last = content.last, ASCII.isLineEnding(last) { content = content.dropLast() }
-      guard !content.isEmpty, content.count % ellipsis.count == 0 else { continue }
-      let count = content.count / ellipsis.count
-      if content.elementsEqual(Array(repeating: ellipsis, count: count).joined()) {
-        longest = max(longest, count)
+      for part in patch.content(of: line).split(whereSeparator: ASCII.isLineEnding) {
+        guard part.first(where: { !isBlank($0) }) == ellipsis[0] else { continue }
+        let visible = Array(part.filter { !isBlank($0) })
+        if visible.starts(with: ellipsis), visible.count <= PlaceholderMark.longestUTF8Count {
+          taken.insert(Array(visible.dropFirst(ellipsis.count)))
+        }
       }
     }
-    return String(repeating: "\u{22EF}", count: longest + 1)
+    // Each text that a line takes rules out one mark at most, so the search ends after as many
+    // marks as there are such texts.
+    var number = 0
+    while taken.contains(PlaceholderMark.utf8(numbered: number)) {
+      number += 1
+    }
+    return "\u{22EF}" + String(decoding: PlaceholderMark.utf8(numbered: number), as: UTF8.self)
+  }
+}
+
+/// The marks that tell a placeholder line apart from the lines of a file: characters of the
+/// Private Use Area of the Basic Multilingual Plane, which only the program that uses them gives a
+/// meaning, numbered first one at a time, then in pairs, then in threes.
+private enum PlaceholderMark {
+  /// The first character of the Private Use Area.
+  static let first: UInt32 = 0xE000
+
+  /// The number of characters in the Private Use Area.
+  static let characterCount = 0xF900 - 0xE000
+
+  /// The longest placeholder: the ellipsis and three characters, each three bytes in UTF-8.
+  static let longestUTF8Count = 12
+
+  /// The UTF-8 of the mark numbered `number`, counted from 0.
+  ///
+  /// - Precondition: `number` is below the count of marks of up to three characters, more than
+  ///   any patch held in memory has lines.
+  static func utf8(numbered number: Int) -> [UInt8] {
+    var rest = number
+    var length = 1
+    var count = characterCount
+    while rest >= count {
+      rest -= count
+      length += 1
+      count *= characterCount
+    }
+    precondition(length <= 3, "A patch has fewer lines than there are placeholder marks")
+    var bytes: [UInt8] = []
+    for _ in 0..<length {
+      // Every character of the area takes three bytes in UTF-8.
+      let value = first + UInt32(rest % characterCount)
+      bytes += [
+        0xE0 | UInt8(value >> 12), 0x80 | UInt8(value >> 6 & 0x3F), 0x80 | UInt8(value & 0x3F),
+      ]
+      rest /= characterCount
+    }
+    return bytes
   }
 }
 

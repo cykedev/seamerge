@@ -125,31 +125,91 @@ struct PatchFileTests {
     #expect(file.new.text == "b\nc\n")
   }
 
+  /// Lines that read as a placeholder, also in a part that a lone carriage return ends, leave
+  /// it to the next.
   @Test func placeholderDiffersFromEveryLineOfTheFile() throws {
     let text = """
       --- a
       +++ b
-      @@ -5,2 +5,2 @@
-       \u{22EF}
-      -\u{22EF}\u{22EF}\r
+      @@ -5,3 +5,3 @@
+       \u{22EF}\u{E000}
+       x\r\u{22EF}\u{E001}
+      -\u{22EF}\u{E002}\r
       +x\r
 
       """
     let file = try #require(try PatchFile.files(in: Data(text.utf8)).first)
 
-    #expect(file.old.text == "\u{22EF}\u{22EF}\u{22EF}\n\u{22EF}\n\u{22EF}\u{22EF}\r\n")
-    #expect(file.new.text == "\u{22EF}\u{22EF}\u{22EF}\n\u{22EF}\nx\r\n")
+    #expect(
+      file.old.text
+        == "\u{22EF}\u{E003}\n\u{22EF}\u{E000}\nx\r\u{22EF}\u{E001}\n\u{22EF}\u{E002}\r\n")
+    #expect(file.new.text == "\u{22EF}\u{E003}\n\u{22EF}\u{E000}\nx\r\u{22EF}\u{E001}\nx\r\n")
+  }
+
+  /// Lines that read as a placeholder only without their spaces and tabs or their line endings,
+  /// as the modes that ignore whitespace or line endings read them, leave it to the next; in
+  /// every mode the placeholders pair with each other alone.
+  @Test(arguments: ComparisonMode.allCases)
+  func placeholderReadsAsNoLineInAnyMode(mode: ComparisonMode) async throws {
+    let text = """
+      --- a
+      +++ b
+      @@ -5,2 +5,2 @@
+        \u{22EF} \u{E000}\t
+      -\u{22EF}\u{E001}\r
+      +\u{22EF}\u{E002}\r
+
+      """
+    let file = try #require(try PatchFile.files(in: Data(text.utf8)).first)
+
+    #expect(file.old.text.hasPrefix("\u{22EF}\u{E003}\n"))
+    let session = try await Session.diff(
+      old: SourceFile(file.old.text).holding(file.old),
+      new: SourceFile(file.new.text).holding(file.new), mode: mode)
+    #expect(session.gapRows.map { [$0.row, $0.lineCount] } == [[0, 4]])
+  }
+
+  /// Once every mark of one character is taken, the placeholder takes two, and never more than
+  /// 12 bytes, whatever the file holds.
+  @Test func placeholderStaysShortWhenEveryShortMarkIsTaken() throws {
+    var text = "--- a\n+++ b\n@@ -2,6401 +2,6401 @@\n-x\n+y\n"
+    for value in UInt32(0xE000)...0xF8FF {
+      text += " \u{22EF}\(Character(try #require(Unicode.Scalar(value))))\n"
+    }
+    let file = try #require(try PatchFile.files(in: Data(text.utf8)).first)
+
+    let placeholder = try #require(file.old.text.split(separator: "\n").first)
+    #expect(placeholder == "\u{22EF}\u{E000}\u{E000}")
+    #expect(placeholder.utf8.count <= 12)
+  }
+
+  /// The patch of a file with a line of 30 000 ellipses and 4 000 gaps, which once made every
+  /// placeholder longer than that line and the sides 4 000 times the patch: the sides stay below
+  /// eight times the patch, the most that any patch gives.
+  @Test func sidesOfAPatchStayBelowEightTimesItsSize() throws {
+    var text = "--- a/f\n+++ b/f\n@@ -1,1 +1,1 @@\n "
+    text += String(repeating: "\u{22EF}", count: 30_000) + "\n"
+    for index in 0..<4_000 {
+      text += "@@ -\(3 + 2 * index),0 +\(3 + 2 * index),0 @@\n"
+    }
+    let patch = Data(text.utf8)
+
+    let file = try #require(try PatchFile.files(in: patch).first)
+
+    let sides = file.old.text.utf8.count + file.new.text.utf8.count
+    #expect(file.gaps.count == 4_000)
+    #expect(sides < 8 * patch.count, "\(patch.count) bytes of patch give \(sides) of sides")
   }
 
   @Test func placeholderEndsAsTheFirstLineAfterIt() async throws {
     let first = try #require(
       try PatchFile.files(in: Data("--- a\n+++ b\n@@ -5 +5 @@\n-c\r\n+d\r\n".utf8)).first)
-    #expect(first.old.text == "\u{22EF}\r\nc\r\n")
-    #expect(first.new.text == "\u{22EF}\r\nd\r\n")
+    #expect(first.old.text == "\u{22EF}\u{E000}\r\nc\r\n")
+    #expect(first.new.text == "\u{22EF}\u{E000}\r\nd\r\n")
 
     let text = "--- a\n+++ b\n@@ -1 +1 @@\n-a\r\n+b\r\n@@ -9 +9 @@\n-c\r\n+d\r\n"
     let second = try #require(try PatchFile.files(in: Data(text.utf8)).first)
-    #expect(second.old.text == "a\r\n\u{22EF}\r\nc\r\n")
+    #expect(second.old.text == "a\r\n\u{22EF}\u{E000}\r\nc\r\n")
   }
 
   /// A patch of `git diff -U0` that turns CRLF into LF: both placeholders end alike, so that the
@@ -158,8 +218,8 @@ struct PatchFileTests {
     let text = "--- a\n+++ b\n@@ -1 +1 @@\n-a\r\n+a\n@@ -5 +5 @@\n-c\r\n+c\n"
     let file = try #require(try PatchFile.files(in: Data(text.utf8)).first)
 
-    #expect(file.old.text == "a\r\n\u{22EF}\r\nc\r\n")
-    #expect(file.new.text == "a\n\u{22EF}\r\nc\n")
+    #expect(file.old.text == "a\r\n\u{22EF}\u{E000}\r\nc\r\n")
+    #expect(file.new.text == "a\n\u{22EF}\u{E000}\r\nc\n")
     let session = try await Self.session(of: file)
     #expect(session.gapRows.map(\.lineCount) == [3])
   }
