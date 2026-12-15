@@ -34,10 +34,13 @@ public struct SessionClient: Sendable {
   ///   ``SessionError/cancelled`` if the task was cancelled, and other ``SessionError`` cases if
   ///   the socket or a message is broken.
   public func perform(_ request: SessionRequest) async throws(SessionError) -> SessionReply {
+    // Encoding a large patch takes a while, which the app should not count as the time the tool
+    // takes to send its request.
+    let line = MessageCoding.line(for: request)
     let connection = try await connect()
     defer { connection.close() }
     do {
-      try await connection.write(MessageCoding.line(for: request))
+      try await connection.write(line)
     } catch {
       // The app refuses a program it does not serve before it reads the request, and closes the
       // connection while a long request is still being written; its answer waits to be read.

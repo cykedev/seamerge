@@ -75,6 +75,12 @@ enum CommandError: Error {
   /// of the app.
   case appRefusedCommand
 
+  /// The app waits for the requests of too many other connections to take this one.
+  case appBusy
+
+  /// The app did not receive the whole request within the time it gives one.
+  case requestNotReceivedInTime
+
   /// The app understands the request but cannot open a window of its kind; the associated value
   /// tells whether the request is a comparison of two files.
   case windowNotAvailable(isComparison: Bool)
@@ -102,7 +108,7 @@ enum CommandError: Error {
       .unreadablePatch, .patchRefused:
       2
     case .appNotOpened, .appNotAnswering, .appStillQuitting, .appRefusedRequest,
-      .appRefusedCommand, .patchWindowNotOpened,
+      .appRefusedCommand, .appBusy, .requestNotReceivedInTime, .patchWindowNotOpened,
       .connectionNotPossible,
       .socketPathTooLong, .socketFolderNotPrivate:
       3
@@ -152,6 +158,10 @@ enum CommandError: Error {
     case .appRefusedCommand:
       "The running Seamerge takes requests only from the seamerge command inside its own app. "
         + "Quit Seamerge, then try again."
+    case .appBusy:
+      "Seamerge has too many requests waiting at once. Try again in a moment."
+    case .requestNotReceivedInTime:
+      "Seamerge did not receive the request in time. Run the command again."
     case .windowNotAvailable(isComparison: true):
       "This version of Seamerge cannot compare two files yet. Use another diff tool for now."
     case .windowNotAvailable(isComparison: false):
@@ -186,6 +196,10 @@ enum CommandError: Error {
       self = .patchWindowNotOpened
     case .rejected(.untrustedClient), .untrustedClient:
       self = .appRefusedCommand
+    case .rejected(.busy), .tooManyConnections:
+      self = .appBusy
+    case .rejected(.timedOut), .requestTimedOut:
+      self = .requestNotReceivedInTime
     case .rejected, .unsupportedVersion:
       self = .appRefusedRequest
     case .disconnected, .cancelled, .malformedMessage, .messageTooLong:

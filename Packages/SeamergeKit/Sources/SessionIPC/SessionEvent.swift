@@ -75,6 +75,13 @@ public enum SessionRejection: String, Sendable, Hashable, Codable {
   /// The app serves only the command-line tool of its own bundle, and the program that sent the
   /// request is another one; the app did not read the request.
   case untrustedClient
+
+  /// The app waits for the requests of so many connections that it takes no further one for now.
+  case busy
+
+  /// The app did not receive the whole request within the time it gives one, and did not read
+  /// it.
+  case timedOut
 }
 
 extension SessionEvent: Codable {

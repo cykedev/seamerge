@@ -47,6 +47,13 @@ public enum SessionError: Error, Sendable, Hashable {
   /// The text given as the requirement for the programs the app serves is no code requirement.
   case invalidClientRequirement(String)
 
+  /// The program that connected to the app sent no request within the time it has for it.
+  case requestTimedOut
+
+  /// So many connections wait for their requests to be read that the app takes no further one
+  /// for now.
+  case tooManyConnections
+
   /// The program that connected to the app does not meet the requirement for the programs it
   /// serves, or cannot be identified; the associated text says why.
   case untrustedClient(reason: String)

@@ -33,10 +33,15 @@ struct RunningServer {
   private var connections: AsyncStream<SessionConnection>.Iterator
 
   /// Creates a server at `url` that serves the programs that meet `clientRequirement`, by
-  /// default the test itself, and runs it.
-  init(at url: URL, clientRequirement: String? = nil) throws {
+  /// default the test itself, gives each connection `requestTimeout` for its request and lets
+  /// `waitingConnectionLimit` connections wait for theirs, and runs it.
+  init(
+    at url: URL, clientRequirement: String? = nil, requestTimeout: Duration = .seconds(30),
+    waitingConnectionLimit: Int = 64
+  ) throws {
     let server = try SessionServer(
-      socketURL: url, clientRequirement: try clientRequirement ?? requirementOfTheTestProcess())
+      socketURL: url, clientRequirement: try clientRequirement ?? requirementOfTheTestProcess(),
+      requestTimeout: requestTimeout, waitingConnectionLimit: waitingConnectionLimit)
     let (connections, sink) = AsyncStream.makeStream(of: SessionConnection.self)
     task = Task {
       await server.run { connection in
@@ -83,6 +88,11 @@ struct RawPeer {
     defer { listener.close() }
     var connections = listener.connections.makeAsyncIterator()
     return RawPeer(try #require(await connections.next()))
+  }
+
+  /// Writes `request` as the tool does.
+  func send(_ request: SessionRequest) async throws {
+    try await connection.write(MessageCoding.line(for: request))
   }
 
   /// Writes `text` as it is, without adding a line feed.

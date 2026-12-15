@@ -57,12 +57,13 @@ struct ClientCheckTests {
   }
 
   /// The check comes before anything the program sent is read: one that sends half a request
-  /// and waits learns at once that it is refused.
+  /// and waits learns at once that it is refused, long before its time for the request is over.
   @Test func programIsRefusedBeforeItsRequestIsRead() async throws {
     try await withSocketURL { url in
       let server = try RunningServer(
         at: url,
-        clientRequirement: #"identifier "app.eiden.seamerge.tool" and anchor apple generic"#)
+        clientRequirement: #"identifier "app.eiden.seamerge.tool" and anchor apple generic"#,
+        requestTimeout: .seconds(3_600))
       var peer = try RawPeer.connect(to: url)
 
       do {

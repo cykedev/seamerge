@@ -72,6 +72,35 @@ struct ExitStatusTests {
     }
   }
 
+  @Test func requestTheAppDidNotReceiveInTimeEndsWithThreeAndSaysSo() async throws {
+    try await withSandbox { sandbox in
+      try sandbox.makeFile("a.txt")
+      let app = try ScriptedApp(at: sandbox.socketURL, ending: .reject(.timedOut))
+      #expect(
+        await sandbox.run(Self.merge)
+          == CommandResult(
+            exitStatus: 3,
+            errorOutput:
+              "seamerge: Seamerge did not receive the request in time. Run the command again.\n"))
+      await app.stop()
+    }
+  }
+
+  @Test func appWithTooManyWaitingRequestsEndsWithThreeAndSaysSo() async throws {
+    try await withSandbox { sandbox in
+      try sandbox.makeFile("a.txt")
+      let app = try ScriptedApp(at: sandbox.socketURL, ending: .reject(.busy))
+      #expect(
+        await sandbox.run(Self.merge)
+          == CommandResult(
+            exitStatus: 3,
+            errorOutput:
+              "seamerge: Seamerge has too many requests waiting at once. Try again in a moment.\n"
+          ))
+      await app.stop()
+    }
+  }
+
   @Test func mergeTheAppCannotShowEndsWithOneAndSaysSo() async throws {
     try await withSandbox { sandbox in
       try sandbox.makeFile("a.txt")

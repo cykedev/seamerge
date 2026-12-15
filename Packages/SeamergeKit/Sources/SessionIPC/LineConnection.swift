@@ -1,5 +1,6 @@
 import Dispatch
 import Foundation
+import Synchronization
 import os
 
 /// A connected socket that carries messages as lines.
@@ -8,6 +9,9 @@ import os
 /// owns the descriptor until its cleanup has run, which happens once the connection is closed and
 /// every pending read and write has ended. Reading starts with the reader.
 final class LineConnection: Sendable {
+  /// The descriptor until the connection is closed, for ending the reading on its own; the
+  /// channel keeps it until its cleanup has run.
+  private let openDescriptor: Mutex<SocketDescriptor?>
   private let channel: DispatchIO
   private let queue: DispatchQueue
   private let incoming: AsyncStream<Data>
@@ -24,6 +28,7 @@ final class LineConnection: Sendable {
       cleanupHandler: { _ in withExtendedLifetime(descriptor) {} })
     channel.setLimit(lowWater: 1)
     (incoming, incomingSink) = AsyncStream.makeStream(of: Data.self)
+    openDescriptor = Mutex(descriptor)
     self.channel = channel
     self.queue = queue
   }
@@ -72,11 +77,23 @@ final class LineConnection: Sendable {
     }
   }
 
+  /// Stops reading from the connection: the reader sees the end of the lines, while writing
+  /// still works.
+  func stopReading() {
+    openDescriptor.withLock { descriptor in
+      if let descriptor, shutdown(descriptor.rawValue, SHUT_RD) != 0 {
+        Logger.sessionIPC.error(
+          "Ending the reading of a session connection failed: errno \(errno)")
+      }
+    }
+  }
+
   /// Closes the connection.
   ///
   /// Pending reads and writes end at once; the reader sees the end of the lines, a pending write
   /// fails. Closing again does nothing.
   func close() {
+    openDescriptor.withLock { $0 = nil }
     channel.close(flags: .stop)
   }
 }
