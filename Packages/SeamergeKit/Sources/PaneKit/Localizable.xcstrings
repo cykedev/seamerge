@@ -243,6 +243,9 @@
     "Moved to line %lld" : {
       "comment" : "Help tag and VoiceOver: the arrow where lines left; the line where they are now."
     },
+    "No line here" : {
+      "comment" : "VoiceOver: a filler row, which stands where only another side has lines."
+    },
     "Nothing taken" : {
       "comment" : "VoiceOver: a block that takes no lines from any input."
     },

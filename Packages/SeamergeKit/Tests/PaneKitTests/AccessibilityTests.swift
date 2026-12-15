@@ -5,6 +5,25 @@ import Testing
 /// Checks that VoiceOver finds every mark of the gutter, with a role, a name and its line.
 @MainActor
 @Suite struct AccessibilityTests {
+  @Test func fillerRowReadsAsNoLineWhileAnEmptyLineOfTheFileReadsAsIt() {
+    let pane = PaneView()
+    // A filler row at offset 6, an empty line of the file at 7.
+    pane.content = PaneContent(text: "first\n\n\nsecond", lineNumbers: [0, -1, 1, 2])
+    let window = Rendering.host(pane, size: CGSize(width: 300, height: 100))
+    defer { window.close() }
+    let text = pane.documentView
+
+    #expect(text.accessibilityString(for: NSRange(location: 6, length: 1)) == "No line here")
+    #expect(text.accessibilityString(for: NSRange(location: 6, length: 0)) == "No line here")
+    #expect(
+      text.accessibilityAttributedString(for: NSRange(location: 6, length: 1))?.string
+        == "No line here")
+    #expect(text.accessibilityString(for: NSRange(location: 7, length: 1)) == "\n")
+    #expect(text.accessibilityString(for: NSRange(location: 0, length: 7)) == "first\n\n")
+    // The offsets that VoiceOver moves by stay those of the text.
+    #expect(text.accessibilityValue() == "first\n\n\nsecond")
+  }
+
   @Test func gutterNamesEveryVisibleMarkWithItsLine() throws {
     let provider = Removals()
     let pane = PaneView()
