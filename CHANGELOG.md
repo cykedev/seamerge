@@ -13,6 +13,20 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 - When both sides of a comparison share a path, the header of each pane names the side, such as Earlier Version or Working Copy, instead of repeating the path that the window title already shows. In a folder comparison each side is named by its folder alone. The full path stays in the help tag and in the details.
 - Changes other than the current one are tinted more quietly, and a thin bar in the color of their side runs at the left edge of the line numbers, so the current change stands out while the side of every other change stays visible. This looks the same in the diff, the merge, the connected view and the single column.
 - The empty side of a file that was added is called Added File, the same word the file list uses.
+- Seamerge refuses a pipe or a device as a file to compare, such as `seamerge <(…) file`, and says to write the content to a file first.
+
+### Fixed
+
+- A small patch with long lines no longer makes Seamerge build sides of hundreds of megabytes and run out of memory.
+- `git mergetool` and `git difftool` keep working when Seamerge has been running for days; the app listens again if its socket was removed.
+- A patch whose file names cannot be written, such as `..`, opens with names that can.
+- Kept work of a merge with damaged lengths, and a rebase with a broken counter, no longer end the app or the `seamerge` command.
+
+### Security
+
+- The app serves only the `seamerge` command from its own bundle, checked by its code signature, so other programs cannot ask it to copy files.
+- `seamerge` runs `git` without the file system monitor that a repository may configure, and looks for `git` only in absolute folders of the path.
+- A connection that sends nothing is closed after 30 seconds, and at most 64 connections wait at a time.
 
 ## [1.0.0] - 2026-12-03
 
