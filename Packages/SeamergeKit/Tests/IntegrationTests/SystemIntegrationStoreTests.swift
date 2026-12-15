@@ -190,7 +190,7 @@ private struct TemporaryMac {
       environment["PATH"] = failing.deletingLastPathComponent().path + ":" + path
     }
     return SystemIntegrationStore(
-      bundle: bundle, environment: environment, towerFolder: towerFolder,
+      bundle: bundle, environment: environment, gitTimeout: .seconds(10), towerFolder: towerFolder,
       defaultsSuite: defaultsSuite)
   }
 

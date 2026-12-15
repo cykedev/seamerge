@@ -22,18 +22,25 @@ public struct SeamergeCommand: Sendable {
   /// Sends the session to the app and waits for its outcome.
   public var client: SessionClient
 
+  /// How long each command of Git may take that finds out what Git is doing; past it, the
+  /// session goes without what the command would have told.
+  public var gitTimeout: Duration
+
   /// Creates the command.
   ///
   /// - Parameters:
   ///   - version: The version `--version` prints.
   ///   - appLauncher: Opens the app before the session is sent.
   ///   - client: Sends the session to the app; by default, over the app's socket.
+  ///   - gitTimeout: How long each command of Git may take that finds out what Git is doing.
   public init(
-    version: String, appLauncher: any AppLauncher, client: SessionClient = SessionClient()
+    version: String, appLauncher: any AppLauncher, client: SessionClient = SessionClient(),
+    gitTimeout: Duration = .seconds(2)
   ) {
     self.version = version
     self.appLauncher = appLauncher
     self.client = client
+    self.gitTimeout = gitTimeout
   }
 
   /// Runs the command with `arguments` and returns what it writes and its exit status.
@@ -65,9 +72,9 @@ public struct SeamergeCommand: Sendable {
         return CommandResult(exitStatus: 0, output: "seamerge \(version)\n")
       case .merge(let merge):
         request = .merge(
-          try Self.request(for: merge, in: workingDirectory, environment: environment))
+          try self.request(for: merge, in: workingDirectory, environment: environment))
       case .diff(let diff):
-        request = try Self.request(for: diff, in: workingDirectory, environment: environment)
+        request = try self.request(for: diff, in: workingDirectory, environment: environment)
       case .patch(let arguments):
         guard
           let patch = try Self.patch(
@@ -208,7 +215,7 @@ public struct SeamergeCommand: Sendable {
       text: text, fileName: fileName, waitsForWindow: arguments.waitsForWindow)
   }
 
-  private static func request(
+  private func request(
     for arguments: MergeArguments, in directory: URL, environment: [String: String]
   ) throws(CommandError) -> SessionRequest.Merge {
     let remote = try FileCheck.readableFile(arguments.remote, option: .remote, in: directory)
@@ -216,7 +223,8 @@ public struct SeamergeCommand: Sendable {
     var base = try FileCheck.base(arguments.base, in: directory)
     let output = try FileCheck.outputFile(arguments.output, in: directory)
     let detected = GitContext.detect(
-      workingDirectory: directory, mergedFile: output, git: Git(environment: environment))
+      workingDirectory: directory, mergedFile: output,
+      git: Git(environment: environment, timeout: gitTimeout))
     if !detected.hasCommonAncestor {
       // Git hands over an empty file as the base of a file both sides added.
       Logger.seamergeCLI.info("The file has no common ancestor; merging without a base")
@@ -231,20 +239,20 @@ public struct SeamergeCommand: Sendable {
       isRunByGit: arguments.isFromGit)
   }
 
-  private static func request(
+  private func request(
     for arguments: DiffArguments, in directory: URL, environment: [String: String]
   ) throws(CommandError) -> SessionRequest {
     // Two folders are those of `git difftool --dir-diff` where the setup of Git or Tower runs
     // the helper, with `--collect`, or with `--path` from a setup made before `--collect`
     // existed; otherwise the user named two folders.
     if let folders = try FileCheck.folders(arguments.left, arguments.right, in: directory) {
-      let repository = Git(environment: environment).topLevel(of: directory)
+      let repository = Git(environment: environment, timeout: gitTimeout).topLevel(of: directory)
       return .folders(
         SessionRequest.Folders(
           left: folders.left, right: folders.right, repository: repository,
           isFromGit: arguments.isCollecting || arguments.path != nil))
     }
-    var diff = try Self.diff(for: arguments, in: directory, environment: environment)
+    var diff = try self.diff(for: arguments, in: directory, environment: environment)
     // A run that compares one file has nothing to collect, and Git waits for its window as before.
     // Only a run that Git numbers is told apart from the calls of other runs: without the
     // numbers, the run found above the tool may be a shell that starts many of them.
@@ -260,7 +268,7 @@ public struct SeamergeCommand: Sendable {
     return .diff(diff)
   }
 
-  private static func diff(
+  private func diff(
     for arguments: DiffArguments, in directory: URL, environment: [String: String]
   ) throws(CommandError) -> SessionRequest.Diff {
     let left = try FileCheck.readableFile(arguments.left, option: nil, in: directory)
@@ -277,7 +285,7 @@ public struct SeamergeCommand: Sendable {
           environment: environment)
       } else {
         DifftoolContext.inferred(
-          leftFile: left, rightFile: right, git: Git(environment: environment),
+          leftFile: left, rightFile: right, git: Git(environment: environment, timeout: gitTimeout),
           temporaryDirectory: temporaryDirectory, environment: environment)
       }
     return SessionRequest.Diff(

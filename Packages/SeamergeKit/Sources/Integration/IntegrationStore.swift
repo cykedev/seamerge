@@ -70,6 +70,7 @@ package enum IntegrationFailure: LocalizedError, Equatable {
 public struct SystemIntegrationStore: IntegrationStore {
   private let bundle: URL
   private let environment: [String: String]
+  private let gitTimeout: Duration
   private let tower: TowerConfiguration?
   /// The suite of the user defaults that remember the setup, `nil` for the standard ones;
   /// `UserDefaults` itself cannot cross into the background.
@@ -92,12 +93,16 @@ public struct SystemIntegrationStore: IntegrationStore {
       defaultsSuite: nil)
   }
 
-  /// Creates the store of the app at `bundle`, whose Git runs in `environment`, with Tower's
-  /// folder of tools at `towerFolder`, or without Tower if it is `nil`, which remembers its setup
-  /// in the user defaults of `defaultsSuite`.
-  init(bundle: URL, environment: [String: String], towerFolder: URL?, defaultsSuite: String?) {
+  /// Creates the store of the app at `bundle`, whose Git runs in `environment` and each of its
+  /// commands for at most `gitTimeout`, with Tower's folder of tools at `towerFolder`, or without
+  /// Tower if it is `nil`, which remembers its setup in the user defaults of `defaultsSuite`.
+  init(
+    bundle: URL, environment: [String: String], gitTimeout: Duration = .seconds(2),
+    towerFolder: URL?, defaultsSuite: String?
+  ) {
     self.bundle = bundle
     self.environment = environment
+    self.gitTimeout = gitTimeout
     self.defaultsSuite = defaultsSuite
     tower = towerFolder.map {
       TowerConfiguration(helper: AppLocation.helper(inBundle: bundle), folder: $0)
@@ -110,7 +115,7 @@ public struct SystemIntegrationStore: IntegrationStore {
     var status = IntegrationStatus(
       git: .notInstalled, tower: nil, backup: storedBackup(), problem: location.problem,
       commands: commands)
-    if let git = Git.installed(environment: environment) {
+    if let git = Git.installed(environment: environment, timeout: gitTimeout) {
       do {
         status.git = .installed(try GitIntegration(helper: location.helper, git: git).state())
       } catch {
@@ -181,7 +186,9 @@ public struct SystemIntegrationStore: IntegrationStore {
   }
 
   private func gitIntegration() throws(IntegrationFailure) -> GitIntegration {
-    guard let git = Git.installed(environment: environment) else { throw .gitMissing }
+    guard let git = Git.installed(environment: environment, timeout: gitTimeout) else {
+      throw .gitMissing
+    }
     return GitIntegration(helper: AppLocation.helper(inBundle: bundle), git: git)
   }
 

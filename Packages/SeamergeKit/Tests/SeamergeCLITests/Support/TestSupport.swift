@@ -26,13 +26,15 @@ struct Sandbox {
   /// Runs `git` inside the sandbox.
   var git: Git { Git(environment: environment, timeout: .seconds(10)) }
 
-  /// A command that opens nothing and talks to the app in the test.
+  /// A command that opens nothing and talks to the app in the test, and whose commands of Git
+  /// have as long as those of ``git``, so that a busy machine does not leave out what they find.
   func command(
     launcher: any AppLauncher = AppAlreadyRunning(), connectionTimeout: Duration = .seconds(10)
   ) -> SeamergeCommand {
     SeamergeCommand(
       version: "1.2.3", appLauncher: launcher,
-      client: SessionClient(socketURL: socketURL, connectionTimeout: connectionTimeout))
+      client: SessionClient(socketURL: socketURL, connectionTimeout: connectionTimeout),
+      gitTimeout: .seconds(10))
   }
 
   /// Runs `command` with `arguments` in the sandbox, as a shell in `directory` would, with
