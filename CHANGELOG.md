@@ -7,12 +7,19 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 ### Added
 
 - Each file in the list of a folder or Git comparison shows the icon of its kind and, at the end of the row, the letter Git uses for its state: M for modified, A for added, D for deleted, = for identical and ? for a file that cannot be read. The help tag and VoiceOver say the state in words.
+- File ▸ Show Details (⌥⌘I) shows the details of the side that has the focus, the same as the ⓘ button in its header.
+- Help ▸ Seamerge Help opens the user guide in the browser.
+- A thin line in the focus color under the header shows which pane has the keyboard focus, also when no change is current.
+- VoiceOver announces where a jump to a change or conflict lands, what a command of the View menu changed, and why an ignore rule shows a warning. Every pane has a name, panes that take no edits say read-only, and rows without a line read as such.
+- While VoiceOver runs, the arrow keys move through the text of a pane, also in the result; choosing a side and jumping stay on the menu and its shortcuts.
+- With keyboard navigation turned on in System Settings, Tab moves on from the last pane to the headers and the bottom bar.
 
 ### Changed
 
 - When both sides of a comparison share a path, the header of each pane names the side, such as Earlier Version or Working Copy, instead of repeating the path that the window title already shows. In a folder comparison each side is named by its folder alone. The full path stays in the help tag and in the details.
 - Changes other than the current one are tinted more quietly, and a thin bar in the color of their side runs at the left edge of the line numbers, so the current change stands out while the side of every other change stays visible. This looks the same in the diff, the merge, the connected view and the single column.
 - The empty side of a file that was added is called Added File, the same word the file list uses.
+- A toggle of the bottom bar that is on for some files and off for others shows a dash, and its outline has more contrast.
 - Seamerge refuses a pipe or a device as a file to compare, such as `seamerge <(…) file`, and says to write the content to a file first.
 
 ### Fixed
@@ -21,6 +28,7 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 - `git mergetool` and `git difftool` keep working when Seamerge has been running for days; the app listens again if its socket was removed.
 - A patch whose file names cannot be written, such as `..`, opens with names that can.
 - Kept work of a merge with damaged lengths, and a rebase with a broken counter, no longer end the app or the `seamerge` command.
+- Settings and open sheets follow a change of Increase Contrast, Reduce Transparency and the other display options of the system at once.
 
 ### Security
 
