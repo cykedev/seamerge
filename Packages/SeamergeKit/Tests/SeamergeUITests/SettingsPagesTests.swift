@@ -81,10 +81,9 @@ struct SettingsPagesTests {
           context.duration = 0
           controller.tabs.selectedTabViewItemIndex = index
         }, completionHandler: nil)
-      // The window reaches the size of the page within a few seconds, however busy the machine.
-      for _ in 0..<250 where !Self.fits(window, window.frame, page) {
-        try await Task.sleep(for: .milliseconds(20))
-      }
+      try await Polling.until(
+        { Self.fits(window, window.frame, page) }, lookingEvery: .milliseconds(20),
+        remaining: "the size of the page, \(page.preferredContentSize), at \(window.frame)")
 
       #expect(Self.fits(window, window.frame, page), "\(window.frame) \(page.preferredContentSize)")
       #expect(window.frame.maxY == top)

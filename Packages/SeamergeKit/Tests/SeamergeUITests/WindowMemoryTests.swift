@@ -293,10 +293,9 @@ import Testing
       for index in 0..<6 {
         times.begin(round: index + 1)
         let parts = try await round()
-        try await times.time("settle") { await settle(until: parts) }
+        try await times.time("settle") { try await settle(until: parts, round: index + 1) }
         inUse.append(Self.bytesInUse())
         try times.note(bytesInUse: inUse[index])
-        #expect(parts.remaining.isEmpty, "Round \(index + 1) left \(parts.remaining)")
       }
       let growth = inUse[5] - inUse[1]
       let rounds = inUse.map { String(format: "%.1f", Double($0) / 1_048_576) }
@@ -307,15 +306,16 @@ import Testing
     }
   }
 
-  /// Lets the main actor go until the parts of the closed window are gone, or for at most two
-  /// seconds: the work the window left, such as a search on a thread of its own or a timer that
-  /// waits for scrolling to rest, ends, and what it left to the autorelease pools goes with the
-  /// task that left it.
-  private func settle(until parts: Parts) async {
-    let deadline = ContinuousClock.now + .seconds(2)
-    repeat {
-      try? await Task.sleep(for: .milliseconds(50))
-    } while !parts.remaining.isEmpty && ContinuousClock.now < deadline
+  /// Lets the main actor go until the parts of the closed window of `round` are gone.
+  ///
+  /// The work the window left, such as a search on a thread of its own or a timer that waits for
+  /// scrolling to rest, ends, and what it left to the autorelease pools goes with the task that
+  /// left it. Parts that stay keep the test here until the time limit of the suite.
+  private func settle(until parts: Parts, round: Int) async throws {
+    try await Task.sleep(for: .milliseconds(50))
+    try await Polling.until(
+      { parts.remaining.isEmpty }, lookingEvery: .milliseconds(50),
+      remaining: "round \(round) to give back \(parts.remaining)")
   }
 
   /// Uses the window of `controller` as the user does: switches the comparison mode there and

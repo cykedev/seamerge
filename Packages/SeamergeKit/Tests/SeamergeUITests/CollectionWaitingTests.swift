@@ -269,12 +269,11 @@ import Testing
     waiting.finish()
     await controller.phase.filling?.value
     let rules = settings.ignoreRules.filter(\.isEnabled)
-    for _ in 0..<200
-    where controller.comparisonSwitcher.isComparing
-      || controller.presentation.changes.session.ignoreRules != rules
-    {
-      try await Task.sleep(for: .milliseconds(10))
-    }
+    try await Polling.until(
+      {
+        !controller.comparisonSwitcher.isComparing
+          && controller.presentation.changes.session.ignoreRules == rules
+      }, remaining: "the comparison with the rules \(rules.map(\.name))")
     #expect(controller.presentation.changes.session.ignoreRules == rules)
     #expect(controller.collectionNavigator?.shownFile?.path == "README.md")
   }

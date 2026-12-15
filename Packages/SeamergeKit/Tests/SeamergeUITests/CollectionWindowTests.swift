@@ -234,9 +234,9 @@ import Testing
     // Only the look the window takes as it shows the file can find the change; whether that
     // look is still under way at this point depends on the machine, so only its end is tested.
     let shownText = { controller.presentation.changes.session.inputs.b.text }
-    for _ in 0..<500 where shownText() != "struct Discount {}\n" {
-      try await Task.sleep(for: .milliseconds(10))
-    }
+    try await Polling.until(
+      { shownText() == "struct Discount {}\n" },
+      remaining: "the text on disk in place of \(shownText().debugDescription)")
 
     #expect(shownText() == "struct Discount {}\n")
   }

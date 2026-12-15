@@ -69,9 +69,8 @@ import Testing
     let controller = waiting.controller
     defer { controller.window?.close() }
 
-    for _ in 0..<500 where !controller.showsComparisonProgress {
-      try await Task.sleep(for: .milliseconds(10))
-    }
+    try await Polling.until(
+      { controller.showsComparisonProgress }, remaining: "the progress in the toolbar")
     #expect(controller.showsComparisonProgress)
 
     await waiting.fill(with: .success(try await SampleDiffs.greeting()))

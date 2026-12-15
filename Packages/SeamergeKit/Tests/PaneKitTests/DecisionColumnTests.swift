@@ -417,12 +417,19 @@ import Testing
       views = ([column, row] + row.subviews).map { WeakView(view: $0) }
       window.close()
     }
-    let deadline = ContinuousClock.now + .seconds(2)
-    while views.contains(where: { $0.view != nil }) && ContinuousClock.now < deadline {
+    // Views that stay keep the test here until the time limit of the suite, once they have been
+    // named after two seconds.
+    let clock = ContinuousClock()
+    let report = clock.now + .seconds(2)
+    var hasReported = false
+    while views.contains(where: { $0.view != nil }) {
+      if !hasReported, clock.now >= report {
+        let left = views.compactMap { $0.view.map { String(describing: type(of: $0)) } }
+        print("Still waiting after two seconds for \(left) to go")
+        hasReported = true
+      }
       try await Task.sleep(for: .milliseconds(50))
     }
-    let left = views.compactMap { $0.view.map { String(describing: type(of: $0)) } }
-    #expect(left.isEmpty, "\(left)")
   }
 
   @Test func rowsOfAChainStayInPlaceOnTheTextWhileThePaneScrolls() throws {

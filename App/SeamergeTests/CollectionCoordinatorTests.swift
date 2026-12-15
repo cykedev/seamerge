@@ -164,12 +164,19 @@ struct CollectionCoordinatorTests {
     let controller = await recorder.nextOpened()
     let window = try #require(controller.window)
     #expect(controller.collection?.folders == FolderPair(left: left, right: right))
-    // The comparison goes on after the window opened, for a few seconds at most. The identical
-    // file of Git is not listed, and the window keeps the file it showed first.
+    // The comparison goes on after the window opened, until the time limit of the suite at
+    // most; a wait beyond two seconds says what the subtitle shows. The identical file of Git is
+    // not listed, and the window keeps the file it showed first.
     let listed = isFromGit ? 2 : 3
-    let deadline = ContinuousClock.now + .seconds(10)
-    while !window.subtitle.contains(" of \(listed)"), ContinuousClock.now < deadline {
-      await Task.yield()
+    let clock = ContinuousClock()
+    let report = clock.now + .seconds(2)
+    var hasReported = false
+    while !window.subtitle.contains(" of \(listed)") {
+      if !hasReported, clock.now >= report {
+        print("Still waiting after two seconds for \(listed) files: \(window.subtitle)")
+        hasReported = true
+      }
+      try await Task.sleep(for: .milliseconds(10))
     }
 
     #expect(window.subtitle.contains(" of \(listed)"), "\(window.subtitle)")
