@@ -22,7 +22,7 @@ extension SessionWindowController {
     }
     var headers = presentation.headers
     for role in Array(headers.keys) {
-      headers[role]?.isEdited = changedSides.isEdited(role)
+      headers[role]?.isEdited = Side(role).map(changedSides.isEdited) ?? false
     }
     presentation.show(headers)
     markChangedFilesInTheList()

@@ -25,9 +25,9 @@ import Testing
     ],
     timeout: .seconds(10))
 
-  /// The roles of the files that `writable` lets copying write to.
-  private static func roles(_ writable: WritableSides) -> [Role] {
-    [Role.a, .b].filter { writable.contains($0) }
+  /// The sides of the files that `writable` lets copying write to.
+  private static func sides(_ writable: WritableSides) -> [Side] {
+    Side.allCases.filter { writable.contains($0) }
   }
 
   /// A file in the working tree, `tree/main.swift`, and a copy of an earlier version beside it,
@@ -51,7 +51,7 @@ import Testing
     let writable = WritableSides(
       old: Self.file(files.copy), new: Self.file(files.workingCopy), context: context)
 
-    #expect(Self.roles(writable) == [.b])
+    #expect(Self.sides(writable) == [.b])
   }
 
   @Test func gitWithTheWorkingCopyOnTheLeftWritesOnlyTheLeft() throws {
@@ -63,7 +63,7 @@ import Testing
     let writable = WritableSides(
       old: Self.file(files.workingCopy), new: Self.file(files.copy), context: context)
 
-    #expect(Self.roles(writable) == [.a])
+    #expect(Self.sides(writable) == [.a])
   }
 
   @Test func gitBetweenTwoCommitsWritesNeither() throws {
@@ -109,7 +109,7 @@ import Testing
     try #require(collection.files.map(\.path) == ["a.txt", "b.txt"])
 
     let writable = collection.files.map { file in
-      Self.roles(
+      Self.sides(
         WritableSides(
           old: file.old, new: file.new,
           context: SessionContext(difftool: file.difftool, folders: collection.namingFolders)))
@@ -129,7 +129,7 @@ import Testing
     let writable = WritableSides(
       old: Self.file(files.copy), new: Self.file(link), context: context)
 
-    #expect(Self.roles(writable) == [.b])
+    #expect(Self.sides(writable) == [.b])
   }
 
   @Test func directoryDiffWithCopiesInsteadOfLinksWritesNothing() async throws {
@@ -166,7 +166,7 @@ import Testing
       old: Self.file(files.copy), new: Self.file(files.workingCopy),
       context: SessionContext(difftool: difftool))
 
-    #expect(Self.roles(writable) == [.b])
+    #expect(Self.sides(writable) == [.b])
   }
 
   @Test func compareFilesWritesBothFiles() throws {
@@ -177,7 +177,7 @@ import Testing
       old: Self.file(folders.left.appending(path: "notes.txt")),
       new: Self.file(folders.right.appending(path: "notes.txt")), context: SessionContext())
 
-    #expect(Self.roles(writable) == [.a, .b])
+    #expect(Self.sides(writable) == [.a, .b])
   }
 
   @Test func compareFilesLeavesAReadOnlyFileAlone() throws {
@@ -190,7 +190,7 @@ import Testing
       old: Self.file(folders.left.appending(path: "notes.txt")), new: Self.file(readOnly),
       context: SessionContext())
 
-    #expect(Self.roles(writable) == [.a])
+    #expect(Self.sides(writable) == [.a])
   }
 
   @Test func compareFilesNeverWritesTheMissingSideOfANewFile() throws {
@@ -201,7 +201,7 @@ import Testing
       old: Self.file(URL(filePath: "/dev/null")),
       new: Self.file(folders.right.appending(path: "notes.txt")), context: SessionContext())
 
-    #expect(Self.roles(writable) == [.b])
+    #expect(Self.sides(writable) == [.b])
   }
 
   @Test func compareFilesWritesAFileInTheTemporaryFolder() throws {
@@ -235,7 +235,7 @@ import Testing
     let writable = WritableSides(
       old: Self.file(old), new: Self.file(new), context: SessionContext(difftool: nil))
 
-    #expect(Self.roles(writable) == [.a, .b])
+    #expect(Self.sides(writable) == [.a, .b])
   }
 
   @Test func foldersTheUserChoseWriteBothFilesOfAPair() async throws {
@@ -249,7 +249,7 @@ import Testing
       old: file.old, new: file.new,
       context: SessionContext(difftool: file.difftool, folders: collection.namingFolders))
 
-    #expect(Self.roles(writable) == [.a, .b])
+    #expect(Self.sides(writable) == [.a, .b])
   }
 
   /// A comparison of folders shows a link by its target, as a text in a folder of the app that
@@ -271,7 +271,7 @@ import Testing
 
     #expect(WritableSides(old: link.old, new: link.new, context: context(link)).isEmpty)
     #expect(
-      Self.roles(WritableSides(old: file.old, new: file.new, context: context(file))) == [.a, .b])
+      Self.sides(WritableSides(old: file.old, new: file.new, context: context(file))) == [.a, .b])
   }
 
   @Test func windowOffersNoCopyToALinkOfFoldersTheUserChose() async throws {

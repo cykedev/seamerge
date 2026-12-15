@@ -9,8 +9,9 @@ import TextBasics
 /// without extent on one side lies at a single position there. A map with the result describes
 /// one state of the result; after the text changes, make a new one.
 public struct ScrollMap: Sendable {
-  /// A way of counting positions in the text of a session.
-  public enum Side: Sendable, Hashable {
+  /// A way of counting positions in the text of a session: the coordinates of one side of the
+  /// map.
+  public enum Coordinates: Sendable, Hashable {
     /// Rows of the grid on which the panes side by side line up.
     case grid
     /// Lines of the input of a role, as a pane shows them without filler rows.
@@ -30,7 +31,7 @@ public struct ScrollMap: Sendable {
   ///
   /// - Parameter text: The result text, as long as the segments together.
   public init(document: ResultDocument, text: String) {
-    sourceStarts = document.session.rowLayout.blockStarts(on: .grid)
+    sourceStarts = document.session.rowLayout.blockStarts(in: .grid)
     var lineStarts: [Int] = []
     lineStarts.reserveCapacity(document.segments.count + 1)
     var line = 0
@@ -53,12 +54,12 @@ public struct ScrollMap: Sendable {
   /// Creates the map from `source` to `target` in the text of `session`.
   ///
   /// - Precondition: The inputs of both sides take part in the session.
-  public init(session: Session, from source: Side, to target: Side) {
+  public init(session: Session, from source: Coordinates, to target: Coordinates) {
     for case .lines(let role) in [source, target] {
       precondition(session.files[role] != nil, "The session has no input \(role)")
     }
-    sourceStarts = session.rowLayout.blockStarts(on: source)
-    targetStarts = session.rowLayout.blockStarts(on: target)
+    sourceStarts = session.rowLayout.blockStarts(in: source)
+    targetStarts = session.rowLayout.blockStarts(in: target)
   }
 
   /// The position on the target side at the same place as `position` on the source side.

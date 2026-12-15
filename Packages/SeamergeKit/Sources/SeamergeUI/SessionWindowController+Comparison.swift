@@ -242,7 +242,7 @@ extension SessionWindowController: ComparisonSwitcherDelegate {
     if let copy {
       show(prepared, named: nil) {
         presentation.showCopied(
-          prepared, keepingTheLineOf: copy.source, current: comparison.currentBlock,
+          prepared, keepingTheLineOf: copy.source.role, current: comparison.currentBlock,
           before: comparison.blockAfterPlace)
       }
       presentation.announce(

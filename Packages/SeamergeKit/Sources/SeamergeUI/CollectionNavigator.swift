@@ -66,7 +66,7 @@ struct ChangedComparison {
 
   /// The files of the changed sides, as the window holds them, A first.
   var changedFiles: [SourceFile] {
-    [Side.a, .b].filter(sides.contains).map { session.inputs[$0] }
+    Side.allCases.filter(sides.contains).map { session.inputs[$0] }
   }
 
   /// Whether `other` holds the same copied changes: the same sides with the same bytes.

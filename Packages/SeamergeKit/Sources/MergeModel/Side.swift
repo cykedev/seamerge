@@ -1,5 +1,5 @@
 /// One of the two sides of a session, A or B, which every session has; the base is no side.
-public enum Side: Sendable, Hashable {
+public enum Side: Sendable, Hashable, CaseIterable {
   /// A: the incoming side of a merge, or the older file of a comparison.
   case a
 

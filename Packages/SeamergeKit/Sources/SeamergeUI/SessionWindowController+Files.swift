@@ -91,7 +91,7 @@ extension SessionWindowController {
     }
     var reloaded = changed
     if let window {
-      for (role, file) in changed where changedSides.isEdited(role) {
+      for (role, file) in changed where Side(role).map(changedSides.isEdited) ?? false {
         guard let url = file.url else { continue }
         let name = url.lastPathComponent
         if !(await prompts.confirmReloadingChangedFile(name, in: window)) {

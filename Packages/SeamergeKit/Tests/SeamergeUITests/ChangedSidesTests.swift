@@ -102,7 +102,6 @@ struct ChangedSidesTests {
 
     #expect(fixture.sides.editedSides == [.b])
     #expect(fixture.sides.isEdited(.b) && !fixture.sides.isEdited(.a))
-    #expect(fixture.sides.isEdited(.base) == false)
     #expect(fixture.sides.hasChangedFiles)
     #expect(fixture.sides.changedFileNames == ["Greeting.swift"])
     #expect(fixture.sides.shownChanges?.sides == [.b])

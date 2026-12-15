@@ -219,7 +219,7 @@ extension SessionWindowController {
         after: place, of: source, among: blocks, goingOn: goesToNextChange)
       show(
         prepared, named: command.undoName ?? command.title,
-        copy: CopyReturn(source: source, targetName: targetName, copiesAgain: false)
+        copy: CopyReturn(source: side, targetName: targetName, copiesAgain: false)
       ) {
         presentation.showCopied(
           prepared, keepingTheLineOf: source, current: current, before: blockAfterPlace)

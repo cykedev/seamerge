@@ -24,7 +24,7 @@ struct ShownComparison {
 /// A step of undo or redo that takes back a copy of changes or carries it out again.
 struct CopyReturn: Sendable {
   /// The side the text was copied from, which keeps its lines either way.
-  var source: Role
+  var source: Side
 
   /// The name of the side the text was copied to, as the announcement of the copy says it.
   var targetName: String

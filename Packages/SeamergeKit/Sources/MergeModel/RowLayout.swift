@@ -76,10 +76,10 @@ public struct RowLayout: Sendable {
     files[role].map(DisplayText.init(linesOf:))
   }
 
-  /// Where each block starts on `side`, followed by where the last one ends: in rows of the grid,
-  /// or in lines of an input.
-  func blockStarts(on side: ScrollMap.Side) -> [Int] {
-    switch side {
+  /// Where each block starts in `coordinates`, followed by where the last one ends: in rows of
+  /// the grid, or in lines of an input.
+  func blockStarts(in coordinates: ScrollMap.Coordinates) -> [Int] {
+    switch coordinates {
     case .grid:
       return blockRowStarts
     case .lines(let role):

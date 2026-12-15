@@ -17,13 +17,13 @@ import os
 /// write it, and its volume is not read-only; the missing side of a new or deleted file,
 /// `/dev/null`, never is, nor text pasted from the clipboard, whose copy goes with the window.
 ///
-/// The value names the files by their role, so it moves with them when Swap Sides puts them the
+/// The value names the files by their side, so it moves with them when Swap Sides puts them the
 /// other way round.
 struct WritableSides: Sendable, Hashable {
   private static let logger = Logger(category: "SeamergeUI")
 
-  /// The roles of the files that may be written.
-  private let roles: Set<Role>
+  /// The sides of the files that may be written.
+  private let sides: Set<Side>
 
   /// Decides which of `old`, file A, and `new`, file B, may be written, for a comparison that
   /// `context` describes.
@@ -33,17 +33,17 @@ struct WritableSides: Sendable, Hashable {
     // A comparison of folders that the user chose describes its files as Git would, but names
     // its sides after the folders.
     let git = context.folders == nil ? context.difftool : nil
-    let sides: [(role: Role, file: SessionFile, gitRole: DiffSideRole?, folder: URL?)] = [
+    let files: [(side: Side, file: SessionFile, gitRole: DiffSideRole?, folder: URL?)] = [
       (.a, old, git?.leftRole, context.folders?.left),
       (.b, new, git?.rightRole, context.folders?.right),
     ]
-    roles = Set(
-      sides.filter { side in
-        (git == nil || side.gitRole == .workingCopy)
-          && !context.holdsCopy(at: side.file.url)
-          && side.folder.map { Self.folder($0, holds: side.file.url) } ?? true
-          && Self.canWrite(side.file.url)
-      }.map(\.role))
+    sides = Set(
+      files.filter { file in
+        (git == nil || file.gitRole == .workingCopy)
+          && !context.holdsCopy(at: file.file.url)
+          && file.folder.map { Self.folder($0, holds: file.file.url) } ?? true
+          && Self.canWrite(file.file.url)
+      }.map(\.side))
   }
 
   /// Whether the file at `url` lies in `folder` or a folder within it, links in both paths
@@ -54,28 +54,28 @@ struct WritableSides: Sendable, Hashable {
     return path.hasPrefix(top.hasSuffix("/") ? top : top + "/")
   }
 
-  /// Whether the file of `role` may be written.
-  func contains(_ role: Role) -> Bool {
-    roles.contains(role)
+  /// Whether the file of `side` may be written.
+  func contains(_ side: Side) -> Bool {
+    sides.contains(side)
   }
 
   /// Whether Copy to Right may write: the file on the right of `arrangement` may be written.
   ///
   /// The right is the side `arrangement` shows there now, after any Swap Sides.
   func allowsCopyToRight(in arrangement: PaneArrangement) -> Bool {
-    contains(arrangement.trailingRole)
+    contains(arrangement.trailingSide)
   }
 
   /// Whether Copy to Left may write: the file on the left of `arrangement` may be written.
   ///
   /// The left is the side `arrangement` shows there now, after any Swap Sides.
   func allowsCopyToLeft(in arrangement: PaneArrangement) -> Bool {
-    contains(arrangement.leadingRole)
+    contains(arrangement.leadingSide)
   }
 
   /// Whether no file may be written.
   var isEmpty: Bool {
-    roles.isEmpty
+    sides.isEmpty
   }
 
   /// Whether the file at `url`, once symbolic links are resolved, is an ordinary file that the

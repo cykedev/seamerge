@@ -91,8 +91,8 @@ final class ChangedSides {
     }
     let inputs = shownSession().inputs
     editedSides = Set(
-      [Side.a, .b].filter { side in
-        writableSides.contains(side.role) && filesOnDisk.hasChanges(inputs[side])
+      Side.allCases.filter { side in
+        writableSides.contains(side) && filesOnDisk.hasChanges(inputs[side])
       })
   }
 
@@ -102,10 +102,10 @@ final class ChangedSides {
     editedSides = []
   }
 
-  /// Whether the input of `role` in the comparison in view has copied changes that are not
+  /// Whether the input of `side` in the comparison in view has copied changes that are not
   /// saved.
-  func isEdited(_ role: Role) -> Bool {
-    Side(role).map(editedSides.contains) ?? false
+  func isEdited(_ side: Side) -> Bool {
+    editedSides.contains(side)
   }
 
   /// Notes what the file of `side` of the comparison in view holds on disk before the first copy
@@ -281,7 +281,7 @@ final class ChangedSides {
   /// view while it had copied changes, in place of those changes.
   private func reloadShown(_ reloaded: SourceFile) async {
     let inputs = shownSession().inputs
-    guard let side = [Side.a, .b].first(where: { inputs[$0].url == reloaded.url }) else { return }
+    guard let side = Side.allCases.first(where: { inputs[$0].url == reloaded.url }) else { return }
     await delegate?.changedSides(self, reload: reloaded, as: side)
   }
 
@@ -294,7 +294,7 @@ final class ChangedSides {
   private func reloadKept(_ reloaded: SourceFile, at path: String?) async {
     guard let path, let collectionNavigator else { return }
     if let kept = collectionNavigator.changedFiles[path],
-      let side = [Side.a, .b].first(where: { kept.session.inputs[$0].url == reloaded.url }),
+      let side = Side.allCases.first(where: { kept.session.inputs[$0].url == reloaded.url }),
       kept.sides.count > 1
     {
       await collectionNavigator.reload(side, ofChangesAt: path, with: reloaded)
