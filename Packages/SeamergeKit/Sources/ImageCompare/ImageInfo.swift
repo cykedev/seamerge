@@ -24,6 +24,11 @@ package struct ImageInfo: Sendable, Hashable {
   /// The size of the image as shown and compared: upright, after the rotation of `orientation`.
   package let pixelSize: PixelSize
 
+  /// The pixels of the compared image per unit of the file's own size.
+  ///
+  /// A raster file has 1; an SVG document is drawn and compared at twice its size, so it has 2.
+  package let scale: Int
+
   /// The length of the file in bytes.
   package let fileSize: Int
 

@@ -25,7 +25,8 @@ struct DecodedImage: Sendable {
   /// Drawing a strip of an image that is not kept decodes the whole image again, so each strip
   /// would cost as much as the image.
   ///
-  /// - Throws: ``ImageCompareError/undecodableImage`` if the pixels cannot be decoded.
+  /// - Throws: ``ImageCompareError/undecodableImage`` if the pixels cannot be decoded, or
+  ///   ``ImageCompareError/undrawableImage`` if an SVG document cannot be drawn.
   init(_ file: ImageFile) throws(ImageCompareError) {
     switch file.content {
     case .raster(let index):
@@ -41,6 +42,8 @@ struct DecodedImage: Sendable {
         CGImageSourceGetStatusAtIndex(source, index) == .statusComplete
       else { throw .undecodableImage }
       self.image = try Self.holdingItsPixels(image)
+    case .svg:
+      image = try SVGDrawing.image(of: file.bytes, size: file.info.pixelSize)
     }
     orientation = file.info.orientation
     size = file.info.pixelSize

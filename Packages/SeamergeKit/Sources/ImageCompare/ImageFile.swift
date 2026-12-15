@@ -12,6 +12,9 @@ package struct ImageFile: Sendable {
   enum Content: Sendable, Hashable {
     /// The image at `index` of a file that ImageIO reads.
     case raster(index: Int)
+
+    /// An SVG document, drawn at the size of the image.
+    case svg
   }
 
   /// What the file tells about its image.
@@ -59,6 +62,7 @@ package struct ImageFile: Sendable {
       format: format,
       pixelSize: orientation.isQuarterTurn
         ? PixelSize(width: storedSize.height, height: storedSize.width) : storedSize,
+      scale: 1,
       fileSize: bytes.count,
       colorProfile: properties[kCGImagePropertyProfileName as String] as? String
         ?? image.colorSpace?.name.map { $0 as String },

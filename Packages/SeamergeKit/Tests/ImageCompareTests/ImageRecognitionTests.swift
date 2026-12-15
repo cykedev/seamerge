@@ -18,6 +18,7 @@ struct ImageRecognitionTests {
 
     #expect(info.format == .png)
     #expect(info.pixelSize == PixelSize(width: 40, height: 30))
+    #expect(info.scale == 1)
     #expect(info.fileSize == bytes.count)
     #expect(info.colorProfile == "Display P3")
     #expect(info.bitsPerComponent == 8)
