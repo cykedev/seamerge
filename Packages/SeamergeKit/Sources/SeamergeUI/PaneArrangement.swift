@@ -8,8 +8,14 @@ import MergeModel
 /// Swap Sides puts them the other way round. The changes read from left to right either way,
 /// so that a block the left side lacks is an insertion.
 struct PaneArrangement: Equatable {
-  /// The inputs from left to right.
-  private(set) var sourceRoles: [Role]
+  /// The side on the left.
+  private(set) var leadingSide = Side.a
+
+  /// The side on the right.
+  private(set) var trailingSide = Side.b
+
+  /// Whether the base takes part, between the sides.
+  private let hasBase: Bool
 
   /// Whether the result stands below the inputs.
   let showsResult: Bool
@@ -18,12 +24,18 @@ struct PaneArrangement: Equatable {
   init(session: Session) {
     switch session.kind {
     case .merge:
-      sourceRoles = session.inputs.base == nil ? [.a, .b] : [.a, .base, .b]
+      hasBase = session.inputs.base != nil
       showsResult = true
     case .diff:
-      sourceRoles = [.a, .b]
+      hasBase = false
       showsResult = false
     }
+  }
+
+  /// The inputs from left to right.
+  var sourceRoles: [Role] {
+    hasBase
+      ? [leadingSide.role, .base, trailingSide.role] : [leadingSide.role, trailingSide.role]
   }
 
   /// Whether the two sides can change places, as in a comparison of two files.
@@ -36,22 +48,22 @@ struct PaneArrangement: Equatable {
   /// - Precondition: The sides can change places.
   mutating func swapSides() {
     precondition(canSwapSides, "Only the sides of a comparison change places")
-    sourceRoles.reverse()
+    swap(&leadingSide, &trailingSide)
   }
 
   /// The side the changes of a comparison read from, the one on the left; `nil` for a merge,
   /// whose sides change the base.
   var origin: Role? {
-    showsResult ? nil : sourceRoles.first
+    showsResult ? nil : leadingRole
   }
 
   /// The input on the left.
   var leadingRole: Role {
-    sourceRoles[0]
+    leadingSide.role
   }
 
   /// The input on the right.
   var trailingRole: Role {
-    sourceRoles[sourceRoles.count - 1]
+    trailingSide.role
   }
 }

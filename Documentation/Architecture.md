@@ -240,7 +240,7 @@ Git-Tower passes two folders to the launch script when its setting "Perform dire
 
 ## Copying changes between the sides
 
-A copy is a value, `ChangeCopy` (`MergeModel/ChangeCopy.swift`): the changed block or every changed block of a comparison, and the side whose text is taken, a `Side` (`MergeModel/Side.swift`), A or B, so that a copy never starts from a base. The other side is the target.
+A copy is a value, `ChangeCopy` (`MergeModel/ChangeCopy.swift`): the changed block or every changed block of a comparison, and the side whose text is taken, a `Side` (`MergeModel/Side.swift`), A or B, so that a copy never starts from a base. The other side is the target. The window takes the source from `PaneArrangement` (`SeamergeUI/PaneArrangement.swift`), which holds the sides at its edges as `Side` values, with the base between them in a merge; a binary merge takes the chosen side as a `Side` as well.
 
 - `Session.file(after:)` (`MergeModel/Session+ChangeCopy.swift`) returns the target as it is after the copy. Bytes outside the copied blocks are kept. The copied lines are the lines of the source as its file holds them, not the text the comparison saw, so ignored whitespace and ignored text come along. Line endings follow the comparison mode, and the target keeps its location, label, encoding and byte order mark. The text is encoded with `TextEncoding.encode(utf8:withByteOrderMark:)`, which leaves line endings alone; `TextWriter` would normalize them.
 - `Session.copying(_:)` returns the comparison of the new target. It runs `Session.diff` again with the same mode and ignore rules, so the comparison is never edited in place, and `EngineAdapter` stays the only caller of the engine. Undo keeps the old session: restoring it is the undo step.

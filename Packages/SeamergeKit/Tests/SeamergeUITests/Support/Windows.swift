@@ -317,10 +317,10 @@ final class PromptRecorder: SessionPrompts {
 
   /// The answers to the sheet of a binary file, one per question: a side, or `nil` to leave the
   /// file unresolved.
-  var binaryChoices: [Role?] = []
+  var binaryChoices: [Side?] = []
 
   func chooseSide(ofBinaryFile name: String, a: String, b: String, in window: NSWindow) async
-    -> Role?
+    -> Side?
   {
     questions.append("binary \(name): use \(b) or \(a)")
     return binaryChoices.isEmpty ? nil : binaryChoices.removeFirst()

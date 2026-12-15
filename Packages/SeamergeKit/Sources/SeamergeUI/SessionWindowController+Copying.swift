@@ -189,10 +189,8 @@ extension SessionWindowController {
   ) async {
     let changes = presentation.changes
     let arrangement = presentation.arrangement
-    let source = direction == .toRight ? arrangement.leadingRole : arrangement.trailingRole
-    guard let side = Side(source) else {
-      preconditionFailure("The panes at the edges show A and B")
-    }
+    let side = direction == .toRight ? arrangement.leadingSide : arrangement.trailingSide
+    let source = side.role
     let copied = block.map { changes.blocks[$0] }
     let copy = copied.map { ChangeCopy(block: $0, from: side) } ?? ChangeCopy(allChangesFrom: side)
     let place = copied?.lines(in: source)

@@ -69,9 +69,9 @@ protocol SessionPrompts: AnyObject {
   func confirmChangingFiles(discarding count: Int, in window: NSWindow) async -> Bool
 
   /// Asks which side of the binary file `name` to take as a whole, named `a` and `b`, and
-  /// returns its role, or `nil` to leave the file unresolved.
+  /// returns it, or `nil` to leave the file unresolved.
   func chooseSide(ofBinaryFile name: String, a: String, b: String, in window: NSWindow) async
-    -> Role?
+    -> Side?
 
   /// Asks whether to switch although `count` decisions would be lost, and tells whether to.
   func confirmDiscarding(_ count: Int, in window: NSWindow) async -> Bool
@@ -353,7 +353,7 @@ final class SessionSheets: SessionPrompts {
   }
 
   func chooseSide(ofBinaryFile name: String, a: String, b: String, in window: NSWindow) async
-    -> Role?
+    -> Side?
   {
     let alert = NSAlert()
     alert.messageText = String(

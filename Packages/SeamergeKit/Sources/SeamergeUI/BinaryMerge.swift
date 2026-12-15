@@ -40,15 +40,15 @@ public struct BinaryMerge: Sendable {
     output.lastPathComponent
   }
 
-  /// Writes the bytes of the file of `role`, A or B, to ``output``.
+  /// Writes the bytes of the file of `side` to ``output``.
   ///
   /// The output is replaced atomically, so that a failure leaves it as it was, and keeps its
   /// permissions.
   ///
   /// - Throws: The error of the file system if the side cannot be read or the output cannot be
   ///   written.
-  func take(_ role: Role) throws {
-    let source = role == .a ? a.url : b.url
+  func take(_ side: Side) throws {
+    let source = side == .a ? a.url : b.url
     try FileReplacement.replace(output) { try FileManager.default.copyItem(at: source, to: $0) }
   }
 }
@@ -95,12 +95,12 @@ extension SessionWindowController {
       let choice = await prompts.chooseSide(
         ofBinaryFile: merge.name, a: headers[.a]?.distinctName ?? Role.a.letter,
         b: headers[.b]?.distinctName ?? Role.b.letter, in: window)
-      guard let role = choice else {
+      guard let side = choice else {
         cancel()
         return
       }
       do {
-        try merge.take(role)
+        try merge.take(side)
       } catch {
         await prompts.reportFailedSaving(
           merge.name, reason: error.localizedDescription, in: window)
