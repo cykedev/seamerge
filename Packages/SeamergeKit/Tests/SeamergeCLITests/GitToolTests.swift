@@ -270,7 +270,11 @@ struct GitToolTests {
 
       await #expect(throws: CancellationError.self) { try await hangingTest.value }
       #expect(try await waitUntilExited(processID: script))
-      #expect(!tool.hasWaitingScript)
+      // The script may count as ended a moment before the system closes its end of the pipe;
+      // one that stays waits here until the time limit of the suite.
+      while tool.hasWaitingScript {
+        try await Task.sleep(for: .milliseconds(10))
+      }
     }
   }
 }
