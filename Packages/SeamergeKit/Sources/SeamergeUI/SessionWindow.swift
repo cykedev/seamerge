@@ -31,13 +31,16 @@ class SessionWindow: NSWindow {
   /// close, minimize and zoom it, that can be resized.
   ///
   /// The system does not bring the window back at the next launch: the files it compares may be
-  /// gone by then, and a caller that waited for it, such as Git, has given up.
+  /// gone by then, and a caller that waited for it, such as Git, has given up. Tab follows the
+  /// controls as they stand, since bars of collapsed runs, the single column and the footer come
+  /// and go.
   convenience init() {
     self.init(
       contentRect: CGRect(origin: .zero, size: WindowMetrics.defaultContentSize),
       styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered,
       defer: true)
     isRestorable = false
+    autorecalculatesKeyViewLoop = true
   }
 
   override func sendEvent(_ event: NSEvent) {

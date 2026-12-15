@@ -111,6 +111,35 @@ import Testing
     #expect((result.selectedRange().location > 0) == voiceOver)
   }
 
+  @Test(arguments: [false, true])
+  func tabLeavesTheLastPaneForTheControlsAroundOnlyUnderKeyboardNavigation(
+    navigatesWithKeyboard: Bool
+  ) async throws {
+    let controller = try Windows.controller(
+      for: try await SampleDiffs.greeting(),
+      options: DisplayOptions(reducesMotion: true, navigatesWithKeyboard: navigatesWithKeyboard))
+    let window = try #require(controller.window)
+    defer { window.close() }
+    let panes = Windows.panes(of: controller)
+    // The field of the find bar stands for the controls around the panes, which Keyboard
+    // Navigation in the settings of the system, which no test sets, would bring into the loop.
+    controller.find(nil)
+    let isInAPane = { panes.contains { window.firstResponder === $0.documentView } }
+
+    window.makeFirstResponder(panes[panes.count - 1].documentView)
+    try press("\t", in: controller)
+    #expect(isInAPane() == !navigatesWithKeyboard)
+
+    window.makeFirstResponder(panes[0].documentView)
+    try press("\u{19}", modifiers: .shift, in: controller)
+    #expect(isInAPane() == !navigatesWithKeyboard)
+
+    // Control-Tab moves from pane to pane in either case.
+    window.makeFirstResponder(panes[panes.count - 1].documentView)
+    controller.selectNextPane(nil)
+    #expect(window.firstResponder === panes[0].documentView)
+  }
+
   @Test func movingTheFocusIntoTheResultKeepsItsInsertionPoint() async throws {
     let controller = try Windows.controller(for: try await SampleMerges.manyBlocks())
     let window = try #require(controller.window)

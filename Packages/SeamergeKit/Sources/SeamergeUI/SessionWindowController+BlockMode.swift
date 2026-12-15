@@ -10,7 +10,8 @@ extension SessionWindowController: SessionKeyHandling {
   /// key goes to the view with the focus.
   ///
   /// In block mode, a key without Command or Control that is no command does nothing, so that it
-  /// neither types nor beeps; only the page keys scroll as they do elsewhere. While VoiceOver
+  /// neither types nor beeps; only the page keys scroll as they do elsewhere. Under Keyboard
+  /// Navigation, Tab moves on from the last pane to the controls around the panes. While VoiceOver
   /// runs, the arrow keys go to the view with the focus instead and move through the text, as
   /// they do in any text, also beside the result, whose decision column passes them on, so that
   /// reading neither jumps, chooses nor copies. Return resolves the current block by hand, which
@@ -41,6 +42,9 @@ extension SessionWindowController: SessionKeyHandling {
     if let command = SessionCommand(
       blockModeKey: Keystroke(key, modifiers), in: presentation.changes.session.kind)
     {
+      if [SessionCommand.tab, SessionCommand.backTab].contains(key), leavePanes(by: command) {
+        return true
+      }
       if comparisonSwitcher.bringingBack != nil {
         // No command acts until the comparison that undo or redo brings back shows; the key
         // sounds as an invalid command does, rather than getting lost unheard.
@@ -54,6 +58,32 @@ extension SessionWindowController: SessionKeyHandling {
       return false
     }
     return true
+  }
+
+  /// Under Keyboard Navigation, moves the focus on from the last pane, or back from the first,
+  /// to the controls around the panes, such as the buttons ⓘ of the headers, the footer and the
+  /// bars of collapsed runs, the way `command`, Next Pane or Previous Pane, goes; tells whether
+  /// it did.
+  ///
+  /// Control-Tab still moves only from pane to pane, so that it leaves the controls aside.
+  private func leavePanes(by command: SessionCommand) -> Bool {
+    let panes = focusablePanes
+    guard displayOptions.navigatesWithKeyboard, let window,
+      let responder = window.firstResponder as? NSView,
+      let index = panes.firstIndex(where: \.holdsFocus)
+    else { return false }
+    let forward = command == .nextPane
+    guard index == (forward ? panes.count - 1 : 0) else { return false }
+    let texts = panes.map(\.documentView)
+    var visited: Set<ObjectIdentifier> = []
+    var view = forward ? responder.nextValidKeyView : responder.previousValidKeyView
+    while let candidate = view, visited.insert(ObjectIdentifier(candidate)).inserted {
+      if !texts.contains(where: { $0 === candidate }) {
+        return window.makeFirstResponder(candidate)
+      }
+      view = forward ? candidate.nextValidKeyView : candidate.previousValidKeyView
+    }
+    return false
   }
 
   /// Moves the focus to the next pane.
