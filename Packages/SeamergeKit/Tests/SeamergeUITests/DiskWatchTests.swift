@@ -142,7 +142,9 @@ struct DiskWatchTests {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
     let url = folder.appending(path: "read.txt")
-    let readSince = Date()
+    // Read well before the file is written, so that the clock of the file system, which may
+    // lag a little behind the clock of the system, still dates the change after it.
+    let readSince = Date(timeIntervalSinceNow: -10)
     try Data("one\n".utf8).write(to: url)
     let window = Window()
     let watch = DiskWatch()
