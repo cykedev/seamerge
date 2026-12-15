@@ -1,7 +1,6 @@
 import AppKit
 import GitSupport
 import MergeModel
-import SessionStorage
 import SyntaxKit
 import Testing
 
@@ -368,63 +367,6 @@ struct DiskChangeTests {
     let fixture = try await Fixture(resultFile: true, waitingCaller: .git)
 
     #expect(!fixture.controller.canPerform(.changeFiles))
-  }
-
-  @Test func watcherTellsOfWritingReplacingRemovingAndPuttingBack() async throws {
-    let folder = FileManager.default.temporaryDirectory.appending(
-      path: "FileWatcher-\(UUID().uuidString)", directoryHint: .isDirectory)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
-    let url = folder.appending(path: "watched.txt")
-    try Data("one\n".utf8).write(to: url)
-    let (events, continuation) = AsyncStream.makeStream(of: Void.self)
-    let watcher = FileWatcher(url: url) { continuation.yield() }
-    var iterator = events.makeAsyncIterator()
-
-    let handle = try FileHandle(forWritingTo: url)
-    try handle.seekToEnd()
-    try handle.write(contentsOf: Data("two\n".utf8))
-    try handle.close()
-    #expect(await iterator.next() != nil)
-    try Data("replaced\n".utf8).write(to: url, options: .atomic)
-    #expect(await iterator.next() != nil)
-    try FileManager.default.removeItem(at: url)
-    #expect(await iterator.next() != nil)
-    try Data("back\n".utf8).write(to: url)
-    #expect(await iterator.next() != nil)
-    withExtendedLifetime(watcher) {}
-  }
-
-  /// A watcher follows a file to its replacement and tells of writing to it in place.
-  ///
-  /// Writing in place changes nothing in the folder, so only a watcher of the new file tells.
-  /// Each round waits for a
-  /// change that shows the line written last, which a late report of the replacement may
-  /// show at most for the first rounds.
-  @Test func watcherFollowsAReplacedFileAndTellsOfWritingInPlace() async throws {
-    let folder = FileManager.default.temporaryDirectory.appending(
-      path: "FileWatcher-\(UUID().uuidString)", directoryHint: .isDirectory)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
-    let url = folder.appending(path: "watched.txt")
-    try Data("one\n".utf8).write(to: url)
-    let (contents, continuation) = AsyncStream.makeStream(of: String.self)
-    let watcher = FileWatcher(url: url) {
-      continuation.yield(
-        String(decoding: FileManager.default.contents(atPath: url.path) ?? Data(), as: UTF8.self))
-    }
-    var iterator = contents.makeAsyncIterator()
-    try Data("replaced\n".utf8).write(to: url, options: .atomic)
-    #expect(await iterator.next() != nil)
-
-    for round in 1...6 {
-      let handle = try FileHandle(forWritingTo: url)
-      try handle.seekToEnd()
-      try handle.write(contentsOf: Data("line \(round)\n".utf8))
-      try handle.close()
-      while let content = await iterator.next(), !content.contains("line \(round)\n") {}
-    }
-    withExtendedLifetime(watcher) {}
   }
 }
 

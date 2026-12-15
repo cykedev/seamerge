@@ -1,6 +1,7 @@
 import AppKit
 import MergeModel
 import PaneKit
+import SessionStorageTestSupport
 import Testing
 import TextBasics
 

@@ -190,23 +190,4 @@ import Testing
 
     #expect(try fixture.clipboard.copies.isEmpty)
   }
-
-  @Test func leftoversOfAnEarlierRunGoAndCopiesMadeSinceStay() async throws {
-    let clipboard = Clipboard()
-    let leftover = try clipboard.cache.keep("old\n", pastedAt: Self.earlier)
-    let start = Date.now.addingTimeInterval(1)
-    try FileManager.default.setAttributes(
-      [.creationDate: start.addingTimeInterval(-60)],
-      ofItemAtPath: leftover.url.deletingLastPathComponent().path(percentEncoded: false))
-    let fresh = try clipboard.cache.keep("new\n", pastedAt: .now)
-    try FileManager.default.setAttributes(
-      [.creationDate: start.addingTimeInterval(1)],
-      ofItemAtPath: fresh.url.deletingLastPathComponent().path(percentEncoded: false))
-
-    await clipboard.cache.removeLeftovers(madeBefore: start)
-
-    #expect(
-      try clipboard.copies.map(\.lastPathComponent)
-        == [fresh.url.deletingLastPathComponent().lastPathComponent])
-  }
 }

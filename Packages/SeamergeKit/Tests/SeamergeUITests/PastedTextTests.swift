@@ -1,10 +1,10 @@
 import AppKit
 import MergeModel
+import SessionStorage
 import Synchronization
 import Testing
 
 @testable import SeamergeUI
-@testable import SessionStorage
 
 /// Paste in the sheets of files and in the welcome window: what goes into which field, with the
 /// focus and without, what Paste refuses, and how long the copy of pasted text lives.
@@ -215,14 +215,20 @@ import Testing
     #expect(fixture.announcements.last == "Clipboard removed from Left")
   }
 
-  @Test func linesAreCountedAsThePanesCountThem() {
-    let cases: [(String, Int)] = [
-      ("", 0), ("a", 1), ("a\n", 1), ("a\nb", 2), ("a\r\nb\r\n", 2), ("a\rb\r", 2), ("\n\n", 2),
-      ("a\r\n\nb", 3),
-    ]
-    for (text, count) in cases {
-      #expect(PastedTextCache.lineCount(of: Data(text.utf8)) == count, "\(text.debugDescription)")
-    }
+  @Test func textThatCannotBeKeptLeavesTheFieldEmptyAndSaysWhatToDo() async throws {
+    let fixture = CompareFilesFixture()
+    let cache = fixture.clipboard.cache.folder
+    try FileManager.default.createDirectory(
+      at: cache.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data().write(to: cache)
+    fixture.clipboard.copy("text\n")
+
+    try paste(in: fixture.window)
+    await fixture.panels.nextFailure()
+
+    #expect(fixture.panels.failures == ["Seamerge can’t keep the text from the clipboard."])
+    #expect(fixture.controller.selection.pastedTexts.isEmpty)
+    #expect(fixture.controller.selection[.left] == nil)
   }
 
   @Test func copyThatNoFieldHoldsGoesAtOnce() throws {

@@ -216,32 +216,6 @@ import Testing
     #expect(try fixture.copies.isEmpty)
   }
 
-  @Test func leftoversOfAnEarlierRunGoAndCopiesMadeSinceStay() async throws {
-    let fixture = try Fixture()
-    let leftover = try await fixture.cache.keep(Self.changedFile, fileName: nil)
-    let start = Date.now.addingTimeInterval(1)
-    try FileManager.default.setAttributes(
-      [.creationDate: start.addingTimeInterval(-60)],
-      ofItemAtPath: leftover.folder.path(percentEncoded: false))
-    let fresh = try await fixture.cache.keep(Self.changedFile, fileName: nil)
-    try FileManager.default.setAttributes(
-      [.creationDate: start.addingTimeInterval(60)],
-      ofItemAtPath: fresh.folder.path(percentEncoded: false))
-
-    await fixture.cache.removeLeftovers(madeBefore: start)
-
-    #expect(try fixture.copies == [fresh.folder.lastPathComponent])
-  }
-
-  @Test func patchThatCannotBeReadKeepsNothing() async throws {
-    let fixture = try Fixture()
-
-    await #expect(throws: PatchCacheError.unreadablePatch) {
-      try await fixture.cache.keep(Data("--- a\n+++ b\n@@ -1,3 +1 @@\n".utf8), fileName: nil)
-    }
-    #expect(try fixture.copies.isEmpty)
-  }
-
   /// A patch of 50 000 lines is read, kept and compared away from the main actor, which goes on
   /// turning while the window opens; the longest pause is printed with the test.
   @Test func largePatchOpensWithoutBlockingTheMainActor() async throws {

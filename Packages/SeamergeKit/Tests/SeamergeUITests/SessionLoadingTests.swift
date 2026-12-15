@@ -1,5 +1,6 @@
 import Foundation
 import MergeModel
+import SessionStorage
 import Testing
 
 @testable import SeamergeUI
@@ -45,5 +46,14 @@ struct SessionLoadingTests {
     let error = SessionLoadingError.unreadableFile(missing)
     #expect(error.errorDescription == "Seamerge can’t read “missing.txt”.")
     #expect(error.recoverySuggestion?.isEmpty == false)
+  }
+
+  /// A patch that the cache cannot read is named as such; one that it cannot write says that the
+  /// comparison failed, as before the cache had errors of its own.
+  @Test func patchThatTheCacheCannotKeepIsReportedAsTheWindowsSay() {
+    #expect(SessionLoadingError(PatchCacheError.unreadablePatch) == .unreadablePatch)
+    let full = SessionLoadingError(PatchCacheError.writingFailed(reason: "The disk is full."))
+    #expect(full == .comparisonFailed)
+    #expect(full.errorDescription == "Seamerge couldn’t compare the files.")
   }
 }
