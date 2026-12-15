@@ -52,6 +52,10 @@ struct ResultHeaderView: View {
   let header: ResultHeader
   let callerIsGone: Bool
 
+  /// The thickness of the line that shows that the result has the keyboard focus, or `nil`
+  /// while it has not.
+  var focusLineWidth: CGFloat?
+
   /// Carries out a choice of the pop-up menus, as the items of the File menu do.
   let choose: (ResultFormatChoice) -> Void
 
@@ -102,6 +106,7 @@ struct ResultHeaderView: View {
     }
     .lineLimit(1)
     .padding(.horizontal, WindowMetrics.headerInset)
+    .focusLine(width: focusLineWidth)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(Text(header.spokenName))
   }

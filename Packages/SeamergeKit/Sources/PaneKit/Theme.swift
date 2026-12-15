@@ -165,6 +165,12 @@ package struct Theme {
   /// rest.
   package static let readingLine: CGFloat = 0.25
 
+  /// The thickness of the line below the header of the pane with the keyboard focus, stronger
+  /// with increased contrast.
+  package var focusLineWidth: CGFloat {
+    increasesContrast ? 3 : 2
+  }
+
   /// The width of the seam between two panes that connect their changes with bands: room for a
   /// band to turn, and a target for dragging the divider below it.
   package static let seamWidth: CGFloat = 28

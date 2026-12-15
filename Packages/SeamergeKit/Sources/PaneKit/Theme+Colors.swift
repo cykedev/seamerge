@@ -4,6 +4,10 @@ extension Theme {
   /// The color behind the text and the gutter.
   package static var backgroundColor: NSColor { .textBackgroundColor }
 
+  /// The color of the line below the header of the pane with the keyboard focus: the color of
+  /// the focus rings of the system.
+  package static var focusIndicatorColor: NSColor { .keyboardFocusIndicatorColor }
+
   /// The color of the code.
   package static var textColor: NSColor { .textColor }
 

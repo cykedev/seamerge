@@ -15,6 +15,10 @@ struct SideHeaderView: View {
   /// Whether the details show, which Show Details asks for as well.
   let details: HeaderDetails
 
+  /// The thickness of the line that shows that the pane has the keyboard focus, or `nil` while
+  /// it has not.
+  var focusLineWidth: CGFloat?
+
   var body: some View {
     HStack(spacing: WindowMetrics.headerSpacing) {
       SideNamesView(header: header, theme: theme)
@@ -29,6 +33,7 @@ struct SideHeaderView: View {
     .popover(isPresented: details.isShown(header.role), arrowEdge: .bottom) {
       SideDetailsView(header: header, theme: theme)
     }
+    .focusLine(width: focusLineWidth)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(Text(header.spokenName))
   }

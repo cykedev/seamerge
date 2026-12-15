@@ -15,6 +15,10 @@ struct ColumnHeaderView: View {
   /// Which side shows its details, which Show Details asks for as well.
   let details: HeaderDetails
 
+  /// The thickness of the line that shows that the column has the keyboard focus, or `nil`
+  /// while it has not.
+  var focusLineWidth: CGFloat?
+
   var body: some View {
     HStack(spacing: WindowMetrics.headerSpacing) {
       ForEach(Array(headers.enumerated()), id: \.element.role) { index, header in
@@ -30,6 +34,7 @@ struct ColumnHeaderView: View {
     .lineLimit(1)
     .padding(.horizontal, WindowMetrics.headerInset)
     .frame(height: WindowMetrics.headerHeight)
+    .focusLine(width: focusLineWidth)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(Text(Self.spokenName(of: headers)))
   }

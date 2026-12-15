@@ -485,6 +485,15 @@ public final class SessionWindowController: NSWindowController {
       lastSourcePane = focused
     }
     presentation.updateResultExpandedRuns()
+    showFocus()
+  }
+
+  /// Shows which pane has the keyboard focus, while the window is key.
+  func showFocus() {
+    let pane =
+      window?.isKeyWindow == true
+      ? presentation.allPanes.first { $0.isShown && $0.holdsFocus } : nil
+    layout.showFocus(in: pane)
   }
 
   /// Session windows are never archived.
@@ -558,6 +567,12 @@ extension SessionWindowController: NSWindowDelegate {
   /// one when it changes; the user changes it in another window.
   public func windowDidBecomeKey(_ notification: Notification) {
     displayOptions = .current(in: .shared)
+    showFocus()
+  }
+
+  /// Shows no pane with the focus while another window takes the keys.
+  public func windowDidResignKey(_ notification: Notification) {
+    showFocus()
   }
 
   /// The undo manager of the session, which no other window shares.

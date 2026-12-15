@@ -111,12 +111,14 @@ final class SessionSplitViewController: NSSplitViewController {
       let headerView = sourceHeaderViews[index]
       headerView.role = header.role
       headerView.rootView = SideHeaderView(
-        header: header, theme: headerView.rootView.theme, details: headerView.rootView.details)
+        header: header, theme: headerView.rootView.theme, details: headerView.rootView.details,
+        focusLineWidth: headerView.rootView.focusLineWidth)
     }
     if let columnHeaderView {
       columnHeaderView.rootView = ColumnHeaderView(
         headers: headers, theme: columnHeaderView.rootView.theme,
-        details: columnHeaderView.rootView.details)
+        details: columnHeaderView.rootView.details,
+        focusLineWidth: columnHeaderView.rootView.focusLineWidth)
     }
   }
 
@@ -335,6 +337,37 @@ final class SessionSplitViewController: NSSplitViewController {
         headers: columnHeaderView.rootView.headers, theme: theme,
         details: columnHeaderView.rootView.details)
     }
+    // The line of the focus takes the thickness of the new theme.
+    showFocus(in: paneWithFocus)
+  }
+
+  /// The pane whose header shows the line of the keyboard focus, if any.
+  private(set) var paneWithFocus: PaneView?
+
+  /// Shows the line below the header of `pane`, which has the keyboard focus, and below no other
+  /// header; below none for `nil`.
+  func showFocus(in pane: PaneView?) {
+    paneWithFocus = pane
+    let width = pane?.theme.focusLineWidth
+    for (index, headerView) in sourceHeaderViews.enumerated() {
+      let lineWidth = sourcePanes[index].pane === pane ? width : nil
+      guard headerView.rootView.focusLineWidth != lineWidth else { continue }
+      var rootView = headerView.rootView
+      rootView.focusLineWidth = lineWidth
+      headerView.rootView = rootView
+    }
+    if let columnHeaderView {
+      let lineWidth = columnPane === pane ? width : nil
+      if columnHeaderView.rootView.focusLineWidth != lineWidth {
+        columnHeaderView.rootView.focusLineWidth = lineWidth
+      }
+    }
+    if let resultHeaderView {
+      let lineWidth = resultPane === pane ? width : nil
+      if resultHeaderView.rootView.focusLineWidth != lineWidth {
+        resultHeaderView.rootView.focusLineWidth = lineWidth
+      }
+    }
   }
 
   /// Opens the details of the side of `role` at the header of `pane`, the pane of the input or
@@ -398,8 +431,12 @@ final class SessionSplitViewController: NSSplitViewController {
       header: header, callerIsGone: resultHeaderView.rootView.callerIsGone)
   }
 
+  /// The header of the result for `header`, keeping the line of the focus it shows.
   private func makeResultHeaderView(header: ResultHeader, callerIsGone: Bool) -> ResultHeaderView {
-    ResultHeaderView(header: header, callerIsGone: callerIsGone) { [weak self] choice in
+    ResultHeaderView(
+      header: header, callerIsGone: callerIsGone,
+      focusLineWidth: resultHeaderView?.rootView.focusLineWidth
+    ) { [weak self] choice in
       self?.chooseResultFormat(choice)
     }
   }
