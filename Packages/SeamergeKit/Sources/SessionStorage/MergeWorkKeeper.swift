@@ -43,13 +43,14 @@ package final class MergeWorkKeeper {
   /// Whether the folder may hold work of the merge that the keeper wrote or the window restored.
   private var mayHoldWork = false
 
+  /// The writes and removals, one after another, in the order the keeper handed them over.
+  private let operations = SerialTasks<Void>()
+
   /// The last write or removal handed to the background while it runs, which the next one waits
   /// for; it ends once every write and removal before has ended.
-  private(set) var lastOperation: Task<Void, Never>?
-
-  /// The number of writes and removals handed to the background so far, which tells whether
-  /// one that ends is the last.
-  private var operationCount = 0
+  var lastOperation: Task<Void, Never>? {
+    operations.last
+  }
 
   nonisolated private static let logger = Logger(category: "SeamergeUI")
 
@@ -133,19 +134,8 @@ package final class MergeWorkKeeper {
   private func enqueue(
     _ operation: @escaping @Sendable (MergeWorkStore) async -> Void
   ) -> Task<Void, Never> {
-    let previous = lastOperation
     let store = store
-    operationCount += 1
-    let number = operationCount
-    let operation = Task { [weak self] in
-      await previous?.value
-      await operation(store)
-      if let self, operationCount == number {
-        lastOperation = nil
-      }
-    }
-    lastOperation = operation
-    return operation
+    return operations.run { await operation(store) }
   }
 
   /// Captures the work of `snapshot` and writes it under `key`.

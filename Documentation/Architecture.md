@@ -98,7 +98,7 @@ What outlives a window is the unfinished work, not the window. It is kept per me
 
 ## Saving and background work
 
-Saving checks on the main actor that a file has not changed on disk since it was read, then exports, encodes and writes the files in the background (`ResultSaving`, `SessionWindowController+Saving.swift`). `SaveSequence` (`SeamergeUI/SaveSequence.swift`) runs the saves of a window one after another, so no two write at once and the later save writes last. Editing continues while a save runs; text changed meanwhile counts as unsaved.
+Saving checks on the main actor that a file has not changed on disk since it was read, then exports, encodes and writes the files in the background (`ResultSaving`, `SessionWindowController+Saving.swift`). `SaveSequence` (`SeamergeUI/SaveSequence.swift`) runs the saves of a window one after another, so no two write at once and the later save writes last. It runs them through `SerialTasks` (`SessionStorage/SerialTasks.swift`), a queue of tasks on the main actor in which each task begins once the one before has ended; `MergeWorkKeeper` writes and removes the work of a merge through the same type. Editing continues while a save runs; text changed meanwhile counts as unsaved.
 
 Work that is due later, such as the storing of unfinished merges, is scheduled through the `WorkTimer` protocol. `SleepingWorkTimer` sleeps in a `Task` on the main actor rather than in a run loop timer. The loggers of `SeamergeUI` share the subsystem of the app and each name a category of their own, through `Logger(category:)` in `SeamergeUI/Logger+Subsystem.swift`.
 
