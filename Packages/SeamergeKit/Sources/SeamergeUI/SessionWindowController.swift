@@ -157,6 +157,9 @@ public final class SessionWindowController: NSWindowController {
   /// What the window says about the earlier work it put back as it opened.
   var restoredWorkNote = RestoredWorkNote()
 
+  /// Learns when VoiceOver starts or stops, of which the system posts no notification.
+  private var voiceOverObservation: NSKeyValueObservation?
+
   /// The accessibility settings the window draws with.
   var displayOptions: DisplayOptions {
     didSet {
@@ -239,11 +242,17 @@ public final class SessionWindowController: NSWindowController {
     observeDisplayOptions()
   }
 
-  /// Draws anew whenever the accessibility settings of the system change.
+  /// Draws anew whenever the accessibility settings of the system change, and takes the keys
+  /// anew whenever VoiceOver starts or stops.
   func observeDisplayOptions() {
     NSWorkspace.shared.notificationCenter.addObserver(
       self, selector: #selector(accessibilityDisplayOptionsDidChange(_:)),
       name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+    voiceOverObservation = NSWorkspace.shared.observe(\.isVoiceOverEnabled) { [weak self] _, _ in
+      Task { @MainActor in
+        self?.displayOptions = .current(in: .shared)
+      }
+    }
   }
 
   /// Opens a window for `session` that draws with `displayOptions`, whatever the system's

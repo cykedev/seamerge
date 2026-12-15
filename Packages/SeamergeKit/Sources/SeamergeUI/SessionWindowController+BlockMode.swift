@@ -10,9 +10,12 @@ extension SessionWindowController: SessionKeyHandling {
   /// key goes to the view with the focus.
   ///
   /// In block mode, a key without Command or Control that is no command does nothing, so that it
-  /// neither types nor beeps; only the page keys scroll as they do elsewhere. Return resolves the
-  /// current block by hand, which moves into text mode, and moves into text mode where there is
-  /// no block to resolve; Escape leaves text mode.
+  /// neither types nor beeps; only the page keys scroll as they do elsewhere. While VoiceOver
+  /// runs, the arrow keys go to the view with the focus instead and move through the text, as
+  /// they do in any text, also beside the result, whose decision column passes them on, so that
+  /// reading neither jumps, chooses nor copies. Return resolves the current block by hand, which
+  /// moves into text mode, and moves into text mode where there is no block to resolve; Escape
+  /// leaves text mode.
   func handleKeyDown(_ event: NSEvent) -> Bool {
     let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
       .subtracting([.function, .numericPad, .capsLock])
@@ -32,6 +35,9 @@ extension SessionWindowController: SessionKeyHandling {
       return true
     }
     guard isInBlockMode, modifiers.isDisjoint(with: [.command, .control]) else { return false }
+    if displayOptions.runsVoiceOver, Self.arrowKeys.contains(key) {
+      return false
+    }
     if let command = SessionCommand(
       blockModeKey: Keystroke(key, modifiers), in: presentation.changes.session.kind)
     {
@@ -138,6 +144,12 @@ extension SessionWindowController: SessionKeyHandling {
   }
 
   private static let escape = "\u{1B}"
+
+  /// The arrow keys, which move through the text while VoiceOver runs.
+  private static let arrowKeys: Set<String> = [
+    SessionCommand.upArrow, SessionCommand.downArrow, SessionCommand.leftArrow,
+    SessionCommand.rightArrow,
+  ]
   private static let pageKeys: Set<String> = ["\u{F72C}", "\u{F72D}"]
 }
 

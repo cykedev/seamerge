@@ -264,17 +264,25 @@ package final class DecisionColumnView: NSView {
     return super.resignFirstResponder()
   }
 
-  /// Scrolls the text for the page keys while the column has the focus; other keys that reach
-  /// the column do nothing, as in block mode.
+  /// Scrolls the text for the page keys while the column has the focus, and moves its insertion
+  /// point for the arrow keys, which reach the column only while VoiceOver runs; other keys that
+  /// reach the column do nothing, as in block mode.
   package override func keyDown(with event: NSEvent) {
     interpretKeyEvents([event])
   }
 
   package override func doCommand(by selector: Selector) {
-    if Self.scrollingCommands.contains(selector) {
-      host?.scrollText(selector)
+    if Self.scrollingCommands.contains(selector) || Self.movingCommands.contains(selector) {
+      host?.performTextCommand(selector)
     }
   }
+
+  /// The commands of the arrow keys, which move the insertion point of the text without changing
+  /// it.
+  private static let movingCommands: Set<Selector> = [
+    #selector(NSResponder.moveUp(_:)), #selector(NSResponder.moveDown(_:)),
+    #selector(NSResponder.moveLeft(_:)), #selector(NSResponder.moveRight(_:)),
+  ]
 
   /// The commands of keys that scroll the text without moving its insertion point.
   private static let scrollingCommands: Set<Selector> = [
@@ -394,6 +402,7 @@ protocol DecisionColumnHost: AnyObject {
   /// Tells the pane that the column took the focus or gave it up.
   func focusDidChange()
 
-  /// Scrolls the text of the pane as `command` asks, such as `scrollPageDown(_:)`.
-  func scrollText(_ command: Selector)
+  /// Carries out `command` in the text of the pane, a command that scrolls it, such as
+  /// `scrollPageDown(_:)`, or moves its insertion point, such as `moveDown(_:)`.
+  func performTextCommand(_ command: Selector)
 }

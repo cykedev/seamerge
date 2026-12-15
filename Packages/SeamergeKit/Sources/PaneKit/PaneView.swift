@@ -774,7 +774,7 @@ extension PaneView: DecisionColumnHost {
     gutterView.needsDisplay = true
   }
 
-  func scrollText(_ command: Selector) {
+  func performTextCommand(_ command: Selector) {
     textView.doCommand(by: command)
   }
 

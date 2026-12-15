@@ -36,6 +36,32 @@ import Testing
     #expect(presentation.currentBlock == 0)
   }
 
+  @Test(arguments: [false, true])
+  func arrowKeysReadTheTextWhileVoiceOverRunsAndJumpAndCopyOtherwise(voiceOver: Bool)
+    async throws
+  {
+    let controller = try Windows.controller(
+      for: try await WritableComparisons.greeting(),
+      options: DisplayOptions(reducesMotion: true, runsVoiceOver: voiceOver))
+    let window = try #require(controller.window)
+    defer { window.close() }
+    let presentation = controller.presentation
+    let first = try #require(presentation.currentBlock)
+    #expect(controller.canPerform(.copyToRight))
+    let arrow = { (key: String) in
+      try event(key, modifiers: [.function, .numericPad], in: window)
+    }
+
+    // While VoiceOver runs, the keys go on to the text, which moves its insertion point.
+    #expect(controller.handleKeyDown(try arrow(SessionCommand.downArrow)) == !voiceOver)
+    #expect(presentation.currentBlock == (voiceOver ? first : first + 1))
+    #expect(controller.handleKeyDown(try arrow(SessionCommand.rightArrow)) == !voiceOver)
+    #expect(controller.handleKeyDown(try arrow(SessionCommand.leftArrow)) == !voiceOver)
+    #expect(controller.handleKeyDown(try arrow(SessionCommand.upArrow)) == !voiceOver)
+    // The other keys of block mode stay.
+    #expect(controller.handleKeyDown(try event("\u{F72B}", modifiers: .function, in: window)))
+  }
+
   @Test func tabMovesTheFocusThroughThePanesAndIntoTheResult() async throws {
     let controller = try Windows.controller(for: try await SampleMerges.manyBlocks())
     let window = try #require(controller.window)
@@ -53,6 +79,36 @@ import Testing
     controller.selectPreviousPane(nil)
     controller.selectPreviousPane(nil)
     #expect(try window.firstResponder === controller.mergeResult.documentView)
+  }
+
+  @Test(arguments: [false, true])
+  func arrowKeysBesideTheResultReadItsTextWhileVoiceOverRunsAndChooseOtherwise(voiceOver: Bool)
+    async throws
+  {
+    let controller = try Windows.controller(
+      for: try await SampleMerges.manyBlocks(),
+      options: DisplayOptions(reducesMotion: true, runsVoiceOver: voiceOver))
+    let window = try #require(controller.window)
+    defer { window.close() }
+    let presentation = controller.presentation
+    let column = try #require(presentation.decisionColumn)
+    let result = try controller.mergeResult.documentView
+    let conflict = try #require(presentation.currentBlock)
+    #expect(presentation.navigation.isOpenConflict[conflict])
+    window.makeFirstResponder(column)
+    #expect(controller.isInBlockMode)
+    result.setSelectedRange(NSRange(location: 0, length: 0))
+
+    let left = try event(SessionCommand.leftArrow, modifiers: [.function, .numericPad], in: window)
+    let isCommand = controller.handleKeyDown(left)
+    #expect(isCommand == !voiceOver)
+    // While VoiceOver runs, the column passes the arrow keys on to the text of the result.
+    if !isCommand {
+      column.doCommand(by: #selector(NSResponder.moveDown(_:)))
+    }
+
+    #expect(presentation.navigation.isOpenConflict[conflict] == voiceOver)
+    #expect((result.selectedRange().location > 0) == voiceOver)
   }
 
   @Test func movingTheFocusIntoTheResultKeepsItsInsertionPoint() async throws {

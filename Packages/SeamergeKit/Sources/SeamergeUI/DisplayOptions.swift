@@ -24,6 +24,10 @@ struct DisplayOptions: Hashable {
   /// settings of the system asks: the toggles of the result take the focus then.
   var navigatesWithKeyboard = false
 
+  /// Whether VoiceOver runs: the arrow keys then move through the text of a pane above the
+  /// result, as in any text, so that reading changes nothing.
+  var runsVoiceOver = false
+
   /// The settings of the system as `workspace` reports them now.
   @MainActor
   static func current(in workspace: NSWorkspace) -> DisplayOptions {
@@ -32,7 +36,8 @@ struct DisplayOptions: Hashable {
       differentiatesWithoutColor: workspace.accessibilityDisplayShouldDifferentiateWithoutColor,
       reducesTransparency: workspace.accessibilityDisplayShouldReduceTransparency,
       reducesMotion: workspace.accessibilityDisplayShouldReduceMotion,
-      navigatesWithKeyboard: NSApplication.shared.isFullKeyboardAccessEnabled)
+      navigatesWithKeyboard: NSApplication.shared.isFullKeyboardAccessEnabled,
+      runsVoiceOver: workspace.isVoiceOverEnabled)
   }
 
   /// The theme of the panes with these settings, with code at its standard size.
