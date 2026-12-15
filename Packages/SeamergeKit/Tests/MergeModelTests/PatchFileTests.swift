@@ -194,7 +194,7 @@ struct PatchFileTests {
   }
 
   /// A patch of 60 000 lines is read in a fraction of the time a window may take to open; the
-  /// time is printed with the test.
+  /// time of the fastest of three runs is printed with the test.
   @Test func largePatchIsReadInLinearTime() throws {
     let old = (1...40_000).map { "line \($0) of a large file\n" }.joined()
     let new = (1...40_000).map { $0 % 2 == 0 ? "changed \($0)\n" : "line \($0) of a large file\n" }
@@ -202,12 +202,10 @@ struct PatchFileTests {
     let patch = try UnifiedDiff.data(of: [
       UnifiedDiff.File(old: .file(SourceFile(old)), new: .file(SourceFile(new)), names: .path("f"))
     ])
-    let clock = ContinuousClock()
-    let start = clock.now
+    var files: [PatchFile] = []
 
-    let files = try PatchFile.files(in: patch)
+    let time = try Self.fastestOfThreeRuns { files = try PatchFile.files(in: patch) }
 
-    let time = clock.now - start
     print("A patch of \(patch.count) bytes reads in \(time)")
     #expect(files.first?.new.lineNumbers.count == 40_000)
     #expect(time < .seconds(5))
@@ -216,8 +214,8 @@ struct PatchFileTests {
   /// The sides of a patch and its collapsed runs take linear time.
   ///
   /// Four times the hunks take well under eight times as long, where quadratic time would take
-  /// sixteen. A ratio rather than a fixed limit holds under the sanitizers too; the times are
-  /// printed with the test.
+  /// sixteen. A ratio rather than a fixed limit holds under the sanitizers too; the times of the
+  /// fastest of three runs are printed with the test.
   @Test func manyHunksMakeSidesAndRunsInLinearTime() async throws {
     let small = try await Self.timeSidesAndRuns(hunks: 10_000)
     let large = try await Self.timeSidesAndRuns(hunks: 40_000)
@@ -322,18 +320,28 @@ struct PatchFileTests {
     for hunk in 0..<hunks {
       text += "@@ -\(hunk * 10 + 1) +\(hunk * 10 + 1) @@\n-old \(hunk)\n+new \(hunk)\n"
     }
-    let clock = ContinuousClock()
-    var start = clock.now
-    let file = try #require(try PatchFile.files(in: Data(text.utf8)).first)
-    let sides = clock.now - start
-    let session = try await session(of: file)
-    start = clock.now
-    let collapsed = CollapsedRows(session: session)
-    let runs = clock.now - start
+    var files: [PatchFile] = []
+    let sides = try fastestOfThreeRuns { files = try PatchFile.files(in: Data(text.utf8)) }
+    let session = try await session(of: try #require(files.first))
+    var collapsed: CollapsedRows?
+    let runs = fastestOfThreeRuns { collapsed = CollapsedRows(session: session) }
 
     #expect(session.gapRows.count == hunks - 1)
-    #expect(collapsed.runs.count == hunks - 1)
+    #expect(collapsed?.runs.count == hunks - 1)
     return (sides, runs)
+  }
+
+  /// The processor time of the fastest of three runs of `work` on this thread, which a busy
+  /// machine does not lengthen as it lengthens the time of a clock; work that takes more than
+  /// linear time is slow in every run.
+  private static func fastestOfThreeRuns(_ work: () throws -> Void) rethrows -> Duration {
+    var fastest = Duration.seconds(Int64.max)
+    for _ in 0..<3 {
+      let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+      try work()
+      fastest = min(fastest, .nanoseconds(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start))
+    }
+    return fastest
   }
 
   /// The comparison of the sides of `file`, each held by the file it is read from.

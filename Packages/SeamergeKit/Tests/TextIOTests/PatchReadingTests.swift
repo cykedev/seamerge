@@ -8,6 +8,19 @@ struct PatchReadingTests {
     try Patch(reading: Data(text.utf8))
   }
 
+  /// The processor time of the fastest of three runs of `work` on this thread, which a busy
+  /// machine does not lengthen as it lengthens the time of a clock; work that takes more than
+  /// linear time is slow in every run.
+  private func fastestOfThreeRuns(_ work: () throws -> Void) rethrows -> Duration {
+    var fastest = Duration.seconds(Int64.max)
+    for _ in 0..<3 {
+      let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+      try work()
+      fastest = min(fastest, .nanoseconds(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start))
+    }
+    return fastest
+  }
+
   /// The lines of `hunk` as the patch writes them: sign and bytes.
   private func lines(of hunk: Patch.Hunk, in patch: Patch) -> [String] {
     hunk.lines.map { line in
@@ -265,11 +278,11 @@ struct PatchReadingTests {
     func time(repeats: Int) throws -> Duration {
       let name = String(repeating: "a ", count: repeats) + "x"
       let text = "diff --git a/\(name) b/\(name)\nnew file mode 100644\n"
-      let clock = ContinuousClock()
-      let start = clock.now
-      let patch = try read(text + "diff --git a/one two b/three\nnew file mode 100644\n")
-      let time = clock.now - start
-      #expect(patch.files.map(\.newPath) == [name, "three"])
+      var patch: Patch?
+      let time = try fastestOfThreeRuns {
+        patch = try read(text + "diff --git a/one two b/three\nnew file mode 100644\n")
+      }
+      #expect(patch?.files.map(\.newPath) == [name, "three"])
       return time
     }
     let short = try time(repeats: 62_500)
@@ -453,25 +466,25 @@ struct PatchReadingTests {
     #expect(patch.content(of: added) == Data("b\n".utf8))
   }
 
-  /// A patch of 60 000 lines is read in linear time; the time is printed with the test.
+  /// A patch of 60 000 lines is read in linear time; the time of the fastest of three runs is
+  /// printed with the test.
   @Test func largePatchIsReadInLinearTime() throws {
     var text = "--- a/f\n+++ b/f\n@@ -1,40000 +1,40000 @@\n"
     for line in 1...40_000 {
       text += line % 2 == 0 ? "-line \(line)\n+changed \(line)\n" : " line \(line)\n"
     }
-    let clock = ContinuousClock()
-    let start = clock.now
+    var patch: Patch?
 
-    let patch = try read(text)
+    let time = try fastestOfThreeRuns { patch = try read(text) }
 
-    let time = clock.now - start
     print("A patch of \(text.utf8.count) bytes reads in \(time)")
-    #expect(patch.files.first?.hunks.first?.lines.count == 60_000)
+    #expect(patch?.files.first?.hunks.first?.lines.count == 60_000)
     #expect(time < .seconds(5))
   }
 
   /// A patch of 40 000 hunks, as `git diff -U0` writes for a large file changed here and
-  /// there, is read in linear time; the times are printed with the test.
+  /// there, is read in linear time; the times of the fastest of three runs are printed with the
+  /// test.
   @Test func manyHunksAreReadInLinearTime() throws {
     func patch(hunks: Int) -> String {
       var text = "diff --git a/f b/f\n--- a/f\n+++ b/f\n"
@@ -480,14 +493,12 @@ struct PatchReadingTests {
       }
       return text
     }
-    let clock = ContinuousClock()
     var times: [Duration] = []
     for hunks in [20_000, 40_000] {
       let text = patch(hunks: hunks)
-      let start = clock.now
-      let read = try read(text)
-      times.append(clock.now - start)
-      #expect(read.files.first?.hunks.count == hunks)
+      var read: Patch?
+      times.append(try fastestOfThreeRuns { read = try self.read(text) })
+      #expect(read?.files.first?.hunks.count == hunks)
     }
     print("20 000 hunks read in \(times[0]), 40 000 in \(times[1])")
     // Twice the hunks take well under three times as long, where quadratic time would take
