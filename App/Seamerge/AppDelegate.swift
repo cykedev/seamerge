@@ -92,7 +92,8 @@ final class AppDelegate: NSObject {
   private static let logger = Logger(category: "App")
 
   /// Creates the delegate of an app started with `arguments`, which keeps its settings and
-  /// recent comparisons in `defaults`, listens for the helper at `socketURL`, keeps the copies of
+  /// recent comparisons in `defaults`, listens at `socketURL` for the helper, which must meet
+  /// `clientRequirement`, keeps the copies of
   /// collected files in `collectionCache`, the work of unfinished merges in `workStore`, the
   /// copies of text pasted from `pasteboard` in `pastedTextCache` and those of patches in
   /// `patchCache`, shows alerts, hides and comes
@@ -101,7 +102,7 @@ final class AppDelegate: NSObject {
   /// `makeSoftwareUpdater` makes, and registers its service with `updateServices` when `bundle`
   /// is in a folder of applications.
   init(
-    arguments: [String], defaults: UserDefaults, socketURL: URL,
+    arguments: [String], defaults: UserDefaults, socketURL: URL, clientRequirement: String,
     collectionCache: CollectionCache = .standard, workStore: MergeWorkStore,
     pasteboard: NSPasteboard, pastedTextCache: PastedTextCache, patchCache: PatchCache,
     presenter: any AppPresenter,
@@ -124,8 +125,8 @@ final class AppDelegate: NSObject {
     recentComparisonsMenu = RecentComparisonsMenu(recentComparisons: recentComparisons)
     mainMenu = MainMenu(openRecentMenu: recentComparisonsMenu.menu)
     coordinator = SessionCoordinator(
-      socketURL: socketURL, cache: collectionCache, patchCache: patchCache, settings: settings,
-      workStore: workStore
+      socketURL: socketURL, clientRequirement: clientRequirement, cache: collectionCache,
+      patchCache: patchCache, settings: settings, workStore: workStore
     ) {
       [weak presenter] error in
       presenter?.present(error)

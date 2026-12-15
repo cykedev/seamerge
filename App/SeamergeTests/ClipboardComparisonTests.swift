@@ -108,7 +108,8 @@ struct ClipboardComparisonTests {
   ) -> AppDelegate {
     AppDelegate(
       arguments: arguments, defaults: sandbox.defaults, socketURL: sandbox.socketURL,
-      collectionCache: sandbox.collectionCache, workStore: sandbox.workStore,
+      clientRequirement: sandbox.clientRequirement, collectionCache: sandbox.collectionCache,
+      workStore: sandbox.workStore,
       pasteboard: sandbox.pasteboard, pastedTextCache: sandbox.pastedTextCache,
       patchCache: sandbox.patchCache,
       presenter: sandbox.presenter, integrationStore: sandbox.integrationStore,

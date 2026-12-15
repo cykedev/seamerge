@@ -75,7 +75,8 @@ struct SessionTests {
 
   @Test func handlerThatReturnsWithoutClosingDisconnectsTheTool() async throws {
     try await withSocketURL { url in
-      let server = try SessionServer(socketURL: url)
+      let server = try SessionServer(
+        socketURL: url, clientRequirement: try requirementOfTheTestProcess())
       let running = Task { await server.run { _ in } }
 
       await #expect(throws: SessionError.disconnected) {

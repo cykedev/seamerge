@@ -43,4 +43,11 @@ public enum SessionError: Error, Sendable, Hashable {
 
   /// The app refused the request.
   case rejected(SessionRejection)
+
+  /// The text given as the requirement for the programs the app serves is no code requirement.
+  case invalidClientRequirement(String)
+
+  /// The program that connected to the app does not meet the requirement for the programs it
+  /// serves, or cannot be identified; the associated text says why.
+  case untrustedClient(reason: String)
 }

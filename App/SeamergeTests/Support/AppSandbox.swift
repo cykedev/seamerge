@@ -20,6 +20,9 @@ final class AppSandbox {
   let settings: UserSettings
   /// Records the alerts the app would show and whether it would hide.
   let presenter = PresenterRecorder()
+  /// The requirement the app in the test sets for the programs it serves: the code of the test
+  /// itself, whose clients run in the same process.
+  let clientRequirement: String
   /// Where the app in the test runs from: outside the folders of applications, so that it never
   /// registers its service with the system.
   let bundle = URL(filePath: "/Volumes/Build/Seamerge.app")
@@ -35,6 +38,7 @@ final class AppSandbox {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defaults = try #require(UserDefaults(suiteName: suiteName))
     settings = UserSettings(defaults: defaults)
+    clientRequirement = try requirementOfTheTestProcess()
   }
 
   isolated deinit {
@@ -127,8 +131,8 @@ final class AppSandbox {
   /// A coordinator that listens at the socket of the sandbox, with `recorder` as its delegate.
   func startCoordinator(recorder: WindowRecorder) throws -> SessionCoordinator {
     let coordinator = SessionCoordinator(
-      socketURL: socketURL, cache: collectionCache, patchCache: patchCache, settings: settings,
-      workStore: workStore, presentError: presentError)
+      socketURL: socketURL, clientRequirement: clientRequirement, cache: collectionCache,
+      patchCache: patchCache, settings: settings, workStore: workStore, presentError: presentError)
     coordinator.delegate = recorder
     try coordinator.start()
     return coordinator

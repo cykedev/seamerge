@@ -53,6 +53,25 @@ struct ExitStatusTests {
     }
   }
 
+  /// The command of another copy of the app, which the running app does not serve.
+  @Test(arguments: [merge, diff])
+  func commandTheAppDoesNotServeEndsWithThreeAndSaysSo(arguments: [String]) async throws {
+    try await withSandbox { sandbox in
+      try sandbox.makeFile("a.txt")
+      let app = try ScriptedApp(
+        at: sandbox.socketURL,
+        clientRequirement: #"identifier "app.eiden.seamerge.tool" and anchor apple generic"#,
+        ending: .close(.saved))
+      #expect(
+        await sandbox.run(arguments)
+          == CommandResult(
+            exitStatus: 3,
+            errorOutput: "seamerge: The running Seamerge takes requests only from the seamerge "
+              + "command inside its own app. Quit Seamerge, then try again.\n"))
+      await app.stop()
+    }
+  }
+
   @Test func mergeTheAppCannotShowEndsWithOneAndSaysSo() async throws {
     try await withSandbox { sandbox in
       try sandbox.makeFile("a.txt")
@@ -120,7 +139,8 @@ struct ExitStatusTests {
   @Test func appThatStopsWhileTheWindowIsOpenEndsWithOne() async throws {
     try await withSandbox { sandbox in
       try sandbox.makeFile("a.txt")
-      let server = try SessionServer(socketURL: sandbox.socketURL)
+      let server = try SessionServer(
+        socketURL: sandbox.socketURL, clientRequirement: try requirementOfTheTestProcess())
       let (opened, openedSink) = AsyncStream.makeStream(of: Void.self)
       let app = Task {
         await server.run { connection in

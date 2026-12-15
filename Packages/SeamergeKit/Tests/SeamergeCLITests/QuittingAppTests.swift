@@ -120,7 +120,8 @@ private actor RestartingApp: AppLauncher {
   private static func startCopy(at url: URL, answering event: SessionEvent) throws -> Task<
     Void, Never
   > {
-    let server = try SessionServer(socketURL: url)
+    let server = try SessionServer(
+      socketURL: url, clientRequirement: try requirementOfTheTestProcess())
     return Task {
       await server.run { connection in
         do {

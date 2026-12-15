@@ -9,6 +9,7 @@ let delegate = AppDelegate(
   arguments: CommandLine.arguments, defaults: .standard,
   socketURL: SessionSocket.url(
     launchedWith: UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)),
+  clientRequirement: HelperRequirement.text(forHelperIn: Bundle.main.bundleURL),
   workStore: MergeWorkStore(folder: MergeWorkStore.standardFolder), pasteboard: .general,
   pastedTextCache: .standard, patchCache: .standard,
   presenter: ApplicationPresenter(),

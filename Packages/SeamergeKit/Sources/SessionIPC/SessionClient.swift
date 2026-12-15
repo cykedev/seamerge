@@ -36,7 +36,13 @@ public struct SessionClient: Sendable {
   public func perform(_ request: SessionRequest) async throws(SessionError) -> SessionReply {
     let connection = try await connect()
     defer { connection.close() }
-    try await connection.write(MessageCoding.line(for: request))
+    do {
+      try await connection.write(MessageCoding.line(for: request))
+    } catch {
+      // The app refuses a program it does not serve before it reads the request, and closes the
+      // connection while a long request is still being written; its answer waits to be read.
+      Logger.sessionIPC.notice("The app closed the connection before it had the whole request")
+    }
     var reader = connection.makeLineReader()
     while let line = try await reader.nextLine() {
       switch try MessageCoding.decode(SessionEvent.self, from: line) {

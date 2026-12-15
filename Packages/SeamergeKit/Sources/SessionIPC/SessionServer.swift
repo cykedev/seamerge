@@ -5,20 +5,32 @@ import os
 /// handler of its own.
 ///
 /// Each tool sends one request and then waits; the handler answers it with events and returns when
-/// the session is over. Requests that cannot be read never reach the handler: the tool gets a
-/// ``SessionEvent/rejected(_:)`` event instead.
+/// the session is over. Only a program whose code meets the requirement the server was made with
+/// is served; any other gets a ``SessionEvent/rejected(_:)`` event before anything it sent is
+/// read. Requests that cannot be read never reach the handler either: the tool gets a rejection
+/// instead.
 public final class SessionServer: Sendable {
   private let listener: SocketListener
+  private let clientRequirement: ClientRequirement
 
   /// Creates the socket at `socketURL` and starts accepting connections.
   ///
   /// Tools can connect as soon as this returns; their requests wait until ``run(handler:)`` is
   /// called. A socket file left behind by a server that ended without removing it is replaced.
   ///
-  /// - Throws: ``SessionError/socketInUse(path:)`` if another server listens on the socket,
+  /// - Parameters:
+  ///   - socketURL: Where the socket is created.
+  ///   - clientRequirement: The code a program must run to be served, in the language of code
+  ///     requirements, such as `identifier "app.eiden.seamerge.tool" and anchor apple generic`.
+  ///     A program that does not meet it is refused with ``SessionRejection/untrustedClient``.
+  /// - Throws: ``SessionError/invalidClientRequirement(_:)`` if `clientRequirement` is no code
+  ///   requirement, ``SessionError/socketInUse(path:)`` if another server listens on the socket,
   ///   ``SessionError/socketPathOccupied(path:)`` if another kind of file is in its place, and
   ///   other ``SessionError`` cases if the socket cannot be set up.
-  public init(socketURL: URL = SessionSocket.defaultURL) throws(SessionError) {
+  public init(
+    socketURL: URL = SessionSocket.defaultURL, clientRequirement: String
+  ) throws(SessionError) {
+    self.clientRequirement = try ClientRequirement(clientRequirement)
     self.listener = try SocketListener(url: socketURL)
   }
 
@@ -33,17 +45,26 @@ public final class SessionServer: Sendable {
   public func run(handler: @escaping @Sendable (SessionConnection) async -> Void) async {
     await withDiscardingTaskGroup { group in
       for await descriptor in listener.connections {
-        group.addTask { await Self.serve(descriptor, handler: handler) }
+        group.addTask { [clientRequirement] in
+          await Self.serve(descriptor, requiring: clientRequirement, handler: handler)
+        }
       }
       listener.close()
     }
   }
 
   private static func serve(
-    _ descriptor: SocketDescriptor, handler: @Sendable (SessionConnection) async -> Void
+    _ descriptor: SocketDescriptor, requiring clientRequirement: ClientRequirement,
+    handler: @Sendable (SessionConnection) async -> Void
   ) async {
     let connection = LineConnection(descriptor: descriptor)
     defer { connection.close() }
+    do {
+      try clientRequirement.check(peerOf: descriptor)
+    } catch {
+      await reject(connection, because: error)
+      return
+    }
     var reader = connection.makeLineReader()
     let request: SessionRequest
     do {
@@ -85,6 +106,7 @@ public final class SessionServer: Sendable {
     let reason: SessionRejection =
       switch error {
       case .unsupportedVersion: .unsupportedVersion
+      case .untrustedClient: .untrustedClient
       default: .malformedRequest
       }
     do {

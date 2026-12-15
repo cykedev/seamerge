@@ -196,7 +196,8 @@ struct UpdaterTests {
   ) -> AppDelegate {
     AppDelegate(
       arguments: ["Seamerge", HelperLaunch.argument], defaults: sandbox.defaults,
-      socketURL: sandbox.socketURL, collectionCache: sandbox.collectionCache,
+      socketURL: sandbox.socketURL,
+      clientRequirement: sandbox.clientRequirement, collectionCache: sandbox.collectionCache,
       workStore: sandbox.workStore, pasteboard: sandbox.pasteboard,
       pastedTextCache: sandbox.pastedTextCache, patchCache: sandbox.patchCache,
       presenter: sandbox.presenter, integrationStore: sandbox.integrationStore,

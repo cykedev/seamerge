@@ -202,7 +202,8 @@ struct AppDelegateTests {
 
   @Test func listeningThatFailsAtLaunchIsToldInWords() async throws {
     let sandbox = try AppSandbox()
-    let otherCopy = try SessionServer(socketURL: sandbox.socketURL)
+    let otherCopy = try SessionServer(
+      socketURL: sandbox.socketURL, clientRequirement: sandbox.clientRequirement)
     let delegate = makeDelegate(in: sandbox, arguments: ["Seamerge", HelperLaunch.argument])
 
     delegate.applicationDidFinishLaunching(
@@ -406,7 +407,8 @@ struct AppDelegateTests {
   private func makeDelegate(in sandbox: AppSandbox, arguments: [String]) -> AppDelegate {
     AppDelegate(
       arguments: arguments, defaults: sandbox.defaults, socketURL: sandbox.socketURL,
-      collectionCache: sandbox.collectionCache, workStore: sandbox.workStore,
+      clientRequirement: sandbox.clientRequirement, collectionCache: sandbox.collectionCache,
+      workStore: sandbox.workStore,
       pasteboard: sandbox.pasteboard,
       pastedTextCache: sandbox.pastedTextCache, patchCache: sandbox.patchCache,
       presenter: sandbox.presenter,

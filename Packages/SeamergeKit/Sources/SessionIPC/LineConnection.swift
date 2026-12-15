@@ -6,13 +6,14 @@ import os
 ///
 /// Reading and writing never block a thread: a Dispatch channel waits for the socket. The channel
 /// owns the descriptor until its cleanup has run, which happens once the connection is closed and
-/// every pending read and write has ended.
+/// every pending read and write has ended. Reading starts with the reader.
 final class LineConnection: Sendable {
   private let channel: DispatchIO
   private let queue: DispatchQueue
   private let incoming: AsyncStream<Data>
+  private let incomingSink: AsyncStream<Data>.Continuation
 
-  /// Starts reading from a connected socket.
+  /// Takes over a connected socket, without reading from it yet.
   ///
   /// The connection holds the descriptor until it is closed; nothing else may read from it or
   /// write to it.
@@ -22,30 +23,31 @@ final class LineConnection: Sendable {
       type: .stream, fileDescriptor: descriptor.rawValue, queue: queue,
       cleanupHandler: { _ in withExtendedLifetime(descriptor) {} })
     channel.setLimit(lowWater: 1)
-    let (incoming, continuation) = AsyncStream.makeStream(of: Data.self)
-    channel.read(offset: 0, length: Int.max, queue: queue) { done, data, error in
-      if let data, !data.isEmpty { continuation.yield(Data(data)) }
-      guard done else { return }
-      if error != 0 && error != ECANCELED {
-        Logger.sessionIPC.error("Reading from a session connection failed: errno \(error)")
-      }
-      continuation.finish()
-    }
+    (incoming, incomingSink) = AsyncStream.makeStream(of: Data.self)
     self.channel = channel
     self.queue = queue
-    self.incoming = incoming
   }
 
   deinit {
     channel.close(flags: .stop)
   }
 
-  /// Returns the reader of the lines that arrive on the connection.
+  /// Starts reading and returns the reader of the lines that arrive on the connection.
   ///
-  /// - Precondition: Only one reader is used per connection; the bytes it has not handed out yet
-  ///   are lost to any other.
+  /// Nothing is read before, so a connection that is refused at once leaves what the other side
+  /// sent unread.
+  ///
+  /// - Precondition: Only one reader is made per connection.
   func makeLineReader() -> LineReader {
-    LineReader(chunks: incoming.makeAsyncIterator())
+    channel.read(offset: 0, length: Int.max, queue: queue) { [incomingSink] done, data, error in
+      if let data, !data.isEmpty { incomingSink.yield(Data(data)) }
+      guard done else { return }
+      if error != 0 && error != ECANCELED {
+        Logger.sessionIPC.error("Reading from a session connection failed: errno \(error)")
+      }
+      incomingSink.finish()
+    }
+    return LineReader(chunks: incoming.makeAsyncIterator())
   }
 
   /// Writes bytes to the connection and returns once they are written.

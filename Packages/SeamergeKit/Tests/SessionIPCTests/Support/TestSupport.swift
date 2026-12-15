@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import Testing
 
 @testable import SessionIPC
@@ -31,9 +32,11 @@ struct RunningServer {
   let task: Task<Void, Never>
   private var connections: AsyncStream<SessionConnection>.Iterator
 
-  /// Creates a server at `url` and runs it.
-  init(at url: URL) throws {
-    let server = try SessionServer(socketURL: url)
+  /// Creates a server at `url` that serves the programs that meet `clientRequirement`, by
+  /// default the test itself, and runs it.
+  init(at url: URL, clientRequirement: String? = nil) throws {
+    let server = try SessionServer(
+      socketURL: url, clientRequirement: try clientRequirement ?? requirementOfTheTestProcess())
     let (connections, sink) = AsyncStream.makeStream(of: SessionConnection.self)
     task = Task {
       await server.run { connection in
@@ -96,6 +99,21 @@ struct RawPeer {
   func close() {
     connection.close()
   }
+}
+
+/// The designated requirement of the code of the test process, which a server in the test
+/// requires, so that it serves the clients of the test, which run in the same process.
+func requirementOfTheTestProcess() throws -> String {
+  var code: SecCode?
+  try #require(SecCodeCopySelf([], &code) == errSecSuccess)
+  var staticCode: SecStaticCode?
+  try #require(SecCodeCopyStaticCode(try #require(code), [], &staticCode) == errSecSuccess)
+  var requirement: SecRequirement?
+  try #require(
+    SecCodeCopyDesignatedRequirement(try #require(staticCode), [], &requirement) == errSecSuccess)
+  var text: CFString?
+  try #require(SecRequirementCopyString(try #require(requirement), [], &text) == errSecSuccess)
+  return try #require(text) as String
 }
 
 /// Leaves a socket file at `url` that nothing listens on, as a server that crashed does.

@@ -23,7 +23,7 @@ struct SocketFileTests {
       var server = try RunningServer(at: url)
 
       #expect(throws: SessionError.socketInUse(path: url.path)) {
-        try SessionServer(socketURL: url)
+        try SessionServer(socketURL: url, clientRequirement: try requirementOfTheTestProcess())
       }
 
       async let outcome = SessionClient(socketURL: url).perform(.sample())
@@ -40,7 +40,7 @@ struct SocketFileTests {
       try Data("keep me".utf8).write(to: url)
 
       #expect(throws: SessionError.socketPathOccupied(path: url.path)) {
-        try SessionServer(socketURL: url)
+        try SessionServer(socketURL: url, clientRequirement: try requirementOfTheTestProcess())
       }
       #expect(try Data(contentsOf: url) == Data("keep me".utf8))
     }
@@ -122,7 +122,7 @@ struct SocketFileTests {
     let url = URL(filePath: "/tmp/" + String(repeating: "x", count: 100))
 
     #expect(throws: SessionError.socketPathTooLong(path: url.path)) {
-      try SessionServer(socketURL: url)
+      try SessionServer(socketURL: url, clientRequirement: try requirementOfTheTestProcess())
     }
     await #expect(throws: SessionError.socketPathTooLong(path: url.path)) {
       try await SessionClient(socketURL: url).perform(.sample())
@@ -143,7 +143,7 @@ struct SocketFileTests {
     let former = URL(filePath: longHome).appending(
       path: "Library/Application Support/Seamerge/seamerge.sock")
     #expect(throws: SessionError.socketPathTooLong(path: former.path)) {
-      try SessionServer(socketURL: former)
+      try SessionServer(socketURL: former, clientRequirement: try requirementOfTheTestProcess())
     }
   }
 
@@ -173,7 +173,7 @@ struct SocketFileTests {
       let path = String(folder.path(percentEncoded: false).dropLast())
 
       #expect(throws: SessionError.socketDirectoryNotPrivate(path: path)) {
-        try SessionServer(socketURL: url)
+        try SessionServer(socketURL: url, clientRequirement: try requirementOfTheTestProcess())
       }
     }
   }

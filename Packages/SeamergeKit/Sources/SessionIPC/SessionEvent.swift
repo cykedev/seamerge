@@ -71,6 +71,10 @@ public enum SessionRejection: String, Sendable, Hashable, Codable {
 
   /// The app read the patch but could not open its window, for a reason that it shows itself.
   case windowNotOpened
+
+  /// The app serves only the command-line tool of its own bundle, and the program that sent the
+  /// request is another one; the app did not read the request.
+  case untrustedClient
 }
 
 extension SessionEvent: Codable {

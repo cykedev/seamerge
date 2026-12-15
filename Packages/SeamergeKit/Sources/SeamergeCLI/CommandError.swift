@@ -71,6 +71,10 @@ enum CommandError: Error {
   /// The app answered but does not understand the request, so it is another version.
   case appRefusedRequest
 
+  /// The app serves only the command of its own bundle, and this command belongs to another copy
+  /// of the app.
+  case appRefusedCommand
+
   /// The app understands the request but cannot open a window of its kind; the associated value
   /// tells whether the request is a comparison of two files.
   case windowNotAvailable(isComparison: Bool)
@@ -98,7 +102,7 @@ enum CommandError: Error {
       .unreadablePatch, .patchRefused:
       2
     case .appNotOpened, .appNotAnswering, .appStillQuitting, .appRefusedRequest,
-      .patchWindowNotOpened,
+      .appRefusedCommand, .patchWindowNotOpened,
       .connectionNotPossible,
       .socketPathTooLong, .socketFolderNotPrivate:
       3
@@ -145,6 +149,9 @@ enum CommandError: Error {
       "Seamerge is still quitting. Wait until it has quit, or force it to quit, then try again."
     case .appRefusedRequest:
       "Seamerge cannot read the request; it may be another version. Quit Seamerge, then try again."
+    case .appRefusedCommand:
+      "The running Seamerge takes requests only from the seamerge command inside its own app. "
+        + "Quit Seamerge, then try again."
     case .windowNotAvailable(isComparison: true):
       "This version of Seamerge cannot compare two files yet. Use another diff tool for now."
     case .windowNotAvailable(isComparison: false):
@@ -177,6 +184,8 @@ enum CommandError: Error {
       self = .patchRefused
     case .rejected(.windowNotOpened):
       self = .patchWindowNotOpened
+    case .rejected(.untrustedClient), .untrustedClient:
+      self = .appRefusedCommand
     case .rejected, .unsupportedVersion:
       self = .appRefusedRequest
     case .disconnected, .cancelled, .malformedMessage, .messageTooLong:
@@ -191,6 +200,8 @@ enum CommandError: Error {
       self = .connectionNotPossible(reason: "\(path): \(reason)")
     case .socketInUse(let path), .socketPathOccupied(let path):
       self = .connectionNotPossible(reason: "\(path) is in use")
+    case .invalidClientRequirement(let text):
+      self = .connectionNotPossible(reason: "'\(text)' is no code requirement")
     }
   }
 }

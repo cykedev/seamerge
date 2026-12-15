@@ -1,6 +1,7 @@
 import Foundation
 import GitSupport
 import SeamergeCLI
+import Security
 import SessionIPC
 import Testing
 
@@ -92,6 +93,21 @@ func withSandbox(_ body: (Sandbox) async throws -> Void) async throws {
     at: directory.appending(path: "home"), withIntermediateDirectories: true)
   defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: directory) } }
   try await body(Sandbox(directory: directory))
+}
+
+/// The designated requirement of the code of the test process, which the app in the test
+/// requires, so that it serves the command, which runs in the same process.
+func requirementOfTheTestProcess() throws -> String {
+  var code: SecCode?
+  try #require(SecCodeCopySelf([], &code) == errSecSuccess)
+  var staticCode: SecStaticCode?
+  try #require(SecCodeCopyStaticCode(try #require(code), [], &staticCode) == errSecSuccess)
+  var requirement: SecRequirement?
+  try #require(
+    SecCodeCopyDesignatedRequirement(try #require(staticCode), [], &requirement) == errSecSuccess)
+  var text: CFString?
+  try #require(SecRequirementCopyString(try #require(requirement), [], &text) == errSecSuccess)
+  return try #require(text) as String
 }
 
 /// Runs an executable to its end and returns its exit status and its combined output.

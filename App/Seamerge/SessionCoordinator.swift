@@ -46,6 +46,7 @@ final class SessionCoordinator {
   private(set) var windowControllers: [SessionWindowController] = []
 
   private let socketURL: URL
+  private let clientRequirement: String
   private let cache: CollectionCache
   private let patchCache: PatchCache
   private let settings: UserSettings
@@ -61,15 +62,18 @@ final class SessionCoordinator {
 
   private static let logger = Logger(category: "App")
 
-  /// Creates a coordinator that listens for the helper at `socketURL` once it starts, keeps the
-  /// copies of the files of collections in `cache` and those of patches in `patchCache`, opens
-  /// windows as `settings` say, keeps the work of merges in `workStore`, and shows what keeps a
-  /// session from opening with `presentError`.
+  /// Creates a coordinator that listens for the helper at `socketURL` once it starts and serves
+  /// only programs whose code meets `clientRequirement`, keeps the copies of the files of
+  /// collections in `cache` and those of patches in `patchCache`, opens windows as `settings`
+  /// say, keeps the work of merges in `workStore`, and shows what keeps a session from opening
+  /// with `presentError`.
   init(
-    socketURL: URL, cache: CollectionCache = .standard, patchCache: PatchCache,
-    settings: UserSettings, workStore: MergeWorkStore, presentError: @escaping (any Error) -> Void
+    socketURL: URL, clientRequirement: String, cache: CollectionCache = .standard,
+    patchCache: PatchCache, settings: UserSettings, workStore: MergeWorkStore,
+    presentError: @escaping (any Error) -> Void
   ) {
     self.socketURL = socketURL
+    self.clientRequirement = clientRequirement
     self.cache = cache
     self.patchCache = patchCache
     self.settings = settings
@@ -82,7 +86,7 @@ final class SessionCoordinator {
   /// - Throws: The error of the socket, such as ``SessionError/socketInUse(path:)`` while
   ///   another copy of the app listens.
   func start() throws(SessionError) {
-    let server = try SessionServer(socketURL: socketURL)
+    let server = try SessionServer(socketURL: socketURL, clientRequirement: clientRequirement)
     // Only the copy of the app that listens owns the cache; copies left there are from a crash.
     cache.removeAll()
     // The task keeps the coordinator until it stops listening in finish().
