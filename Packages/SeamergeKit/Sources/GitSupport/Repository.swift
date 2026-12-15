@@ -7,7 +7,7 @@ import os
 /// too long or finds the repository in an unexpected state returns `nil` and is logged; the
 /// caller then falls back to the next source of the same fact.
 struct Repository {
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "GitSupport")
+  private static let logger = Logger(category: "GitSupport")
 
   private let git: Git
   private let workingDirectory: URL

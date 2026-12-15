@@ -8,7 +8,7 @@ import os
 /// ``local`` is `LOCAL`, shown on the right as B. In a rebase, `LOCAL` is the commit the rebase
 /// builds on and `REMOTE` is the user's own commit, the reverse of a merge; the roles say so.
 public struct GitContext: Sendable, Hashable {
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "GitSupport")
+  private static let logger = Logger(category: "GitSupport")
 
   /// The operation in progress, or `nil` if none is recognized.
   public var operation: GitOperation?

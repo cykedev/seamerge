@@ -13,7 +13,7 @@ public struct GitIntegration: Sendable {
 
   private let git: Git
 
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "GitSupport")
+  private static let logger = Logger(category: "GitSupport")
 
   /// The name of the tool in `merge.tool` and `diff.tool`.
   private static let tool = "seamerge"

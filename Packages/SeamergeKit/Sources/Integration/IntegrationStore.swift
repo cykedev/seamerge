@@ -76,7 +76,7 @@ public struct SystemIntegrationStore: IntegrationStore {
   private let defaultsSuite: String?
 
   private static let backupKey = "GitIntegrationBackup"
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "Integration")
+  private static let logger = Logger(category: "Integration")
 
   /// Creates the store of the app whose bundle is at `bundle`, which writes Tower's settings
   /// into the home folder `home` if Tower is installed, runs Git in `environment`, and remembers

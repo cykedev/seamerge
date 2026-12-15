@@ -8,7 +8,7 @@ import os
 /// need no quoting. Each command has a time limit; a command that exceeds it gets `SIGTERM`, and
 /// `SIGKILL` if it has not ended half a second later.
 public struct Git: Sendable {
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "GitSupport")
+  private static let logger = Logger(category: "GitSupport")
 
   /// The `git` executable.
   public let executableURL: URL
