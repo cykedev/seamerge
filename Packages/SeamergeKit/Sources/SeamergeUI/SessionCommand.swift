@@ -176,6 +176,12 @@ public enum SessionCommand: CaseIterable, Sendable {
   /// as they are.
   case toggleChangeSpotlight
 
+  /// Lines up images of different sizes at their top-left corners.
+  case alignTopLeftCorners
+
+  /// Lines up images of different sizes at their centers.
+  case alignCenters
+
   /// Moves the divider of Swipe a step to the left, which shows more of B.
   case moveDividerLeft
 
@@ -419,6 +425,15 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(
         localized: "Highlight Changes", bundle: .module,
         comment: "View menu and footer: the changed areas of images bright, the rest dimmed.")
+    case .alignTopLeftCorners:
+      String(
+        localized: "Align Top-Left Corners", bundle: .module,
+        comment:
+          "View menu and footer: images of different sizes line up at their top-left corners.")
+    case .alignCenters:
+      String(
+        localized: "Align Centers", bundle: .module,
+        comment: "View menu and footer: images of different sizes line up at their centers.")
     case .moveDividerLeft:
       String(
         localized: "Move Divider Left", bundle: .module,
@@ -763,6 +778,14 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(
         localized: "Brighten the changed areas and dim the rest of the images", bundle: .module,
         comment: "Help tag of View > Highlight Changes and of its button in the footer.")
+    case .alignTopLeftCorners:
+      String(
+        localized: "Line up images of different sizes at their top-left corners", bundle: .module,
+        comment: "Help tag of View > Align Top-Left Corners and of its button in the footer.")
+    case .alignCenters:
+      String(
+        localized: "Line up images of different sizes at their centers", bundle: .module,
+        comment: "Help tag of View > Align Centers and of its button in the footer.")
     case .moveDividerLeft:
       String(
         localized: "Show more of B; the Left Arrow does so while the divider has the focus",
@@ -863,6 +886,8 @@ public enum SessionCommand: CaseIterable, Sendable {
     case .showSwipe: #selector(SessionWindowController.showSwipe(_:))
     case .showToggle: #selector(SessionWindowController.showToggle(_:))
     case .toggleChangeSpotlight: #selector(SessionWindowController.toggleChangeSpotlight(_:))
+    case .alignTopLeftCorners: #selector(SessionWindowController.alignTopLeftCorners(_:))
+    case .alignCenters: #selector(SessionWindowController.alignCenters(_:))
     case .moveDividerLeft: #selector(SessionWindowController.moveDividerLeft(_:))
     case .moveDividerRight: #selector(SessionWindowController.moveDividerRight(_:))
     case .compareExactPixels: #selector(SessionWindowController.compareExactPixels(_:))

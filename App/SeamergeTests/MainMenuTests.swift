@@ -272,6 +272,9 @@ import Testing
       Move Divider Right
       Show as Image
       ---
+      Align Top-Left Corners
+      Align Centers
+      ---
       Synchronize Scrolling ⌥⌘Y
       Highlight Syntax
       Syntax ▸

@@ -632,9 +632,7 @@ public final class SessionWindowController: NSWindowController {
     presentation.apply(theme)
     content.footer.theme = theme
     content.footer.quietTextColor = CompareFilesColors(displayOptions).quietText
-    for pane in phase.images?.panes.values.map(\.self) ?? [] {
-      pane.colors = ImageColors(displayOptions)
-    }
+    phase.images?.take(ImageColors(displayOptions))
   }
 
   /// Titles the window after the session it shows now.
@@ -841,7 +839,9 @@ extension SessionWindowController: NSUserInterfaceValidations {
       } else if [
         .toggleScrollSynchronization, .toggleSyntaxHighlighting, .toggleLineWrapping,
         .toggleIdenticalFiles, .compareExactPixels, .toggleChangeSpotlight,
-      ].contains(command) || ImageView(command: command) != nil {
+      ].contains(command) || ImageView(command: command) != nil
+        || ImageAlignment(command: command) != nil
+      {
         // The window's own state, also while the command can have no effect, as Synchronize
         // Scrolling in a single column, which the panes side by side keep for their return.
         menuItem.state = isSwitchedOn(command) ? .on : .off
@@ -884,6 +884,8 @@ extension SessionWindowController: NSUserInterfaceValidations {
       ImageView(command: command) == shownImageView
     case .toggleChangeSpotlight: imageDisplay.showsSpotlight
     case .compareExactPixels: imageDisplay.tolerance == 0
+    case .alignTopLeftCorners, .alignCenters:
+      ImageAlignment(command: command) == imageDisplay.alignment
     default: false
     }
   }
@@ -965,6 +967,8 @@ extension SessionWindowController: NSUserInterfaceValidations {
       phase.images.map { !$0.pairings.isEmpty } ?? false
     case .divider:
       shownImageView == .swipe && phase.images?.divider != nil
+    case .imagesOfDifferentSizes:
+      phase.images.map { $0.haveDifferentSizes && $0.zoomsTogether } ?? false
     case .tolerance(let command):
       canChangeTolerance(by: command)
     case .drawing:

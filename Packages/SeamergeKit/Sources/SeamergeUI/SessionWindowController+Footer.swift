@@ -43,6 +43,7 @@ extension SessionWindowController {
         imageZoom: phase.images?.percentOfActualSize(focused: focusedImageSide?.view),
         imageSpotlight: canPerform(.toggleChangeSpotlight) ? imageDisplay.showsSpotlight : nil,
         validZoomCommands: Set(SessionFooterView.zoomCommands.filter(canPerform)),
+        imageAlignment: canPerform(.alignCenters) ? imageDisplay.alignment : nil,
         toggles: toggles,
         syntaxChoice: syntaxChoice, language: syntaxChoice.languageTitle(of: language),
         automaticTitle: SyntaxChoice.automatic.title(detected: detectedLanguage),

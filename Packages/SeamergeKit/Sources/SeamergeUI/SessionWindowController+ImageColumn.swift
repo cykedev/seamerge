@@ -133,6 +133,7 @@ extension SessionWindowController {
     if layout.showsSingleColumn != usesColumn {
       layout.showsSingleColumn = usesColumn
     }
+    images.showsInOnePlace = usesColumn
     layout.columnOffersSides = view == .toggle
     placeImagesInPanes(images)
   }

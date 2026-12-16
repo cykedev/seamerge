@@ -13,8 +13,8 @@ extension SessionWindowController {
     .openInEditor, .showDetails,
     .nextChange, .previousChange, .firstChange, .lastChange, .nextPane, .previousPane, .swapSides,
     .showOtherSide, .showSideBySide, .showHighlight, .showSwipe, .showToggle,
-    .toggleChangeSpotlight, .moveDividerLeft, .moveDividerRight, .compareExactPixels,
-    .increaseTolerance, .decreaseTolerance,
+    .toggleChangeSpotlight, .moveDividerLeft, .moveDividerRight, .alignTopLeftCorners,
+    .alignCenters, .compareExactPixels, .increaseTolerance, .decreaseTolerance,
   ]
 
   /// Shows `sides` in place of the lines of the files: each image in place of the pane of its
@@ -25,7 +25,8 @@ extension SessionWindowController {
       sides: sides, colors: ImageColors(displayOptions),
       isCoupled: presentation.scrollSync.isEnabled,
       shownInColumn: presentation.arrangement.trailingRole,
-      tolerance: imageDisplay.tolerance, comparison: comparison)
+      tolerance: imageDisplay.tolerance, alignment: imageDisplay.alignment,
+      comparison: comparison)
     phase = .images(images)
     placeImages(images)
     takeImages(images)

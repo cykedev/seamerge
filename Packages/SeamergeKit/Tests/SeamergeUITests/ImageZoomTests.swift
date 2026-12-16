@@ -10,14 +10,16 @@ struct ImageZoomTests {
     let zoom = ImageZoom(
       pixelSizes: [CGSize(width: 4000, height: 1000)], paneSize: CGSize(width: 800, height: 600),
       backingScale: 2)
-    #expect(zoom.fitMagnification == 0.2)
+    #expect(zoom.fitMagnification.isClose(to: 0.2))
+    // A hair below, so that the image never reaches past the pane by rounding.
+    #expect(zoom.fitMagnification < 0.2)
   }
 
   @Test func coupledImagesFitTheLargerOne() {
     let zoom = ImageZoom(
       pixelSizes: [CGSize(width: 400, height: 300), CGSize(width: 1600, height: 300)],
       paneSize: CGSize(width: 800, height: 600), backingScale: 2)
-    #expect(zoom.fitMagnification == 0.5)
+    #expect(zoom.fitMagnification.isClose(to: 0.5))
   }
 
   @Test func smallImageFitsAtEightTimesItsActualSizeAtMost() {
@@ -51,7 +53,7 @@ struct ImageZoomTests {
     let zoom = ImageZoom(
       pixelSizes: [CGSize(width: 4000, height: 3000)], paneSize: CGSize(width: 800, height: 600),
       backingScale: 1)
-    #expect(zoom.minimumMagnification == 0.05)
+    #expect(zoom.minimumMagnification.isClose(to: 0.05))
     #expect(zoom.zoomedOut(from: 0.0625) == nil)
     #expect(zoom.zoomedOut(from: 0.125) == 0.0625)
   }
@@ -89,5 +91,12 @@ struct ImageZoomTests {
       backingScale: 2)
     #expect(zoom.fitMagnification == zoom.actualSize * 8)
     #expect(zoom.magnification(showingAtMost: 1000) == zoom.fitMagnification)
+  }
+}
+
+extension CGFloat {
+  /// Whether the value is `other` but for the hair by which a fit stays below the exact one.
+  fileprivate func isClose(to other: CGFloat) -> Bool {
+    abs(self - other) <= other * 1e-5
   }
 }

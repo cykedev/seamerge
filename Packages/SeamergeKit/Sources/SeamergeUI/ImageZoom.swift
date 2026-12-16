@@ -27,9 +27,14 @@ struct ImageZoom: Equatable {
     let fits = pixelSizes.filter { $0.width > 0 && $0.height > 0 }.map { size in
       min(paneSize.width / size.width, paneSize.height / size.height)
     }
-    let fit = fits.min() ?? actualSize
+    // A hair below the exact fit, so that the scroll view, which works the fit out again from
+    // the size of the frame, never rounds it past the room and shows a scroller.
+    let fit = fits.min().map { $0 * (1 - Self.fitRounding) } ?? actualSize
     fitMagnification = max(min(fit, actualSize * Self.largestFitFactor), .leastNormalMagnitude)
   }
+
+  /// The share of the fit that it stays below the exact fit, too small to see.
+  private static let fitRounding: CGFloat = 1e-6
 
   /// The magnification of Actual Size: a pixel of the image on a pixel of the display.
   var actualSize: CGFloat { 1 / backingScale }

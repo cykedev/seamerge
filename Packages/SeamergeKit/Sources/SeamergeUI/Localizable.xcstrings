@@ -588,8 +588,17 @@
     "After Use A, Use B and the like on an open conflict, and after Copy to Right or Copy to Left." : {
       "comment" : "Settings: when the window goes on to the next change."
     },
+    "Align Centers" : {
+      "comment" : "View menu and footer: images of different sizes line up at their centers."
+    },
+    "Align Top-Left Corners" : {
+      "comment" : "View menu and footer: images of different sizes line up at their top-left corners."
+    },
     "Aligned Lines" : {
       "comment" : "View menu, toolbar and Settings: matching lines of the files side by side."
+    },
+    "Alignment" : {
+      "comment" : "VoiceOver: the choice in the footer of how images of different sizes line up."
     },
     "All %lld files received" : {
       "comment" : "VoiceOver: every file of a run has come, such as All 40 files received."
@@ -1545,6 +1554,12 @@
     },
     "Line Spacing" : {
       "comment" : "Settings: how far apart lines are."
+    },
+    "Line up images of different sizes at their centers" : {
+      "comment" : "Help tag of View > Align Centers and of its button in the footer."
+    },
+    "Line up images of different sizes at their top-left corners" : {
+      "comment" : "Help tag of View > Align Top-Left Corners and of its button in the footer."
     },
     "Line up matching lines side by side" : {
       "comment" : "Help tag of Aligned Lines in the View menu and the toolbar."

@@ -139,7 +139,8 @@ enum SampleImages {
   /// The size in pixels of the image that `pane` draws now, or `nil` while it draws none.
   @MainActor
   static func drawnSize(in pane: ImagePaneView) -> CGSize? {
-    guard let contents = pane.scrollView.documentView?.layer?.contents,
+    // The image lies in its frame, the document of the scroll view.
+    guard let contents = pane.scrollView.documentView?.subviews.first?.layer?.contents,
       CFGetTypeID(contents as CFTypeRef) == CGImage.typeID
     else { return nil }
     // The type ID says it is an image, which Swift cannot check for a type of Core Foundation.

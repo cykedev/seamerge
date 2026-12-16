@@ -85,6 +85,9 @@ extension SessionCommand {
     /// Moving the divider needs Swipe, the view that shows it.
     case divider
 
+    /// Aligning images needs images of different sizes that show together.
+    case imagesOfDifferentSizes
+
     /// Choosing the tolerance needs images whose pixels are compared, in any view; lowering it,
     /// a tolerance above zero, and raising it, one below the largest.
     case tolerance(SessionCommand)
@@ -197,6 +200,7 @@ extension SessionCommand {
     case .showOtherSide: .imageInSingleColumn
     case .toggleChangeSpotlight: .comparedImages
     case .moveDividerLeft, .moveDividerRight: .divider
+    case .alignTopLeftCorners, .alignCenters: .imagesOfDifferentSizes
     case .showSideBySide, .showHighlight, .showSwipe, .showToggle:
       ImageView(command: self).map(Requirement.imageView) ?? .nothing
     case .compareExactPixels, .increaseTolerance, .decreaseTolerance: .tolerance(self)

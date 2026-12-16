@@ -13,8 +13,8 @@ extension SessionWindowController {
     .useA, .useBase, .useB, .resetChange, .save, .saveAndClose, .leaveUnresolved, .toggleFooter,
     .zoomIn, .zoomOut, .actualSize, .zoomToFit, .toggleScrollSynchronization, .toggleBase,
     .openInEditor, .showDetails, .nextPane, .previousPane,
-    .showSideBySide, .showHighlight, .toggleChangeSpotlight, .compareExactPixels,
-    .increaseTolerance, .decreaseTolerance,
+    .showSideBySide, .showHighlight, .toggleChangeSpotlight, .alignTopLeftCorners, .alignCenters,
+    .compareExactPixels, .increaseTolerance, .decreaseTolerance,
   ]
 
   /// The commands that act on the images the window shows: those of a merge of images, or those

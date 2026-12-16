@@ -28,8 +28,8 @@ protocol ImagePaneViewDelegate: AnyObject {
   func imagePaneWasDoubleClicked(_ pane: ImagePaneView)
 }
 
-/// One side of a comparison of images: the image on the background of text, with its top-left
-/// corner at the top-left of the pane, zoomed and scrolled in a scroll view, a quiet
+/// One side of a comparison of images: the image on the background of text, in its frame, which
+/// starts at the top-left of the pane, zoomed and scrolled in a scroll view, a quiet
 /// checkerboard where it is transparent, and above it the highlights of what changed.
 ///
 /// A pane without an image, the side of a new or a deleted file, shows the background alone.
@@ -48,6 +48,13 @@ final class ImagePaneView: NSView {
   let scrollView = ImageScrollView()
 
   private let canvas: ImageCanvasView?
+
+  /// The frame the image lies in, the document of the scroll view.
+  private let frameView: ImageFrameView?
+
+  /// Where the image lies in its frame, in pixels from the top-left corner of the frame.
+  private(set) var imageOffset = CGPoint.zero
+
   /// The checkerboard behind the transparent parts of the image.
   let checkerboard: CheckerboardView
 
@@ -71,14 +78,19 @@ final class ImagePaneView: NSView {
   init(image: ShownImage?, role: Role, colors: ImageColors) {
     self.image = image
     self.role = role
-    canvas = image.map { ImageCanvasView(pixelSize: $0.info.pixelSize.size) }
+    let canvas = image.map { ImageCanvasView(pixelSize: $0.info.pixelSize.size) }
+    self.canvas = canvas
+    frameView = canvas.map { ImageFrameView(frame: $0.frame) }
     checkerboard = CheckerboardView(colors: colors)
     super.init(frame: .zero)
     take(colors)
     wantsLayer = true
     checkerboard.isHidden = image?.info.hasAlpha != true
     addSubview(checkerboard)
-    scrollView.documentView = canvas
+    if let canvas, let frameView {
+      frameView.addSubview(canvas)
+    }
+    scrollView.documentView = frameView
     scrollView.frame = bounds
     scrollView.autoresizingMask = [.width, .height]
     addSubview(scrollView)
@@ -166,7 +178,7 @@ final class ImagePaneView: NSView {
   private func scroll(toEdge direction: CGFloat) {
     let clipView = scrollView.contentView
     var bounds = clipView.bounds
-    bounds.origin.y = direction * (canvas?.bounds.height ?? 0) * 2
+    bounds.origin.y = direction * (frameView?.bounds.height ?? 0) * 2
     clipView.setBoundsOrigin(clipView.constrainBoundsRect(bounds).origin)
     scrollView.reflectScrolledClipView(clipView)
   }
@@ -251,6 +263,28 @@ final class ImagePaneView: NSView {
     image?.info.pixelSize.size
   }
 
+  /// The size of the frame the image lies in, in pixels: its own size, or the frame that the
+  /// images of the window share while they show together; `nil` for a missing file.
+  var frameSize: CGSize? {
+    frameView?.frame.size
+  }
+
+  /// Lays the image into a frame of `size` pixels, its top-left corner at `offset` in it, and
+  /// keeps the same pixel of the image at the top-left of the room for it, as far as the frame
+  /// reaches.
+  func place(inFrameOf size: CGSize, at offset: CGPoint) {
+    guard let frameView, let canvas, size != frameView.frame.size || offset != imageOffset else {
+      return
+    }
+    let origin = visibleOrigin
+    let shift = CGPoint(x: offset.x - imageOffset.x, y: offset.y - imageOffset.y)
+    imageOffset = offset
+    frameView.setFrameSize(size)
+    canvas.setFrameOrigin(offset)
+    show(
+      magnification: magnification, origin: CGPoint(x: origin.x + shift.x, y: origin.y + shift.y))
+  }
+
   /// The room the image has in the pane, in points, inside the margin around it.
   var roomForImage: CGSize {
     let insets = scrollView.contentInsets
@@ -264,14 +298,14 @@ final class ImagePaneView: NSView {
     scrollView.magnification
   }
 
-  /// The pixel of the image at the top-left corner of the room for it, which may lie outside the
-  /// image where the pane shows its margin.
+  /// The pixel of the frame of the image at the top-left corner of the room for it, which may lie
+  /// outside the frame where the pane shows its margin; panes that show together share it.
   var visibleOrigin: CGPoint {
     scrollView.contentView.bounds.origin
   }
 
-  /// Zooms to `magnification` with the pixel `origin` of the image at the top-left of the room
-  /// for it, as far as the image reaches.
+  /// Zooms to `magnification` with the pixel `origin` of the frame of the image at the top-left
+  /// of the room for it, as far as the frame reaches.
   func show(magnification: CGFloat, origin: CGPoint) {
     if scrollView.magnification != magnification {
       scrollView.magnification = magnification
@@ -288,17 +322,17 @@ final class ImagePaneView: NSView {
 
   /// The part of the image in view, in its pixels.
   var visibleImageRect: CGRect {
-    scrollView.contentView.bounds
+    scrollView.contentView.bounds.offsetBy(dx: -imageOffset.x, dy: -imageOffset.y)
   }
 
   /// The pixel of the image in the middle of the pane.
   var visibleCenter: CGPoint {
-    let bounds = scrollView.contentView.bounds
+    let bounds = visibleImageRect
     return CGPoint(x: bounds.midX, y: bounds.midY)
   }
 
   /// Zooms to `magnification` with the pixel `center` of the image in the middle of the pane, as
-  /// far as the image reaches.
+  /// far as its frame reaches.
   ///
   /// The middle is taken once the zoom is set, as the scrollers that a zoom brings in take room.
   func show(magnification: CGFloat, center: CGPoint) {
@@ -309,7 +343,9 @@ final class ImagePaneView: NSView {
     let size = scrollView.contentView.bounds.size
     show(
       magnification: magnification,
-      origin: CGPoint(x: center.x - size.width / 2, y: center.y - size.height / 2))
+      origin: CGPoint(
+        x: center.x + imageOffset.x - size.width / 2,
+        y: center.y + imageOffset.y - size.height / 2))
   }
 
   /// Zooms to `magnification` around the middle of the part of the image in view.
@@ -368,7 +404,7 @@ final class ImagePaneView: NSView {
   /// top-left corner of the image, and the highlights of the changes above it.
   private func placeOverlays() {
     guard let canvas else { return }
-    let room = self.room
+    let room = roomFrame
     let imageFrame = imageFrameInRoom(of: canvas)
     if !checkerboard.isHidden {
       if checkerboard.frame != room {
@@ -388,7 +424,7 @@ final class ImagePaneView: NSView {
   }
 
   /// The part of the pane in which the image scrolls, inside the scrollers.
-  private var room: CGRect {
+  var roomFrame: CGRect {
     convert(scrollView.contentView.frame, from: scrollView)
   }
 
@@ -400,14 +436,15 @@ final class ImagePaneView: NSView {
     let clipView = scrollView.contentView
     let magnification = scrollView.magnification
     return CGRect(
-      x: -clipView.bounds.minX * magnification, y: -clipView.bounds.minY * magnification,
+      x: (imageOffset.x - clipView.bounds.minX) * magnification,
+      y: (imageOffset.y - clipView.bounds.minY) * magnification,
       width: canvas.bounds.width * magnification, height: canvas.bounds.height * magnification)
   }
 
   /// The part of the pane in which the image shows now, or `nil` where none shows.
   var shownImageFrame: CGRect? {
     guard let canvas else { return nil }
-    let room = self.room
+    let room = roomFrame
     let shown = imageFrameInRoom(of: canvas).offsetBy(dx: room.minX, dy: room.minY)
       .intersection(room)
     return shown.isEmpty ? nil : shown

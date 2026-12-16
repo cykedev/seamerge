@@ -212,12 +212,40 @@ import UniformTypeIdentifiers
     #expect(images.percentOfActualSize(focused: nil) == 50)
   }
 
+  /// Fitted images fit without a scroller in either pane, also where one pane is a point
+  /// narrower than the other and the fit meets its height exactly, with the scrollers always
+  /// shown.
+  @Test func fittedImagesNeedNoScroller() async throws {
+    let folder = try SampleImages.folder()
+    let (old, new) = try SampleImages.pair(width: 1000, height: 3000, in: folder)
+    let controller = try await SampleImages.controller(old: old, new: new)
+    let images = try #require(controller.phase.images)
+    await images.waitForComparison()
+    for width in [1280, 1279, 1281] as [CGFloat] {
+      try #require(controller.window).setContentSize(CGSize(width: width, height: 800))
+      for pane in images.panes.values {
+        pane.scrollView.scrollerStyle = .legacy
+      }
+      images.fit()
+      controller.window?.contentView?.layoutSubtreeIfNeeded()
+      for (role, pane) in images.panes {
+        pane.scrollView.tile()
+        let size = try #require(pane.frameSize)
+        let clip = pane.scrollView.contentView.bounds.size
+        #expect(size.width <= clip.width && size.height <= clip.height, "\(role) \(width)")
+        #expect(pane.scrollView.verticalScroller?.isHidden != false, "\(role) \(width)")
+        #expect(pane.scrollView.horizontalScroller?.isHidden != false, "\(role) \(width)")
+      }
+    }
+  }
+
   @Test func pixelsAreSharpFromTheActualSizeOnAndSmoothedBelow() async throws {
     let folder = try SampleImages.folder()
     let (old, new) = try SampleImages.pair(width: 3200, height: 1600, in: folder)
     let controller = try await SampleImages.controller(old: old, new: new)
     let images = try #require(controller.phase.images)
-    let layer = try #require(images.panes[.a]?.scrollView.documentView?.layer)
+    // The image lies in its frame, the document of the scroll view.
+    let layer = try #require(images.panes[.a]?.scrollView.documentView?.subviews.first?.layer)
     #expect(layer.magnificationFilter == .linear)
     #expect(layer.minificationFilter == .trilinear)
     controller.actualSize(nil)

@@ -26,7 +26,9 @@ protocol ImagePanesDelegate: AnyObject {
 /// base, and its pane lays the overlay over what it changed;
 /// a merge without a base compares its sides as a comparison does.
 ///
-/// While the panes are coupled, all show the same pixel of their images at their top-left
+/// While the panes are coupled, and while they show in one place, the images lie in a frame they
+/// share, as wide as the widest and as tall as the tallest of them, each at its top-left corner or
+/// at its center as the alignment says; all show the same pixel of that frame at their top-left
 /// corners at the same magnification, so that images of different sizes stand in the same scale
 /// and their difference in size stays visible.
 @MainActor
@@ -108,7 +110,36 @@ final class ImagePanes {
   /// Whether the single column shows both images across the divider, in place of the image of
   /// one side; the images then zoom and scroll together, whether or not the panes side by side
   /// are coupled.
-  var showsDivider = false
+  var showsDivider = false {
+    didSet {
+      guard showsDivider != oldValue else { return }
+      arrangeFrames()
+    }
+  }
+
+  /// Whether the images show in one place, in the single column, one at a time or across the
+  /// divider; they then zoom and scroll together, whether or not the panes side by side are
+  /// coupled.
+  var showsInOnePlace = false {
+    didSet {
+      guard showsInOnePlace != oldValue else { return }
+      arrangeFrames()
+    }
+  }
+
+  /// How images of different sizes line up while they show together.
+  var alignment: ImageAlignment {
+    didSet {
+      guard alignment != oldValue else { return }
+      arrangeFrames()
+    }
+  }
+
+  /// Whether the images of the window differ in width or height, so that their alignment
+  /// matters.
+  var haveDifferentSizes: Bool {
+    Set(panes.values.compactMap { $0.pixelSize.map { [$0.width, $0.height] } }).count > 1
+  }
 
   /// The view that shows the images of a comparison across the divider, or `nil` where there are
   /// not two images to compare.
@@ -145,6 +176,7 @@ final class ImagePanes {
   var isCoupled: Bool {
     didSet {
       guard isCoupled != oldValue else { return }
+      arrangeFrames()
       if isFitted {
         fit()
       } else if isCoupled, let leading = shownPanes.first {
@@ -153,9 +185,9 @@ final class ImagePanes {
     }
   }
 
-  /// Whether the panes zoom and scroll together: while they are coupled, and across the divider.
-  private var zoomsTogether: Bool {
-    isCoupled || showsDivider
+  /// Whether the panes zoom and scroll together: while they are coupled, and in one place.
+  var zoomsTogether: Bool {
+    isCoupled || showsDivider || showsInOnePlace
   }
 
   /// Receives the end of the comparison; the panes do not retain it.
@@ -183,14 +215,17 @@ final class ImagePanes {
 
   /// Creates the panes of `sides`, with the checkerboard and the highlights in `colors`, coupled if
   /// `isCoupled`, of which a single column shows the side of `shownInColumn`, that count a pixel
-  /// as changed beyond `tolerance`; with `comparison`, the exact comparison of the two files of
-  /// a comparison from before, which they do not compare again.
+  /// as changed beyond `tolerance`, whose images of different sizes line up by `alignment`; with
+  /// `comparison`, the exact comparison of the two files of a comparison from before, which they
+  /// do not compare again.
   init(
     sides: ImageSides, colors: ImageColors, isCoupled: Bool, shownInColumn: Role,
-    tolerance: Float = 0, comparison: ImageComparison? = nil
+    tolerance: Float = 0, alignment: ImageAlignment = .topLeft,
+    comparison: ImageComparison? = nil
   ) {
     self.sides = sides
     self.tolerance = tolerance
+    self.alignment = alignment
     self.isCoupled = isCoupled
     self.shownInColumn = shownInColumn
     var panes: [Role: ImagePaneView] = [
@@ -210,8 +245,6 @@ final class ImagePanes {
     }
     self.panes = panes
     divider = sides.base == nil && sides.old != nil && sides.new != nil ? ImageDividerView() : nil
-    divider?.handle.lineColor = colors.dividerLine
-    divider?.handle.halo = colors.halo
     let earlier = pairings.count == 1 ? comparison : nil
     exactComparisons = pairings.map { _ in earlier }
     outcomes =
@@ -225,6 +258,8 @@ final class ImagePanes {
     for pane in panes.values {
       pane.delegate = self
     }
+    take(divider: colors)
+    arrangeFrames()
     showChanges()
     if tolerance > 0, exactComparisons.contains(where: { $0 != nil }) {
       applyTolerance()
@@ -248,6 +283,47 @@ final class ImagePanes {
     changes = pairings.count == 1 ? pairings[0].highlighted.first.flatMap { shown[$0] } : nil
     for (role, pane) in panes {
       pane.show(shown[role], overlaid: isOverlaid(role))
+    }
+  }
+
+  /// Gives the panes and the divider `colors`, as when the display options change.
+  func take(_ colors: ImageColors) {
+    for pane in panes.values {
+      pane.colors = colors
+    }
+    take(divider: colors)
+  }
+
+  /// Gives the divider `colors`.
+  private func take(divider colors: ImageColors) {
+    divider?.handle.lineColor = colors.dividerLine
+    divider?.handle.halo = colors.halo
+  }
+
+  /// Lays each image into its frame: while the panes show together, the frame they share, the
+  /// image where the alignment puts it; else the image's own.
+  ///
+  /// Each pane keeps the pixel of its image in view; the images fit anew while they are fitted.
+  private func arrangeFrames() {
+    let sizes = panes.values.compactMap(\.pixelSize)
+    let shared = CGSize(
+      width: sizes.map(\.width).max() ?? 0, height: sizes.map(\.height).max() ?? 0)
+    let leading = shownPanes.first
+    isFollowing = true
+    for pane in panes.values {
+      guard let size = pane.pixelSize else { continue }
+      if zoomsTogether {
+        pane.place(inFrameOf: shared, at: alignment.offset(of: size, in: shared))
+      } else {
+        pane.place(inFrameOf: size, at: .zero)
+      }
+    }
+    isFollowing = false
+    guard !isMoving else { return }
+    if isFitted {
+      fit()
+    } else if let leading {
+      follow(leading)
     }
   }
 
@@ -437,19 +513,19 @@ final class ImagePanes {
     }
   }
 
-  /// The zoom of `pane`: fitted to its own image, or while coupled to the larger of both in the
-  /// smaller of the panes.
+  /// The zoom of `pane`: fitted to its own image, or while the panes show together to the frame
+  /// they share in the smallest of the panes.
   private func zoom(of pane: ImagePaneView) -> ImageZoom? {
     guard let backingScale = pane.window?.backingScaleFactor else { return nil }
     guard zoomsTogether else {
       return ImageZoom(
-        pixelSizes: [pane.pixelSize].compactMap(\.self), paneSize: pane.roomForImage,
+        pixelSizes: [pane.frameSize].compactMap(\.self), paneSize: pane.roomForImage,
         backingScale: backingScale)
     }
     let shown = shownPanes
     let rooms = shown.map(\.roomForImage)
     return ImageZoom(
-      pixelSizes: shown.compactMap(\.pixelSize),
+      pixelSizes: shown.compactMap(\.frameSize),
       paneSize: CGSize(
         width: rooms.map(\.width).min() ?? pane.roomForImage.width,
         height: rooms.map(\.height).min() ?? pane.roomForImage.height),
@@ -467,7 +543,8 @@ final class ImagePanes {
     return true
   }
 
-  /// Fits the images in their panes, their top-left corners in view, and keeps them fitted.
+  /// Fits the images in their panes, the top-left corners of their frames in view, and keeps them
+  /// fitted.
   func fit() {
     glide?.stop()
     isFitted = true

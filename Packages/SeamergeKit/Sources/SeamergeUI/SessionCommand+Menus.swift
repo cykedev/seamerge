@@ -48,6 +48,7 @@ extension SessionCommand {
         [
           .toggleChangeSpotlight, .showOtherSide, .moveDividerLeft, .moveDividerRight, .showAsImage,
         ],
+        [.alignTopLeftCorners, .alignCenters],
         [
           .toggleScrollSynchronization, .toggleSyntaxHighlighting, .toggleInvisibles,
           .toggleLineWrapping, .toggleIgnoredChanges, .showAllLines, .collapseUnchangedLines,

@@ -8,7 +8,7 @@ import SyntaxKit
 ///
 /// While the window shows images, it shows only what acts on them: the toggle of the spotlight
 /// on their changes, the slider of the tolerance with its value, and at the trailing end how
-/// large they show with the buttons of the zoom.
+/// images of different sizes line up and how large they show with the buttons of the zoom.
 ///
 /// It answers how the files are compared and shown now, and changes that quickly. Every entry
 /// sends the action of a command of the window, which the main menu offers with its key
@@ -43,6 +43,10 @@ final class SessionFooterView: NSView {
 
     /// The commands of the zoom of images that can act now.
     var validZoomCommands: Set<SessionCommand> = []
+
+    /// How images of different sizes line up, which a choice before the zoom offers, or `nil`
+    /// while the window shows no images of different sizes together.
+    var imageAlignment: ImageAlignment?
 
     /// The state of each toggle of the footer, and whether it can act now.
     var toggles: [FooterToggle: Toggle]
@@ -88,6 +92,7 @@ final class SessionFooterView: NSView {
   private let zoomLabel = NSTextField(labelWithString: "")
   private let zoomButtons: [NSButton]
   private let spotlightButton = SessionFooterView.spotlightToggle()
+  private let alignmentControl = SessionFooterView.alignmentChoice()
   private let syntaxButton = NSPopUpButton(frame: .zero, pullsDown: false)
 
   /// The width of the pop-up button of the language: room for the longest name of a language,
@@ -137,6 +142,7 @@ final class SessionFooterView: NSView {
     addSubview(toleranceSlider)
     addSubview(toleranceLabel)
     addSubview(spotlightButton)
+    addSubview(alignmentControl)
     setUpZoomLabel()
     addSubview(zoomLabel)
     for button in zoomButtons {
@@ -205,9 +211,39 @@ final class SessionFooterView: NSView {
     return button
   }
 
+  /// The choice of how images of different sizes line up: a segment with the symbol of each
+  /// alignment, which sends its command.
+  private static func alignmentChoice() -> NSSegmentedControl {
+    let alignments = ImageAlignment.allCases
+    let control = NSSegmentedControl(
+      images: alignments.map { alignment in
+        NSImage(
+          systemSymbolName: alignment.symbolName,
+          accessibilityDescription: alignment.command.title) ?? NSImage()
+      },
+      trackingMode: .selectOne, target: nil,
+      action: #selector(SessionWindowController.chooseImageAlignment(_:)))
+    control.controlSize = .small
+    for (segment, alignment) in alignments.enumerated() {
+      control.setToolTip(alignment.command.help ?? alignment.command.title, forSegment: segment)
+      control.setWidth(Self.zoomButtonWidth, forSegment: segment)
+    }
+    control.setAccessibilityLabel(
+      String(
+        localized: "Alignment", bundle: .module,
+        comment: "VoiceOver: the choice in the footer of how images of different sizes line up."))
+    control.isHidden = true
+    return control
+  }
+
   /// The toggle of the spotlight on the changes of images.
   var imageSpotlightButton: NSButton {
     spotlightButton
+  }
+
+  /// The choice of how images of different sizes line up.
+  var imageAlignmentControl: NSSegmentedControl {
+    alignmentControl
   }
 
   /// The buttons of the zoom of images: Zoom Out, Zoom In and Zoom to Fit.
@@ -239,6 +275,13 @@ final class SessionFooterView: NSView {
   private var zoomButtonsWidth: CGFloat {
     CGFloat(zoomButtons.count) * Self.zoomButtonWidth
       + CGFloat(zoomButtons.count - 1) * WindowMetrics.footerToggleSpacing
+  }
+
+  /// The width of the choice of the alignment with the room before the zoom, if the footer shows
+  /// it.
+  private var alignmentWidth: CGFloat {
+    alignmentControl.isHidden
+      ? 0 : alignmentControl.intrinsicContentSize.width + WindowMetrics.footerGroupSpacing
   }
 
   /// Whether the footer shows the controls of images.
@@ -427,6 +470,13 @@ final class SessionFooterView: NSView {
           : String(
             localized: "Off", bundle: .module, comment: "VoiceOver: a footer toggle that is off."))
     }
+    alignmentControl.isHidden = state.imageAlignment == nil
+    if let alignment = state.imageAlignment,
+      let segment = ImageAlignment.allCases.firstIndex(of: alignment),
+      alignmentControl.selectedSegment != segment
+    {
+      alignmentControl.selectedSegment = segment
+    }
     zoomLabel.isHidden = state.imageZoom == nil
     for (button, command) in zip(zoomButtons, Self.zoomCommands) {
       button.isHidden = state.imageZoom == nil
@@ -464,7 +514,8 @@ final class SessionFooterView: NSView {
       // Images: the toggle of the spotlight, the tolerance where pixels are compared, the zoom.
       let spotlightWidth =
         spotlightButton.isHidden ? 0 : toggleWidth + WindowMetrics.footerGroupSpacing
-      return WindowMetrics.footerInset * 2 + spotlightWidth + toleranceWidth + zoomWidth
+      return WindowMetrics.footerInset * 2 + spotlightWidth + toleranceWidth + alignmentWidth
+        + zoomWidth
     }
     return WindowMetrics.footerInset * 2 + comparisonButton.intrinsicContentSize.width
       + WindowMetrics.footerPopUpSpacing + syntaxButtonWidth + WindowMetrics.footerGroupSpacing
@@ -521,9 +572,16 @@ final class SessionFooterView: NSView {
         width: Self.toleranceLabelWidth, height: toleranceLabel.intrinsicContentSize.height)
     }
     var x = bounds.width - WindowMetrics.footerInset - zoomButtonsWidth
+    let zoomLabelX = x - WindowMetrics.footerToggleSpacing - Self.zoomLabelWidth
     place(
-      zoomLabel, x: x - WindowMetrics.footerToggleSpacing - Self.zoomLabelWidth,
-      width: Self.zoomLabelWidth, height: zoomLabel.intrinsicContentSize.height)
+      zoomLabel, x: zoomLabelX, width: Self.zoomLabelWidth,
+      height: zoomLabel.intrinsicContentSize.height)
+    if !alignmentControl.isHidden {
+      let width = alignmentControl.intrinsicContentSize.width
+      place(
+        alignmentControl, x: zoomLabelX - WindowMetrics.footerGroupSpacing - width, width: width,
+        height: height)
+    }
     for button in zoomButtons {
       place(button, x: x, width: Self.zoomButtonWidth, height: height)
       x += Self.zoomButtonWidth + WindowMetrics.footerToggleSpacing
