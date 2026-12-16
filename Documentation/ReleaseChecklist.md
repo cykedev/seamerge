@@ -1,6 +1,6 @@
 # Release checklist
 
-Work through this list in order before a release is tagged. The version number is set in one place, `App/Config/Version.xcconfig`; the app and the `seamerge` command read it from there, and `seamerge --version` prints it.
+Work through this list in order before a release is tagged. The version number is set in one place, `SEAMERGE_VERSION` in `App/Config/Version.xcconfig`; the app and the `seamerge` command read it from there, and `seamerge --version` prints it. Only `Scripts/release.sh` builds with this number as it stands. Every other build, from Xcode or from `Scripts/check.sh`, shows it as a development build, such as `1.0.0+dev`, and does not update itself.
 
 The project uses [Semantic Versioning](https://semver.org/). Before 1.0.0, any version may change the interface. From 1.0.0 on, only a new major version may change it. The interface consists of:
 
@@ -16,7 +16,7 @@ Settings are not part of the interface, but an update within 1.x reads them as a
 - [ ] `Scripts/check.sh` exits with 0 on the commit that is about to be released. The output is the record for the release notes.
 - [ ] `CHANGELOG.md` has a section for the version, in the format of Keep a Changelog, with the headings Added, Changed, Fixed and Removed. Every entry describes something that is in the release, and it is written for people who use Seamerge, not per commit.
 - [ ] `Scripts/release-ready.sh` exits with 0. It checks the changelog section and the upstream branch.
-- [ ] `App/Config/Version.xcconfig` holds the version, and `CURRENT_PROJECT_VERSION` is one higher than in the previous release. Sparkle compares this build number, so it must rise with every release and never reset.
+- [ ] `SEAMERGE_VERSION` in `App/Config/Version.xcconfig` holds the version, and `CURRENT_PROJECT_VERSION` is one higher than in the previous release. Sparkle compares this build number, so it must rise with every release and never reset.
 - [ ] Interface tests pass and no line of the interface changed without a major version.
 
 ## Installation from a clean clone

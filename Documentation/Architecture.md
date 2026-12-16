@@ -42,7 +42,7 @@ The package exports `SeamergeUI`, `FolderCompare`, `Integration`, `SessionStorag
 
 - `App/Seamerge/main.swift` starts the app.
 - `AppDelegate` builds the main menu, creates the one `UserSettings` from the defaults, starts the session coordinator and shows the welcome window when the app has nothing else to do.
-- Help ▸ Seamerge Help opens the user guide on GitHub in the browser (`App/Seamerge/UserGuide.swift`): at the tag of the running version, `v` and the version, so that it describes what runs, and on `main` in a debug build, whose version no tag names yet.
+- Help ▸ Seamerge Help opens the user guide on GitHub in the browser (`App/Seamerge/UserGuide.swift`): at the tag of the running version, `v` and the version, so that it describes what runs, and on `main` in a debug build or a development build (version ending in `+dev`, see `AppVersion`), whose version no tag names.
 - `SessionCoordinator` opens one window for each session and gives it the settings. Sessions come from the socket (`SessionServer`) or from the welcome window. Every session window has its own undo manager.
 - `App/SeamergeTool` is the `seamerge` executable. It calls `SeamergeCLI` and starts the app through `WorkspaceAppLauncher` when the app is not running.
 - `App/Shared/HelperLaunch.swift` holds the argument `--for-session` that the command passes when it starts the app, so that the app shows no window of its own at start.
@@ -220,7 +220,7 @@ The finder receives parts of at most 65,536 characters per section, not one part
 Seamerge checks for updates with Sparkle, which only the app target links. The packages and the `seamerge` command do not import it.
 
 - `SparkleUpdater` (`App/Seamerge/SparkleUpdater.swift`) owns the `SPUUpdater`. It uses a subclass of `SPUStandardUserDriver`, which hands a found version or the consent question to `QuestionGate`. The gate holds them while `Updater` reports that a session window is in front.
-- `Updater` (`App/Seamerge/Updater.swift`) holds the rules. It starts with the app, also when Git starts the app. It shows a held question or version when a window without a session becomes key. While a `seamerge` helper waits for the app (`SessionCoordinator.isServingHelper`), it does not relaunch, and an installation waits until the app quits. Sparkle's request to quit is refused only while a helper waits.
+- `Updater` (`App/Seamerge/Updater.swift`) holds the rules. It starts with the app, also when Git starts the app. A development build, whose version ends in `+dev`, has no Sparkle updater: Check for Updates… stays off and Settings shows no Updates group. It shows a held question or version when a window without a session becomes key. While a `seamerge` helper waits for the app (`SessionCoordinator.isServingHelper`), it does not relaunch, and an installation waits until the app quits. Sparkle's request to quit is refused only while a helper waits.
 - `SoftwareUpdater` is the part of Sparkle that `Updater` uses. Tests replace it with `SoftwareUpdaterDouble`.
 - `AutomaticUpdateSetting` (`SeamergeUI`) is the setting that the settings window edits. The Updates group is the last group of its form.
 - `App/Config/Info.plist` holds the feed URL, `https://www.seamerge.app/appcast.xml`, and the public key. The feed is the `appcast.xml` attached to the latest GitHub release, and the website redirects to it. Automatic installation is off.
