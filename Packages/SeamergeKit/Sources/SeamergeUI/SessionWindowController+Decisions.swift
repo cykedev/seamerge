@@ -141,7 +141,10 @@ extension SessionWindowController {
   /// The command among ``distinctChoices`` whose outcome the current block holds, if any: none
   /// for an open conflict and none once the block was edited by hand.
   var currentChoice: SessionCommand? {
-    distinctChoices.first { decisionPlan(choosing: $0.chosenRoles ?? [])?.isEmpty == true }
+    if let imageMerge {
+      return imageMerge.chosen.map(SessionCommand.use)
+    }
+    return distinctChoices.first { decisionPlan(choosing: $0.chosenRoles ?? [])?.isEmpty == true }
   }
 
   /// Whether `role` takes part in `block`, which it does unless it is the base of a merge
@@ -156,6 +159,10 @@ extension SessionWindowController {
   /// From any other block, above all one edited by hand, the selection stays, so that the user
   /// sees what the command did.
   private func choose(_ command: SessionCommand) {
+    if imageMerge != nil {
+      chooseImage(by: command)
+      return
+    }
     guard canPerform(command), let block = presentation.currentBlock,
       let plan = decisionPlan(choosing: command.chosenRoles ?? [])
     else { return }

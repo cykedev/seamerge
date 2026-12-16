@@ -20,13 +20,23 @@ struct ShownImage: Sendable {
 }
 
 /// The images of the two sides of a comparison, either of which may be missing, as for a new or
-/// a deleted image.
+/// a deleted image, or of the sides of a merge, with the base if the merge has one.
 struct ImageSides: Sendable {
-  /// The image of the older file, or `nil` if the file is missing.
+  /// The image of the older file, A, or `nil` if the file is missing.
   let old: ShownImage?
 
-  /// The image of the newer file, or `nil` if the file is missing.
+  /// The image of the newer file, B, or `nil` if the file is missing.
   let new: ShownImage?
+
+  /// The image of the base of a merge, or `nil` for a comparison and a merge without a base.
+  let base: ShownImage?
+
+  /// The images of the files `old` and `new`, and of the base of a merge, `base`.
+  init(old: ShownImage?, new: ShownImage?, base: ShownImage? = nil) {
+    self.old = old
+    self.new = new
+    self.base = base
+  }
 
   /// Whether the images are SVG documents drawn, rather than files of pixels.
   var areDrawings: Bool {
@@ -36,11 +46,12 @@ struct ImageSides: Sendable {
   /// Whether `other` holds the same files with the same bytes on each side.
   func holdsTheSameFiles(as other: ImageSides) -> Bool {
     old?.file.bytes == other.old?.file.bytes && new?.file.bytes == other.new?.file.bytes
+      && base?.file.bytes == other.base?.file.bytes
   }
 
   /// Whether either image is an animation, of which only the first frame is compared.
   var comparesFirstFramesOnly: Bool {
-    [old, new].contains { image in
+    [old, new, base].contains { image in
       if case .animation = image?.info.composition { true } else { false }
     }
   }
@@ -50,13 +61,13 @@ struct ImageSides: Sendable {
     side == .a ? old : new
   }
 
-  /// The image of `role`, or `nil` for a missing file and for the base, which a comparison
-  /// lacks.
+  /// The image of `role`, or `nil` for a missing file and for the base that a comparison and
+  /// some merges lack.
   subscript(role: Role) -> ShownImage? {
     switch role {
     case .a: old
     case .b: new
-    case .base: nil
+    case .base: base
     }
   }
 
@@ -75,6 +86,18 @@ struct ImageSides: Sendable {
     case (.missing, .image(let new)): return ImageSides(old: nil, new: new)
     default: return nil
     }
+  }
+
+  /// Reads the sides of `merge` as images, away from the main actor; `nil` unless every file of
+  /// it, the base too if it has one, is an image.
+  @concurrent
+  static func read(_ merge: BinaryMerge) async -> ImageSides? {
+    guard case .image(let a) = Self.read(merge.a), case .image(let b) = Self.read(merge.b) else {
+      return nil
+    }
+    guard let baseFile = merge.base else { return ImageSides(old: a, new: b) }
+    guard case .image(let base) = Self.read(baseFile) else { return nil }
+    return ImageSides(old: a, new: b, base: base)
   }
 
   /// Draws the SVG documents of `session`, a comparison of text files, away from the main actor;

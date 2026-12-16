@@ -6,15 +6,23 @@ import os
 /// Saving the result of a merge and closing its window, each way out reported exactly once.
 extension SessionWindowController {
   /// Writes the result to its file, after asking where the first time if it has none; in a
-  /// comparison, writes every file with copied changes.
+  /// merge of images, writes the chosen file; in a comparison, writes every file with copied
+  /// changes.
   @objc func saveChanges(_ sender: Any?) {
     guard canPerform(.save) else { return }
-    Task {
-      if saving == nil {
-        await saveChangedFiles()
-      } else {
-        await save()
-      }
+    Task { await saveWhatTheWindowChanged() }
+  }
+
+  /// Writes what the window changed, as ``saveChanges(_:)`` describes, and tells whether it was
+  /// written.
+  @discardableResult
+  private func saveWhatTheWindowChanged() async -> Bool {
+    switch writtenResult {
+    case .none: await saveChangedFiles()
+    case .text(.some): await save()
+    // A merge waiting for its result, one whose sheet takes a side, and one of images have
+    // nothing to save.
+    case .text(.none), .sideAskedInSheet, .chosenImage: false
     }
   }
 
@@ -42,8 +50,7 @@ extension SessionWindowController {
   /// closing asks.
   @discardableResult
   func saveAndCloseWindow() async -> Bool {
-    let isSaved = saving == nil ? await saveChangedFiles() : await save()
-    guard isSaved else { return false }
+    guard await saveWhatTheWindowChanged() else { return false }
     guard !hasUnsavedChanges else {
       return await closeAskingFirst()
     }
@@ -64,8 +71,13 @@ extension SessionWindowController {
   /// Whether the result differs from what was saved last; a merge that someone waits for counts
   /// as unsaved until it is saved.
   var isResultEdited: Bool {
-    guard let saving, let result = presentation.result else { return false }
-    return saving.isEdited(result, session: presentation.changes.session)
+    switch writtenResult {
+    case .text(let saving?):
+      guard let result = presentation.result else { return false }
+      return saving.isEdited(result, session: presentation.changes.session)
+    case .none, .text(.none), .sideAskedInSheet, .chosenImage:
+      return false
+    }
   }
 
   /// The name of the result in a sheet: that of its file, or the title of the window.
@@ -85,8 +97,14 @@ extension SessionWindowController {
   public func closeAskingFirst(asTheAppQuits quits: Bool = false) async -> Bool {
     await saves.waitUntilDone()
     guard !hasFinished else { return true }
-    guard saving != nil else {
+    switch writtenResult {
+    case .text(.some): break
+    case .none:
       guard await saveChangedFilesAskingFirst() else { return false }
+      fallthrough
+    // A merge waiting for its result, one whose sheet takes a side, and one of images have
+    // nothing to save.
+    case .text(.none), .sideAskedInSheet, .chosenImage:
       if quits {
         cancel()
       } else {

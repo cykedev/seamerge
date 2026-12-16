@@ -5,6 +5,9 @@ import TextIO
 /// A merge of a file that is not text, such as an image, which Seamerge cannot merge line by
 /// line: its window offers to take one side as a whole, or to leave the file unresolved.
 public struct BinaryMerge: Sendable {
+  /// The common ancestor of the sides, or `nil` if they have none.
+  public let base: SessionFile?
+
   /// The incoming side.
   public let a: SessionFile
 
@@ -14,8 +17,9 @@ public struct BinaryMerge: Sendable {
   /// The file that Git reads the result from.
   public let output: URL
 
-  /// Describes the merge of `a` and `b` into `output`.
-  public init(a: SessionFile, b: SessionFile, output: URL) {
+  /// Describes the merge of `a` and `b`, changed from `base` if they have one, into `output`.
+  public init(base: SessionFile? = nil, a: SessionFile, b: SessionFile, output: URL) {
+    self.base = base
     self.a = a
     self.b = b
     self.output = output
@@ -34,6 +38,21 @@ public struct BinaryMerge: Sendable {
     }
   }
 
+  /// A merge of the sides without their contents, whose headers name the base too and which
+  /// keeps where the files are, as a window of their images shows it.
+  ///
+  /// - Throws: ``SessionLoadingError/comparisonFailed`` if even that fails.
+  func emptyMerge() async throws(SessionLoadingError) -> Session {
+    func empty(_ file: SessionFile) -> SourceFile {
+      SourceFile(bytes: Data(), label: file.label, url: file.url)
+    }
+    do {
+      return try await Session.merge(base: base.map(empty), a: empty(a), b: empty(b))
+    } catch {
+      throw .comparisonFailed
+    }
+  }
+
   /// The name of the file as the window and its sheet show it.
   var name: String {
     output.lastPathComponent
@@ -47,7 +66,26 @@ public struct BinaryMerge: Sendable {
   /// - Throws: The error of the file system if the side cannot be read or the output cannot be
   ///   written.
   func take(_ side: Side) throws {
-    let source = side == .a ? a.url : b.url
+    try take(side.role)
+  }
+
+  /// Writes the bytes of the file of `role`, a side or the base, to ``output``, atomically and
+  /// with its permissions, as taking a side does.
+  ///
+  /// - Precondition: The merge has a file for `role`.
+  ///
+  /// - Throws: The error of the file system if the file cannot be read or the output cannot be
+  ///   written.
+  func take(_ role: Role) throws {
+    let file =
+      switch role {
+      case .a: a
+      case .b: b
+      case .base: base
+      }
+    guard let source = file?.url else {
+      preconditionFailure("Only a file of the merge can be taken")
+    }
     try FileReplacement.replace(output) { try FileManager.default.copyItem(at: source, to: $0) }
   }
 }

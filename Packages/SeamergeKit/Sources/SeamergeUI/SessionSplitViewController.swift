@@ -35,6 +35,9 @@ final class SessionSplitViewController: NSSplitViewController {
   /// Carries out a choice of the pop-up menus of the result header.
   var chooseResultFormat: (ResultFormatChoice) -> Void = { _ in }
 
+  /// Takes the file of a side as the result of a merge of images, as its header asks.
+  var chooseSide: (Role) -> Void = { _ in }
+
   private let sourcesController = PanesSplitViewController()
   private let sourcesItem: NSSplitViewItem
   private var inPlaceOfTheLines: InPlaceOfTheLines?
@@ -44,12 +47,14 @@ final class SessionSplitViewController: NSSplitViewController {
   private let columnHeaderView: HeaderHostingView<ColumnHeaderView>?
 
   /// Creates the panes for the inputs of `headers`, from left to right, and for the result of
-  /// `resultHeader` below them if there is one, drawn with `theme`; without a result, two
-  /// inputs get a pane for the single column as well.
-  init(headers: [SideHeader], resultHeader: ResultHeader?, theme: Theme) {
+  /// `resultHeader` below them if there is one, drawn with `theme`; two inputs get a pane for the
+  /// single column as well if the arrangement `offersSingleColumn`.
+  init(
+    headers: [SideHeader], resultHeader: ResultHeader?, offersSingleColumn: Bool, theme: Theme
+  ) {
     sourcePanes = headers.map { ($0.role, PaneView(theme: theme)) }
     resultPane = resultHeader.map { _ in PaneView(theme: theme) }
-    let hasColumn = resultHeader == nil && headers.count == 2
+    let hasColumn = offersSingleColumn && headers.count == 2
     columnPane = hasColumn ? PaneView(theme: theme) : nil
     columnHeaderView =
       hasColumn
@@ -81,6 +86,9 @@ final class SessionSplitViewController: NSSplitViewController {
       headerView.menuProvider = { [weak self] role in self?.headerMenu(for: role) }
     }
     resultHeaderView?.menuProvider = { [weak self] role in self?.headerMenu(for: role) }
+    for headerView in sourceHeaderViews {
+      headerView.rootView.choose = { [weak self] role in self?.chooseSide(role) }
+    }
     splitView.isVertical = false
     sourcesController.splitView = SeamSplitView()
     sourcesController.splitView.isVertical = true
@@ -112,7 +120,7 @@ final class SessionSplitViewController: NSSplitViewController {
       headerView.role = header.role
       headerView.rootView = SideHeaderView(
         header: header, theme: headerView.rootView.theme, details: headerView.rootView.details,
-        focusLineWidth: headerView.rootView.focusLineWidth)
+        focusLineWidth: headerView.rootView.focusLineWidth, choose: headerView.rootView.choose)
     }
     if let columnHeaderView {
       columnHeaderView.rootView = ColumnHeaderView(
@@ -398,7 +406,8 @@ final class SessionSplitViewController: NSSplitViewController {
     columnPane?.theme = theme
     for headerView in sourceHeaderViews {
       headerView.rootView = SideHeaderView(
-        header: headerView.rootView.header, theme: theme, details: headerView.rootView.details)
+        header: headerView.rootView.header, theme: theme, details: headerView.rootView.details,
+        choose: headerView.rootView.choose)
     }
     if let columnHeaderView {
       columnHeaderView.rootView = ColumnHeaderView(

@@ -14,11 +14,15 @@ protocol ImagePanesDelegate: AnyObject {
   func imagePanes(_ panes: ImagePanes, cannotShowImageOf role: Role?)
 }
 
-/// The two images of a comparison as a window shows them: a pane for each side, their zoom,
-/// which starts fitted and stays so until the user zooms, the coupling of their zoom and
-/// scrolling, and the comparison of their pixels, which runs once they show.
+/// The two images of a comparison, or those of a merge, as a window shows them: a pane for each
+/// side, their zoom, which starts fitted and stays so until the user zooms, the coupling of their
+/// zoom and scrolling, and the comparison of their pixels, which runs once they show.
 ///
-/// While the panes are coupled, both show the same pixel of their images at their top-left
+/// The images of a comparison are compared with each other, and both panes outline where they
+/// differ. Each side of a merge is compared with the base, and its pane outlines what it changed;
+/// a merge without a base compares its sides as a comparison does.
+///
+/// While the panes are coupled, all show the same pixel of their images at their top-left
 /// corners at the same magnification, so that images of different sizes stand in the same scale
 /// and their difference in size stays visible.
 @MainActor
@@ -35,19 +39,43 @@ final class ImagePanes {
     case notCompared
   }
 
-  /// The images of both sides.
+  /// Two images whose pixels are compared, and the panes that outline where they differ.
+  struct Pairing: Equatable {
+    /// The image that the other is compared with: the older one, or the base of a merge.
+    let from: Role
+
+    /// The image compared with it.
+    let to: Role
+
+    /// The sides whose panes outline the changed areas.
+    let outlined: [Role]
+  }
+
+  /// The images of the sides.
   let sides: ImageSides
 
   /// The pane of each side, by role.
   let panes: [Role: ImagePaneView]
 
-  /// How far the comparison of the pixels has come.
-  private(set) var outcome: Outcome {
+  /// The images whose pixels are compared: none if a side is missing, one pairing for a
+  /// comparison, and for a merge with a base one for each side.
+  let pairings: [Pairing]
+
+  /// How far the comparison of the pixels of each pairing has come, in the order of
+  /// ``pairings``; one outcome, ``Outcome/notCompared``, where nothing is compared.
+  private(set) var outcomes: [Outcome] {
     didSet { showChanges() }
   }
 
-  /// The changed areas as changes of the window, once the pixels are compared and differ in
-  /// areas, with the current one.
+  /// How far the comparison of the pixels has come: that of the first pairing, the only one of
+  /// a comparison.
+  var outcome: Outcome {
+    outcomes[0]
+  }
+
+  /// The changed areas as changes of the window, with the current one, once the pixels of the
+  /// only pairing are compared and differ in areas; images of a merge with a base, compared in
+  /// two pairings, have none to step through.
   private(set) var changes: ImageChanges?
 
   /// The glide to the change the panes jump to, while it is on its way.
@@ -78,7 +106,7 @@ final class ImagePanes {
   /// Whether the panes went away: they compare and decode nothing more.
   private(set) var isClosed = false
 
-  private var comparing: Task<Void, Never>?
+  private var comparing: [Task<Void, Never>] = []
   private var isFollowing = false
 
   /// Whether the window moves the panes, as into or out of the single column, during which
@@ -87,8 +115,8 @@ final class ImagePanes {
 
   /// Creates the panes of `sides`, with the checkerboard and the outlines in `colors`, coupled if
   /// `isCoupled`, of which a single column shows the side of `shownInColumn`; with
-  /// `comparison`, the outcome of an earlier comparison of the same files, which they do not
-  /// compare again.
+  /// `comparison`, the outcome of an earlier comparison of the two files of a comparison, which
+  /// they do not compare again.
   init(
     sides: ImageSides, colors: ImageColors, isCoupled: Bool, shownInColumn: Role,
     comparison: ImageComparison? = nil
@@ -96,15 +124,28 @@ final class ImagePanes {
     self.sides = sides
     self.isCoupled = isCoupled
     self.shownInColumn = shownInColumn
-    panes = [
+    var panes: [Role: ImagePaneView] = [
       .a: ImagePaneView(image: sides.old, role: .a, colors: colors),
       .b: ImagePaneView(image: sides.new, role: .b, colors: colors),
     ]
-    outcome =
-      if let comparison {
-        .compared(comparison)
+    if let base = sides.base {
+      panes[.base] = ImagePaneView(image: base, role: .base, colors: colors)
+      pairings = [
+        Pairing(from: .base, to: .a, outlined: [.a]), Pairing(from: .base, to: .b, outlined: [.b]),
+      ]
+    } else if sides.old != nil, sides.new != nil {
+      pairings = [Pairing(from: .a, to: .b, outlined: [.a, .b])]
+    } else {
+      pairings = []
+    }
+    self.panes = panes
+    outcomes =
+      if pairings.isEmpty {
+        [.notCompared]
+      } else if let comparison, pairings.count == 1 {
+        [.compared(comparison)]
       } else {
-        sides.old != nil && sides.new != nil ? .comparing : .notCompared
+        pairings.map { _ in .comparing }
       }
     for pane in panes.values {
       pane.delegate = self
@@ -112,20 +153,23 @@ final class ImagePanes {
     showChanges()
   }
 
-  /// Takes the changed areas of the comparison as changes, none current, and outlines them.
+  /// Takes the changed areas of each pairing as changes, none current, and outlines them in the
+  /// panes of the pairing; the changes of the only pairing become those of the window.
   private func showChanges() {
-    guard case .compared(.changed(let areas)) = outcome, let image = sides.old ?? sides.new else {
-      changes = nil
-      for pane in panes.values {
-        pane.show(nil)
+    var shown: [Role: ImageChanges] = [:]
+    for (pairing, outcome) in zip(pairings, outcomes) {
+      guard case .compared(.changed(let areas)) = outcome, let image = sides[pairing.to] else {
+        continue
       }
-      return
+      let changes = ImageChanges(
+        areas: areas, pixelSize: image.info.pixelSize, scale: image.info.scale)
+      for role in pairing.outlined {
+        shown[role] = changes
+      }
     }
-    let changes = ImageChanges(
-      areas: areas, pixelSize: image.info.pixelSize, scale: image.info.scale)
-    self.changes = changes
-    for pane in panes.values {
-      pane.show(changes)
+    changes = pairings.count == 1 ? pairings[0].outlined.first.flatMap { shown[$0] } : nil
+    for (role, pane) in panes {
+      pane.show(shown[role])
     }
   }
 
@@ -135,64 +179,81 @@ final class ImagePanes {
     changes?.navigation ?? BlockNavigation(isOpenConflict: [], current: nil)
   }
 
-  /// The panes that show an image.
+  /// The panes that show an image, from left to right; a pane hidden with its side, as the base
+  /// can be, shows none.
   private var shownPanes: [ImagePaneView] {
-    [Role.a, .b].compactMap { panes[$0] }.filter { $0.image != nil && $0.window != nil }
+    [Role.a, .base, .b].compactMap { panes[$0] }.filter {
+      $0.image != nil && $0.window != nil && !$0.isHiddenOrHasHiddenAncestor
+    }
   }
 
-  /// Compares the pixels of both images, once, unless they were compared before.
+  /// Compares the pixels of the images of each pairing, once, unless they were compared before.
   ///
-  /// The delegate hears when it ends, or that they cannot be compared. The image of a new or a
-  /// deleted file is decoded once in full instead, which tells whether it can be shown.
+  /// The delegate hears when each comparison ends, or that the images cannot be compared. The
+  /// image of a new or a deleted file is decoded once in full instead, which tells whether it
+  /// can be shown.
   func compare() {
-    guard !isClosed, comparing == nil else { return }
-    switch (sides.old, sides.new) {
-    case (let old?, let new?):
-      guard outcome == .comparing else { return }
-      comparing = Task { [weak self] in
-        let comparison: ImageComparison
-        do {
-          comparison = try await ImageComparison.compare(old.file, new.file)
-        } catch is CancellationError {
-          return
-        } catch {
-          Self.logger.error("Cannot compare the images: \(String(describing: error))")
-          let role = await Self.undecodableRole(of: [.a: old, .b: new])
-          guard let self, !Task.isCancelled else { return }
-          outcome = .notCompared
-          delegate?.imagePanes(self, cannotShowImageOf: role)
-          return
-        }
-        // A comparison that ends before decoding has not seen whether the images are whole;
-        // images too large to decode in full are checked subsampled.
-        let subsampled: Bool? =
-          switch comparison {
-          case .sizeChanged: false
-          case .tooLarge: true
-          case .identical, .noVisibleChanges, .changed: nil
-          }
-        if let subsampled,
-          let role = await Self.undecodableRole(of: [.a: old, .b: new], subsampled: subsampled)
-        {
-          guard let self, !Task.isCancelled else { return }
-          outcome = .notCompared
-          delegate?.imagePanes(self, cannotShowImageOf: role)
-          return
-        }
-        guard let self, !Task.isCancelled else { return }
-        outcome = .compared(comparison)
-        delegate?.imagePanesDidCompare(self)
-      }
-    case (let image?, nil), (nil, let image?):
+    guard !isClosed, comparing.isEmpty else { return }
+    guard !pairings.isEmpty else {
       let role: Role = sides.old == nil ? .b : .a
-      comparing = Task { [weak self] in
-        let decodes = await Self.decodesInFull(image)
-        guard !decodes, let self, !Task.isCancelled else { return }
-        delegate?.imagePanes(self, cannotShowImageOf: role)
-      }
-    case (nil, nil):
+      guard let image = sides[role] else { return }
+      comparing = [
+        Task { [weak self] in
+          let decodes = await Self.decodesInFull(image)
+          guard !decodes, let self, !Task.isCancelled else { return }
+          delegate?.imagePanes(self, cannotShowImageOf: role)
+        }
+      ]
       return
     }
+    for (index, pairing) in pairings.enumerated() where outcomes[index] == .comparing {
+      guard let old = sides[pairing.from], let new = sides[pairing.to] else { continue }
+      comparing.append(
+        Task { [weak self] in
+          await self?.compare(old, new, of: pairing, at: index)
+        })
+    }
+  }
+
+  /// Compares the pixels of `old` and `new`, the images of `pairing`, the one at `index`, and
+  /// tells the delegate how they differ, or that one cannot be decoded in full.
+  private func compare(_ old: ShownImage, _ new: ShownImage, of pairing: Pairing, at index: Int)
+    async
+  {
+    let images = [pairing.from: old, pairing.to: new]
+    let comparison: ImageComparison
+    do {
+      comparison = try await ImageComparison.compare(old.file, new.file)
+    } catch is CancellationError {
+      return
+    } catch {
+      Self.logger.error("Cannot compare the images: \(String(describing: error))")
+      let role = await Self.undecodableRole(of: images, in: [pairing.from, pairing.to])
+      guard !Task.isCancelled else { return }
+      outcomes[index] = .notCompared
+      delegate?.imagePanes(self, cannotShowImageOf: role)
+      return
+    }
+    // A comparison that ends before decoding has not seen whether the images are whole;
+    // images too large to decode in full are checked subsampled.
+    let subsampled: Bool? =
+      switch comparison {
+      case .sizeChanged: false
+      case .tooLarge: true
+      case .identical, .noVisibleChanges, .changed: nil
+      }
+    if let subsampled,
+      let role = await Self.undecodableRole(
+        of: images, in: [pairing.from, pairing.to], subsampled: subsampled)
+    {
+      guard !Task.isCancelled else { return }
+      outcomes[index] = .notCompared
+      delegate?.imagePanes(self, cannotShowImageOf: role)
+      return
+    }
+    guard !Task.isCancelled else { return }
+    outcomes[index] = .compared(comparison)
+    delegate?.imagePanesDidCompare(self)
   }
 
   /// Whether `image` decodes in full, decoded away from the main actor.
@@ -201,26 +262,30 @@ final class ImagePanes {
     image.file.decodesInFull()
   }
 
-  /// The side of `images` whose image does not decode in full, or `nil` if both do; with
-  /// `subsampled`, as images too large to decode in full are checked.
+  /// The first of `roles` whose image among `images` does not decode in full, or `nil` if all
+  /// do; with `subsampled`, as images too large to decode in full are checked.
   @concurrent
   private static func undecodableRole(
-    of images: [Role: ShownImage], subsampled: Bool = false
+    of images: [Role: ShownImage], in roles: [Role], subsampled: Bool = false
   ) async -> Role? {
-    [Role.a, .b].first { role in
+    roles.first { role in
       images[role].map { !$0.file.decodesInFull(subsampled: subsampled) } ?? false
     }
   }
 
-  /// Waits for the comparison of the pixels to end.
+  /// Waits for the comparisons of the pixels to end.
   func waitForComparison() async {
-    await comparing?.value
+    for task in comparing {
+      await task.value
+    }
   }
 
   /// Stops comparing and decoding, as the panes go away.
   func close() {
     isClosed = true
-    comparing?.cancel()
+    for task in comparing {
+      task.cancel()
+    }
     glide?.stop()
     for pane in panes.values {
       pane.close()
@@ -324,8 +389,8 @@ final class ImagePanes {
     else { return }
     changes.current = index
     self.changes = changes
-    for each in panes.values {
-      each.show(changes)
+    for role in pairings.first?.outlined ?? [] {
+      panes[role]?.show(changes)
     }
     let area = changes.rect(of: index)
     let room = pane.roomForImage
@@ -444,7 +509,9 @@ extension ImagePanes: ImagePaneViewDelegate {
 
   func imagePaneCannotDecode(_ pane: ImagePaneView) {
     guard !isClosed, let role = panes.first(where: { $0.value === pane })?.key else { return }
-    comparing?.cancel()
+    for task in comparing {
+      task.cancel()
+    }
     delegate?.imagePanes(self, cannotShowImageOf: role)
   }
 }

@@ -23,6 +23,10 @@ enum SessionWindowContent {
   /// side to take as a whole once the window shows.
   case binaryMerge(BinaryMerge)
 
+  /// The images of the files of `merge`, in place of their lines and without a result: the
+  /// window takes one of them as a whole.
+  case imageMerge(BinaryMerge, ImageSides)
+
   /// One file of the collection of `navigator` beside the list of its files; with a `firstFile`,
   /// the session names that file without its lines, and the window waits for its comparison.
   case collection(CollectionNavigator, firstFile: PendingFile?)
@@ -31,7 +35,7 @@ enum SessionWindowContent {
   var workKeeper: MergeWorkKeeper? {
     switch self {
     case .lines(let keeper), .pending(_, let keeper): keeper
-    case .unavailable, .images, .binaryMerge, .collection: nil
+    case .unavailable, .images, .binaryMerge, .imageMerge, .collection: nil
     }
   }
 
@@ -40,9 +44,17 @@ enum SessionWindowContent {
     if case .unavailable(let comparison) = self { comparison } else { nil }
   }
 
-  /// The images of the files, or `nil`.
+  /// The images of the files, of a comparison or a merge, or `nil`.
   var images: ImageSides? {
-    if case .images(let sides) = self { sides } else { nil }
+    switch self {
+    case .images(let sides), .imageMerge(_, let sides): sides
+    default: nil
+    }
+  }
+
+  /// The merge of images, which takes one of them as a whole, or `nil`.
+  var imageMerge: BinaryMerge? {
+    if case .imageMerge(let merge, _) = self { merge } else { nil }
   }
 
   /// The merge of files that are not text, or `nil`.

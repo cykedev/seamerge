@@ -19,10 +19,18 @@ struct SideHeaderView: View {
   /// it has not.
   var focusLineWidth: CGFloat?
 
+  /// Takes the file of the side as the result of a merge of images.
+  var choose: (Role) -> Void = { _ in }
+
   var body: some View {
     HStack(spacing: WindowMetrics.headerSpacing) {
       SideNamesView(header: header, theme: theme)
       Spacer(minLength: 0)
+      if let choice = header.resultChoice {
+        ResultChoiceButton(
+          role: header.role, isChosen: choice == .taken,
+          increasesContrast: theme.increasesContrast, choose: choose)
+      }
       SideDetailsButton(header: header) { details.shownRole = header.role }
     }
     .lineLimit(1)
@@ -42,11 +50,28 @@ struct SideHeaderView: View {
 /// What a header says about a side: its badge, its real name and role, or the role alone where
 /// both sides share the name, whether its file has unsaved changes, and its line endings and
 /// encoding where they differ from the other sides, or the size and format of its image.
+///
+/// In a merge of images, the name goes first: the size and format of the image show whole, or
+/// not at all where the name needs the room, so that no number is cut.
 struct SideNamesView: View {
   let header: SideHeader
   let theme: Theme
 
   var body: some View {
+    if header.resultChoice == nil {
+      names(showingImageSummary: true)
+    } else {
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: WindowMetrics.headerSpacing) { names(showingImageSummary: true) }
+        HStack(spacing: WindowMetrics.headerSpacing) { names(showingImageSummary: false) }
+      }
+    }
+  }
+
+  /// The parts of the header after one another, with the size and format of the image if
+  /// `showingImageSummary`.
+  @ViewBuilder
+  private func names(showingImageSummary: Bool) -> some View {
     SideBadge(role: header.role, theme: theme)
     if let roleText = header.roleText, header.rolePlacement == .beforeName {
       Text(roleText)
@@ -92,7 +117,7 @@ struct SideNamesView: View {
             "Differs from the encoding of the other files", bundle: .module,
             comment: "Help tag of the encoding in a header, shown only where it differs."))
     }
-    if let imageSummary = header.imageSummary {
+    if showingImageSummary, let imageSummary = header.imageSummary {
       Text(imageSummary)
         .font(.subheadline)
         .foregroundStyle(.secondary)
@@ -143,7 +168,71 @@ struct SideBadge: View {
       .padding(.horizontal, WindowMetrics.badgePadding)
       .frame(minWidth: WindowMetrics.badgeHeight, minHeight: WindowMetrics.badgeHeight)
       .background(Capsule().fill(Color(nsColor: theme.chosenFill(for: role.colorRole))))
+      .fixedSize()
       .accessibilityHidden(true)
+  }
+}
+
+/// The button in the header of a side of a merge of images that takes its image as the result:
+/// Use A, and once it is taken, Using A with a check mark in the accent color, as a button that
+/// is on; the buttons of the sides act as a group of radio buttons, of which one or
+/// none is on, and clicking the one that is on leaves it on.
+///
+/// With increased contrast, the title and the check mark of the chosen side are bold.
+struct ResultChoiceButton: View {
+  let role: Role
+  let isChosen: Bool
+  let increasesContrast: Bool
+  let choose: (Role) -> Void
+
+  var body: some View {
+    if isChosen {
+      // The accent color of the system as a color of its own, which a window behind others
+      // keeps, unlike the accent of a control: on the bezel as the tint of a button that is on,
+      // and on the check mark; the title stays in the color of text, for its contrast.
+      button {
+        Label {
+          Text(Self.chosenTitle(of: role)).fontWeight(weight)
+        } icon: {
+          Image(systemName: "checkmark")
+            .fontWeight(weight)
+            .foregroundStyle(Color(nsColor: .controlAccentColor))
+        }
+      }
+      .tint(Color(nsColor: .controlAccentColor))
+      .accessibilityAddTraits(.isSelected)
+    } else {
+      button { Text(SessionCommand.use(role).title) }
+    }
+  }
+
+  /// The weight of the title and the check mark of the chosen side.
+  private var weight: Font.Weight {
+    increasesContrast ? .bold : .semibold
+  }
+
+  /// The button with `label`, which takes the side.
+  private func button(@ViewBuilder label: () -> some View) -> some View {
+    Button {
+      choose(role)
+    } label: {
+      label()
+    }
+    .buttonStyle(.bordered)
+    .controlSize(.small)
+    .fixedSize()
+    .layoutPriority(2)
+    .help(
+      Text(
+        "Take this image as the result of the merge", bundle: .module,
+        comment: "Help tag of the button Use A in the header of an image of a merge."))
+  }
+
+  /// What the button of the chosen side says, such as Using A.
+  static func chosenTitle(of role: Role) -> String {
+    String(
+      localized: "Using \(role.letter)", bundle: .module,
+      comment: "The image of a side that a merge of images takes as a whole, such as Using A.")
   }
 }
 

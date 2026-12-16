@@ -74,8 +74,45 @@ public final class SessionWindowController: NSWindowController {
   /// Whether the window has reported how the session ended.
   private(set) var hasFinished = false
 
-  /// What the window knows about the file of the result of a merge; `nil` for a comparison.
-  var saving: ResultSaving?
+  /// What the window writes as its result, which makes it save and close as its kind of window.
+  var writtenResult: WrittenResult
+
+  /// What the window knows about the file of the result of a merge of text; `nil` for any other
+  /// window, and while a merge waits for its comparison.
+  ///
+  /// - Precondition: Only a merge of text gets a result to save.
+  var saving: ResultSaving? {
+    get {
+      if case .text(let saving) = writtenResult { saving } else { nil }
+    }
+    set {
+      if case .text = writtenResult {
+        writtenResult = .text(newValue)
+      } else {
+        precondition(newValue == nil, "Only a merge of text saves a result")
+      }
+    }
+  }
+
+  /// The merge of a binary file whose window asks in a sheet which side to take, or `nil`.
+  var sheetMerge: BinaryMerge? {
+    if case .sideAskedInSheet(let merge) = writtenResult { merge } else { nil }
+  }
+
+  /// The merge of images, whose window shows them and takes the one the user chooses, or `nil`.
+  ///
+  /// - Precondition: Only a merge of images holds a choice, which it keeps.
+  var imageMerge: ImageMergeChoice? {
+    get {
+      if case .chosenImage(let choice) = writtenResult { choice } else { nil }
+    }
+    set {
+      guard case .chosenImage = writtenResult, let newValue else {
+        preconditionFailure("Only a merge of images holds a choice")
+      }
+      writtenResult = .chosenImage(newValue)
+    }
+  }
 
   /// The watch of the files of the session and of the result on disk, which has the window
   /// reload them once they change.
@@ -124,9 +161,6 @@ public final class SessionWindowController: NSWindowController {
   /// once.
   var fileWait = SessionWindowController.comparisonWait
 
-  /// The merge of a file that is not text, whose window asks which side to take, or `nil`.
-  let binaryMerge: BinaryMerge?
-
   /// The comparison of the files anew, one at a time, and the return to an earlier one that undo
   /// or redo brings back.
   let comparisonSwitcher: ComparisonSwitcher
@@ -168,6 +202,10 @@ public final class SessionWindowController: NSWindowController {
 
   /// What the window says about the earlier work it put back as it opened.
   var restoredWorkNote = RestoredWorkNote()
+
+  /// Whether the window draws with the accessibility settings of the system and follows them,
+  /// rather than with settings of its own.
+  private let followsSystemDisplayOptions: Bool
 
   /// Learns when VoiceOver starts or stops, of which the system posts no notification.
   private var voiceOverObservation: NSKeyValueObservation?
@@ -238,7 +276,10 @@ public final class SessionWindowController: NSWindowController {
       context: context, undoManager: undoManager, settings: settings, environment: .standard)
   }
 
-  /// Opens a window for `merge`, whose files are not text: it names the sides in its headers,
+  /// Opens a window for `merge`, whose files are not text.
+  ///
+  /// If the files are images, the window shows them side by side, the base between them, and
+  /// takes the one the user chooses as a whole. Otherwise it names the sides in its headers,
   /// says why it shows no lines, and asks in a sheet which side to take as a whole, once it
   /// shows.
   ///
@@ -247,9 +288,15 @@ public final class SessionWindowController: NSWindowController {
     binaryMerge merge: BinaryMerge, context: SessionContext, undoManager: UndoManager,
     settings: UserSettings
   ) async throws(SessionLoadingError) {
-    self.init(
-      session: try await merge.emptySession(), content: .binaryMerge(merge), context: context,
-      undoManager: undoManager, settings: settings, environment: .standard)
+    if let images = await ImageSides.read(merge) {
+      self.init(
+        session: try await merge.emptyMerge(), content: .imageMerge(merge, images),
+        context: context, undoManager: undoManager, settings: settings, environment: .standard)
+    } else {
+      self.init(
+        session: try await merge.emptySession(), content: .binaryMerge(merge), context: context,
+        undoManager: undoManager, settings: settings, environment: .standard)
+    }
   }
 
   /// Draws anew whenever the accessibility settings of the system change, and takes the keys
@@ -276,10 +323,11 @@ public final class SessionWindowController: NSWindowController {
   ) {
     let collectionNavigator = content.collectionNavigator
     let unavailable = content.unavailable
-    let binaryMerge = content.binaryMerge
     let imageSides = content.images
     let workKeeper = content.workKeeper
     let isPending = if case .pending = content { true } else { false }
+    followsSystemDisplayOptions =
+      if case .system = environment.accessibility { true } else { false }
     let displayOptions =
       switch environment.accessibility {
       case .system: DisplayOptions.current(in: .shared)
@@ -289,13 +337,14 @@ public final class SessionWindowController: NSWindowController {
     let window = environment.window
     let collection = collectionNavigator?.collection
     let theme = displayOptions.theme(settings: settings, fontSize: settings.fontSize)
-    let arrangement = PaneArrangement(session: session)
+    let arrangement = PaneArrangement(
+      session: session, takesASideAsAWhole: content.imageMerge != nil)
     let headers = SideHeader.headers(of: session, context: context)
     let resultHeader =
       arrangement.showsResult ? ResultHeader(session: session, context: context) : nil
     let layout = SessionSplitViewController(
       headers: arrangement.sourceRoles.compactMap { headers[$0] }, resultHeader: resultHeader,
-      theme: theme)
+      offersSingleColumn: arrangement.offersSingleColumn, theme: theme)
     self.layout = layout
     let search = PaneSearch()
     let contentController = SessionContentController(
@@ -353,11 +402,20 @@ public final class SessionWindowController: NSWindowController {
       changes: presentation.changes, context: context, arrangement: arrangement,
       startMode: settings.comparisonMode, ignoredDifferences: presentation.ignoredDifferences)
     // A result comes with the comparison the window waits for.
-    saving =
-      isPending
-      ? nil
-      : presentation.result.map {
-        ResultSaving(result: $0, session: session, url: context.resultURL)
+    writtenResult =
+      if let merge = content.binaryMerge {
+        .sideAskedInSheet(merge)
+      } else if let merge = content.imageMerge {
+        .chosenImage(ImageMergeChoice(merge: merge))
+      } else if session.kind == .merge {
+        .text(
+          isPending
+            ? nil
+            : presentation.result.map {
+              ResultSaving(result: $0, session: session, url: context.resultURL)
+            })
+      } else {
+        .none
       }
     let isCoupled = presentation.scrollSync.isEnabled
     let images = imageSides.map {
@@ -371,7 +429,6 @@ public final class SessionWindowController: NSWindowController {
       } else {
         unavailable.map(SessionPhase.unavailable) ?? .ready
       }
-    self.binaryMerge = binaryMerge
     if let images {
       layout.showInPlaceOfThePanes(images.panes, columnRole: images.shownInColumn)
     } else if let unavailable {
@@ -379,10 +436,9 @@ public final class SessionWindowController: NSWindowController {
         UnavailableComparisonView(
           title: unavailable.title,
           message: unavailable.message(in: collection == nil ? context : SessionContext())))
-    } else if let binaryMerge {
+    } else if let merge = content.binaryMerge {
       layout.showInPlaceOfTheLines(
-        UnavailableComparisonView(
-          title: binaryMerge.title, message: BinaryMerge.message))
+        UnavailableComparisonView(title: merge.title, message: BinaryMerge.message))
     }
 
     window.tabbingMode = .disallowed
@@ -428,10 +484,11 @@ public final class SessionWindowController: NSWindowController {
     layout.delegate = self
     layout.seamDelegate = self
     layout.chooseResultFormat = { [weak self] choice in self?.choose(choice) }
+    layout.chooseSide = { [weak self] role in self?.perform(.use(role)) }
     window.keyHandler = self
     if let images {
       takeImages(images)
-    } else if unavailable == nil, binaryMerge == nil,
+    } else if unavailable == nil, sheetMerge == nil,
       let first = presentation.leadingPane?.documentView
     {
       window.initialFirstResponder = first
@@ -446,7 +503,7 @@ public final class SessionWindowController: NSWindowController {
     switch content {
     case .pending(let comparison, _): wait(for: comparison)
     case .collection(_, let firstFile): setUpCollection(comparingFirstFile: firstFile)
-    case .lines, .unavailable, .images, .binaryMerge: break
+    case .lines, .unavailable, .images, .binaryMerge, .imageMerge: break
     }
     stateDidChange()
     watchFiles()
@@ -468,6 +525,10 @@ public final class SessionWindowController: NSWindowController {
   /// What the toolbar counts: the open conflicts of a merge, or the current change of a
   /// comparison, which has no conflicts.
   var toolbarCount: SessionToolbar.Count {
+    if let imageMerge {
+      // A merge of images has one conflict, also where it cannot show them.
+      return .wholeFile(isResolved: imageMerge.chosen != nil)
+    }
     switch phase {
     case .loading: return .waiting
     case .unavailable, .placeholder: return .nothing
@@ -480,7 +541,7 @@ public final class SessionWindowController: NSWindowController {
       return .conflicts(
         open: presentation.navigation.openConflictCount,
         hadAny: changes.blocks.contains { $0.kind == .conflict })
-    case .diff where binaryMerge != nil:
+    case .diff where sheetMerge != nil:
       return .nothing
     case .diff:
       return .changes(current: presentation.currentBlock, total: changes.blocks.count)
@@ -564,7 +625,7 @@ public final class SessionWindowController: NSWindowController {
     // The subtitle counts the changes only where the toolbar counts lines.
     let countsChanges =
       switch toolbarCount {
-      case .conflicts, .changes: true
+      case .conflicts, .wholeFile, .changes: true
       case .nothing, .waiting: false
       }
     showImageInfoInHeaders()
@@ -572,7 +633,7 @@ public final class SessionWindowController: NSWindowController {
       changes: presentation.changes, context: context, arrangement: presentation.arrangement,
       startMode: settings.comparisonMode, ignoredDifferences: presentation.ignoredDifferences,
       countsChanges: countsChanges, restoredWorkNote: restoredWorkSubtitle,
-      imageChanges: phase.images?.subtitle)
+      imageChanges: phase.images?.subtitle ?? (imageMerge == nil ? nil : ""))
     window?.title = summary.title
     window?.setAccessibilityTitle(summary.accessibilityTitle)
     updateSubtitle()
@@ -599,8 +660,12 @@ public final class SessionWindowController: NSWindowController {
 extension SessionWindowController: NSWindowDelegate {
   /// Reads the settings of the system again, among them Keyboard Navigation, which tells no
   /// one when it changes; the user changes it in another window.
+  ///
+  /// A window with settings of its own keeps them.
   public func windowDidBecomeKey(_ notification: Notification) {
-    displayOptions = .current(in: .shared)
+    if followsSystemDisplayOptions {
+      displayOptions = .current(in: .shared)
+    }
     showFocus()
   }
 
@@ -644,12 +709,7 @@ extension SessionWindowController: NSWindowDelegate {
     sessionUndoManager.removeAllActions()
     rememberPlace()
     diskWatch.stop()
-    // A merge without a result yet, as while the window waits for it, was not saved.
-    let isSaved =
-      binaryMerge == nil
-      && (saving.map { $0.url != nil && $0.saved != nil && !isResultEdited }
-        ?? (presentation.changes.session.kind == .diff))
-    finish(isSaved ? .saved : .cancelled)
+    finish(isResultSaved ? .saved : .cancelled)
     // AppKit may keep the text and the layout of a text view past the window.
     for pane in presentation.allPanes {
       pane.close()
@@ -683,10 +743,22 @@ extension SessionWindowController {
   /// compares no further files.
   public func closeAsTheAppQuits() {
     guard !hasFinished else { return }
-    if saving == nil {
-      cancel()
-    } else {
-      close()
+    switch writtenResult {
+    case .text(.some), .chosenImage: close()
+    case .none, .text(.none), .sideAskedInSheet: cancel()
+    }
+  }
+
+  /// Whether what the window shows as its result is written to its file, which closing reports
+  /// as saved: a comparison counts as seen, a merge without a result yet was not saved, and the
+  /// side a sheet takes reports itself.
+  var isResultSaved: Bool {
+    switch writtenResult {
+    case .none: true
+    case .text(let saving):
+      saving.map { $0.url != nil && $0.saved != nil && !isResultEdited } ?? false
+    case .sideAskedInSheet: false
+    case .chosenImage: false
     }
   }
 
@@ -801,7 +873,11 @@ extension SessionWindowController: NSUserInterfaceValidations {
   func canPerform(_ command: SessionCommand) -> Bool {
     let takesCommandsOfTheLines =
       if case .ready = phase { comparisonSwitcher.bringingBack == nil } else { false }
-    if !takesCommandsOfTheLines,
+    if imageMerge != nil {
+      if let validity = validityInImageMerge(of: command) {
+        return validity
+      }
+    } else if !takesCommandsOfTheLines,
       ![
         .skipRemainingFiles, .toggleFooter, .nextFile, .previousFile, .filterFiles,
         .toggleIdenticalFiles, .copyPatch, .exportPatch, .save, .saveAndClose,
@@ -810,7 +886,7 @@ extension SessionWindowController: NSUserInterfaceValidations {
     {
       return false
     }
-    if binaryMerge != nil {
+    if sheetMerge != nil {
       return command == .leaveUnresolved || command == .toggleFooter
     }
     return switch command.requirement {

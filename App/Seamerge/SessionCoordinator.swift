@@ -535,8 +535,9 @@ final class SessionCoordinator {
   /// temporary copies; so does every side of a comparison that Git started, unless the command
   /// line names it. A comparison whose files cannot be compared, such as of an image, still gets
   /// a window that says why, so that a run of `git difftool` goes on past it; the merge of a
-  /// file that is not text gets a window that asks which side to take as a whole. A merge or
-  /// comparison that takes a moment shows the headers of its files until it is ready.
+  /// file that is not text gets a window that takes one side as a whole: of images it shows
+  /// them, else it asks which side. A merge or comparison that takes a moment shows the headers
+  /// of its files until it is ready.
   ///
   /// - Throws: Why the files of a merge cannot be opened.
   private static func makeWindow(
@@ -552,15 +553,15 @@ final class SessionCoordinator {
         resultURL: merge.output,
         git: GitContext(merge.context, hasCommonAncestor: merge.base != nil),
         waitingCaller: merge.isRunByGit ? .git : .commandLine)
+      let base = merge.base.map { SessionFile(url: $0, label: label) }
       do {
         return try await SessionWindowController.openMerge(
-          base: merge.base.map { SessionFile(url: $0, label: label) }, a: a, b: b,
-          mode: settings.comparisonMode, context: context, undoManager: UndoManager(),
-          settings: settings, workStore: workStore)
+          base: base, a: a, b: b, mode: settings.comparisonMode, context: context,
+          undoManager: UndoManager(), settings: settings, workStore: workStore)
       } catch .binaryFile {
-        Self.logger.notice("Asking which side of the binary file to take")
+        Self.logger.notice("Opening the merge of a binary file, which takes a side as a whole")
         return try await SessionWindowController(
-          binaryMerge: BinaryMerge(a: a, b: b, output: merge.output), context: context,
+          binaryMerge: BinaryMerge(base: base, a: a, b: b, output: merge.output), context: context,
           undoManager: UndoManager(), settings: settings)
       }
     case .diff(let diff):

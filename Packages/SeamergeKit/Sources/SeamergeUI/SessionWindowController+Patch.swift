@@ -90,7 +90,7 @@ extension SessionWindowController {
   /// byte; `false` in a merge and in a window of several files.
   var shownComparisonHasPatch: Bool {
     // Images of pixels have no lines; SVG documents shown as images have.
-    guard collection == nil, binaryMerge == nil, phase.unavailable == nil,
+    guard collection == nil, sheetMerge == nil, phase.unavailable == nil,
       phase.images?.sides.areDrawings ?? true,
       presentation.changes.session.kind == .diff
     else { return false }

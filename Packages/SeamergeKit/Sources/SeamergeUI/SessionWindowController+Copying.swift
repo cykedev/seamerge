@@ -29,7 +29,7 @@ extension SessionWindowController {
   /// The sides that changes may be copied to now: in a comparison whose lines the window shows,
   /// the side on the right or the left whose file may be written.
   var copyDirections: Set<PaneSeam.CopyDirection> {
-    guard case .ready = phase, binaryMerge == nil, presentation.changes.session.kind == .diff,
+    guard case .ready = phase, sheetMerge == nil, presentation.changes.session.kind == .diff,
       let writableSides = changedSides.writableSides
     else { return [] }
     let arrangement = presentation.arrangement

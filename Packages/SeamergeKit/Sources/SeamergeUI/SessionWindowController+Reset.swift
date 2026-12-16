@@ -6,6 +6,10 @@ import MergeModel
 extension SessionWindowController {
   /// Returns the current block to how it was after loading, without asking: Undo brings it back.
   @objc func resetChange(_ sender: Any?) {
+    if imageMerge != nil {
+      resetImageChoice()
+      return
+    }
     guard canPerform(.resetChange), let block = currentResultBlock,
       let document = presentation.result?.document
     else { return }

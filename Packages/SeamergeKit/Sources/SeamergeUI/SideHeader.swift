@@ -77,6 +77,19 @@ struct SideHeader: Equatable {
   /// header names its size and format quietly, and its popover the rest.
   var image: ImageInfo?
 
+  /// Whether a merge of images takes the file of the side as its result, or `nil` in any other
+  /// window.
+  var resultChoice: ResultChoice?
+
+  /// Whether a merge of images takes the file of a side as its result.
+  enum ResultChoice: Equatable {
+    /// The file of the side can be taken: no file is taken, or another one.
+    case offered
+
+    /// The file of the side is taken.
+    case taken
+  }
+
   /// The headers of the panes of the inputs of `session` in `context`, by role.
   static func headers(of session: Session, context: SessionContext) -> [Role: SideHeader] {
     Dictionary(

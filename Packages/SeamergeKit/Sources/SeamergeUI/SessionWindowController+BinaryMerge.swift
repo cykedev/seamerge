@@ -5,7 +5,7 @@ extension SessionWindowController {
   /// Shows the sheet that asks which side to take, for the merge of a file that is not text, as
   /// the window shows.
   func askWhichSideToTakeAsItShows() {
-    guard binaryMerge != nil, saves.state != .asking, !hasFinished else { return }
+    guard sheetMerge != nil, saves.state != .asking, !hasFinished else { return }
     Task { await askWhichSideToTake() }
   }
 
@@ -14,7 +14,7 @@ extension SessionWindowController {
   ///
   /// Asking and writing are one question of the window, which ends once the window closes.
   func askWhichSideToTake() async {
-    guard let merge = binaryMerge, let window else { return }
+    guard let merge = sheetMerge, let window else { return }
     await saves.ask { await askWhichSideToTake(of: merge, in: window) }
   }
 

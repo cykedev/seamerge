@@ -9,12 +9,16 @@ extension SessionWindowController {
   @objc func toggleBase(_ sender: Any?) {
     guard canPerform(.toggleBase) else { return }
     let showsBase = !layout.showsBase
-    let baseHadFocus = window?.firstResponder === layout.sourcePane(.base)?.documentView
+    let baseHadFocus =
+      window?.firstResponder === layout.sourcePane(.base)?.documentView
+      || focusedImageSide?.role == .base
     presentation.keepingTheLineOfBInPlace {
       layout.showsBase = showsBase
       presentation.showSourcesAgain()
     }
-    if baseHadFocus, let b = layout.sourcePane(.b) {
+    if baseHadFocus, let image = phase.images?.panes[.b] {
+      window?.makeFirstResponder(image)
+    } else if baseHadFocus, let b = layout.sourcePane(.b) {
       window?.makeFirstResponder(b.documentView)
     }
     updateMinimumSize()

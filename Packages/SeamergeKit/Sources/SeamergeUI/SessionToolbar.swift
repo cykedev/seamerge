@@ -34,6 +34,10 @@ final class SessionToolbar: NSObject {
     /// The conflicts of a merge: how many are open, and whether the merge had any.
     case conflicts(open: Int, hadAny: Bool)
 
+    /// The one conflict of a merge that takes a file as a whole, as one of images, and whether
+    /// it is resolved; there is nothing to step to, so the arrows do not show.
+    case wholeFile(isResolved: Bool)
+
     /// The changes of a comparison: the index of the current one, if any, and how many there
     /// are.
     case changes(current: Int?, total: Int)
@@ -126,6 +130,7 @@ final class SessionToolbar: NSObject {
     }
     switch count {
     case .conflicts(let open, _): items[.conflictNavigation]?.isHidden = open == 0
+    case .wholeFile: items[.conflictNavigation]?.isHidden = true
     case .changes(_, let total): items[.changeNavigation]?.isHidden = total == 0
     case .nothing: items[.changeNavigation]?.isHidden = true
     case .waiting: break
@@ -144,7 +149,11 @@ final class SessionToolbar: NSObject {
     }
     if let done = items[.done] {
       done.isEnabled = isValid(.saveAndClose)
-      let isResolved = if case .conflicts(open: 0, _) = count { true } else { false }
+      let isResolved =
+        switch count {
+        case .conflicts(open: 0, _), .wholeFile(isResolved: true): true
+        default: false
+        }
       done.style = isResolved ? .prominent : .plain
     }
   }
@@ -152,6 +161,8 @@ final class SessionToolbar: NSObject {
   /// What the toolbar says in its middle.
   static func countText(_ count: Count) -> String {
     switch count {
+    case .wholeFile(let isResolved):
+      countText(openConflictCount: isResolved ? 0 : 1, hasConflicts: true)
     case .conflicts(let open, let hadAny):
       countText(openConflictCount: open, hasConflicts: hadAny)
     case .changes(let current, let total):

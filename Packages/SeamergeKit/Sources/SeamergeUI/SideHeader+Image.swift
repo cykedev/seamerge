@@ -3,6 +3,16 @@ import ImageCompare
 import UniformTypeIdentifiers
 
 extension SideHeader {
+  /// What VoiceOver says after the name of the side whose file a merge of images takes as its
+  /// result, or `nil` for any other side.
+  var spokenResultMark: String? {
+    resultChoice == .taken
+      ? String(
+        localized: "chosen as the result", bundle: .module,
+        comment: "VoiceOver: the image of a side that a merge takes as its result, after its name."
+      ) : nil
+  }
+
   /// What the header says quietly about the image of the side, where it says the encoding of a
   /// text: its size in its own units and its format, such as “1024 × 768 · PNG”.
   var imageSummary: String? {

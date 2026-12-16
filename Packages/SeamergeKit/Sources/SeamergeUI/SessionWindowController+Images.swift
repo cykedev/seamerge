@@ -87,18 +87,21 @@ extension SessionWindowController {
   }
 
   /// Gives each header the facts of the image of its side, while the window shows images, and
-  /// each image pane its name for VoiceOver.
+  /// whether a merge of images takes it as its result, and each image pane its name for
+  /// VoiceOver.
   func showImageInfoInHeaders() {
     var headers = presentation.headers
     for role in Array(headers.keys) {
       headers[role]?.image = phase.images?.sides[role]?.info
+      headers[role]?.resultChoice = imageMerge.map { $0.chosen == role ? .taken : .offered }
     }
     presentation.show(headers)
     guard let images = phase.images else { return }
     for (role, view) in images.panes {
       guard let header = headers[role] else { continue }
       view.setAccessibilityLabel(
-        [header.spokenName, header.spokenImageSummary].compactMap(\.self).joined(separator: ", "))
+        [header.spokenName, header.spokenImageSummary, header.spokenResultMark]
+          .compactMap(\.self).joined(separator: ", "))
     }
   }
 
@@ -233,6 +236,10 @@ extension SessionWindowController: ImagePanesDelegate {
   /// `nil` that the images cannot be compared, and tells VoiceOver once the window shows.
   func imagePanes(_ panes: ImagePanes, cannotShowImageOf role: Role?) {
     guard phase.images === panes else { return }
+    if let imageMerge {
+      showWhyTheImagesCannotShow(of: imageMerge.merge)
+      return
+    }
     let session = presentation.changes.session
     guard let old = Self.file(session.inputs.a), let new = Self.file(session.inputs.b) else {
       return
@@ -265,6 +272,10 @@ extension SessionWindowController {
   /// Tells whether the window shows images of pixels, which it reloads so; SVG documents shown as
   /// images reload as text.
   func reloadChangedImages() async -> Bool {
+    if let imageMerge {
+      await reloadChangedImages(of: imageMerge.merge)
+      return true
+    }
     guard let images = phase.images, !images.sides.areDrawings else { return false }
     let session = presentation.changes.session
     guard let old = Self.file(session.inputs.a), let new = Self.file(session.inputs.b) else {
@@ -296,6 +307,48 @@ extension SessionWindowController {
     sessionDidChange()
     stateDidChange()
     return true
+  }
+}
+
+extension SessionWindowController {
+  /// Reads the images of `merge` anew and shows them if they changed, keeping the choice; says
+  /// in their place why they cannot show if one of them is no image any more.
+  private func reloadChangedImages(of merge: BinaryMerge) async {
+    let images = phase.images
+    let reread = await ImageSides.read(merge)
+    guard phase.images === images, !hasFinished else { return }
+    guard let reread else {
+      showWhyTheImagesCannotShow(of: merge)
+      return
+    }
+    if let images, reread.holdsTheSameFiles(as: images.sides) {
+      return
+    }
+    let hadFocus = focusedImageSide != nil
+    showImages(reread)
+    if hadFocus, let leading = phase.images?.panes[presentation.arrangement.leadingRole] {
+      window?.makeFirstResponder(leading)
+    }
+    sessionDidChange()
+    stateDidChange()
+  }
+
+  /// Says in place of the images of `merge` that they cannot show, as the merge of any other
+  /// binary file does; a side can still be chosen.
+  private func showWhyTheImagesCannotShow(of merge: BinaryMerge) {
+    let hadFocus = focusedImageSide != nil
+    phase.images?.close()
+    phase = .unavailable(
+      UnavailableComparison(old: merge.a, new: merge.b, reason: .binaryFile(merge.output)))
+    layout.showInPlaceOfTheLines(
+      UnavailableComparisonView(title: merge.title, message: BinaryMerge.message))
+    if hadFocus, let window {
+      window.makeFirstResponder(window)
+    }
+    sessionDidChange()
+    stateDidChange()
+    guard window?.isVisible == true else { return }
+    presentation.announce(merge.title)
   }
 }
 

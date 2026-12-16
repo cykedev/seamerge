@@ -149,7 +149,12 @@ struct SessionSummary: Equatable {
 
   /// The changes of each side, such as "3 changes from A · 5 from B".
   private static func changeCounts(of changes: SessionChanges) -> String {
-    let (a, b) = (changes.changeCount(of: .a), changes.changeCount(of: .b))
+    changeCounts(a: changes.changeCount(of: .a), b: changes.changeCount(of: .b))
+  }
+
+  /// The changes that A brings, `a`, and those that B brings, `b`, such as
+  /// "3 changes from A · 5 from B".
+  static func changeCounts(a: Int, b: Int) -> String {
     guard a > 0 || b > 0 else { return noChanges }
     return String(
       localized: "\(a) changes from A", bundle: .module,
@@ -226,5 +231,5 @@ struct SessionSummary: Equatable {
   }
 
   /// What stands between the parts of the subtitle.
-  private static let separator = " · "
+  static let separator = " · "
 }

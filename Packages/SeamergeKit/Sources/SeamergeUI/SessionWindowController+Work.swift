@@ -15,7 +15,7 @@ extension SessionWindowController {
   /// The work in the window as values, or `nil` while the window shows no result whose work it
   /// keeps, such as while it waits for its comparison or says why it cannot show it.
   var workSnapshot: WorkSnapshot? {
-    guard case .ready = phase, binaryMerge == nil, let workKeeper, let saving,
+    guard case .ready = phase, sheetMerge == nil, let workKeeper, let saving,
       let result = presentation.result
     else { return nil }
     return WorkSnapshot(

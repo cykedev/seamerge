@@ -3,10 +3,11 @@ import MergeModel
 /// Which panes a session window shows and where: the inputs side by side from left to right,
 /// and below them the result, which only a merge has.
 ///
-/// A merge shows A, Base and B, as far as they take part, above its result. A comparison of two
-/// files shows the older file on the left and the newer one on the right, and nothing below;
-/// Swap Sides puts them the other way round. The changes read from left to right either way,
-/// so that a block the left side lacks is an insertion.
+/// A merge shows A, Base and B, as far as they take part, above its result; a merge that takes
+/// one side as a whole, such as of an image, has no result below. A comparison of two files
+/// shows the older file on the left and the newer one on the right, and nothing below; Swap
+/// Sides puts them the other way round. The changes read from left to right either way, so that
+/// a block the left side lacks is an insertion.
 struct PaneArrangement: Equatable {
   /// The side on the left.
   private(set) var leadingSide = Side.a
@@ -17,17 +18,23 @@ struct PaneArrangement: Equatable {
   /// Whether the base takes part, between the sides.
   private let hasBase: Bool
 
+  /// Whether the inputs are the sides of a merge, which keep their places.
+  private let isMerge: Bool
+
   /// Whether the result stands below the inputs.
   let showsResult: Bool
 
-  /// The arrangement a new window has for `session`.
-  init(session: Session) {
+  /// The arrangement a new window has for `session`; a merge that `takesASideAsAWhole` shows no
+  /// result.
+  init(session: Session, takesASideAsAWhole: Bool = false) {
     switch session.kind {
     case .merge:
       hasBase = session.inputs.base != nil
-      showsResult = true
+      isMerge = true
+      showsResult = !takesASideAsAWhole
     case .diff:
       hasBase = false
+      isMerge = false
       showsResult = false
     }
   }
@@ -40,7 +47,12 @@ struct PaneArrangement: Equatable {
 
   /// Whether the two sides can change places, as in a comparison of two files.
   var canSwapSides: Bool {
-    !showsResult
+    !isMerge
+  }
+
+  /// Whether the two files can show in a single column, as those of a comparison can.
+  var offersSingleColumn: Bool {
+    !isMerge
   }
 
   /// Puts the left side on the right and the right side on the left.
@@ -54,7 +66,7 @@ struct PaneArrangement: Equatable {
   /// The side the changes of a comparison read from, the one on the left; `nil` for a merge,
   /// whose sides change the base.
   var origin: Role? {
-    showsResult ? nil : leadingRole
+    isMerge ? nil : leadingRole
   }
 
   /// The input on the left.

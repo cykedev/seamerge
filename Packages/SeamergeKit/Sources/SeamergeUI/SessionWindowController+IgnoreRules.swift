@@ -63,7 +63,7 @@ extension SessionWindowController {
 
   /// Whether the window shows the lines of a comparison, not why it cannot.
   private var showsComparedLines: Bool {
-    phase.showsLines && binaryMerge == nil
+    phase.showsLines && sheetMerge == nil
   }
 
   /// Compares the files anew with the rules of Settings, or none: if `usingIgnoreRules` is

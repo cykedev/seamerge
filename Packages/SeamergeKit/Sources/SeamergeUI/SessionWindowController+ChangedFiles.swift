@@ -14,7 +14,7 @@ extension SessionWindowController {
   /// lines of a file of its collection, its panes stand empty below the headers.
   func updateEditedFiles() {
     if case .ready = phase, presentation.changes.session.kind == .diff,
-      binaryMerge == nil
+      sheetMerge == nil
     {
       changedSides.findEditedSides(context: context)
     } else {

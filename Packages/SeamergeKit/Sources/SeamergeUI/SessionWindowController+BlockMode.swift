@@ -44,7 +44,7 @@ extension SessionWindowController: SessionKeyHandling {
     {
       // Beside images, the keys of commands that have no effect on them do nothing, as they do
       // beside text; only the side arrows, which copy text, scroll the image instead.
-      if phase.images != nil, !Self.commandsOfImages.contains(command) {
+      if phase.images != nil, !commandsOfShownImages.contains(command) {
         return !Self.arrowKeys.contains(key)
       }
       if [SessionCommand.tab, SessionCommand.backTab].contains(key), leavePanes(by: command) {

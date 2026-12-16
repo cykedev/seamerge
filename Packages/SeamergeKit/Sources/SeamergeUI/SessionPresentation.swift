@@ -211,8 +211,11 @@ final class SessionPresentation {
     headers: [Role: SideHeader], resultHeader: ResultHeader?, displayOptions: DisplayOptions,
     language: LanguageDescription?, alignsLines: Bool, search: PaneSearch
   ) {
-    let result = ShownSession(loading: session, removalNotes: Self.removalNotes(headers: headers))
-      .result
+    // A merge that takes a side as a whole has no result to show.
+    let result =
+      arrangement.showsResult
+      ? ShownSession(loading: session, removalNotes: Self.removalNotes(headers: headers)).result
+      : nil
     self.arrangement = arrangement
     self.layout = layout
     self.headers = headers

@@ -228,6 +228,29 @@
         }
       }
     },
+    "%lld changes from %@" : {
+      "comment" : "Subtitle: the changed areas of a side of a merge of images, such as 2 changes from B.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld change from %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld changes from %@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld changes from A" : {
       "comment" : "Subtitle: the changes of the incoming side, such as 3 changes from A.",
       "localizations" : {
@@ -749,6 +772,9 @@
     },
     "Choose…" : {
       "comment" : "Compare Files: the button in an empty field that opens the open panel."
+    },
+    "chosen as the result" : {
+      "comment" : "VoiceOver: the image of a side that a merge takes as its result, after its name."
     },
     "Clipboard" : {
       "comment" : "The name of a side that holds text pasted from the clipboard."
@@ -1943,6 +1969,9 @@
     "Size changed" : {
       "comment" : "Subtitle: two images differ in width or height, so their pixels are not compared."
     },
+    "Size changed in %@" : {
+      "comment" : "Subtitle: a side of a merge of images has another size than the base, such as Size changed in A."
+    },
     "Skip Remaining Files" : {
       "comment" : "File menu of a comparison: end the comparisons that are left of the run."
     },
@@ -1996,6 +2025,9 @@
     },
     "Take the version of %@." : {
       "comment" : "Help tag of a toggle, such as Take the version of feature/login."
+    },
+    "Take this image as the result of the merge" : {
+      "comment" : "Help tag of the button Use A in the header of an image of a merge."
     },
     "Text" : {
       "comment" : "Settings: heading of the group of the code font."
@@ -2203,6 +2235,9 @@
     },
     "Use Version of %@" : {
       "comment" : "Context menu of a changed block of a side, such as Use Version of main."
+    },
+    "Using %@" : {
+      "comment" : "The image of a side that a merge of images takes as a whole, such as Using A."
     },
     "UTF-8" : {
       "comment" : "Encoding."
