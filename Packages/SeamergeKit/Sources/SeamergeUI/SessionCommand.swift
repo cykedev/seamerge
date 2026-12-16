@@ -423,7 +423,7 @@ public enum SessionCommand: CaseIterable, Sendable {
         comment: "View menu and toolbar: one image at a time in one place.")
     case .toggleChangeSpotlight:
       String(
-        localized: "Highlight Changes", bundle: .module,
+        localized: "Spotlight Changes", bundle: .module,
         comment: "View menu and footer: the changed areas of images bright, the rest dimmed.")
     case .alignTopLeftCorners:
       String(
@@ -777,7 +777,7 @@ public enum SessionCommand: CaseIterable, Sendable {
     case .toggleChangeSpotlight:
       String(
         localized: "Brighten the changed areas and dim the rest of the images", bundle: .module,
-        comment: "Help tag of View > Highlight Changes and of its button in the footer.")
+        comment: "Help tag of View > Spotlight Changes and of its button in the footer.")
     case .alignTopLeftCorners:
       String(
         localized: "Line up images of different sizes at their top-left corners", bundle: .module,

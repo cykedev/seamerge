@@ -9,7 +9,7 @@ import Testing
 /// The highlights above two images in a window: in Highlight, on the newer image a translucent
 /// overlay over exactly the changed pixels, as strong as each changed, and a dot on a change too
 /// small to see; in every view, the spotlight on the changes with a rim around the current one,
-/// and View ▸ Highlight Changes, which shows the images as they are.
+/// and View ▸ Spotlight Changes, which shows the images as they are.
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct ImageHighlightTests {
   /// Pixels of an image of 640 by 480 that change, from the top left: a cluster in the middle,
@@ -195,16 +195,27 @@ import Testing
     #expect(stillImages.panes[.b]?.highlight.isRimFadingIn == false)
   }
 
-  /// Highlight Changes, on as the window opens, takes the spotlight and the rim away in every
+  /// Spotlight Changes, on as the window opens, takes the spotlight and the rim away in every
   /// view, and the footer and the View menu show and switch it.
-  @Test func highlightChangesSwitchesTheSpotlightInEveryView() async throws {
+  @Test func spotlightChangesSwitchesTheSpotlightInEveryView() async throws {
     let (controller, images) = try await Self.window()
     var announcements: [String] = []
     controller.presentation.announce = { announcements.append($0) }
     let item = NSMenuItem(
       title: "", action: SessionCommand.toggleChangeSpotlight.action, keyEquivalent: "")
-    #expect(SessionCommand.toggleChangeSpotlight.title == "Highlight Changes")
+    #expect(SessionCommand.toggleChangeSpotlight.title == "Spotlight Changes")
     #expect(SessionCommand.groups(in: .view).contains { $0.contains(.toggleChangeSpotlight) })
+    // One word for one thing: Highlight is the view, and Highlight Syntax colors text.
+    let highlighting = SessionCommand.groups(in: .view).joined().filter {
+      $0.title.contains("Highlight")
+    }
+    #expect(highlighting.contains(.showHighlight))
+    #expect(Set(highlighting).isSubset(of: [.showHighlight, .toggleSyntaxHighlighting]))
+    // Its symbol marks an area rather than reading as a pen that edits.
+    #expect(ImageView.highlight.symbolName == "square.dashed.inset.filled")
+    for view in ImageView.allCases {
+      #expect(NSImage(systemSymbolName: view.symbolName, accessibilityDescription: nil) != nil)
+    }
     #expect(controller.validateUserInterfaceItem(item) && item.state == .on)
     let button = controller.content.footer.imageSpotlightButton
     #expect(!button.isHidden && button.state == .on)
@@ -212,7 +223,7 @@ import Testing
     controller.selectNextChange(nil)
 
     controller.toggleChangeSpotlight(nil)
-    #expect(announcements.last == "Highlight Changes, off")
+    #expect(announcements.last == "Spotlight Changes, off")
     #expect(controller.validateUserInterfaceItem(item) && item.state == .off)
     #expect(button.state == .off)
     for pane in images.panes.values {
@@ -226,7 +237,7 @@ import Testing
     }
 
     controller.toggleChangeSpotlight(nil)
-    #expect(announcements.last == "Highlight Changes, on")
+    #expect(announcements.last == "Spotlight Changes, on")
     let shown = try #require(images.panes[images.shownInColumn]?.highlight)
     #expect(shown.showsShade && shown.rimFrame != nil)
   }

@@ -86,7 +86,7 @@ extension SessionCommand {
   static var imageToleranceLabel: String {
     String(
       localized: "Tolerance", bundle: .module,
-      comment: "The choice of how far a pixel may change: the slider of the footer.")
+      comment: "Footer and VoiceOver: the name of the slider of how far a pixel may change.")
   }
 
   /// The help tag of the choice of the tolerance of images.

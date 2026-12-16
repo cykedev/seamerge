@@ -266,7 +266,7 @@ import Testing
       Swipe
       Toggle
       ---
-      Highlight Changes
+      Spotlight Changes
       Show Other Side
       Move Divider Left
       Move Divider Right

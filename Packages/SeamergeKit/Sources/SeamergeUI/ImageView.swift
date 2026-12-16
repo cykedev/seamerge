@@ -36,7 +36,7 @@ enum ImageView: CaseIterable, Hashable {
   var symbolName: String {
     switch self {
     case .sideBySide: "rectangle.split.2x1"
-    case .highlight: "highlighter"
+    case .highlight: "square.dashed.inset.filled"
     case .swipe: "slider.horizontal.below.rectangle"
     case .toggle: "arrow.left.arrow.right.square"
     }

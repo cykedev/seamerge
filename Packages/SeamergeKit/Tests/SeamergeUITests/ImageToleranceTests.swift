@@ -121,6 +121,15 @@ import Testing
       _ = NSApp.sendAction(view.action, to: controller, from: nil)
       #expect(!footer.imageToleranceSlider.isHidden)
       #expect(footer.imageToleranceField.stringValue == "1 %")
+      // The slider carries its name before it, so that it says what it chooses without a
+      // help tag; VoiceOver hears the name from the slider itself.
+      footer.layoutSubtreeIfNeeded()
+      let name = footer.imageToleranceNameField
+      #expect(!name.isHidden && name.stringValue == "Tolerance")
+      #expect(name.frame.maxX <= footer.imageToleranceSlider.frame.minX)
+      #expect(name.frame.minX >= footer.imageSpotlightButton.frame.maxX)
+      #expect(!name.isAccessibilityElement())
+      #expect(footer.imageToleranceSlider.accessibilityLabel() == "Tolerance")
       #expect(
         controller.canPerform(.increaseTolerance) && controller.canPerform(.decreaseTolerance))
     }
@@ -128,6 +137,7 @@ import Testing
     let text = try Windows.controller(for: try await SampleDiffs.greeting())
     #expect(!text.canPerform(.compareExactPixels))
     #expect(text.content.footer.imageToleranceSlider.isHidden)
+    #expect(text.content.footer.imageToleranceNameField.isHidden)
     #expect(!text.content.footer.comparisonModeButton.isHidden)
   }
 }

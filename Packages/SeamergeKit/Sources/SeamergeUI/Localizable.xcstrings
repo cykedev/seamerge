@@ -652,7 +652,7 @@
       "comment" : "VoiceOver: place in an image."
     },
     "Brighten the changed areas and dim the rest of the images" : {
-      "comment" : "Help tag of View > Highlight Changes and of its button in the footer."
+      "comment" : "Help tag of View > Spotlight Changes and of its button in the footer."
     },
     "Can’t draw this file" : {
       "comment" : "VoiceOver: an SVG file cannot be drawn as an image and stays text."
@@ -1435,9 +1435,6 @@
     "Highlight" : {
       "comment" : "View menu and toolbar: the changed pixels of two images under a color."
     },
-    "Highlight Changes" : {
-      "comment" : "View menu and footer: the changed areas of images bright, the rest dimmed."
-    },
     "Highlight Syntax" : {
       "comment" : "View menu command."
     },
@@ -2089,6 +2086,9 @@
     "Spacious" : {
       "comment" : "Settings: lines far apart."
     },
+    "Spotlight Changes" : {
+      "comment" : "View menu and footer: the changed areas of images bright, the rest dimmed."
+    },
     "Standard" : {
       "comment" : "Settings: lines at standard spacing."
     },
@@ -2270,7 +2270,7 @@
       "comment" : "Merge menu: the submenu that adds or removes a side."
     },
     "Tolerance" : {
-      "comment" : "The choice of how far a pixel may change: the slider of the footer."
+      "comment" : "Footer and VoiceOver: the name of the slider of how far a pixel may change."
     },
     "Too large to compare pixels" : {
       "comment" : "Subtitle: two images are too large for their pixels to be compared."
