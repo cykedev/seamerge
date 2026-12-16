@@ -97,7 +97,7 @@ struct ChangedPixelsTests {
     for y in 0..<8 {
       for x in 0..<8 {
         let isChanged = changed.contains([x + 8, y + 8])
-        #expect((coverage.bytes[y * 8 + x] == 255) == isChanged)
+        #expect((coverage.bytes[y * 8 + x] != 0) == isChanged)
       }
     }
   }
@@ -115,7 +115,7 @@ struct ChangedPixelsTests {
       for index in pixels.areas.indices {
         let coverage = pixels.coverage(of: index, poolingBy: factor)
         #expect(coverage.factor == factor)
-        for (offset, byte) in coverage.bytes.enumerated() where byte == 255 {
+        for (offset, byte) in coverage.bytes.enumerated() where byte != 0 {
           squares.insert([
             coverage.rect.x + offset % coverage.rect.width,
             coverage.rect.y + offset / coverage.rect.width,
@@ -123,6 +123,61 @@ struct ChangedPixelsTests {
         }
       }
       #expect(squares == Set(changed.map { [$0[0] / factor, $0[1] / factor] }))
+    }
+  }
+
+  /// A square of the coverage carries how much its pixels changed: a slight change a low code,
+  /// a strong one a high code; zoomed out, a square takes its strongest pixel, wherever it lies
+  /// among slight ones, so that a strong change never fades among them.
+  @Test func coverageCarriesHowMuchEachSquareChanged() async throws {
+    let old = try TestImages.gray(width: 64, height: 64)
+    // The strong pixel comes first in its cell, slight ones after it, in the same square of
+    // every grid up to a cell and beyond.
+    let new = try TestImages.image(width: 64, height: 64) { x, y in
+      switch (x, y) {
+      case (9, 9): [255, 0, 0, 255]
+      case (10, 10), (12, 9), (14, 14), (17, 9): [134, 128, 128, 255]
+      default: [128, 128, 128, 255]
+      }
+    }
+    let pixels = try await changedPixels(old, new)
+    #expect(pixels.areas.count == 1)
+
+    let fine = pixels.coverage(of: 0, poolingBy: 1)
+    func code(_ x: Int, _ y: Int) -> UInt8 {
+      fine.bytes[(y - fine.rect.y) * fine.rect.width + x - fine.rect.x]
+    }
+    let (strong, slight) = (code(9, 9), code(12, 9))
+    #expect(slight > 0 && slight < 12, "slight \(slight)")
+    #expect(strong > 120, "strong \(strong)")
+    #expect(fine.bytes.filter { $0 != 0 }.count == 5)
+
+    for factor in [2, 4, 16, 32] {
+      let coarse = pixels.coverage(of: 0, poolingBy: factor)
+      let square = (9 / factor - coarse.rect.y) * coarse.rect.width + 9 / factor - coarse.rect.x
+      #expect(coarse.bytes[square] == strong, "factor \(factor)")
+      #expect(coarse.bytes.allSatisfy { $0 == 0 || $0 == strong || $0 == slight })
+    }
+  }
+
+  /// The tiles of a comparison come back in any order; the differences sort their cells, so that
+  /// the codes of each cell are found and two comparisons of the same images are equal.
+  @Test func differencesOfTheSameImagesAreEqualWhateverTheOrderOfTheTiles() async throws {
+    let changed = Self.scattered(width: 1_100, height: 1_200, count: 600)
+    let old = try TestImages.gray(width: 1_100, height: 1_200)
+    let new = try TestImages.gray(width: 1_100, height: 1_200, red: changed)
+
+    let first = try await changedPixels(old, new)
+    let second = try await changedPixels(old, new)
+
+    #expect(first.differences == second.differences)
+    for pixel in changed.prefix(50) {
+      let coverage = (0..<first.areas.count).lazy.map { first.coverage(of: $0, poolingBy: 1) }
+        .first { [$0.rect].cover(x: pixel[0], y: pixel[1]) }
+      let square = try #require(coverage)
+      let byte = square.bytes[
+        (pixel[1] - square.rect.y) * square.rect.width + pixel[0] - square.rect.x]
+      #expect(byte > 120, "\(pixel)")
     }
   }
 
@@ -162,8 +217,9 @@ struct ChangedPixelsTests {
       Issue.record("Expected the edit, got \(tolerant)")
       return
     }
-    // The differences take a byte for each pixel of the cells in which a pixel differs.
-    #expect(everywhere.differences.byteCount <= 256 * 192 + 256 * 192 / 64 * 4)
+    // The differences take a byte for each pixel of the cells in which a pixel differs, and
+    // five for each such cell.
+    #expect(everywhere.differences.byteCount <= 256 * 192 + 256 * 192 / 64 * 5)
     #expect(everywhere.count > 256 * 192 / 2)
     #expect(edit.contains(x: 136, y: 96))
     // What is left lies at the edit, with the ringing of the JPEG around its edges.

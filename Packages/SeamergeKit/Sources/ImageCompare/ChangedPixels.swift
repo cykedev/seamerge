@@ -57,10 +57,11 @@ package struct ChangedPixels: Sendable, Hashable {
 
   /// The pixels of area `index` on a grid `factor` times coarser than the pixels, aligned with
   /// the top-left corner of the image: each square of `factor` by `factor` pixels that holds a
-  /// changed pixel is one byte of 255, every other square a byte of 0.
+  /// changed pixel is the largest code of ``PixelDifferences`` among its changed pixels, from 1
+  /// for the least difference to 255 for the largest, every other square a byte of 0.
   ///
   /// Shown so that one square takes at least one pixel of the display, every changed pixel stays
-  /// visible however far the image is zoomed out.
+  /// visible however far the image is zoomed out, as strong as its strongest pixel.
   ///
   /// - Precondition: `factor` is a power of two.
   package func coverage(of index: Int, poolingBy factor: Int) -> PixelCoverage {
@@ -73,21 +74,30 @@ package struct ChangedPixels: Sendable, Hashable {
     let height = (rect.y + rect.height + factor - 1) / factor - firstRow
     var bytes = [UInt8](repeating: 0, count: width * height)
     let side = PixelMask.side
+    let imageColumns = (differences.size.width + side - 1) / side
     for (index, word) in area.words.enumerated() where word != 0 {
       let cellX = rect.x + index % area.columns * side
       let cellY = rect.y + index / area.columns * side
+      let cell = cellY / side * imageColumns + cellX / side
+      // Every changed pixel lies in a cell of the differences; a code of 1 stands in for one
+      // that does not, so that it still shows.
       if factor >= side {
-        // A cell lies within one square, as both start on multiples of eight.
-        bytes[(cellY / factor - firstRow) * width + cellX / factor - firstColumn] = .max
+        // A cell lies within one square, as both start on multiples of eight, and its largest
+        // code is that of its changed pixels.
+        let square = (cellY / factor - firstRow) * width + cellX / factor - firstColumn
+        bytes[square] = max(bytes[square], differences.largestCode(ofCell: cell) ?? 1)
         continue
       }
+      let codes = differences.codes(ofCell: cell)
       var remaining = word
       while remaining != 0 {
         let bit = remaining.trailingZeroBitCount
         remaining &= remaining - 1
+        let code = codes.map { $0[$0.startIndex + bit] } ?? 1
         let x = (cellX + bit % side) / factor - firstColumn
         let y = (cellY + bit / side) / factor - firstRow
-        bytes[y * width + x] = .max
+        let square = y * width + x
+        bytes[square] = max(bytes[square], max(code, 1))
       }
     }
     return PixelCoverage(
@@ -105,6 +115,7 @@ package struct PixelCoverage: Sendable, Hashable {
   /// How many pixels across and down one square stands for.
   package let factor: Int
 
-  /// One byte per square, row by row: 255 where a pixel changed, else 0.
+  /// One byte per square, row by row: the largest code of its changed pixels, from 1 to 255, or
+  /// 0 where none changed.
   package let bytes: [UInt8]
 }

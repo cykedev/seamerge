@@ -16,9 +16,10 @@ struct ImageColors {
   /// change on every side, which few images use, so that it stands out from most content.
   let changedPixels = NSColor(srgbRed: 1, green: 0, blue: 1, alpha: 1)
 
-  /// How much of its color the overlay lays over the changed pixels: half, so that the pixel below
-  /// still shows through; a little more with increased contrast.
-  let overlayOpacity: Float
+  /// How much of its color the overlay lays over a changed pixel, by how much it changed: a fifth
+  /// over a slight difference, so that the pixel below shows through, and three fifths over a real
+  /// edit; stronger with increased contrast.
+  let overlayOpacity: OverlayOpacity
 
   /// The shade of the spotlight over the image around its changes: black, faint enough that the
   /// whole image stays readable, a little stronger with increased contrast.
@@ -42,8 +43,7 @@ struct ImageColors {
   /// The colors with `options`.
   init(_ options: DisplayOptions) {
     fadesInTheCurrentChange = !options.reducesMotion
-    overlayOpacity =
-      options.increasesContrast ? Self.overlayOpacity.increased : Self.overlayOpacity.standard
+    overlayOpacity = options.increasesContrast ? .increased : .standard
     shade = NSColor.black.withAlphaComponent(
       options.increasesContrast ? Self.shadeOpacity.increased : Self.shadeOpacity.standard)
     let strength = options.increasesContrast ? Self.squareStrength * 2 : Self.squareStrength
@@ -56,9 +56,6 @@ struct ImageColors {
 
   /// How much of the system's gray the squares take over the background of text.
   private static let squareStrength: CGFloat = 0.12
-
-  /// The opacity of the overlay, and with increased contrast.
-  private static let overlayOpacity: (standard: Float, increased: Float) = (0.5, 0.65)
 
   /// The opacity of the shade of the spotlight, and with increased contrast.
   private static let shadeOpacity: (standard: CGFloat, increased: CGFloat) = (0.25, 0.35)

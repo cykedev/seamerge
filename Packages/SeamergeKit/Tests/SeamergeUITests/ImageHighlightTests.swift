@@ -7,9 +7,9 @@ import Testing
 @testable import SeamergeUI
 
 /// The highlights above two images in a window: in Highlight, on the newer image a translucent
-/// overlay over exactly the changed pixels and a dot on a change too small to see; in every
-/// view, the spotlight on the changes with a rim around the current one, and View ▸ Highlight
-/// Changes, which shows the images as they are.
+/// overlay over exactly the changed pixels, as strong as each changed, and a dot on a change too
+/// small to see; in every view, the spotlight on the changes with a rim around the current one,
+/// and View ▸ Highlight Changes, which shows the images as they are.
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct ImageHighlightTests {
   /// Pixels of an image of 640 by 480 that change, from the top left: a cluster in the middle,
@@ -292,33 +292,103 @@ import Testing
     #expect(highlight.layer?.contents == nil)
   }
 
-  /// The overlay is one strong magenta at half its strength over every image; on the backgrounds
-  /// of typical interfaces, light and dark, it stands out by at least 2:1 and changes the hue,
-  /// and a dot stands out from its ring by 3:1.
+  /// The overlay is one strong magenta: over a real edit at three fifths of its strength, which on
+  /// the backgrounds of typical interfaces, light and dark, stands out by at least 2:1 and changes
+  /// the hue; over the slightest difference still strong enough to move a channel by more than a
+  /// seventh of its range, so that no changed pixel disappears; a dot stands out from its ring by
+  /// 3:1.
   @Test(arguments: Look.all)
   func overlayStandsOutOnTypicalBackgroundsAndDotsOnTheirRing(look: Look) async throws {
     let options = DisplayOptions(increasesContrast: look.increasesContrast, reducesMotion: true)
     let colors = ImageColors(options)
-    let overlay = colors.changedPixels.withAlphaComponent(CGFloat(colors.overlayOpacity))
+    let strong = colors.changedPixels.withAlphaComponent(
+      CGFloat(colors.overlayOpacity.opacity(ofCode: 255)))
+    let faint = colors.changedPixels.withAlphaComponent(
+      CGFloat(colors.overlayOpacity.opacity(ofCode: 1)))
     for gray in [1, 0.93, 0.12, 0] as [CGFloat] {
       let background = NSColor(srgbRed: gray, green: gray, blue: gray, alpha: 1)
-      let ratio = Contrast.ratio(Contrast.over(overlay, background), background)
+      let ratio = Contrast.ratio(Contrast.over(strong, background), background)
       #expect(ratio >= 2, "\(look.name) on \(gray): \(ratio)")
+      let tinted = try #require(Contrast.over(faint, background).usingColorSpace(.sRGB))
+      let shift = max(
+        abs(tinted.redComponent - gray), abs(tinted.greenComponent - gray),
+        abs(tinted.blueComponent - gray))
+      #expect(shift >= 0.15, "\(look.name) faint on \(gray): \(shift)")
     }
     let halo = try #require(Contrast.resolve(colors.halo, in: look.appearance))
     let dot = try #require(Contrast.resolve(colors.changedPixels, in: look.appearance))
     #expect(Contrast.ratio(dot, halo) >= 3, "\(look.name) dot")
   }
 
-  @Test func overlayIsOneColorEverywhereAndStrongerWithIncreasedContrast() async throws {
+  /// The overlay grows with the difference, from its weakest over the least to its strongest over
+  /// half the range and more, and is stronger throughout with increased contrast.
+  @Test func overlayGrowsWithTheDifferenceAndWithIncreasedContrast() async throws {
     let standard = ImageColors(DisplayOptions())
     let increased = ImageColors(DisplayOptions(increasesContrast: true))
-    #expect(standard.overlayOpacity == 0.5)
-    #expect(increased.overlayOpacity > standard.overlayOpacity)
+    let opacity = standard.overlayOpacity
+    #expect(opacity.opacity(ofCode: 1) == opacity.weakest)
+    #expect(opacity.opacity(ofCode: OverlayOpacity.fullCode) == opacity.strongest)
+    #expect(opacity.opacity(ofCode: 255) == opacity.strongest)
+    #expect(opacity.opacity(ofCode: 40) > opacity.opacity(ofCode: 10))
+    #expect(opacity.weakest >= 0.2 && opacity.strongest >= 0.5)
+    #expect(increased.overlayOpacity.weakest > opacity.weakest)
+    #expect(increased.overlayOpacity.strongest > opacity.strongest)
     let (_, images) = try await Self.window()
     let newer = try #require(images.panes[.b]?.highlight)
     #expect(Self.isSame(newer.overlayColor, standard.changedPixels))
     #expect(newer.overlayOpacity == standard.overlayOpacity)
+  }
+
+  /// Over a slight change the overlay is faint, over a strong one strong: counted pixel by pixel,
+  /// each square lays the opacity of its difference.
+  @Test func overlayIsAsStrongAsEachPixelChanged() async throws {
+    let folder = try SampleImages.folder()
+    func image(named name: String, slight: CGFloat, strong: CGFloat) throws -> URL {
+      try SampleImages.write(width: 200, height: 100, named: name, in: folder) {
+        $0.setFillColor(CGColor(gray: 0.5, alpha: 1))
+        $0.fill(CGRect(x: 0, y: 0, width: 200, height: 100))
+        $0.setFillColor(CGColor(gray: slight, alpha: 1))
+        $0.fill(CGRect(x: 16, y: 40, width: 16, height: 16))
+        $0.setFillColor(CGColor(gray: strong, alpha: 1))
+        $0.fill(CGRect(x: 160, y: 40, width: 16, height: 16))
+      }
+    }
+    // A slight lightening on the left, black turned white on the right.
+    let controller = try await SampleImages.controller(
+      old: try image(named: "old.png", slight: 0.5, strong: 0),
+      new: try image(named: "new.png", slight: 0.52, strong: 1), view: .highlight)
+    let images = try #require(controller.phase.images)
+    await images.waitForComparison()
+    controller.actualSize(nil)
+    try await Self.waitForMasks(of: images)
+    let highlight = try #require(images.panes[.b]?.highlight)
+    let opacity = ImageColors(DisplayOptions(reducesMotion: true)).overlayOpacity
+    var alphas: [Int: Int] = [:]
+    for index in highlight.areas.indices {
+      let mask = try #require(highlight.mask(of: index))
+      for alpha in try Self.alphas(of: mask.image) where alpha > 0 {
+        alphas[alpha, default: 0] += 1
+      }
+    }
+    // Two squares of 16 by 16 pixels, one faint and one strong.
+    #expect(alphas.values.reduce(0, +) == 2 * 16 * 16)
+    #expect(alphas.count == 2)
+    let (faint, strong) = (alphas.keys.min() ?? 0, alphas.keys.max() ?? 0)
+    #expect(abs(faint - Int(opacity.weakest * 255)) <= 8, "faint \(faint)")
+    #expect(abs(strong - Int(opacity.strongest * 255)) <= 2, "strong \(strong)")
+  }
+
+  /// The opacity of each pixel of `image`, from 0 to 255, row by row.
+  private static func alphas(of image: CGImage) throws -> [Int] {
+    var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+    let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+    let context = try #require(
+      CGContext(
+        data: &bytes, width: image.width, height: image.height, bitsPerComponent: 8,
+        bytesPerRow: image.width * 4, space: space,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    return stride(from: 3, to: bytes.count, by: 4).map { Int(bytes[$0]) }
   }
 
   /// At its actual size, an image of 2880 by 1800 pixels that changed nearly everywhere keeps a

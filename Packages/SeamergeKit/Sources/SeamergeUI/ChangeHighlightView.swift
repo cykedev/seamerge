@@ -2,7 +2,8 @@ import AppKit
 import ImageCompare
 
 /// What shows above an image where it changed: on the image that shows the changes, a
-/// translucent overlay over exactly the changed pixels (``ChangeMask``), and a dot on each
+/// translucent overlay over exactly the changed pixels, faint where a pixel changed slightly and
+/// strong where it changed much (``ChangeMask``), and a dot on each
 /// changed area too small to find at the zoom, in place of its overlay; on every image of the
 /// changes, while the spotlight is on, a faint shade over the image with a softly rounded opening
 /// over each change, and a fine rim in the accent color around the current one.
@@ -74,9 +75,12 @@ final class ChangeHighlightView: NSView {
     didSet { needsDisplay = true }
   }
 
-  /// How much of its color the overlay lays over the changed pixels.
-  var overlayOpacity: Float = 0.5 {
-    didSet { needsDisplay = true }
+  /// How much of its color the overlay lays over a changed pixel, by how much it changed.
+  var overlayOpacity = OverlayOpacity.standard {
+    didSet {
+      guard overlayOpacity != oldValue else { return }
+      redrawMasks()
+    }
   }
 
   /// The shade over the image around the changes.
@@ -109,7 +113,7 @@ final class ChangeHighlightView: NSView {
   private(set) var maskGrid: MaskGrid?
 
   /// The color of a square of the overlay, red, green and blue in sRGB, or `nil` before the view
-  /// is drawn; the layers lay it at ``overlayOpacity``.
+  /// is drawn.
   private var maskColor: [UInt8]?
 
   /// The layers of each area: its overlay, whose contents come with the grid of the zoom, and its
@@ -189,9 +193,6 @@ final class ChangeHighlightView: NSView {
     if color != maskColor {
       maskColor = color
       redrawMasks()
-    }
-    for layers in areaLayers where layers.mask.opacity != overlayOpacity {
-      withoutAnimation { layers.mask.opacity = overlayOpacity }
     }
     // AppKit asks again whenever it marks the view, as while the image below scrolls; the
     // layers take the colors only when they change.
@@ -289,7 +290,6 @@ final class ChangeHighlightView: NSView {
       mask.magnificationFilter = .nearest
       mask.minificationFilter = .nearest
       mask.contentsGravity = .resize
-      mask.opacity = overlayOpacity
       let dot = CALayer()
       dot.cornerRadius = WindowMetrics.changeDotDiameter / 2 + WindowMetrics.changeDotHaloWidth
       dot.borderWidth = WindowMetrics.changeDotHaloWidth
@@ -317,19 +317,22 @@ final class ChangeHighlightView: NSView {
     redrawMasks()
   }
 
-  /// Draws the overlays on ``maskGrid`` in ``maskColor``, away from the main actor, one area
+  /// Draws the overlays on ``maskGrid`` in ``maskColor`` at ``overlayOpacity``, away from the main
+  /// actor, one area
   /// after the other; each takes the place of the one before as soon as it is drawn, so that the
   /// overlays of two grids never take memory at once beyond the one area being drawn.
   private func redrawMasks() {
     guard let pixels, let maskColor, let maskGrid, showsOverlay else { return }
+    let opacity = overlayOpacity
     drawing?.cancel()
     drawing = Task { [weak self] in
       // One grid for all areas, so that together they stay within the budget of the overlay.
       let bounded = maskGrid.bounded(for: pixels.rects)
       for index in pixels.areas.indices {
-        let made = await Self.mask(of: pixels, area: index, on: bounded, color: maskColor)
+        let made = await Self.mask(
+          of: pixels, area: index, on: bounded, color: maskColor, opacity: opacity)
         guard !Task.isCancelled, let self, self.pixels == pixels, self.maskGrid == maskGrid,
-          self.maskColor == maskColor, masks.indices.contains(index)
+          self.maskColor == maskColor, overlayOpacity == opacity, masks.indices.contains(index)
         else { return }
         masks[index] = made
         withoutAnimation {
@@ -359,12 +362,13 @@ final class ChangeHighlightView: NSView {
 
   private static let sRGB = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
 
-  /// The overlay of area `index` of `pixels` on `grid` in `color`.
+  /// The overlay of area `index` of `pixels` on `grid` in `color` at `opacity`.
   @concurrent
   private static func mask(
-    of pixels: ChangedPixels, area index: Int, on grid: MaskGrid, color: [UInt8]
+    of pixels: ChangedPixels, area index: Int, on grid: MaskGrid, color: [UInt8],
+    opacity: OverlayOpacity
   ) async -> ChangeMask? {
-    ChangeMask.make(of: pixels, area: index, on: grid, color: color)
+    ChangeMask.make(of: pixels, area: index, on: grid, color: color, opacity: opacity)
   }
 
   /// Puts each overlay and dot on its area as the image lies in view, hides those out of view, and

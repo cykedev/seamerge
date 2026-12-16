@@ -76,6 +76,7 @@ struct PixelComparer: Sendable {
         if received == tileCount { break }
       }
       try Task.checkCancellation()
+      differences.sortCells()
       return differences
     }
   }

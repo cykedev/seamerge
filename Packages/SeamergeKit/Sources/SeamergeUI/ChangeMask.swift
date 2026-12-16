@@ -46,12 +46,42 @@ struct MaskGrid: Hashable {
   }
 }
 
+/// How much of its color the overlay lays over a changed pixel, by how much the pixel changed:
+/// faint over a slight difference, as of a compression, and strong over a real edit, but never so
+/// faint that a changed pixel disappears.
+struct OverlayOpacity: Hashable, Sendable {
+  /// The opacity over the least difference.
+  let weakest: Float
+
+  /// The opacity over a difference of ``fullCode`` or more.
+  let strongest: Float
+
+  /// The opacity of the overlay as it shows by default: a fifth over a slight difference, so that
+  /// the pixel below shows through, and three fifths over a real edit.
+  static let standard = OverlayOpacity(weakest: 0.2, strongest: 0.6)
+
+  /// The opacity of the overlay with increased contrast: stronger over every difference.
+  static let increased = OverlayOpacity(weakest: 0.35, strongest: 0.75)
+
+  /// The code of ``PixelDifferences`` from which on the overlay is at its strongest: a channel
+  /// that moved by half its range, as a real edit does.
+  static let fullCode: UInt8 = 128
+
+  /// The opacity over a pixel whose difference has `code`, from 1 to 255: growing evenly from
+  /// ``weakest`` to ``strongest`` up to ``fullCode``.
+  func opacity(ofCode code: UInt8) -> Float {
+    let share = Float(min(max(code, 1), Self.fullCode) - 1) / Float(Self.fullCode - 1)
+    return weakest + (strongest - weakest) * share
+  }
+}
+
 /// The overlay of the changed pixels of one area: each square of the grid that holds a changed
-/// pixel in the color of changed pixels, every other square clear; the layer that shows it lays
-/// it over the image at the opacity of the overlay.
+/// pixel in the color of changed pixels, as opaque as its strongest pixel changed, every other
+/// square clear.
 ///
-/// The image takes a byte per square: an index into a palette of the clear and the color, the
-/// coverage of the area as it is, so that the overlay costs no more than the squares it shows.
+/// The image takes a byte per square, the coverage of the area as it is, so that the overlay
+/// costs no more than the squares it shows: the same bytes are an index into a palette that holds
+/// only the color, and the soft mask that sets how much of it each square lays.
 struct ChangeMask: Sendable {
   /// The image of the overlay, a pixel for each square.
   let image: CGImage
@@ -60,28 +90,38 @@ struct ChangeMask: Sendable {
   let frame: CGRect
 
   /// Draws the overlay of area `index` of `pixels` on `grid`, which ``MaskGrid/bounded(for:)``
-  /// chose for all areas, in `color`, red, green and blue in sRGB, or `nil` if it cannot be
-  /// drawn.
-  static func make(of pixels: ChangedPixels, area index: Int, on grid: MaskGrid, color: [UInt8])
-    -> ChangeMask?
-  {
+  /// chose for all areas, in `color`, red, green and blue in sRGB, at `opacity`, or `nil` if it
+  /// cannot be drawn.
+  static func make(
+    of pixels: ChangedPixels, area index: Int, on grid: MaskGrid, color: [UInt8],
+    opacity: OverlayOpacity
+  ) -> ChangeMask? {
     let factor = grid.factor
     let coverage = pixels.coverage(of: index, poolingBy: factor)
     let width = coverage.rect.width
-    // Index 0, an uncovered square, is masked out; every other index is the color.
-    var palette = [UInt8](repeating: 0, count: 256 * 3)
-    for entry in 1..<256 {
-      palette.replaceSubrange(entry * 3..<entry * 3 + 3, with: color.prefix(3))
+    // A soft mask of gray is the opacity of each square: 0 leaves it clear, 255 lays the full
+    // color.
+    var strengths = [UInt8](repeating: 0, count: 256)
+    for code in 1...255 {
+      let opacity = min(max(opacity.opacity(ofCode: UInt8(code)), 0), 1)
+      strengths[code] = UInt8((opacity * 255).rounded())
     }
+    let bytes = Data(coverage.bytes.lazy.map { strengths[Int($0)] })
+    let palette = [UInt8]((0..<256).flatMap { _ in color.prefix(3) })
     guard let sRGB = CGColorSpace(name: CGColorSpace.sRGB),
       let space = CGColorSpace(indexedBaseSpace: sRGB, last: 255, colorTable: palette),
-      let provider = CGDataProvider(data: Data(coverage.bytes) as CFData),
-      let indexed = CGImage(
+      let provider = CGDataProvider(data: bytes as CFData),
+      let colored = CGImage(
         width: width, height: coverage.rect.height, bitsPerComponent: 8, bitsPerPixel: 8,
         bytesPerRow: width, space: space,
         bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: provider,
         decode: nil, shouldInterpolate: false, intent: .defaultIntent),
-      let image = indexed.copy(maskingColorComponents: [0, 0])
+      let mask = CGImage(
+        width: width, height: coverage.rect.height, bitsPerComponent: 8, bitsPerPixel: 8,
+        bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: provider,
+        decode: nil, shouldInterpolate: false, intent: .defaultIntent),
+      let image = colored.masking(mask)
     else { return nil }
     let side = CGFloat(factor)
     return ChangeMask(
