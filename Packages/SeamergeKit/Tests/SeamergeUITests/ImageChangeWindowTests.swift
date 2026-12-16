@@ -1,13 +1,10 @@
 import AppKit
-import FolderCompareTestSupport
-import GitSupport
 import ImageCompare
 import MergeModel
 import PaneKit
 import Testing
 import UniformTypeIdentifiers
 
-@testable import FolderCompare
 @testable import SeamergeUI
 
 /// The changed areas of two images in a window: outlined above the images, counted in the
@@ -292,23 +289,11 @@ import UniformTypeIdentifiers
 
   @Test func tabLeavesTheImagesForTheControlsUnderKeyboardNavigation() async throws {
     let (old, new) = try Self.twoChanges()
-    let folder = try SampleImages.folder()
-    let collection = FileCollection(files: [
-      CollectedFile(
-        old: SessionFile(url: old, label: "logo.png"),
-        new: SessionFile(url: new, label: "logo.png"),
-        difftool: DifftoolContext(path: "logo.png", filePosition: FilePosition(number: 1, count: 2))
-      ),
-      try SampleCollections.file(
-        "notes.txt", old: "one\n", new: "two\n", number: 2, count: 2, in: folder),
-    ])
-    let controller = try await Windows.controller(
-      for: collection, options: DisplayOptions(reducesMotion: true, navigatesWithKeyboard: true))
+    let controller = try await SampleImages.windowOfSeveralFiles(
+      old: old, new: new,
+      options: DisplayOptions(reducesMotion: true, navigatesWithKeyboard: true))
     let window = try #require(controller.window)
     defer { window.close() }
-    await controller.fileLoad?.value
-    controller.showFile(at: 0)
-    await controller.fileLoad?.value
     let images = try #require(controller.phase.images)
     let right = try #require(images.panes[.b])
     window.recalculateKeyViewLoop()
@@ -318,11 +303,15 @@ import UniformTypeIdentifiers
     #expect(window.firstResponder !== images.panes[.a])
   }
 
-  @Test func newImageBesideAnEmptyPaneHasNoOtherPaneToMoveTo() async throws {
+  @Test func newImageTakesTheFocusBesideAnEmptyPaneThatTakesItAsWell() async throws {
     let folder = try SampleImages.folder()
     let (_, new) = try SampleImages.pair(in: folder)
     let controller = try await SampleImages.controller(old: URL(filePath: "/dev/null"), new: new)
-    #expect(!controller.canPerform(.nextPane))
+    let images = try #require(controller.phase.images)
+    #expect(controller.window?.firstResponder === images.panes[.b])
+    // As the empty pane of text of a new file does.
+    controller.selectNextPane(nil)
+    #expect(controller.window?.firstResponder === images.panes[.a])
     #expect(!controller.canPerform(.nextChange))
     #expect(controller.toolbarCount == .nothing)
   }

@@ -148,6 +148,9 @@ struct ShortcutOverview {
     SessionCommand.leftArrow: "←", SessionCommand.rightArrow: "→",
     SessionCommand.backspace: "⌫", SessionCommand.home: "↖", SessionCommand.end: "↘",
     SessionCommand.tab: "⇥", SessionCommand.backTab: "⇥", "\r": "↩", "\u{3}": "⌤",
+    SessionCommand.space: String(
+      localized: "Space", bundle: .module,
+      comment: "Keyboard Shortcuts: the space bar, a single key of a command."),
   ]
 }
 

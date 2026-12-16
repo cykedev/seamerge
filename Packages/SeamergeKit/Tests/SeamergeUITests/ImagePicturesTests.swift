@@ -116,12 +116,39 @@ import Testing
     }
   }
 
-  @Test(arguments: [Look.light, .dark])
+  @Test(arguments: Look.all)
   func imagesArePicturedInASingleColumn(look: Look) async throws {
     try await Self.picture(
-      look: look, options: DisplayOptions(), named: "images-single-column-\(look.name)"
+      look: look, options: DisplayOptions(increasesContrast: look.increasesContrast),
+      named: "images-single-column-\(look.name)"
     ) { controller in
       controller.showSingleColumn(nil)
+    }
+  }
+
+  @Test(arguments: [Look.light, .dark])
+  func imagesArePicturedInASingleColumnShowingTheOtherSide(look: Look) async throws {
+    try await Self.picture(
+      look: look, options: DisplayOptions(), named: "images-single-column-other-side-\(look.name)"
+    ) { controller in
+      controller.showSingleColumn(nil)
+      controller.showOtherSide(nil)
+    }
+  }
+
+  @Test func singleColumnIsPicturedWithoutColorWithReducedTransparencyAndSmallest() async throws {
+    let standard = CGSize(width: 1000, height: 640)
+    let cases: [(name: String, options: DisplayOptions, size: CGSize?)] = [
+      ("without-color", DisplayOptions(differentiatesWithoutColor: true), standard),
+      ("reduced-transparency", DisplayOptions(reducesTransparency: true), standard),
+      ("smallest", DisplayOptions(), nil),
+    ]
+    for (name, options, size) in cases {
+      try await Self.picture(
+        look: .light, options: options, size: size, named: "images-single-column-\(name)-light"
+      ) { controller in
+        controller.showSingleColumn(nil)
+      }
     }
   }
 }

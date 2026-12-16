@@ -12,6 +12,7 @@ extension SessionWindowController {
     .zoomIn, .zoomOut, .actualSize, .zoomToFit, .toggleScrollSynchronization, .showAlignedLines,
     .showConnectedSides, .showSingleColumn, .showAsImage, .openInEditor, .showDetails,
     .nextChange, .previousChange, .firstChange, .lastChange, .nextPane, .previousPane, .swapSides,
+    .showOtherSide,
   ]
 
   /// Shows `sides` in place of the lines of the files: each image in place of the pane of its
@@ -20,7 +21,8 @@ extension SessionWindowController {
   func showImages(_ sides: ImageSides, compared comparison: ImageComparison? = nil) {
     let images = ImagePanes(
       sides: sides, colors: ImageColors(displayOptions),
-      isCoupled: presentation.scrollSync.isEnabled, comparison: comparison)
+      isCoupled: presentation.scrollSync.isEnabled,
+      shownInColumn: presentation.arrangement.trailingRole, comparison: comparison)
     phase = .images(images)
     placeImages(images)
     takeImages(images)
@@ -30,8 +32,10 @@ extension SessionWindowController {
   /// keeps the focus on the image that had it.
   func placeImages(_ images: ImagePanes) {
     let focused = focusedImageSide?.view
-    layout.showInPlaceOfThePanes(
-      images.panes, columnRole: presentation.arrangement.trailingRole)
+    images.move {
+      layout.showInPlaceOfThePanes(images.panes, columnRole: images.shownInColumn)
+      layout.view.layoutSubtreeIfNeeded()
+    }
     if let focused, focused.window != nil {
       window?.makeFirstResponder(focused)
     }
@@ -50,12 +54,16 @@ extension SessionWindowController {
   }
 
   /// Takes `images`, which the window shows now: hears when their comparison ends, compares
-  /// them, and gives the focus to the image on the left if a pane of the window had it.
+  /// them, and gives the focus to the first image in view, from the left, if a pane of the
+  /// window had it.
   func takeImages(_ images: ImagePanes) {
     images.delegate = self
     images.compare()
     guard let window else { return }
-    let leading = images.panes[presentation.arrangement.leadingRole]
+    let shown = presentation.arrangement.sourceRoles.compactMap { images.panes[$0] }.filter {
+      $0.window != nil
+    }
+    let leading = shown.first { $0.image != nil } ?? shown.first
     window.initialFirstResponder = leading
     let focusIsInAPane =
       window.firstResponder === window

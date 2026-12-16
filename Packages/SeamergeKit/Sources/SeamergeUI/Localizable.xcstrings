@@ -1847,6 +1847,9 @@
     "Show Base" : {
       "comment" : "View menu command, and the setting of whether a new merge shows the base."
     },
+    "Show both images in one place" : {
+      "comment" : "Help tag of Single Column in the toolbar while the window shows two images."
+    },
     "Show Command" : {
       "comment" : "Install the seamerge Command: the triangle that shows the command to type."
     },
@@ -1883,6 +1886,9 @@
     "Show or hide the base (restore the layout first)" : {
       "comment" : "Help tag of the footer toggle of the base while the result fills the window."
     },
+    "Show Other Side" : {
+      "comment" : "View menu command: shows the image of the other side in the single column."
+    },
     "Show removed lines above added lines in one column" : {
       "comment" : "Help tag of Single Column in the View menu and the toolbar."
     },
@@ -1898,6 +1904,9 @@
     "Show the file before this one" : {
       "comment" : "Help tag of Go > Previous File."
     },
+    "Show the image of the other side in its place" : {
+      "comment" : "Help tag of View > Show Other Side."
+    },
     "Show the right file on the left and the left file on the right" : {
       "comment" : "Help tag of Compare > Swap Sides."
     },
@@ -1909,6 +1918,9 @@
     },
     "Show where this side comes from" : {
       "comment" : "Help tag of ⓘ."
+    },
+    "Showing %@" : {
+      "comment" : "VoiceOver: the single column shows the image of a side now, such as Showing Later Version."
     },
     "Side by Side" : {
       "comment" : "Settings: how a new window lays out the files side by side."
@@ -1939,6 +1951,15 @@
     },
     "Some of its characters don’t exist in %@. UTF-8 holds them all." : {
       "comment" : "Sheet: the result holds characters the encoding lacks."
+    },
+    "Space" : {
+      "comment" : "Keyboard Shortcuts: the space bar, a single key of a command."
+    },
+    "Space shows" : {
+      "comment" : "Header of a single column of images: the key that shows the other side."
+    },
+    "Space shows %@" : {
+      "comment" : "VoiceOver: the end of the header of a single column of images, such as Space shows A, old.png."
     },
     "Spacious" : {
       "comment" : "Settings: lines far apart."

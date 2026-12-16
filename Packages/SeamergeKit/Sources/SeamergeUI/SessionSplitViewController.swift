@@ -118,7 +118,8 @@ final class SessionSplitViewController: NSSplitViewController {
       columnHeaderView.rootView = ColumnHeaderView(
         headers: headers, theme: columnHeaderView.rootView.theme,
         details: columnHeaderView.rootView.details,
-        focusLineWidth: columnHeaderView.rootView.focusLineWidth)
+        focusLineWidth: columnHeaderView.rootView.focusLineWidth,
+        shownRole: columnHeaderView.rootView.shownRole)
     }
   }
 
@@ -161,6 +162,12 @@ final class SessionSplitViewController: NSSplitViewController {
     }
   }
 
+  /// The side whose image the header of the single column names, or `nil` while the column
+  /// shows the lines of both sides.
+  var columnHeaderRole: Role? {
+    columnHeaderView?.rootView.shownRole
+  }
+
   /// Shows `view` across the panes side by side, below their headers, in place of their lines,
   /// which a comparison does whose files cannot be compared.
   func showInPlaceOfTheLines(_ view: NSView) {
@@ -178,6 +185,10 @@ final class SessionSplitViewController: NSSplitViewController {
       view.removeFromSuperview()
     }
     inPlaceOfTheLines = shown
+    let shownRole: Role? = if case .perPane(_, let role) = shown { role } else { nil }
+    if let columnHeaderView, columnHeaderView.rootView.shownRole != shownRole {
+      columnHeaderView.rootView.shownRole = shownRole
+    }
     for pane in sourcePanes.map(\.pane) + [columnPane].compactMap(\.self) {
       pane.isHidden = true
     }
@@ -229,6 +240,7 @@ final class SessionSplitViewController: NSSplitViewController {
       view.removeFromSuperview()
     }
     inPlaceOfTheLines = nil
+    columnHeaderView?.rootView.shownRole = nil
     for pane in sourcePanes.map(\.pane) + [columnPane].compactMap(\.self) {
       pane.isHidden = false
     }

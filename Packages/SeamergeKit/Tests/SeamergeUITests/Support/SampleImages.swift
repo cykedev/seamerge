@@ -1,4 +1,5 @@
 import AppKit
+import FolderCompareTestSupport
 import Foundation
 import GitSupport
 import ImageIO
@@ -6,6 +7,7 @@ import MergeModel
 import Testing
 import UniformTypeIdentifiers
 
+@testable import FolderCompare
 @testable import SeamergeUI
 
 /// Images on disk for the tests and pictures of image comparisons, in a folder of their own that
@@ -106,6 +108,29 @@ enum SampleImages {
       context: context(path: label), undoManager: UndoManager(), settings: settings,
       environment: .recording(options: options, workspace: workspace, window: window))
     try #require(controller.window).contentView?.layoutSubtreeIfNeeded()
+    return controller
+  }
+
+  /// The controller of a window of two files, the images `old` and `new` and a text file,
+  /// that shows the images, with `options`, with the list of the files and its field that
+  /// filters them.
+  @MainActor
+  static func windowOfSeveralFiles(
+    old: URL, new: URL, options: DisplayOptions = DisplayOptions(reducesMotion: true)
+  ) async throws -> SessionWindowController {
+    let collection = FileCollection(files: [
+      CollectedFile(
+        old: SessionFile(url: old, label: "logo.png"),
+        new: SessionFile(url: new, label: "logo.png"),
+        difftool: DifftoolContext(
+          path: "logo.png", filePosition: FilePosition(number: 1, count: 2))),
+      try SampleCollections.file(
+        "notes.txt", old: "one\n", new: "two\n", number: 2, count: 2, in: try folder()),
+    ])
+    let controller = try await Windows.controller(for: collection, options: options)
+    await controller.fileLoad?.value
+    controller.showFile(at: 0)
+    await controller.fileLoad?.value
     return controller
   }
 

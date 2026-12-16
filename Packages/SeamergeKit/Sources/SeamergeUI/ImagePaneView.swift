@@ -101,9 +101,10 @@ final class ImagePaneView: NSView {
 
   override var wantsUpdateLayer: Bool { true }
 
-  /// A pane with an image takes the keyboard focus, which scrolls it with the arrow and page
-  /// keys and names the side that Show Details opens.
-  override var acceptsFirstResponder: Bool { image != nil }
+  /// The pane takes the keyboard focus, which scrolls its image with the page keys and names the
+  /// side that Show Details opens, also where its file is missing, as the pane of text of a new
+  /// or a deleted file does.
+  override var acceptsFirstResponder: Bool { true }
 
   override func mouseDown(with event: NSEvent) {
     window?.makeFirstResponder(self)

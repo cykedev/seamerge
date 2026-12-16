@@ -45,7 +45,7 @@ extension SessionCommand {
     case .zoomOut: return ("-", [.command])
     case .actualSize: return ("0", [.command])
     case .zoomToFit: return ("9", [.command])
-    case .showAsImage: return nil
+    case .showAsImage, .showOtherSide: return nil
     case .goToLine: return ("l", [.command])
     case .openInEditor: return ("o", [.option, .command])
     // Shift-Command-] arrives as Command-}, which the menu matches.
@@ -86,6 +86,7 @@ extension SessionCommand {
     case (.useB, .merge): [Keystroke("3"), Keystroke(Self.rightArrow)]
     case (.copyToRight, .diff): [Keystroke(Self.rightArrow)]
     case (.copyToLeft, .diff): [Keystroke(Self.leftArrow)]
+    case (.showOtherSide, .diff): [Keystroke(Self.space)]
     case (.useA, .diff), (.useB, .diff), (.copyToRight, .merge), (.copyToLeft, .merge): []
     default: blockModeKeys
     }
@@ -134,6 +135,7 @@ extension SessionCommand {
   static let end = "\u{F72B}"
   static let tab = "\t"
   static let backTab = "\u{19}"
+  static let space = " "
 }
 
 /// A key with the modifier keys held with it, as block mode reads it: the character of the key

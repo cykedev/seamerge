@@ -258,6 +258,7 @@ import Testing
       Connected Sides ⌥⇧⌘A
       Single Column
       ---
+      Show Other Side
       Show as Image
       ---
       Synchronize Scrolling ⌥⌘Y

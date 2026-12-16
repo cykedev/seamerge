@@ -65,6 +65,15 @@ enum LineArrangement: CaseIterable {
     }
   }
 
+  /// The help tag of the arrangement in the toolbar while the window shows images, `images`,
+  /// or lines.
+  func help(showingImages images: Bool) -> String {
+    guard images, self == .singleColumn else { return help }
+    return String(
+      localized: "Show both images in one place", bundle: .module,
+      comment: "Help tag of Single Column in the toolbar while the window shows two images.")
+  }
+
   /// The command of the View menu that chooses the arrangement.
   var command: SessionCommand {
     switch self {

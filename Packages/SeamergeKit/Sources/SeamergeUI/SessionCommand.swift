@@ -157,6 +157,9 @@ public enum SessionCommand: CaseIterable, Sendable {
   /// Draws the SVG files of the window as images, or shows their text again.
   case showAsImage
 
+  /// Shows the image of the other side in place of the one in the single column.
+  case showOtherSide
+
   /// Asks for a line and jumps to it in the pane with the focus.
   case goToLine
 
@@ -361,6 +364,10 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(
         localized: "Show as Image", bundle: .module,
         comment: "View menu command: draws an SVG file, which shows as text, as an image.")
+    case .showOtherSide:
+      String(
+        localized: "Show Other Side", bundle: .module,
+        comment: "View menu command: shows the image of the other side in the single column.")
     case .goToLine:
       String(localized: "Go to Line…", bundle: .module, comment: "Go menu command.")
     case .openInEditor:
@@ -661,6 +668,10 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(
         localized: "Draw the SVG files of this window as images, or show their text",
         bundle: .module, comment: "Help tag of View > Show as Image and Show as Text.")
+    case .showOtherSide:
+      String(
+        localized: "Show the image of the other side in its place", bundle: .module,
+        comment: "Help tag of View > Show Other Side.")
     default:
       nil
     }
@@ -739,6 +750,7 @@ public enum SessionCommand: CaseIterable, Sendable {
     case .actualSize: #selector(SessionWindowController.actualSize(_:))
     case .zoomToFit: #selector(SessionWindowController.zoomToFit(_:))
     case .showAsImage: #selector(SessionWindowController.toggleImageView(_:))
+    case .showOtherSide: #selector(SessionWindowController.showOtherSide(_:))
     case .goToLine: #selector(SessionWindowController.goToLine(_:))
     case .openInEditor: #selector(SessionWindowController.openInEditor(_:))
     case .showDetails: #selector(SessionWindowController.showDetails(_:))

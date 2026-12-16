@@ -109,10 +109,12 @@ final class SessionToolbar: NSObject {
   ///   - count: The conflicts or changes to count.
   ///   - isComparing: Whether the files are being compared anew for long enough to say so.
   ///   - lineArrangement: How the lines are laid out now.
+  ///   - showsImages: Whether the window shows images in place of the lines, which the help tag of
+  ///     the single column names.
   ///   - canShow: Whether the lines can be laid out in an arrangement now.
   ///   - isValid: Whether a command can act now.
   func update(
-    count: Count, isComparing: Bool, lineArrangement: LineArrangement,
+    count: Count, isComparing: Bool, lineArrangement: LineArrangement, showsImages: Bool,
     canShow: (LineArrangement) -> Bool, isValid: (SessionCommand) -> Bool
   ) {
     countLabel.stringValue = isComparing ? Self.comparingText : Self.countText(count)
@@ -137,6 +139,7 @@ final class SessionToolbar: NSObject {
       group.selectedIndex = arrangements.firstIndex(of: lineArrangement) ?? -1
       for (subitem, arrangement) in zip(group.subitems, arrangements) {
         subitem.isEnabled = canShow(arrangement)
+        subitem.toolTip = arrangement.help(showingImages: showsImages)
       }
     }
     if let done = items[.done] {

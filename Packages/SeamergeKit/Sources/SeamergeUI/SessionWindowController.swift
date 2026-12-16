@@ -361,7 +361,9 @@ public final class SessionWindowController: NSWindowController {
       }
     let isCoupled = presentation.scrollSync.isEnabled
     let images = imageSides.map {
-      ImagePanes(sides: $0, colors: ImageColors(displayOptions), isCoupled: isCoupled)
+      ImagePanes(
+        sides: $0, colors: ImageColors(displayOptions), isCoupled: isCoupled,
+        shownInColumn: arrangement.trailingRole)
     }
     phase =
       if let images {
@@ -371,7 +373,7 @@ public final class SessionWindowController: NSWindowController {
       }
     self.binaryMerge = binaryMerge
     if let images {
-      layout.showInPlaceOfThePanes(images.panes, columnRole: arrangement.trailingRole)
+      layout.showInPlaceOfThePanes(images.panes, columnRole: images.shownInColumn)
     } else if let unavailable {
       layout.showInPlaceOfTheLines(
         UnavailableComparisonView(
@@ -456,7 +458,8 @@ public final class SessionWindowController: NSWindowController {
     updateCopyControls()
     toolbar.update(
       count: toolbarCount, isComparing: showsComparisonProgress,
-      lineArrangement: presentation.lineArrangement, canShow: canShow, isValid: canPerform)
+      lineArrangement: presentation.lineArrangement, showsImages: phase.images != nil,
+      canShow: canShow, isValid: canPerform)
     window?.isDocumentEdited = hasUnsavedChanges
     updateFooter()
     updateSubtitle()
@@ -855,6 +858,8 @@ extension SessionWindowController: NSUserInterfaceValidations {
         ?? (fontSize != settings.fontSize)
     case .zoomedImages:
       phase.images?.canFit ?? false
+    case .imageInSingleColumn:
+      showsImageInSingleColumn
     case .drawing:
       showsDrawing && changedSides.shownChanges == nil
     case .fileOnDisk:

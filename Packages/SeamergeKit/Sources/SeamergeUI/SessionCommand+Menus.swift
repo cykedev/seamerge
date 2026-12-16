@@ -44,7 +44,7 @@ extension SessionCommand {
       [
         [.toggleBase, .toggleResultMaximized],
         [.showAlignedLines, .showConnectedSides, .showSingleColumn],
-        [.showAsImage],
+        [.showOtherSide, .showAsImage],
         [
           .toggleScrollSynchronization, .toggleSyntaxHighlighting, .toggleInvisibles,
           .toggleLineWrapping, .toggleIgnoredChanges, .showAllLines, .collapseUnchangedLines,

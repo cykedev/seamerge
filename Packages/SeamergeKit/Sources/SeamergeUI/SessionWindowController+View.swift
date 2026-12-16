@@ -71,14 +71,16 @@ extension SessionWindowController {
     if arrangement != .singleColumn {
       presentation.setAlignsLines(arrangement == .aligned)
     }
-    let paneWithFocus = presentation.setShowsSingleColumn(arrangement == .singleColumn)
+    var paneWithFocus: PaneView?
+    if let images = phase.images {
+      arrangeImages(images, focus: hadImageFocus) {
+        paneWithFocus = presentation.setShowsSingleColumn(arrangement == .singleColumn)
+      }
+    } else {
+      paneWithFocus = presentation.setShowsSingleColumn(arrangement == .singleColumn)
+    }
     if hadFocus, let paneWithFocus {
       window?.makeFirstResponder(paneWithFocus.documentView)
-    }
-    if hadImageFocus, let images = phase.images {
-      let arrangement = presentation.arrangement
-      window?.makeFirstResponder(
-        images.panes[layout.showsSingleColumn ? arrangement.trailingRole : arrangement.leadingRole])
     }
     announce(arrangement)
     updateMinimumSize()

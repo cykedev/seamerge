@@ -57,6 +57,9 @@ final class ImagePanes {
   /// until the user zooms.
   private(set) var isFitted = true
 
+  /// The side whose image the single column shows, which Show Other Side switches.
+  var shownInColumn: Role
+
   /// Whether the panes zoom and scroll together.
   var isCoupled: Bool {
     didSet {
@@ -78,14 +81,21 @@ final class ImagePanes {
   private var comparing: Task<Void, Never>?
   private var isFollowing = false
 
-  /// Creates the panes of `sides`, with the checkerboard in `colors`, coupled if `isCoupled`;
-  /// with `comparison`, the outcome of an earlier comparison of the same files, which they do
-  /// not compare again.
+  /// Whether the window moves the panes, as into or out of the single column, during which
+  /// neither follows the other nor fits anew.
+  private var isMoving = false
+
+  /// Creates the panes of `sides`, with the checkerboard and the outlines in `colors`, coupled if
+  /// `isCoupled`, of which a single column shows the side of `shownInColumn`; with
+  /// `comparison`, the outcome of an earlier comparison of the same files, which they do not
+  /// compare again.
   init(
-    sides: ImageSides, colors: ImageColors, isCoupled: Bool, comparison: ImageComparison? = nil
+    sides: ImageSides, colors: ImageColors, isCoupled: Bool, shownInColumn: Role,
+    comparison: ImageComparison? = nil
   ) {
     self.sides = sides
     self.isCoupled = isCoupled
+    self.shownInColumn = shownInColumn
     panes = [
       .a: ImagePaneView(image: sides.old, role: .a, colors: colors),
       .b: ImagePaneView(image: sides.new, role: .b, colors: colors),
@@ -352,9 +362,29 @@ final class ImagePanes {
     }
   }
 
+  /// Lets `move` move the panes, as into or out of the single column, without either following
+  /// the other or fitting anew meanwhile, then fits them anew while they are fitted.
+  func move(_ move: () -> Void) {
+    glide?.finish()
+    isMoving = true
+    move()
+    isMoving = false
+    if isFitted {
+      fit()
+    }
+  }
+
+  /// Has `pane` show what `other` shows, the pane that it stands in place of now, unless the
+  /// images are fitted.
+  func take(placeOf other: ImagePaneView, in pane: ImagePaneView) {
+    guard !isFitted else { return }
+    pane.show(magnification: other.magnification, origin: other.visibleOrigin)
+    follow(pane)
+  }
+
   /// Has the other panes show what `pane` shows, while they are coupled.
   private func follow(_ pane: ImagePaneView) {
-    guard isCoupled, !isFollowing else { return }
+    guard isCoupled, !isFollowing, !isMoving else { return }
     isFollowing = true
     defer { isFollowing = false }
     for other in shownPanes where other !== pane {
@@ -378,7 +408,7 @@ final class ImagePanes {
 extension ImagePanes: ImagePaneViewDelegate {
   func imagePaneDidScroll(_ pane: ImagePaneView) {
     // The user scrolling while the panes glide takes over from the glide.
-    if !isFollowing {
+    if !isFollowing && !isMoving {
       glide?.stop()
     }
     follow(pane)
@@ -391,7 +421,7 @@ extension ImagePanes: ImagePaneViewDelegate {
   }
 
   func imagePaneDidResize(_ pane: ImagePaneView) {
-    guard isFitted, !isFollowing else { return }
+    guard isFitted, !isFollowing, !isMoving else { return }
     fit()
   }
 
