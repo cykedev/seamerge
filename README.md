@@ -38,6 +38,7 @@ Seamerge shows two files side by side, or a three-way merge with its base, and l
     <source media="(prefers-color-scheme: dark)" srcset="Documentation/Images/screenshot-folders-dark.png">
     <img src="Documentation/Images/screenshot-folders-light.png" alt="Two folders compared in one window: the sidebar groups the files that differ by folder, says 8 of 12 files differ and has a field to filter by file name; the selected file is shown side by side with bands between the sides and arrows to copy a change to the other side.">
   </picture>
+- **Images.** Compare two images side by side, with zoom and position linked, outlines around the changed areas and a single-column view. SVG files open as text and can be drawn on request. See [Comparing images](Documentation/UserGuide.md#comparing-images).
 - **Welcome window.** Start a comparison, a comparison of folders or a merge, or open one of the recent comparisons again, grouped into today and earlier. Two files or folders dropped on the window open at once.
 
   <picture>
@@ -201,6 +202,7 @@ Each window opens where the last window of its kind was closed, with the size it
 ## Accessibility
 
 - **VoiceOver** reads the panes, the controls and the decision bars by their labels, and announces changes of state. The rotors of a pane, **Conflicts** (in a merge) and **Changes**, move between the blocks without moving the current block.
+- **Focus.** A line under the header shows the pane that has the focus. With VoiceOver on, the arrow keys read the text of a pane.
 - **Keyboard.** The menus show the shortcut of each command that has one, and **Help ▸ Keyboard Shortcuts** lists them in one window. The keys without Command or Option, such as `N` and `1`, work in a pane above the result, so you can read and decide without leaving the text.
 
   <picture>
@@ -246,7 +248,10 @@ Each window opens where the last window of its kind was closed, with the size it
 | Show all lines, or collapse unchanged lines | ⇧⌘L, ⌥⇧⌘L |
 | Show or hide the footer | ⌘/ |
 | Open in Editor | ⌥⌘O |
+| Show details of the side with the focus | ⌥⌘I |
 | Zoom in, zoom out, actual size (zoom steps from 9 to 24 pt) | ⌘+, ⌘-, ⌘0 |
+| Zoom to fit (images) | ⌘9 |
+| Show the other side of an image in Single Column, when no text has the focus | Space |
 | Settings | ⌘, |
 
 The full list is in the menus and in the window **Help ▸ Keyboard Shortcuts**.

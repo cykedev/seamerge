@@ -6,6 +6,7 @@ This guide is for people who use Seamerge to compare files and to resolve Git me
 - [Reading the window](#reading-the-window)
 - [The decision bar](#the-decision-bar)
 - [Comparing files](#comparing-files)
+- [Comparing images](#comparing-images)
 - [Comparing text from the clipboard](#comparing-text-from-the-clipboard)
 - [Copying changes between the sides](#copying-changes-between-the-sides)
 - [Resolving a conflict](#resolving-a-conflict)
@@ -51,6 +52,7 @@ A block that was changed on one side only is already decided: its change is take
 - **Toolbar** shows the number of open conflicts or changes, the navigation controls and the options.
 - **Pane headers** name each side. When both sides of a comparison share a name, the header names each side by its role instead, such as Earlier Version or Working Copy, and in a folder comparison by its folder; the name stays in the help tag and in the details. Otherwise a side is named after its file, or by its letter where the file name tells nothing.
 - **Subtitle** under the title of a comparison counts its changes by kind, one per block, for example `4 additions · 3 changes · 1 deletion`; only the kinds that occur are named. A comparison of several files adds the position of the file, as in `File 2 of 3`. Identical files read `No changes`. While the first comparison runs, the subtitle names no count.
+- **File ▸ Show Details** (`⌥⌘I`) shows where the side with the focus comes from, as the ⓘ in its header does.
 
 ## The decision bar
 
@@ -127,6 +129,28 @@ Scrolling is smooth in practice in files of up to 100,000 lines. In a large merg
 ### Long lines
 
 A line longer than 20,000 characters is shown cut off at a character boundary, followed by an ellipsis in the color of the preview. The line is shown whole as soon as the insertion point or a selection lies in it, so you can work in it. The text, copying and saving always use the whole line.
+
+## Comparing images
+
+Seamerge compares two images the way it compares text. A file is compared as an image when macOS reads its content as one, whatever its name. The formats are those that macOS reads, such as PNG, JPEG, HEIC, AVIF, WebP, GIF, TIFF, ICO and ICNS, so they depend on the version of macOS. PDF files are not compared as images.
+
+The two images stand side by side, in the panes of a text comparison. While **Synchronize Scrolling** (`⌥⌘Y`) is on, the zoom and the position of both images are linked. The images are aligned at their top left corner, so the same pixel is at the same place. Images of different sizes are shown at the same scale, and the difference in size stays visible.
+
+A comparison of pixels is exact, with no threshold and no setting, as **Exact** is for text. A re-encoded JPEG therefore usually differs everywhere, and it shows as one change over the whole image.
+
+- **Zoom.** Pinch on the trackpad, or use **Zoom In** (`⌘+`), **Zoom Out** (`⌘-`), **Actual Size** (`⌘0`), where one image pixel covers one screen pixel, and **Zoom to Fit** (`⌘9`). An image opens fitted, and a small image is enlarged up to eight times. A fitted image stays fitted when the window grows, until you zoom yourself. From 100 % the pixels are sharp; below that they are smoothed.
+- **Transparency.** Where an image is transparent, a faint checkerboard shows behind it.
+- **Changes.** Each place where the pixels differ gets a thin outline, drawn just outside it in the color of its side. The image keeps its own colors. The toolbar counts the changes, as in `3 Changes`, and shows the current one, as in `Change 2 of 3`. **Next Change** (`⌥⌘↓`), **Previous Change** (`⌥⌘↑`), **First Change**, **Last Change** and the **Changes** rotor of VoiceOver move from one change to the next. A jump brings the change to the middle and zooms in until it fills at most half the height and half the width of the pane. The jump glides for a quarter of a second, unless Reduce Motion is on. Scrolling or zooming by hand stops the glide.
+- **Subtitle.** The subtitle under the title says what the comparison found. `3 changes`: the places where the pixels differ. `No visible changes`: the pixels are the same, and the files differ only in other bytes, such as metadata or compression. `Size changed`: the sizes differ; no outlines are drawn, and the header of each side names its size. `Too large to compare pixels`: the images are shown, but not compared. An animated image compares its first frame only, and `No visible changes in the first frame` says that only the later frames differ.
+- **Single column.** **Single Column** (`⌥⌘U`) shows both images in one place. While no text has the focus, the Space key or **View ▸ Show Other Side** switches at once between the left and the right image. The header names the image that is shown, and its outline takes the color of its side.
+- **Header.** The header shows the size and the format, such as `1024 × 768 · PNG`. The ⓘ button lists the file size, the color profile, the bit depth and whether the image has alpha. For an animation, or a file with several images, it also says which one is shown.
+- **SVG files.** An SVG file opens as text. **View ▸ Show as Image** draws the SVG files of the window as images, and **View ▸ Show as Text** shows them as text again. The command applies to all SVG files of the window, and it works only on SVG files. It is available only when no changes are unsaved. SVG files are drawn and compared at twice the resolution.
+- **Large images.** A very large image is shown at the size that the zoom needs. The window opens at once, the pixels follow, and the outlines come last.
+- **Not for images.** Copy to Right, Copy to Left, Find, Go to Line and editing do not apply to images. The footer's comparison mode, invisible characters, collapsing, line wrapping and syntax colors are off, and keep their state for the next text file. Swap Sides works on images. Copy Patch and Export as Patch are not available for images, as for other binary files.
+
+An image beside a file that is not an image cannot be compared. The window then shows its empty state. A new or deleted image stands on its own side, and the other side is empty.
+
+With VoiceOver, an image is read with its size and format, such as `640 by 480 pixels, PNG`. Each change is an element of its own, with its size and place, such as `Change 2 of 3, 40 by 12 pixels, top left`. With Reduce Motion on, a jump is a cut; changing the side is always a cut.
 
 ## Comparing text from the clipboard
 
@@ -600,6 +624,10 @@ Users of version 0.2.0 have no update check, so they download version 0.3.0 once
 - **VoiceOver** reads the panes, the controls and the decision bars by their labels, and announces changes of state. Each pane has the rotors **Conflicts** (in a merge) and **Changes**. They move between the blocks without moving the current block, and a decision is still taken with the decision bar or the keys.
 - **Help ▸ Keyboard Shortcuts** opens a window that lists every command with its shortcut, grouped by menu. The keys without Command or Option are listed separately, with the note on when they work.
 - **Reduce Motion**, turned on in System Settings, makes a preview appear as text at once.
+- **Focus.** A line under the header shows the pane that has the focus, while its window is the key window. With Increase Contrast the line is thicker.
+- **Arrow keys.** With VoiceOver on, the arrow keys read the text of a pane, also in the result, instead of moving between blocks. The rotors move between blocks.
+- **Tab.** With Keyboard navigation turned on in System Settings ▸ Keyboard, ⇥ in the last pane moves out of the panes to the footer, and ⇧⇥ in the first pane moves back out to the header. ⌃⇥ still moves between panes.
+- **Announcements.** A jump announces where it lands, such as `Change 2 of 3`, and says when there is no next change. View commands such as zoom and swapping the sides are announced too.
 - **Contrast.** The colors are checked against their backgrounds in light and dark mode, with and without Increase Contrast.
 
 ## Saving and closing
@@ -665,10 +693,13 @@ Commands with a Command or Option key work in any window. The keys without them,
 | Swap sides (comparison) | `⌥⌘S` |
 | Synchronize scrolling | `⌥⌘Y` |
 | Open in editor | `⌥⌘O` |
+| Show details of the side with the focus (File ▸ Show Details) | `⌥⌘I` |
 | Zoom in, zoom out, actual size (steps from 9 to 24 pt) | `⌘+`, `⌘-`, `⌘0` |
+| Zoom to fit (images) | `⌘9` |
+| Show the other side of an image in Single Column, when no text has the focus | `Space` |
 | Settings | `⌘,` |
 
-The menus list every command with its shortcut, and **Help ▸ Keyboard Shortcuts** shows them in one window.
+The menus list every command with its shortcut, and **Help ▸ Keyboard Shortcuts** shows them in one window. **Help ▸ Seamerge Help** opens this guide.
 
 ## Questions
 
