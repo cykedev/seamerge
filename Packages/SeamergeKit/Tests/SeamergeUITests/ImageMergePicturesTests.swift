@@ -100,4 +100,19 @@ import Testing
       controller.perform(.useA)
     }
   }
+
+  /// The sheets draw in the colors of the system.
+  @Test(arguments: [Look.light, .dark])
+  func sheetsOfTheMergeArePictured(look: Look) throws {
+    let closing = SessionSheets.closingAlert(imageMerge: "AppIcon.png", caller: .git)
+    try Rendering.write(
+      try Rendering.bitmap(of: closing, in: look), named: "image-merge-closing-sheet-\(look.name)")
+    let leaving = SessionSheets.leavingUnresolvedAlert(
+      imageMerge: "AppIcon.png", discardingChoice: true, caller: .git)
+    try Rendering.write(
+      try Rendering.bitmap(of: leaving, in: look),
+      named: "image-merge-leaving-unresolved-sheet-\(look.name)")
+    #expect(closing.buttons.map(\.title) == ["Save", "Don’t Save", "Cancel"])
+    #expect(leaving.buttons.map(\.title) == ["Cancel", "Leave Unresolved"])
+  }
 }

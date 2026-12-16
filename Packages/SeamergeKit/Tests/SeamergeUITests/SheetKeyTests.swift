@@ -150,6 +150,14 @@ struct SheetKeyTests {
     { await $0.confirmResettingAll(discardingHandwritingIn: 2, in: $1) },
     { await $0.confirmReloading("main", discarding: 1, in: $1) },
     { await $0.confirmChangingFiles(discarding: 1, in: $1) },
+    {
+      await $0.confirmLeavingUnresolved(
+        imageMerge: "logo.png", discardingChoice: true, caller: .git, in: $1)
+    },
+    {
+      await $0.confirmLeavingUnresolved(
+        imageMerge: "logo.png", discardingChoice: false, caller: .commandLine, in: $1)
+    },
   ]
 
   @Test(arguments: [Key.carriageReturn, .escape, .commandPeriod])
@@ -181,5 +189,55 @@ struct SheetKeyTests {
     #expect(try await answer(pressing: .commandD, to: ask) == .discard)
     #expect(try await answer(pressing: .escape, to: ask) == .cancel)
     #expect(try await answer(pressing: .commandPeriod, to: ask) == .cancel)
+  }
+
+  @Test func sheetBeforeClosingAMergeOfImagesSavesWithReturnDiscardsWithCommandD() async throws {
+    let ask: @MainActor (SessionSheets, NSWindow) async -> UnsavedChangesChoice = {
+      await $0.confirmClosing(imageMerge: "logo.png", caller: .git, in: $1)
+    }
+    #expect(try await answer(pressing: .carriageReturn, to: ask) == .save)
+    #expect(try await answer(pressing: .commandD, to: ask) == .discard)
+    #expect(try await answer(pressing: .escape, to: ask) == .cancel)
+    #expect(try await answer(pressing: .commandPeriod, to: ask) == .cancel)
+  }
+
+  /// As when another app changed the file of a result of text, Return keeps the version of the
+  /// window.
+  @Test func sheetBeforeSavingOverAChangedImageKeepsTheVersionOfTheWindowWithReturn()
+    async throws
+  {
+    let ask: @MainActor (SessionSheets, NSWindow) async -> Bool = {
+      await $0.confirmOverwritingChangedFile("logo.png", in: $1)
+    }
+    #expect(try await answer(pressing: .carriageReturn, to: ask))
+    #expect(!(try await answer(pressing: .commandD, to: ask)))
+    let texts = try await texts(of: ask)
+    #expect(texts.contains("“logo.png” was changed by another app."))
+    #expect(texts.suffix(2) == ["Keep My Version", "Don’t Save"])
+  }
+
+  @Test func sheetsOfAMergeOfImagesPromiseNoKeptWork() async throws {
+    let closing = try await texts {
+      await $0.confirmClosing(imageMerge: "logo.png", caller: .git, in: $1)
+    }
+    #expect(closing.contains("Do you want to save the merge of “logo.png”?"))
+    #expect(closing.contains("If you don’t save, Git keeps the file unresolved."))
+    #expect(closing.suffix(3) == ["Save", "Don’t Save", "Cancel"])
+    let discarding = try await texts {
+      await $0.confirmLeavingUnresolved(
+        imageMerge: "logo.png", discardingChoice: true, caller: .git, in: $1)
+    }
+    #expect(discarding.contains("Do you want to leave “logo.png” unresolved?"))
+    #expect(discarding.contains("The side you chose isn’t kept. Git keeps the file unresolved."))
+    #expect(discarding.suffix(2) == ["Cancel", "Leave Unresolved"])
+    let open = try await texts {
+      await $0.confirmLeavingUnresolved(
+        imageMerge: "logo.png", discardingChoice: false, caller: .commandLine, in: $1)
+    }
+    #expect(open.contains("No side is chosen yet."))
+    #expect(!open.contains { $0.contains("Git") || $0.contains("kept") })
+    for texts in [closing, discarding, open] {
+      #expect(!texts.contains { $0.contains("Your work in this window is kept") })
+    }
   }
 }

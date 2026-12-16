@@ -271,6 +271,32 @@ final class PromptRecorder: SessionPrompts {
     return unsavedChangesChoice
   }
 
+  func confirmClosing(imageMerge name: String, caller: WaitingCaller?, in window: NSWindow) async
+    -> UnsavedChangesChoice
+  {
+    questions.append("close image merge \(name)")
+    return unsavedChangesChoice
+  }
+
+  /// Whether to leave a merge of images unresolved when asked.
+  var leavesUnresolved = false
+
+  func confirmLeavingUnresolved(
+    imageMerge name: String, discardingChoice: Bool, caller: WaitingCaller?, in window: NSWindow
+  ) async -> Bool {
+    questions.append(
+      "leave image merge \(name) unresolved\(discardingChoice ? ", discarding the choice" : "")")
+    return leavesUnresolved
+  }
+
+  /// Whether to save the chosen image over a file that another app changed.
+  var overwritesChangedFile = false
+
+  func confirmOverwritingChangedFile(_ name: String, in window: NSWindow) async -> Bool {
+    questions.append("overwrite changed \(name)")
+    return overwritesChangedFile
+  }
+
   /// What happens while the window offers UTF-8.
   var whileOfferingUTF8: @MainActor () async -> Void = {}
 

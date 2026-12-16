@@ -44,6 +44,22 @@ protocol SessionPrompts: AnyObject {
     _ name: String, openConflictCount: Int, caller: WaitingCaller?, in window: NSWindow
   ) async -> UnsavedChangesChoice
 
+  /// Asks whether to save the image chosen in the merge of `name` before the window closes,
+  /// which `caller` waits for; nothing of the merge is kept for later.
+  func confirmClosing(imageMerge name: String, caller: WaitingCaller?, in window: NSWindow) async
+    -> UnsavedChangesChoice
+
+  /// Asks whether to leave the merge of the images of `name` unresolved, which `caller` waits
+  /// for, and tells whether to: no side is chosen yet, or with `discardingChoice` the choice made
+  /// is not kept.
+  func confirmLeavingUnresolved(
+    imageMerge name: String, discardingChoice: Bool, caller: WaitingCaller?, in window: NSWindow
+  ) async -> Bool
+
+  /// Tells that another app changed the file `name`, to which the window would write the chosen
+  /// image, and asks whether to save over it.
+  func confirmOverwritingChangedFile(_ name: String, in window: NSWindow) async -> Bool
+
   /// Tells that `encoding` cannot hold the result of `name` and asks whether to save it in UTF-8.
   func offerUTF8(saving name: String, in encoding: FileEncoding, in window: NSWindow) async -> Bool
 
@@ -204,6 +220,100 @@ final class SessionSheets: SessionPrompts {
       alert.informativeText = kept
     }
     addSavingButtons(to: alert)
+    return alert
+  }
+
+  func confirmClosing(imageMerge name: String, caller: WaitingCaller?, in window: NSWindow) async
+    -> UnsavedChangesChoice
+  {
+    switch await Self.present(Self.closingAlert(imageMerge: name, caller: caller), in: window) {
+    case .alertFirstButtonReturn: .save
+    case .alertSecondButtonReturn: .discard
+    default: .cancel
+    }
+  }
+
+  /// The sheet before a merge of images with a chosen side that is not saved closes, as
+  /// ``confirmClosing(imageMerge:caller:in:)`` shows it: Save, Don’t Save and Cancel.
+  static func closingAlert(imageMerge name: String, caller: WaitingCaller?) -> NSAlert {
+    let alert = NSAlert()
+    alert.messageText = String(
+      localized: "Do you want to save the merge of “\(name)”?", bundle: .module,
+      comment: "Sheet before closing a merge that a command waits for, with unsaved changes.")
+    if caller == .git {
+      alert.informativeText = String(
+        localized: "If you don’t save, Git keeps the file unresolved.", bundle: .module,
+        comment: "Sheet before closing a merge of images that Git waits for, with a side chosen.")
+    }
+    addSavingButtons(to: alert)
+    return alert
+  }
+
+  func confirmLeavingUnresolved(
+    imageMerge name: String, discardingChoice: Bool, caller: WaitingCaller?, in window: NSWindow
+  ) async -> Bool {
+    await Self.confirm(
+      Self.leavingUnresolvedAlert(
+        imageMerge: name, discardingChoice: discardingChoice, caller: caller),
+      in: window)
+  }
+
+  /// The sheet before a merge of images is left unresolved, as
+  /// ``confirmLeavingUnresolved(imageMerge:discardingChoice:caller:in:)`` shows it: Cancel, the
+  /// default, and Leave Unresolved.
+  static func leavingUnresolvedAlert(
+    imageMerge name: String, discardingChoice: Bool, caller: WaitingCaller?
+  ) -> NSAlert {
+    let alert = NSAlert()
+    alert.messageText = String(
+      localized: "Do you want to leave “\(name)” unresolved?", bundle: .module,
+      comment: "Sheet before a merge of images is left unresolved.")
+    let state =
+      discardingChoice
+      ? String(
+        localized: "The side you chose isn’t kept.", bundle: .module,
+        comment: "Sheet before a merge of images is left unresolved after a side was chosen.")
+      : String(
+        localized: "No side is chosen yet.", bundle: .module,
+        comment: "Sheet before closing a merge of images in which no side is chosen yet.")
+    let unresolved =
+      caller == .git
+      ? String(
+        localized: "Git keeps the file unresolved.", bundle: .module,
+        comment: "Sheet before closing a merge of images that Git waits for, without saving.")
+      : nil
+    alert.informativeText = [state, unresolved].compactMap(\.self).joined(separator: " ")
+    addDefaultCancelButton(to: alert)
+    alert.addButton(withTitle: SessionCommand.leaveUnresolved.title)
+    return alert
+  }
+
+  func confirmOverwritingChangedFile(_ name: String, in window: NSWindow) async -> Bool {
+    await Self.present(Self.overwritingChangedFileAlert(name), in: window)
+      == .alertFirstButtonReturn
+  }
+
+  /// The sheet before the chosen image is saved over a file that another app changed, as
+  /// ``confirmOverwritingChangedFile(_:in:)`` shows it: Keep My Version, the default, as when
+  /// another app changed the file of a result of text, and Don’t Save.
+  static func overwritingChangedFileAlert(_ name: String) -> NSAlert {
+    let alert = NSAlert()
+    alert.messageText = String(
+      localized: "“\(name)” was changed by another app.", bundle: .module,
+      comment: "Sheet: another app changed the file the result is saved to.")
+    alert.informativeText = String(
+      localized:
+        "Keep your version to save the chosen image over it, or don’t save to leave the file as it is.",
+      bundle: .module, comment: "Sheet: another app changed the file a merge of images writes.")
+    alert.addButton(
+      withTitle: String(
+        localized: "Keep My Version", bundle: .module,
+        comment: "Button: keep the result of the window and ignore the change on disk."))
+    let leave = alert.addButton(
+      withTitle: String(
+        localized: "Don’t Save", bundle: .module, comment: "Button: close without saving."))
+    leave.keyEquivalent = "d"
+    leave.keyEquivalentModifierMask = .command
     return alert
   }
 

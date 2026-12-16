@@ -507,6 +507,9 @@ public final class SessionWindowController: NSWindowController {
     }
     stateDidChange()
     watchFiles()
+    if imageMerge != nil {
+      stampTheFileThatGitReads()
+    }
   }
 
   /// Shows in the toolbar what changed: the open conflicts or the current change, the arrows
@@ -758,7 +761,7 @@ extension SessionWindowController {
     case .text(let saving):
       saving.map { $0.url != nil && $0.saved != nil && !isResultEdited } ?? false
     case .sideAskedInSheet: false
-    case .chosenImage: false
+    case .chosenImage(let choice): !choice.isEdited
     }
   }
 

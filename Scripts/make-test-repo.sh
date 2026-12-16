@@ -20,6 +20,8 @@
 #   big          a merge of a file of 50,000 lines with 40 conflicts
 #   merge-move   a merge that stops with a conflict: one branch moves a
 #                function, the other changes a line of it at its old place
+#   merge-image  a merge that stops with a conflict in a PNG image, to which
+#                each branch added something else
 #   diff         three files changed in the working tree
 #   diff-commits two commits to compare: git difftool HEAD~1 HEAD
 #   diff-new     a file added and a file deleted in the working tree
@@ -35,7 +37,7 @@
 set -euo pipefail
 
 scenarios=(merge rebase cherry-pick revert stash add-add whitespace crlf utf16 many big
-  merge-move diff diff-commits diff-new diff-many diff-move)
+  merge-move merge-image diff diff-commits diff-new diff-many diff-move)
 
 usage() {
   echo "usage: Scripts/make-test-repo.sh <directory> <scenario>" >&2
@@ -203,6 +205,37 @@ write_functions() {
   done > "$file"
 }
 
+# Writes a 64 × 64 icon as a PNG: a blue square with a white cross; "dot" adds a red dot at the
+# top right, "bar" a yellow bar at the bottom.
+write_icon() {
+  local file=$1 variant=$2
+  LC_ALL=C awk -v variant="$variant" '
+    function le(value, bytes,   i) {
+      for (i = 0; i < bytes; i++) { printf "%c", value % 256; value = int(value / 256) }
+    }
+    BEGIN {
+      size = 64
+      printf "BM"; le(54 + size * size * 3, 4); le(0, 4); le(54, 4)
+      le(40, 4); le(size, 4); le(size, 4); le(1, 2); le(24, 2); le(0, 4)
+      le(size * size * 3, 4); le(2835, 4); le(2835, 4); le(0, 4); le(0, 4)
+      for (row = 0; row < size; row++) {
+        y = size - 1 - row
+        for (x = 0; x < size; x++) {
+          r = 255; g = 255; b = 255
+          if (x >= 4 && x < 60 && y >= 4 && y < 60) { r = 40; g = 90; b = 210 }
+          if ((x >= 28 && x < 36 && y >= 14 && y < 50) || (y >= 28 && y < 36 && x >= 14 && x < 50)) {
+            r = 240; g = 240; b = 250
+          }
+          if (variant == "dot" && (x - 47) ^ 2 + (y - 16) ^ 2 <= 49) { r = 230; g = 64; b = 50 }
+          if (variant == "bar" && y >= 51 && y < 56 && x >= 12 && x < 52) { r = 250; g = 200; b = 50 }
+          printf "%c%c%c", b, g, r
+        }
+      }
+    }' > "$file.bmp"
+  sips -s format png "$file.bmp" --out "$file" > /dev/null
+  rm "$file.bmp"
+}
+
 case $scenario in
   merge)
     merge_conflicting_lines story.txt
@@ -341,6 +374,18 @@ case $scenario in
     git switch --quiet main
     write_functions shapes.swift area-rounded perimeter diagonal describe
     commit "Round the area on main"
+    expect_conflict git merge feature
+    ;;
+
+  merge-image)
+    write_icon logo.png plain
+    commit "Add a logo"
+    git switch --quiet --create feature
+    write_icon logo.png dot
+    commit "Add a dot to the logo on feature"
+    git switch --quiet main
+    write_icon logo.png bar
+    commit "Add a bar to the logo on main"
     expect_conflict git merge feature
     ;;
 

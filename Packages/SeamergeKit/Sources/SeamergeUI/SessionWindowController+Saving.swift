@@ -20,9 +20,9 @@ extension SessionWindowController {
     switch writtenResult {
     case .none: await saveChangedFiles()
     case .text(.some): await save()
-    // A merge waiting for its result, one whose sheet takes a side, and one of images have
-    // nothing to save.
-    case .text(.none), .sideAskedInSheet, .chosenImage: false
+    case .chosenImage: await saveChosenImage()
+    // A merge waiting for its result, and one whose sheet takes a side, have nothing to save.
+    case .text(.none), .sideAskedInSheet: false
     }
   }
 
@@ -61,21 +61,30 @@ extension SessionWindowController {
 
   /// Closes a merge that Git waits for without saving, so that Git keeps the file unresolved.
   ///
-  /// It asks nothing: the window keeps its work until the merge is finished, and opening the
-  /// same merge again puts it back.
+  /// A merge of text asks nothing: the window keeps its work until the merge is finished, and
+  /// opening the same merge again puts it back. A merge of images keeps no work, so once a side
+  /// is chosen, it asks first.
   @objc func leaveUnresolved(_ sender: Any?) {
     guard canPerform(.leaveUnresolved) else { return }
+    if imageMerge?.chosen != nil {
+      Task { await leaveImageMergeUnresolvedAskingFirst() }
+      return
+    }
     cancel()
   }
 
   /// Whether the result differs from what was saved last; a merge that someone waits for counts
   /// as unsaved until it is saved.
+  ///
+  /// The result of a merge of images is the chosen file.
   var isResultEdited: Bool {
     switch writtenResult {
     case .text(let saving?):
       guard let result = presentation.result else { return false }
       return saving.isEdited(result, session: presentation.changes.session)
-    case .none, .text(.none), .sideAskedInSheet, .chosenImage:
+    case .chosenImage(let choice):
+      return choice.isEdited
+    case .none, .text(.none), .sideAskedInSheet:
       return false
     }
   }
@@ -98,13 +107,13 @@ extension SessionWindowController {
     await saves.waitUntilDone()
     guard !hasFinished else { return true }
     switch writtenResult {
+    case .chosenImage: return await closeImageMergeAskingFirst()
     case .text(.some): break
     case .none:
       guard await saveChangedFilesAskingFirst() else { return false }
       fallthrough
-    // A merge waiting for its result, one whose sheet takes a side, and one of images have
-    // nothing to save.
-    case .text(.none), .sideAskedInSheet, .chosenImage:
+    // A merge waiting for its result, and one whose sheet takes a side, have nothing to save.
+    case .text(.none), .sideAskedInSheet:
       if quits {
         cancel()
       } else {

@@ -1031,6 +1031,9 @@
     "Differs from the line endings of the other files" : {
       "comment" : "Help tag of the line endings in a header, shown only where they differ."
     },
+    "Do you want to leave “%@” unresolved?" : {
+      "comment" : "Sheet before a merge of images is left unresolved."
+    },
     "Do you want to save the changes made to “%@”?" : {
       "comment" : "Sheet before copied changes of a file would be lost, such as to “main.swift”."
     },
@@ -1044,7 +1047,7 @@
       "comment" : "Sheet before closing a merge that a command waits for, with unsaved changes."
     },
     "Don’t Save" : {
-      "comment" : "Button: close without saving."
+      "comment" : "Button: close without saving.\nButton: leave a file that another app changed as it is."
     },
     "Done" : {
       "comment" : "Toolbar button: save and close."
@@ -1333,6 +1336,9 @@
     "Git is no longer waiting for this merge." : {
       "comment" : "Notice below the result header after the Git command that asked has ended."
     },
+    "Git keeps the file unresolved." : {
+      "comment" : "Sheet before closing a merge of images that Git waits for, without saving."
+    },
     "Go" : {
       "comment" : "Button: jump to the line.\nMenu bar."
     },
@@ -1393,6 +1399,9 @@
     "Identical" : {
       "comment" : "A file in the sidebar whose two sides hold the same bytes."
     },
+    "If you don’t save, Git keeps the file unresolved." : {
+      "comment" : "Sheet before closing a merge of images that Git waits for, with a side chosen."
+    },
     "If you don’t save, Git keeps the file unresolved. %@" : {
       "comment" : "Sheet before closing a merge that Git waits for: what follows, then that the work is kept."
     },
@@ -1443,6 +1452,9 @@
     },
     "Keep your version to save over it later, or reload the file as it is now. You can undo reloading." : {
       "comment" : "Sheet: another app changed the result file; the choices."
+    },
+    "Keep your version to save the chosen image over it, or don’t save to leave the file as it is." : {
+      "comment" : "Sheet: another app changed the file a merge of images writes."
     },
     "Keyboard Shortcuts" : {
       "comment" : "Title of the window of all keyboard shortcuts."
@@ -1587,6 +1599,9 @@
     },
     "No Recent Comparisons" : {
       "comment" : "Welcome window: the list of recent comparisons while it is empty."
+    },
+    "No side is chosen yet." : {
+      "comment" : "Sheet before closing a merge of images in which no side is chosen yet."
     },
     "No visible changes" : {
       "comment" : "Subtitle: two images have the same pixels, but their files differ."
@@ -2096,6 +2111,9 @@
     },
     "The pattern takes too long to match, so the rule ignores nothing." : {
       "comment" : "Settings: why an ignore rule takes no effect: matching it takes too long."
+    },
+    "The side you chose isn’t kept." : {
+      "comment" : "Sheet before a merge of images is left unresolved after a side was chosen."
     },
     "The switch discards %lld decisions." : {
       "comment" : "Sheet before switching the comparison, such as The switch discards 3 decisions.",

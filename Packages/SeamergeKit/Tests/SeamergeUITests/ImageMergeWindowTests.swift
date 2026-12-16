@@ -8,8 +8,8 @@ import UniformTypeIdentifiers
 
 @testable import SeamergeUI
 
-/// The window that merges images: it shows A, the base and B, and takes the file the user chooses
-/// as a whole.
+/// The window that merges images: it shows A, the base and B, takes the file the user chooses as
+/// a whole, writes it on Done, and reports to Git how the merge ended.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1))) struct ImageMergeWindowTests {
   /// What VoiceOver hears.
@@ -100,6 +100,93 @@ import UniformTypeIdentifiers
     #expect(a.roomForImage.width > before)
     #expect(controller.window?.firstResponder === images.panes[.b])
     #expect(controller.canPerform(.useBase))
+  }
+
+  @Test(arguments: [Role.a, .base, .b])
+  func eachChoiceWritesExactlyTheBytesOfItsFileOnDone(role: Role) async throws {
+    let (controller, files, _, outcomes) = try await Self.window()
+    let chosen =
+      switch role {
+      case .a: files.a
+      case .base: try #require(files.base)
+      case .b: files.b
+      }
+    #expect(!controller.canPerform(.saveAndClose) && !controller.canPerform(.save))
+
+    let toolbar = try #require(controller.window?.toolbar)
+    let done = try #require(toolbar.items.first { $0.itemIdentifier == .done })
+    #expect(!done.isEnabled && done.style == .plain)
+
+    controller.perform(.use(role))
+    #expect(controller.toolbarCount == .wholeFile(isResolved: true))
+    #expect(done.isEnabled && done.style == .prominent)
+    #expect(controller.canPerform(.saveAndClose) && controller.hasUnsavedChanges)
+    #expect(controller.window?.isDocumentEdited == true)
+    #expect(await controller.saveAndCloseWindow())
+
+    #expect(try Self.bytes(files.output) == Self.bytes(chosen))
+    let attributes = try FileManager.default.attributesOfItem(
+      atPath: files.output.path(percentEncoded: false))
+    #expect((attributes[.posixPermissions] as? Int) == 0o640)
+    #expect(outcomes.are(.saved))
+    #expect(controller.window?.isVisible != true)
+  }
+
+  @Test func saveWritesTheChoiceAndClosingThenAsksNothing() async throws {
+    let prompts = PromptRecorder()
+    let (controller, files, announcements, outcomes) = try await Self.window(prompts: prompts)
+    controller.perform(.useA)
+    #expect(controller.window?.isDocumentEdited == true)
+    #expect(await controller.saveChosenImage())
+    #expect(try Self.bytes(files.output) == Self.bytes(files.a))
+    #expect(!controller.hasUnsavedChanges && !controller.canPerform(.useA))
+    #expect(controller.window?.isDocumentEdited == false)
+    #expect(announcements.texts.last == "Saved AppIcon.png")
+
+    #expect(await controller.closeAskingFirst())
+    #expect(prompts.questions.isEmpty)
+    #expect(outcomes.are(.saved))
+  }
+
+  @Test func anotherChoiceAfterSavingIsUnsavedAgain() async throws {
+    let prompts = PromptRecorder()
+    prompts.unsavedChangesChoice = .discard
+    let (controller, files, _, outcomes) = try await Self.window(prompts: prompts)
+    controller.perform(.useA)
+    #expect(await controller.saveChosenImage())
+    controller.perform(.useB)
+    #expect(controller.hasUnsavedChanges && controller.window?.isDocumentEdited == true)
+
+    #expect(await controller.closeAskingFirst())
+    #expect(prompts.questions == ["close image merge AppIcon.png"])
+    // Git gets what was written, and is told that the merge was not saved.
+    #expect(try Self.bytes(files.output) == Self.bytes(files.a))
+    #expect(outcomes.are(.cancelled))
+  }
+
+  @Test func aFileChangedByAnotherAppIsSavedOverOnlyAfterAsking() async throws {
+    let prompts = PromptRecorder()
+    let (controller, files, _, outcomes) = try await Self.window(prompts: prompts)
+    defer { controller.window?.close() }
+    controller.perform(.useA)
+    let changed = Data("changed by another app".utf8)
+    try changed.write(to: files.output)
+
+    #expect(!(await controller.saveChosenImage()))
+    #expect(prompts.questions == ["overwrite changed AppIcon.png"])
+    #expect(try Self.bytes(files.output) == changed && controller.hasUnsavedChanges)
+
+    // Asked once: the window knows these bytes now and writes over them.
+    #expect(await controller.saveChosenImage())
+    #expect(prompts.questions == ["overwrite changed AppIcon.png"])
+    #expect(try Self.bytes(files.output) == Self.bytes(files.a))
+
+    try changed.write(to: files.output)
+    controller.perform(.useB)
+    prompts.overwritesChangedFile = true
+    #expect(await controller.saveChosenImage())
+    #expect(try Self.bytes(files.output) == Self.bytes(files.b))
+    #expect(outcomes.reported.isEmpty)
   }
 
   @Test func undoResetAndRedoTakeTheChoiceBackAndForth() async throws {
@@ -226,6 +313,89 @@ import UniformTypeIdentifiers
     #expect(outcomes.are(.cancelled))
   }
 
+  @Test func leaveUnresolvedAsksFirstOnceASideIsChosen() async throws {
+    let prompts = PromptRecorder()
+    let (controller, files, _, outcomes) = try await Self.window(prompts: prompts)
+    let before = try Self.bytes(files.output)
+    controller.perform(.useA)
+
+    #expect(!(await controller.leaveImageMergeUnresolvedAskingFirst()))
+    #expect(
+      prompts.questions == ["leave image merge AppIcon.png unresolved, discarding the choice"])
+    #expect(outcomes.reported.isEmpty && controller.imageMerge?.chosen == .a)
+
+    prompts.leavesUnresolved = true
+    #expect(await controller.leaveImageMergeUnresolvedAskingFirst())
+    #expect(try Self.bytes(files.output) == before)
+    #expect(outcomes.are(.cancelled))
+  }
+
+  @Test func closingWithoutAChoiceAsksWhetherToLeaveItUnresolved() async throws {
+    let prompts = PromptRecorder()
+    let (controller, files, _, outcomes) = try await Self.window(prompts: prompts)
+    let before = try Self.bytes(files.output)
+    #expect(!(await controller.closeAskingFirst()))
+    #expect(prompts.questions == ["leave image merge AppIcon.png unresolved"])
+    #expect(outcomes.reported.isEmpty && controller.window?.isVisible == true)
+
+    prompts.leavesUnresolved = true
+    #expect(await controller.closeAskingFirst())
+    #expect(try Self.bytes(files.output) == before)
+    #expect(outcomes.are(.cancelled))
+  }
+
+  @Test func closingWithAnUnsavedChoiceAsksToSaveIt() async throws {
+    let prompts = PromptRecorder()
+    prompts.unsavedChangesChoice = .save
+    let (controller, files, _, outcomes) = try await Self.window(prompts: prompts)
+    controller.perform(.useA)
+    #expect(await controller.closeAskingFirst())
+    #expect(prompts.questions == ["close image merge AppIcon.png"])
+    #expect(try Self.bytes(files.output) == Self.bytes(files.a))
+    #expect(outcomes.are(.saved))
+  }
+
+  @Test func closingWithoutSavingTheChoiceReportsCancelled() async throws {
+    let prompts = PromptRecorder()
+    prompts.unsavedChangesChoice = .discard
+    let (controller, files, _, outcomes) = try await Self.window(prompts: prompts)
+    let before = try Self.bytes(files.output)
+    controller.perform(.useA)
+    #expect(await controller.closeAskingFirst())
+    #expect(try Self.bytes(files.output) == before)
+    #expect(outcomes.are(.cancelled))
+  }
+
+  @Test func quittingReportsWhetherTheChoiceWasWritten() async throws {
+    let (saved, _, _, savedOutcomes) = try await Self.window()
+    saved.perform(.useB)
+    #expect(await saved.saveChosenImage())
+    saved.closeAsTheAppQuits()
+    #expect(savedOutcomes.are(.saved))
+
+    let (unsaved, _, _, unsavedOutcomes) = try await Self.window()
+    unsaved.perform(.useB)
+    unsaved.closeAsTheAppQuits()
+    #expect(unsavedOutcomes.are(.cancelled))
+  }
+
+  @Test func failedWritingSaysWhyAndKeepsTheWindowOpen() async throws {
+    let prompts = PromptRecorder()
+    let (controller, files, _, outcomes) = try await Self.window(prompts: prompts)
+    defer { controller.window?.close() }
+    controller.perform(.useA)
+    let folder = files.output.deletingLastPathComponent()
+    try FileManager.default.setAttributes(
+      [.posixPermissions: 0o500], ofItemAtPath: folder.path(percentEncoded: false))
+    defer {
+      try? FileManager.default.setAttributes(
+        [.posixPermissions: 0o700], ofItemAtPath: folder.path(percentEncoded: false))
+    }
+    #expect(!(await controller.saveAndCloseWindow()))
+    #expect(prompts.questions == ["failed saving AppIcon.png"])
+    #expect(controller.hasUnsavedChanges && outcomes.reported.isEmpty)
+  }
+
   @Test func aBinaryFileThatIsNoImageStillAsksInASheet() async throws {
     let folder = try SampleImages.folder()
     let files = try ImageMerges.write(in: folder)
@@ -287,5 +457,7 @@ import UniformTypeIdentifiers
     #expect(!controller.canPerform(.zoomIn))
     controller.perform(.useA)
     #expect(controller.imageMerge?.chosen == .a)
+    #expect(await controller.saveChosenImage())
+    #expect(try Self.bytes(output) == Self.bytes(a))
   }
 }
