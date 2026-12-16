@@ -58,6 +58,9 @@ final class SessionToolbar: NSObject {
 
   /// The arrangements that the choice in the toolbar offers, in its order.
   let arrangements: [LineArrangement]
+
+  /// The views of images that the choice in the toolbar offers, in its order.
+  let imageViews: [ImageView]
   private let hasSidebar: Bool
   private let countLabel = NSTextField(labelWithString: "")
   private let progressIndicator = NSProgressIndicator()
@@ -70,6 +73,7 @@ final class SessionToolbar: NSObject {
     self.kind = kind
     self.doneStyle = doneStyle
     arrangements = LineArrangement.choices(inMerge: kind == .merge)
+    imageViews = ImageView.choices(inMerge: kind == .merge)
     self.hasSidebar = hasSidebar
     toolbar = NSToolbar(
       identifier: kind == .merge
@@ -146,8 +150,8 @@ final class SessionToolbar: NSObject {
     let viewGroup = items[.imageView] as? NSToolbarItemGroup
     viewGroup?.isHidden = imageView == nil
     if let viewGroup, let imageView {
-      viewGroup.selectedIndex = ImageView.allCases.firstIndex(of: imageView) ?? -1
-      for (subitem, view) in zip(viewGroup.subitems, ImageView.allCases) {
+      viewGroup.selectedIndex = imageViews.firstIndex(of: imageView) ?? -1
+      for (subitem, view) in zip(viewGroup.subitems, imageViews) {
         subitem.isEnabled = isValid(view.command)
       }
     }
@@ -354,13 +358,13 @@ final class SessionToolbar: NSObject {
     return group
   }
 
-  /// The choice of how images show: one segment for each view, with its symbol, of which the one
-  /// in effect is selected.
+  /// The choice of how images show: one segment for each view the window offers, with its symbol,
+  /// of which the one in effect is selected.
   ///
   /// A click sends ``SessionWindowController/chooseImageView(_:)`` with the group, whose selected
   /// segment names the view; the View menu offers the same views in the same words.
   private func imageViewGroup() -> NSToolbarItemGroup {
-    let views = ImageView.allCases
+    let views = imageViews
     let group = NSToolbarItemGroup(
       itemIdentifier: .imageView,
       images: views.map { view in
@@ -389,8 +393,7 @@ final class SessionToolbar: NSObject {
 
   /// The view whose segment is selected in `group`, the choice of the toolbar, if any.
   func imageView(chosenIn group: NSToolbarItemGroup) -> ImageView? {
-    ImageView.allCases.indices.contains(group.selectedIndex)
-      ? ImageView.allCases[group.selectedIndex] : nil
+    imageViews.indices.contains(group.selectedIndex) ? imageViews[group.selectedIndex] : nil
   }
 
   /// The label of the choice of how the lines are laid out.

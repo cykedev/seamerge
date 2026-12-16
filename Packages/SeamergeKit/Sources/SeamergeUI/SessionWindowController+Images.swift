@@ -237,6 +237,9 @@ extension SessionWindowController: ImagePanesDelegate {
     {
       collectionNavigator.keep(comparison, ofImagesOf: file)
     }
+    if phase.images === panes {
+      followTheImageView(of: panes)
+    }
     sessionDidChange()
     stateDidChange()
     guard window?.isVisible == true, !panes.subtitle.isEmpty else { return }

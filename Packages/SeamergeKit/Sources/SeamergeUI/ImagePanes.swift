@@ -140,6 +140,24 @@ final class ImagePanes {
     }
   }
 
+  /// Whether the pixels of the images are compared, or being compared.
+  ///
+  /// They are where some pairing holds two images of the same size that were not found too large
+  /// to compare, or that cannot be decoded. Only then do the spotlight and the tolerance act on
+  /// them.
+  var comparesPixels: Bool {
+    zip(pairings, outcomes).contains { pairing, outcome in
+      guard let from = sides[pairing.from], let to = sides[pairing.to],
+        from.info.pixelSize == to.info.pixelSize
+      else { return false }
+      return switch outcome {
+      case .comparing, .compared(.identical), .compared(.noVisibleChanges), .compared(.changed):
+        true
+      case .compared(.sizeChanged), .compared(.tooLarge), .notCompared: false
+      }
+    }
+  }
+
   /// Whether the images of the window differ in width or height, so that their alignment
   /// matters.
   var haveDifferentSizes: Bool {

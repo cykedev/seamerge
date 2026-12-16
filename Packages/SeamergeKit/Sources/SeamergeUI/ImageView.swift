@@ -32,6 +32,12 @@ enum ImageView: CaseIterable, Hashable {
     self = view
   }
 
+  /// The views a window of a merge or a comparison offers: a merge, whose three images show side
+  /// by side, none in one place, as it offers no arrangement of text in a single column.
+  static func choices(inMerge isMerge: Bool) -> [ImageView] {
+    isMerge ? [.sideBySide, .highlight] : allCases
+  }
+
   /// The symbol of the view in the toolbar.
   var symbolName: String {
     switch self {

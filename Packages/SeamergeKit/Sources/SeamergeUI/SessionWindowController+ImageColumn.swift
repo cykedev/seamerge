@@ -100,13 +100,14 @@ extension SessionWindowController {
   }
 
   /// Whether the window can show its images as `view` shows them: Side by Side always, Highlight
-  /// where pixels are compared, Swipe and Toggle with two images of a comparison, which the
-  /// divider stands between; with one image, there is no other to swipe or toggle to.
+  /// where pixels are compared, not for images of different sizes or too large to compare,
+  /// Swipe and Toggle with two images of a comparison, which the divider stands between; with
+  /// one image, there is no other to swipe or toggle to.
   func canShow(_ view: ImageView) -> Bool {
     guard let images = phase.images else { return false }
     switch view {
     case .sideBySide: return true
-    case .highlight: return !images.pairings.isEmpty
+    case .highlight: return images.comparesPixels
     case .swipe, .toggle: return images.divider != nil && layout.hasSingleColumn
     }
   }
@@ -116,10 +117,37 @@ extension SessionWindowController {
     phase.images.map(effectiveView)
   }
 
-  /// The view in which the window shows `images`: the one chosen, or Side by Side where the
-  /// chosen one cannot show them, as for a new file in Highlight or a merge in Swipe.
+  /// The view in which the window shows `images`: the one chosen, or where the chosen one cannot
+  /// show them Side by Side, as for a new file in Highlight or a merge in Swipe; Highlight of
+  /// images whose pixels are not compared gives way to Swipe, the view two images open in, where
+  /// the window offers it.
+  ///
+  /// The choice stays, so that the next images of the window show in it again.
   private func effectiveView(of images: ImagePanes) -> ImageView {
-    canShow(imageDisplay.view) ? imageDisplay.view : .sideBySide
+    let chosen = imageDisplay.view
+    if canShow(chosen) { return chosen }
+    return chosen == .highlight && canShow(.swipe) ? .swipe : .sideBySide
+  }
+
+  /// Lays out `images` anew if the view they show in changed under them, as when Highlight gives
+  /// way once their comparison finds them too large to compare.
+  func followTheImageView(of images: ImagePanes) {
+    let view = effectiveView(of: images)
+    guard images.showsOverlay != (view == .highlight) || images.showsDivider != (view == .swipe)
+    else { return }
+    let hadFocus = focusedImageSide != nil
+    arrangeImages(images, focus: false) {
+      applyImageView(to: images)
+    }
+    if view == .swipe {
+      images.divider?.centerOnTheImages()
+    }
+    if hadFocus, focusedImageSide == nil {
+      window?.makeFirstResponder(
+        view == .swipe ? images.divider?.handle : images.panes[images.shownInColumn])
+    }
+    showFocus()
+    updateMinimumSize()
   }
 
   /// Lays out `images` as the view of the window shows them: side by side or in one place, with

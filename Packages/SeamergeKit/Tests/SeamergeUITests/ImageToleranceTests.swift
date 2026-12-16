@@ -140,4 +140,87 @@ import Testing
     #expect(text.content.footer.imageToleranceNameField.isHidden)
     #expect(!text.content.footer.comparisonModeButton.isHidden)
   }
+
+  /// Images of different sizes are not compared pixel by pixel, so neither the spotlight nor the
+  /// tolerance has anything to act on: the footer leaves them out, as it leaves out the choice of
+  /// the alignment where it has no effect, and the menus disable them.
+  @Test func imagesOfDifferentSizesOfferNeitherSpotlightNorTolerance() async throws {
+    let folder = try SampleImages.folder()
+    let old = try SampleImages.write(width: 256, height: 256, named: "old.png", in: folder) {
+      $0.setFillColor(CGColor(gray: 0.5, alpha: 1))
+      $0.fill(CGRect(x: 0, y: 0, width: 256, height: 256))
+    }
+    let new = try SampleImages.write(width: 320, height: 320, named: "new.png", in: folder) {
+      $0.setFillColor(CGColor(gray: 0.5, alpha: 1))
+      $0.fill(CGRect(x: 0, y: 0, width: 320, height: 320))
+    }
+    // The window was left in Highlight, which has nothing to show here: it shows Swipe.
+    let controller = try await SampleImages.controller(old: old, new: new, view: .highlight)
+    let images = try #require(controller.phase.images)
+    let footer = controller.content.footer
+    // Not even while the comparison runs: images of different sizes are never compared.
+    #expect(footer.imageSpotlightButton.isHidden && footer.imageToleranceSlider.isHidden)
+    #expect(controller.shownImageView == .swipe)
+    await images.waitForComparison()
+    controller.stateDidChange()
+    #expect(images.outcome == .compared(.sizeChanged))
+    #expect(!images.comparesPixels)
+    try Self.expectNeitherSpotlightNorTolerance(in: controller)
+
+    // Images of the same size keep both.
+    let (same, other) = try Self.pair()
+    let compared = try await SampleImages.controller(old: same, new: other)
+    #expect(compared.phase.images?.comparesPixels == true)
+    #expect(!compared.content.footer.imageSpotlightButton.isHidden)
+    #expect(!compared.content.footer.imageToleranceSlider.isHidden)
+  }
+
+  /// Images too large to compare are treated as images of different sizes: no spotlight, no
+  /// tolerance, no Highlight; a window in Highlight shows them in Swipe.
+  @Test func imagesTooLargeToCompareOfferNeitherSpotlightNorTolerance() async throws {
+    let (old, new) = try Self.pair()
+    let controller = try await SampleImages.controller(old: old, new: new, view: .highlight)
+    let images = try #require(controller.phase.images)
+    await images.waitForComparison()
+    controller.stateDidChange()
+    #expect(controller.shownImageView == .highlight)
+    #expect(images.showsOverlay && !images.showsDivider)
+
+    // The window of several files keeps how two images compared, and shows them as such.
+    controller.showImages(images.sides, compared: .tooLarge)
+    controller.stateDidChange()
+    let shown = try #require(controller.phase.images)
+    #expect(shown.outcome == .compared(.tooLarge) && !shown.comparesPixels)
+    #expect(controller.shownImageView == .swipe)
+    #expect(!shown.showsOverlay && shown.showsDivider)
+    #expect(shown.subtitle == "Too large to compare pixels")
+    try Self.expectNeitherSpotlightNorTolerance(in: controller)
+  }
+
+  /// Expects the window to offer neither the spotlight nor the tolerance nor Highlight, in the
+  /// footer, the menus and the toolbar, in every view it can show.
+  private static func expectNeitherSpotlightNorTolerance(
+    in controller: SessionWindowController
+  ) throws {
+    let footer = controller.content.footer
+    let group = try #require(
+      controller.window?.toolbar?.items.first { $0.itemIdentifier == .imageView }
+        as? NSToolbarItemGroup)
+    for view in [SessionCommand.showSideBySide, .showSwipe, .showToggle] {
+      _ = NSApp.sendAction(view.action, to: controller, from: nil)
+      #expect(controller.shownImageView?.command == view)
+      #expect(footer.imageSpotlightButton.isHidden, "\(view)")
+      #expect(footer.imageToleranceSlider.isHidden && footer.imageToleranceField.isHidden)
+      #expect(footer.imageToleranceNameField.isHidden)
+      #expect(!footer.imageZoomField.isHidden)
+      #expect(group.subitems.map(\.isEnabled) == [true, false, true, true])
+    }
+    for command in [
+      SessionCommand.showHighlight, .toggleChangeSpotlight, .compareExactPixels,
+      .increaseTolerance, .decreaseTolerance,
+    ] {
+      let item = NSMenuItem(title: command.title, action: command.action, keyEquivalent: "")
+      #expect(!controller.validateUserInterfaceItem(item), "\(command)")
+    }
+  }
 }

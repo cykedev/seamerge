@@ -285,6 +285,33 @@ import UniformTypeIdentifiers
     }
   }
 
+  /// The toolbar of the merge offers the two views it can show, without Swipe and Toggle, as the
+  /// merge of text offers no single column; the View menu keeps them, disabled.
+  @Test func theToolbarOffersOnlyTheViewsOfAMerge() async throws {
+    let (controller, _, _, _) = try await Self.window()
+    defer { controller.window?.close() }
+    let toolbar = try #require(controller.window?.toolbar)
+    let group = try #require(
+      toolbar.items.first { $0.itemIdentifier == .imageView } as? NSToolbarItemGroup)
+    #expect(!group.isHidden)
+    #expect(group.subitems.map(\.label) == ["Side by Side", "Highlight"])
+    #expect(!group.subitems.contains { !$0.isEnabled })
+    #expect(group.selectedIndex == 0)
+
+    group.selectedIndex = 1
+    controller.chooseImageView(group)
+    #expect(controller.shownImageView == .highlight)
+    controller.stateDidChange()
+    #expect(group.selectedIndex == 1)
+
+    for command in [SessionCommand.showSwipe, .showToggle] {
+      let item = NSMenuItem(title: command.title, action: command.action, keyEquivalent: "")
+      #expect(!controller.validateUserInterfaceItem(item), "\(command)")
+    }
+    let diff = SessionToolbar(kind: .diff, doneStyle: .standard)
+    #expect(diff.imageViews == ImageView.allCases)
+  }
+
   @Test func sideArrowsAndNumbersOfBlockModeChooseASide() async throws {
     let (controller, _, _, _) = try await Self.window()
     defer { controller.window?.close() }

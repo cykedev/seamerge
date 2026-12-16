@@ -79,7 +79,8 @@ extension SessionCommand {
     /// comparison of two images.
     case imageView(ImageView)
 
-    /// Lighting the changes of images needs images whose pixels are compared.
+    /// Lighting the changes of images needs images whose pixels are compared: of the same size,
+    /// and not too large to compare.
     case comparedImages
 
     /// Moving the divider needs Swipe, the view that shows it.

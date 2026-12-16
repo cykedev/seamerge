@@ -46,9 +46,10 @@ extension SessionWindowController {
     }
   }
 
-  /// Whether the pixels of the images in view are compared.
+  /// Whether the pixels of the images in view are compared, or being compared: not for a new or
+  /// a deleted image, nor for images of different sizes or too large to compare.
   var showsComparedImages: Bool {
-    phase.images.map { !$0.pairings.isEmpty } ?? false
+    phase.images?.comparesPixels ?? false
   }
 
   /// Takes `tolerance`, kept within 0 and the largest, for every image of the window from now

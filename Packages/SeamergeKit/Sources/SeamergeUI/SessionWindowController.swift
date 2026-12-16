@@ -964,7 +964,7 @@ extension SessionWindowController: NSUserInterfaceValidations {
     case .imageView(let view):
       canShow(view)
     case .comparedImages:
-      phase.images.map { !$0.pairings.isEmpty } ?? false
+      showsComparedImages
     case .divider:
       shownImageView == .swipe && phase.images?.divider != nil
     case .imagesOfDifferentSizes:
