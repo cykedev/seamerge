@@ -6,8 +6,9 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 
 ### Added
 
-- Seamerge compares images. Two images stand side by side with linked zoom and position, each place where the pixels differ gets an outline, and Next Change steps through them as through text. Single Column shows both images in one place, and Space switches between them. The header names size and format, and the subtitle says whether the pixels differ, only the bytes, or the size. SVG files open as text and View ▸ Show as Image draws them.
-- Images can be compared in four views: Swipe, where a divider shows the older image on one side and the newer on the other, Side by Side, Highlight, where changed pixels are tinted magenta, and Toggle. A spotlight keeps every changed area bright and dims the rest, and Tolerance leaves out small differences such as those of a re-saved JPEG. Zoom to Fit is a click in the bottom bar, a double-click or Esc.
+- Seamerge compares images: everything macOS can read except PDF, with SVG files opening as text until View ▸ Show as Image draws them. An image comparison opens in Swipe, where a divider shows the older image on one side and the newer on the other; Side by Side, Highlight, which tints changed pixels magenta by how much they changed, and Toggle are a click in the toolbar or ⌥⌘1 to ⌥⌘4 away.
+- A spotlight keeps every changed area bright and dims the rest of the image, and View ▸ Spotlight Changes turns it off. Next Change steps through the changes as through text, zooming in only on changes too small to see; Fit in the footer, a double-click or Esc go back to the whole image, and a navigator shows where a zoomed image stands and where it changed.
+- Tolerance in the footer leaves out small differences, such as those of a re-saved JPEG, while you drag it. Images of different sizes can be aligned at their top-left corners or their centers. The header names size and format, and the subtitle says whether the pixels differ, only the bytes, or the size.
 - The welcome window, the Finder and the Dock open two images as an image comparison.
 - `git mergetool` on an image opens a window with the images of both sides and their base. Use A, Use Base or Use B in the header of a side takes that image as the result, and Done writes it.
 - Each file in the list of a folder or Git comparison shows the icon of its kind and, at the end of the row, the letter Git uses for its state: M for modified, A for added, D for deleted, = for identical and ? for a file that cannot be read. The help tag and VoiceOver say the state in words.
@@ -16,7 +17,7 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 - A thin line in the focus color under the header shows which pane has the keyboard focus, also when no change is current.
 - VoiceOver announces where a jump to a change or conflict lands, what a command of the View menu changed, and why an ignore rule shows a warning. Every pane has a name, panes that take no edits say read-only, and rows without a line read as such.
 - While VoiceOver runs, the arrow keys move through the text of a pane, also in the result; choosing a side and jumping stay on the menu and its shortcuts.
-- With keyboard navigation turned on in System Settings, Tab moves on from the last pane to the headers and the bottom bar.
+- With keyboard navigation turned on in System Settings, Tab moves on from the last pane to the headers and the footer.
 
 ### Changed
 
@@ -24,7 +25,7 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 - When both sides of a comparison share a path, the header of each pane names the side, such as Earlier Version or Working Copy, instead of repeating the path that the window title already shows. In a folder comparison each side is named by its folder alone. The full path stays in the help tag and in the details.
 - Changes other than the current one are tinted more quietly, and a thin bar in the color of their side runs at the left edge of the line numbers, so the current change stands out while the side of every other change stays visible. This looks the same in the diff, the merge, the connected view and the single column.
 - The empty side of a file that was added is called Added File, the same word the file list uses.
-- A toggle of the bottom bar that is on for some files and off for others shows a dash, and its outline has more contrast.
+- A toggle of the footer that is on for some files and off for others shows a dash, and its outline has more contrast.
 - Seamerge refuses a pipe or a device as a file to compare, such as `seamerge <(…) file`, and says to write the content to a file first.
 
 ### Fixed
