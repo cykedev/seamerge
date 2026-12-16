@@ -500,6 +500,9 @@
     "%lld other files" : {
       "comment" : "The end of a list of files with unsaved changes, such as 4 other files."
     },
+    "%lld percent" : {
+      "comment" : "VoiceOver: how large an image shows, in percent of its actual size."
+    },
     "%lld pt" : {
       "comment" : "Settings: the size of the code, such as 13 pt."
     },
@@ -604,6 +607,15 @@
     "Base shown" : {
       "comment" : "VoiceOver after View > Show Base."
     },
+    "bottom" : {
+      "comment" : "VoiceOver: place in an image."
+    },
+    "bottom left" : {
+      "comment" : "VoiceOver: place in an image."
+    },
+    "bottom right" : {
+      "comment" : "VoiceOver: place in an image."
+    },
     "Can’t draw this file" : {
       "comment" : "VoiceOver: an SVG file cannot be drawn as an image and stays text."
     },
@@ -613,11 +625,17 @@
     "Cancel" : {
       "comment" : "Button: close the sheet and do nothing."
     },
+    "center" : {
+      "comment" : "VoiceOver: place in an image."
+    },
     "Change" : {
       "comment" : "Sheet Change Files: the default button, which shows the files in the window."
     },
     "Change %lld of %lld" : {
       "comment" : "Toolbar: the current change of a comparison, such as Change 4 of 12.\nVoiceOver: an item of the rotor of changes, such as “Change 2 of 9”."
+    },
+    "Change %lld of %lld, %@ by %@ pixels, %@" : {
+      "comment" : "VoiceOver: a changed area of an image, its size and where it lies, such as Change 2 of 3, 40 by 12 pixels, top left."
     },
     "Change Comparison" : {
       "comment" : "Undo menu: the switch to another comparison mode or merge strategy."
@@ -1418,6 +1436,9 @@
     "Leave Unresolved" : {
       "comment" : "File menu: close a merge without saving it and report it as not done."
     },
+    "left" : {
+      "comment" : "VoiceOver: place in an image."
+    },
     "Left" : {
       "comment" : "Compare Files: the role of a field."
     },
@@ -1726,6 +1747,9 @@
     },
     "reverted commit" : {
       "comment" : "Role: the commit being reverted."
+    },
+    "right" : {
+      "comment" : "VoiceOver: place in an image."
     },
     "Right" : {
       "comment" : "Compare Files: the role of a field."
@@ -2089,6 +2113,15 @@
     },
     "Too large to compare pixels" : {
       "comment" : "Subtitle: two images are too large for their pixels to be compared."
+    },
+    "top" : {
+      "comment" : "VoiceOver: place in an image."
+    },
+    "top left" : {
+      "comment" : "VoiceOver: place in an image."
+    },
+    "top right" : {
+      "comment" : "VoiceOver: place in an image."
     },
     "Treat “a  b” and “ab” as equal" : {
       "comment" : "Help tag of Compare > Ignore All Whitespace, with an example."

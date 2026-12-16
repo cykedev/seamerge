@@ -11,6 +11,7 @@ extension SessionWindowController {
   static let commandsOfImages: Set<SessionCommand> = [
     .zoomIn, .zoomOut, .actualSize, .zoomToFit, .toggleScrollSynchronization, .showAlignedLines,
     .showConnectedSides, .showSingleColumn, .showAsImage, .openInEditor, .showDetails,
+    .nextChange, .previousChange, .firstChange, .lastChange, .nextPane, .previousPane, .swapSides,
   ]
 
   /// Shows `sides` in place of the lines of the files: each image in place of the pane of its
@@ -21,9 +22,31 @@ extension SessionWindowController {
       sides: sides, colors: ImageColors(displayOptions),
       isCoupled: presentation.scrollSync.isEnabled, comparison: comparison)
     phase = .images(images)
+    placeImages(images)
+    takeImages(images)
+  }
+
+  /// Puts each image of `images` in place of the pane of its side, as the panes stand now, and
+  /// keeps the focus on the image that had it.
+  func placeImages(_ images: ImagePanes) {
+    let focused = focusedImageSide?.view
     layout.showInPlaceOfThePanes(
       images.panes, columnRole: presentation.arrangement.trailingRole)
-    takeImages(images)
+    if let focused, focused.window != nil {
+      window?.makeFirstResponder(focused)
+    }
+  }
+
+  /// What the toolbar counts while the window shows `images`: their changed areas and the current
+  /// one, no changes where the pixels are the same, and nothing where they are not compared.
+  static func count(of images: ImagePanes) -> SessionToolbar.Count {
+    switch images.outcome {
+    case .comparing: .waiting
+    case .notCompared, .compared(.sizeChanged), .compared(.tooLarge): .nothing
+    case .compared(.identical), .compared(.noVisibleChanges): .changes(current: nil, total: 0)
+    case .compared(.changed(let areas)):
+      .changes(current: images.changes?.current, total: areas.count)
+    }
   }
 
   /// Takes `images`, which the window shows now: hears when their comparison ends, compares

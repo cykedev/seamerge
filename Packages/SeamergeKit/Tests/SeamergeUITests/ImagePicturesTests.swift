@@ -4,7 +4,8 @@ import Testing
 @testable import SeamergeUI
 
 /// Draws the pictures of a comparison of two images: in every look, without color, with reduced
-/// transparency, in the smallest window, zoomed to their actual size, and in a single column.
+/// transparency, in the smallest window, zoomed to their actual size, at their current change,
+/// and in a single column.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1))) struct ImagePicturesTests {
   /// An icon of 256 pixels with transparent corners, whose newer version has a red dot.
@@ -45,7 +46,7 @@ import Testing
   }
 
   /// Draws the window of the icons in `look` with `options` at `size`, or its least size for
-  /// `nil`, after `prepare`, once the images are compared and decoded.
+  /// `nil`, once the images are compared, after `prepare`, once they are decoded.
   private static func picture(
     look: Look, options: DisplayOptions, size: CGSize? = CGSize(width: 1000, height: 640),
     named name: String, prepare: (SessionWindowController) -> Void = { _ in }
@@ -58,9 +59,9 @@ import Testing
     Rendering.prepare(window, size: size ?? window.contentMinSize, appearance: look.appearance)
     controller.layout.placeDividers()
     window.contentView?.layoutSubtreeIfNeeded()
-    prepare(controller)
     let images = try #require(controller.phase.images)
     await images.waitForComparison()
+    prepare(controller)
     for pane in images.panes.values {
       await pane.waitForRendition()
     }
@@ -102,6 +103,16 @@ import Testing
       controller.actualSize(nil)
       controller.zoomIn(nil)
       controller.zoomIn(nil)
+    }
+  }
+
+  @Test(arguments: Look.all)
+  func imagesArePicturedAtTheirCurrentChange(look: Look) async throws {
+    try await Self.picture(
+      look: look, options: DisplayOptions(increasesContrast: look.increasesContrast),
+      named: "images-current-change-\(look.name)"
+    ) { controller in
+      controller.phase.images?.showChange(0, focused: nil, glides: false)
     }
   }
 

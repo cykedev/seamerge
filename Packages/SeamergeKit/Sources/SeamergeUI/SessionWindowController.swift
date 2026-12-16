@@ -467,7 +467,8 @@ public final class SessionWindowController: NSWindowController {
   var toolbarCount: SessionToolbar.Count {
     switch phase {
     case .loading: return .waiting
-    case .unavailable, .placeholder, .images: return .nothing
+    case .unavailable, .placeholder: return .nothing
+    case .images(let images): return Self.count(of: images)
     case .ready: break
     }
     let changes = presentation.changes
@@ -811,11 +812,11 @@ extension SessionWindowController: NSUserInterfaceValidations {
     }
     return switch command.requirement {
     case .jumpTarget(let jump):
-      presentation.navigation.target(of: jump) != nil
+      navigation.target(of: jump) != nil
     case .moveEnd:
       presentation.otherEndOfMove != nil
     case .anotherPane:
-      focusablePanes.count > 1
+      focusableViews.count > 1
     case .anotherFile(let forward):
       collectionNavigator?.neighborIndex(forward: forward) != nil
     case .comparedFolders:

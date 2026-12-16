@@ -129,6 +129,9 @@ extension SessionWindowController {
   @objc func swapSides(_ sender: Any?) {
     guard canPerform(.swapSides) else { return }
     presentation.swapSides()
+    if let images = phase.images {
+      placeImages(images)
+    }
     sessionDidChange()
     stateDidChange()
     announceOutcome(of: .swapSides)

@@ -57,6 +57,15 @@ struct ImageZoom: Equatable {
     return next >= minimumMagnification * (1 - Self.tolerance) ? next : nil
   }
 
+  /// The magnification for a jump to a change that fills the room at `filling`: the step of
+  /// Zoom In and Zoom Out at or below it, so that the pixels stay whole, but no smaller than
+  /// the fit and no larger than the largest.
+  func magnification(showingAtMost filling: CGFloat) -> CGFloat {
+    let step = (log2(filling / actualSize) + Self.tolerance).rounded(.down)
+    let stepped = actualSize * pow(2, step)
+    return min(max(stepped, fitMagnification), maximumMagnification)
+  }
+
   /// Whether `magnification` shows each pixel of the image on a pixel of a display with
   /// `backingScale` pixels per point or larger, where the image is drawn with sharp pixels rather
   /// than smoothed.

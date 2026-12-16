@@ -147,9 +147,14 @@ final class BlockRotors: NSObject, @MainActor NSAccessibilityCustomRotorItemSear
         comment:
           "Toolbar items: the count of the open conflicts and the buttons that go through them.")
     case .changes:
-      String(
-        localized: "Changes", bundle: .module,
-        comment: "Toolbar items: the current change and the buttons that go through the changes.")
+      changesLabel
     }
+  }
+
+  /// The name of the rotor of changes, of text or of images.
+  static var changesLabel: String {
+    String(
+      localized: "Changes", bundle: .module,
+      comment: "Toolbar items: the current change and the buttons that go through the changes.")
   }
 }

@@ -42,7 +42,16 @@ final class ImagePanes {
   let panes: [Role: ImagePaneView]
 
   /// How far the comparison of the pixels has come.
-  private(set) var outcome: Outcome
+  private(set) var outcome: Outcome {
+    didSet { showChanges() }
+  }
+
+  /// The changed areas as changes of the window, once the pixels are compared and differ in
+  /// areas, with the current one.
+  private(set) var changes: ImageChanges?
+
+  /// The glide to the change the panes jump to, while it is on its way.
+  private(set) var glide: ImageGlide?
 
   /// Whether the images are fitted in their panes, which they stay as the panes change size,
   /// until the user zooms.
@@ -78,8 +87,8 @@ final class ImagePanes {
     self.sides = sides
     self.isCoupled = isCoupled
     panes = [
-      .a: ImagePaneView(image: sides.old, colors: colors),
-      .b: ImagePaneView(image: sides.new, colors: colors),
+      .a: ImagePaneView(image: sides.old, role: .a, colors: colors),
+      .b: ImagePaneView(image: sides.new, role: .b, colors: colors),
     ]
     outcome =
       if let comparison {
@@ -90,6 +99,30 @@ final class ImagePanes {
     for pane in panes.values {
       pane.delegate = self
     }
+    showChanges()
+  }
+
+  /// Takes the changed areas of the comparison as changes, none current, and outlines them.
+  private func showChanges() {
+    guard case .compared(.changed(let areas)) = outcome, let image = sides.old ?? sides.new else {
+      changes = nil
+      for pane in panes.values {
+        pane.show(nil)
+      }
+      return
+    }
+    let changes = ImageChanges(
+      areas: areas, pixelSize: image.info.pixelSize, scale: image.info.scale)
+    self.changes = changes
+    for pane in panes.values {
+      pane.show(changes)
+    }
+  }
+
+  /// Where the jumps of the Go menu lead from the current change; nowhere while the images have
+  /// no changed areas.
+  var navigation: BlockNavigation {
+    changes?.navigation ?? BlockNavigation(isOpenConflict: [], current: nil)
   }
 
   /// The panes that show an image.
@@ -178,6 +211,7 @@ final class ImagePanes {
   func close() {
     isClosed = true
     comparing?.cancel()
+    glide?.stop()
     for pane in panes.values {
       pane.close()
     }
@@ -204,6 +238,7 @@ final class ImagePanes {
 
   /// Fits the images in their panes, their top-left corners in view, and keeps them fitted.
   func fit() {
+    glide?.stop()
     isFitted = true
     isFollowing = true
     defer { isFollowing = false }
@@ -255,6 +290,7 @@ final class ImagePanes {
   /// other with it while they are coupled; the images are no longer fitted.
   func zoom(to magnification: CGFloat, focused: ImagePaneView?) {
     guard let pane = leadingPane(focused: focused) else { return }
+    glide?.finish()
     isFitted = false
     pane.zoom(to: magnification)
     follow(pane)
@@ -264,6 +300,56 @@ final class ImagePanes {
   func showActualSize(focused: ImagePaneView?) {
     guard let pane = leadingPane(focused: focused), let zoom = zoom(of: pane) else { return }
     self.zoom(to: zoom.actualSize, focused: pane)
+  }
+
+  /// Makes change `index` current and brings it to the middle of the panes, zoomed in until it
+  /// fills at most half of the room for the image in either direction, never smaller than
+  /// fitted; the panes glide there if `glides`, else they cut.
+  ///
+  /// Both panes show the change, coupled or not: the images have the same size where they
+  /// differ in areas.
+  func showChange(_ index: Int, focused: ImagePaneView?, glides: Bool) {
+    guard var changes, changes.areas.indices.contains(index),
+      let pane = leadingPane(focused: focused), let zoom = zoom(of: pane)
+    else { return }
+    changes.current = index
+    self.changes = changes
+    for each in panes.values {
+      each.show(changes)
+    }
+    let area = changes.rect(of: index)
+    let room = pane.roomForImage
+    let filling = min(
+      room.width * Self.shareOfRoom / max(area.width, 1),
+      room.height * Self.shareOfRoom / max(area.height, 1))
+    let end = ImageGlide.Place(
+      magnification: zoom.magnification(showingAtMost: filling),
+      center: CGPoint(x: area.midX, y: area.midY))
+    glide?.stop()
+    glide = nil
+    isFitted = false
+    guard glides else {
+      show(end, leading: pane)
+      return
+    }
+    for shown in shownPanes {
+      shown.decode(toShowAt: end.magnification)
+    }
+    let start = ImageGlide.Place(magnification: pane.magnification, center: pane.visibleCenter)
+    glide = ImageGlide(from: start, to: end, pacedBy: pane) { [weak self, weak pane] place in
+      guard let self, let pane, !isClosed else { return }
+      show(place, leading: pane)
+    }
+  }
+
+  /// Shows `place` in `leading`, and in the other panes, coupled or not, what it shows.
+  private func show(_ place: ImageGlide.Place, leading: ImagePaneView) {
+    isFollowing = true
+    defer { isFollowing = false }
+    leading.show(magnification: place.magnification, center: place.center)
+    for other in shownPanes where other !== leading {
+      other.show(magnification: leading.magnification, origin: leading.visibleOrigin)
+    }
   }
 
   /// Has the other panes show what `pane` shows, while they are coupled.
@@ -283,15 +369,23 @@ final class ImagePanes {
   /// A distance in pixels beyond the edge of any image.
   private static let farAway: CGFloat = 1e9
 
+  /// The share of the room for the image that a change fills at most after a jump to it.
+  private static let shareOfRoom: CGFloat = 0.5
+
   private static let logger = Logger(category: "SeamergeUI")
 }
 
 extension ImagePanes: ImagePaneViewDelegate {
   func imagePaneDidScroll(_ pane: ImagePaneView) {
+    // The user scrolling while the panes glide takes over from the glide.
+    if !isFollowing {
+      glide?.stop()
+    }
     follow(pane)
   }
 
   func imagePaneDidMagnify(_ pane: ImagePaneView) {
+    glide?.stop()
     isFitted = false
     follow(pane)
   }
@@ -314,42 +408,13 @@ extension ImagePanes: ImagePaneViewDelegate {
     }
   }
 
+  func percentOfActualSize(of pane: ImagePaneView) -> Int? {
+    percentOfActualSize(focused: pane)
+  }
+
   func imagePaneCannotDecode(_ pane: ImagePaneView) {
     guard !isClosed, let role = panes.first(where: { $0.value === pane })?.key else { return }
     comparing?.cancel()
     delegate?.imagePanes(self, cannotShowImageOf: role)
-  }
-}
-
-extension ImagePanes {
-  /// How the pixels of the images differ, as the subtitle says it, such as “3 changes”: empty
-  /// while they are compared or if they cannot be.
-  var subtitle: String {
-    guard case .compared(let comparison) = outcome else { return "" }
-    return switch comparison {
-    case .identical:
-      SessionSummary.noChanges
-    case .noVisibleChanges where sides.comparesFirstFramesOnly:
-      String(
-        localized: "No visible changes in the first frame", bundle: .module,
-        comment: "Subtitle: two animations have the same first frame; later frames may differ.")
-    case .noVisibleChanges:
-      String(
-        localized: "No visible changes", bundle: .module,
-        comment: "Subtitle: two images have the same pixels, but their files differ.")
-    case .sizeChanged:
-      String(
-        localized: "Size changed", bundle: .module,
-        comment: "Subtitle: two images differ in width or height, so their pixels are not compared."
-      )
-    case .tooLarge:
-      String(
-        localized: "Too large to compare pixels", bundle: .module,
-        comment: "Subtitle: two images are too large for their pixels to be compared.")
-    case .changed(let areas):
-      String(
-        localized: "\(areas.count) changes", bundle: .module,
-        comment: "Subtitle: the areas in which the pixels of two images differ, such as 3 changes.")
-    }
   }
 }

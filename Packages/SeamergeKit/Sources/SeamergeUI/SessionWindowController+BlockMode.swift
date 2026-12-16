@@ -10,13 +10,13 @@ extension SessionWindowController: SessionKeyHandling {
   /// key goes to the view with the focus.
   ///
   /// In block mode, a key without Command or Control that is no command does nothing, so that it
-  /// neither types nor beeps; only the page keys scroll as they do elsewhere. Under Keyboard
-  /// Navigation, Tab moves on from the last pane to the controls around the panes. While VoiceOver
-  /// runs, the arrow keys go to the view with the focus instead and move through the text, as
-  /// they do in any text, also beside the result, whose decision column passes them on, so that
-  /// reading neither jumps, chooses nor copies. Return resolves the current block by hand, which
-  /// moves into text mode, and moves into text mode where there is no block to resolve; Escape
-  /// leaves text mode.
+  /// neither types nor beeps; only the page keys scroll as they do elsewhere, and beside images
+  /// the side arrows, whose copies have no effect on them. Under Keyboard Navigation, Tab moves
+  /// on from the last pane to the controls around the panes. While VoiceOver runs, the arrow keys
+  /// go to the view with the focus instead and move through the text, as they do in any text,
+  /// also beside the result, whose decision column passes them on, so that reading neither
+  /// jumps, chooses nor copies. Return resolves the current block by hand, which moves into text
+  /// mode, and moves into text mode where there is no block to resolve; Escape leaves text mode.
   func handleKeyDown(_ event: NSEvent) -> Bool {
     let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
       .subtracting([.function, .numericPad, .capsLock])
@@ -42,6 +42,11 @@ extension SessionWindowController: SessionKeyHandling {
     if let command = SessionCommand(
       blockModeKey: Keystroke(key, modifiers), in: presentation.changes.session.kind)
     {
+      // Beside images, the keys of commands that have no effect on them do nothing, as they do
+      // beside text; only the side arrows, which copy text, scroll the image instead.
+      if phase.images != nil, !Self.commandsOfImages.contains(command) {
+        return !Self.arrowKeys.contains(key)
+      }
       if [SessionCommand.tab, SessionCommand.backTab].contains(key), leavePanes(by: command) {
         return true
       }
@@ -67,18 +72,17 @@ extension SessionWindowController: SessionKeyHandling {
   ///
   /// Control-Tab still moves only from pane to pane, so that it leaves the controls aside.
   private func leavePanes(by command: SessionCommand) -> Bool {
-    let panes = focusablePanes
+    let views = focusableViews
     guard displayOptions.navigatesWithKeyboard, let window,
       let responder = window.firstResponder as? NSView,
-      let index = panes.firstIndex(where: \.holdsFocus)
+      let index = views.firstIndex(where: { $0 === responder })
     else { return false }
     let forward = command == .nextPane
-    guard index == (forward ? panes.count - 1 : 0) else { return false }
-    let texts = panes.map(\.documentView)
+    guard index == (forward ? views.count - 1 : 0) else { return false }
     var visited: Set<ObjectIdentifier> = []
     var view = forward ? responder.nextValidKeyView : responder.previousValidKeyView
     while let candidate = view, visited.insert(ObjectIdentifier(candidate)).inserted {
-      if !texts.contains(where: { $0 === candidate }) {
+      if !views.contains(where: { $0 === candidate }) {
         return window.makeFirstResponder(candidate)
       }
       view = forward ? candidate.nextValidKeyView : candidate.previousValidKeyView
@@ -102,9 +106,10 @@ extension SessionWindowController: SessionKeyHandling {
   /// The fields of the find bar lie below the panes and take every key, as a field does
   /// anywhere.
   var isInBlockMode: Bool {
-    let isInSource = presentation.allPanes.contains {
-      $0 !== layout.resultPane && $0.isShown && window?.firstResponder === $0.documentView
-    }
+    let isInSource =
+      presentation.allPanes.contains {
+        $0 !== layout.resultPane && $0.isShown && window?.firstResponder === $0.documentView
+      } || focusedImageSide != nil
     let isBesideResult =
       layout.resultPane.map { $0.isShown && $0.holdsFocus } == true && !isInTextMode
     return isInSource || isBesideResult
@@ -119,6 +124,15 @@ extension SessionWindowController: SessionKeyHandling {
   /// The panes in view, in the order the focus moves through them: A, Base, B, the result.
   var focusablePanes: [PaneView] {
     presentation.allPanes.filter(\.isShown)
+  }
+
+  /// The views that take the focus in the panes in view, in the order the focus moves through
+  /// them: the texts of the panes, or the images in place of them, from left to right.
+  var focusableViews: [NSView] {
+    guard let images = phase.images else { return focusablePanes.map(\.documentView) }
+    return presentation.arrangement.sourceRoles.compactMap { images.panes[$0] }.filter {
+      $0.window != nil && $0.acceptsFirstResponder
+    }
   }
 
   /// Carries out `command`, as its menu item does, if it can have an effect now; a jump that
@@ -156,6 +170,14 @@ extension SessionWindowController: SessionKeyHandling {
   /// Under Keyboard Navigation, the focus reaches the result at the toggles of its current block,
   /// in block mode; Return then moves into its text.
   private func focusPane(offset: Int) {
+    if phase.images != nil {
+      let views = focusableViews
+      guard !views.isEmpty, let window else { return }
+      let current = views.firstIndex { $0 === window.firstResponder }
+      window.makeFirstResponder(
+        views[current.map { ($0 + offset + views.count) % views.count } ?? 0])
+      return
+    }
     let panes = focusablePanes
     guard !panes.isEmpty, let window else { return }
     let current = panes.firstIndex(where: \.holdsFocus)

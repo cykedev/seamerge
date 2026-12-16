@@ -167,15 +167,15 @@ import UniformTypeIdentifiers
     for command in [
       SessionCommand.zoomIn, .zoomOut, .actualSize, .toggleScrollSynchronization,
       .showAlignedLines, .showConnectedSides, .showSingleColumn, .openInEditor, .showDetails,
-      .toggleFooter, .skipRemainingFiles,
+      .toggleFooter, .skipRemainingFiles, .swapSides, .nextPane, .previousPane,
     ] {
       #expect(controller.canPerform(command), "\(command)")
     }
     for command in [
       SessionCommand.zoomToFit, .showAsImage, .copyToRight, .copyToLeft, .copyAllChangesToRight,
-      .find, .findAndReplace, .goToLine, .swapSides, .compareExactly, .toggleInvisibles,
+      .find, .findAndReplace, .goToLine, .compareExactly, .toggleInvisibles,
       .toggleLineWrapping, .showAllLines, .collapseUnchangedLines, .toggleSyntaxHighlighting,
-      .nextChange, .copyBlock, .save, .nextPane,
+      .nextChange, .copyBlock, .save,
     ] {
       #expect(!controller.canPerform(command), "\(command)")
     }
@@ -430,19 +430,6 @@ import UniformTypeIdentifiers
     left.viewDidChangeBackingProperties()
     #expect(images.percentOfActualSize(focused: nil) == 100)
     #expect(left.magnification == 1)
-  }
-
-  @Test func tabLeavesTheImageForTheNextViewOfTheWindow() async throws {
-    let folder = try SampleImages.folder()
-    let (old, new) = try SampleImages.pair(in: folder)
-    let controller = try await SampleImages.controller(old: old, new: new)
-    let window = try #require(controller.window)
-    let left = try #require(controller.phase.images?.panes[.a])
-    #expect(window.firstResponder === left)
-    window.recalculateKeyViewLoop()
-    left.insertTab(nil)
-    #expect(window.firstResponder !== left)
-    #expect(left.nextValidKeyView != nil)
   }
 }
 

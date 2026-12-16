@@ -67,4 +67,17 @@ struct ImageZoomTests {
     #expect(ImageRendition.longestSide(toShow: size, at: 0.5, backingScale: 2) == 4000)
     #expect(ImageRendition.longestSide(toShow: size, at: 0.001, backingScale: 1) == 64)
   }
+
+  @Test func jumpZoomsToTheStepAtOrBelowWhatFillsHalfThePane() {
+    let zoom = ImageZoom(
+      pixelSizes: [CGSize(width: 4000, height: 3000)], paneSize: CGSize(width: 800, height: 600),
+      backingScale: 2)
+    // 3 points per pixel lies between the steps 2 and 4.
+    #expect(zoom.magnification(showingAtMost: 3) == 2)
+    #expect(zoom.magnification(showingAtMost: 0.5) == 0.5)
+    // A change larger than half the pane at the fit stays fitted, a tiny one stops at the
+    // largest zoom.
+    #expect(zoom.magnification(showingAtMost: 0.01) == zoom.fitMagnification)
+    #expect(zoom.magnification(showingAtMost: 1000) == zoom.maximumMagnification)
+  }
 }

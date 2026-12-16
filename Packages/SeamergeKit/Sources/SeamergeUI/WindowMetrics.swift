@@ -146,6 +146,23 @@ enum WindowMetrics {
   /// for the outline of a change at its edge.
   static let imageMargin: CGFloat = 8
 
+  /// How far the outline of a changed area of an image stays outside the area, so that it hides
+  /// none of its changed pixels.
+  static let changeOutlineDistance: CGFloat = 2
+
+  /// The width of the line in the background of text around the outline of a changed area,
+  /// which gives the outline an edge with contrast on any content.
+  static let changeOutlineHaloWidth: CGFloat = 1
+
+  /// How much wider the outline of the current change is than the others.
+  static let currentChangeOutlineExtraWidth: CGFloat = 1
+
+  /// The width of the outline of a changed area of an image: a hairline, or two points with
+  /// increased contrast.
+  static func changeOutlineWidth(increasesContrast: Bool) -> CGFloat {
+    increasesContrast ? 2 : 1
+  }
+
   /// How far an arrow key scrolls an image, in points of its pane.
   static let imageScrollStep: CGFloat = 40
 
