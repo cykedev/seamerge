@@ -40,6 +40,9 @@ protocol SoftwareUpdater: AnyObject {
 /// quitting of the app, which asks about unsaved changes and tells every waiting helper how its
 /// session ended. While a helper waits, the app does not relaunch: the update installs when the
 /// app quits.
+///
+/// A development build has no updater: it neither checks for updates nor installs one, which
+/// would replace the build with the release.
 @MainActor
 @Observable
 final class Updater: NSObject, AutomaticUpdateSetting {
@@ -49,7 +52,12 @@ final class Updater: NSObject, AutomaticUpdateSetting {
     set { softwareUpdater?.automaticallyChecksForUpdates = newValue }
   }
 
-  /// Whether Check for Updates… can start a check now.
+  /// Whether the app updates itself, which a development build does not.
+  var updatesItself: Bool {
+    softwareUpdater != nil
+  }
+
+  /// Whether Check for Updates… can start a check now; never in a development build.
   var canCheckForUpdates: Bool {
     softwareUpdater?.canCheckForUpdates ?? false
   }
@@ -74,14 +82,14 @@ final class Updater: NSObject, AutomaticUpdateSetting {
   private static let logger = Logger(category: "App")
 
   /// Creates an updater that keeps the app running while `helpers` serves a helper, around the
-  /// updater that `makeSoftwareUpdater` makes for it.
+  /// updater that `makeSoftwareUpdater` makes for it, if it makes one.
   init(
     helpers: SessionCoordinator,
-    makeSoftwareUpdater: @MainActor (Updater) -> any SoftwareUpdater = Updater.sparkle
+    makeSoftwareUpdater: @MainActor (Updater) -> (any SoftwareUpdater)? = Updater.sparkle
   ) {
     self.helpers = helpers
     super.init()
-    let softwareUpdater = makeSoftwareUpdater(self)
+    guard let softwareUpdater = makeSoftwareUpdater(self) else { return }
     self.softwareUpdater = softwareUpdater
     automaticChecks = softwareUpdater.automaticallyChecksForUpdates
     automaticChecksObservation = softwareUpdater.observeAutomaticChecks { [weak self] in
@@ -90,10 +98,20 @@ final class Updater: NSObject, AutomaticUpdateSetting {
     }
   }
 
-  /// Sparkle's updater with its standard windows, whose question waits while `updater` holds it;
-  /// not started yet.
-  static func sparkle(for updater: Updater) -> any SoftwareUpdater {
-    SparkleUpdater(delegate: updater) { [weak updater] in updater?.holdsQuestion ?? true }
+  /// Sparkle's updater of this app with its standard windows, whose question waits while
+  /// `updater` holds it; not started yet, and none in a development build.
+  static func sparkle(for updater: Updater) -> (any SoftwareUpdater)? {
+    sparkle(for: updater, version: AppVersion(of: .main))
+  }
+
+  /// Sparkle's updater for an app of `version`, or none for a development build, which Sparkle
+  /// would replace with the release.
+  static func sparkle(for updater: Updater, version: AppVersion?) -> (any SoftwareUpdater)? {
+    if version?.isDevelopmentBuild == true {
+      logger.info("A development build does not update itself")
+      return nil
+    }
+    return SparkleUpdater(delegate: updater) { [weak updater] in updater?.holdsQuestion ?? true }
   }
 
   /// Whether Sparkle's question whether to check automatically waits, which it does until a
@@ -102,7 +120,7 @@ final class Updater: NSObject, AutomaticUpdateSetting {
     !isQuiet
   }
 
-  /// Starts checking as the user chose.
+  /// Starts checking as the user chose; does nothing in a development build.
   func start() {
     do {
       try softwareUpdater?.startUpdater()

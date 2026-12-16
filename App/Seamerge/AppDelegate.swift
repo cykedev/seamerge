@@ -93,21 +93,20 @@ final class AppDelegate: NSObject {
 
   /// Creates the delegate of an app started with `arguments`, which keeps its settings and
   /// recent comparisons in `defaults`, listens at `socketURL` for the helper, which must meet
-  /// `clientRequirement`, keeps the copies of
-  /// collected files in `collectionCache`, the work of unfinished merges in `workStore`, the
-  /// copies of text pasted from `pasteboard` in `pastedTextCache` and those of patches in
-  /// `patchCache`, shows alerts, hides and comes
-  /// to the front with `presenter`, sets up Git and Tower in `integrationStore`, installs the
-  /// seamerge command with `commandLineTool`, updates itself with the updater that
-  /// `makeSoftwareUpdater` makes, and registers its service with `updateServices` when `bundle`
-  /// is in a folder of applications.
+  /// `clientRequirement`, keeps the copies of collected files in `collectionCache`, the work of
+  /// unfinished merges in `workStore`, the copies of text pasted from `pasteboard` in
+  /// `pastedTextCache` and those of patches in `patchCache`, shows alerts, hides and comes to the
+  /// front with `presenter`, sets up Git and Tower in `integrationStore`, installs the seamerge
+  /// command with `commandLineTool`, updates itself with the updater that `makeSoftwareUpdater`
+  /// makes, if it makes one, and registers its service with `updateServices` when `bundle` is in
+  /// a folder of applications.
   init(
     arguments: [String], defaults: UserDefaults, socketURL: URL, clientRequirement: String,
     collectionCache: CollectionCache = .standard, workStore: MergeWorkStore,
     pasteboard: NSPasteboard, pastedTextCache: PastedTextCache, patchCache: PatchCache,
     presenter: any AppPresenter,
     integrationStore: SystemIntegrationStore, commandLineTool: CommandLineTool,
-    makeSoftwareUpdater: @MainActor (Updater) -> any SoftwareUpdater = Updater.sparkle,
+    makeSoftwareUpdater: @MainActor (Updater) -> (any SoftwareUpdater)? = Updater.sparkle,
     bundle: URL, updateServices: @escaping @MainActor () -> Void
   ) {
     isLaunchedForSession = arguments.contains(HelperLaunch.argument)
@@ -163,12 +162,20 @@ final class AppDelegate: NSObject {
     welcome().showMergeFiles(sender)
   }
 
-  /// Shows the window Settings in front, made the first time it is needed.
+  /// Shows the window Settings in front, made the first time it is needed, with the setting of
+  /// updates unless the app does not update itself.
   @objc func showSettings(_ sender: Any?) {
     let controller =
-      settingsWindowController ?? SettingsWindowController(settings: settings, updates: updater)
+      settingsWindowController
+      ?? SettingsWindowController(settings: settings, updates: updateSetting)
     settingsWindowController = controller
     controller.showWindow(sender)
+  }
+
+  /// The setting of updates that the window Settings shows, none if the app does not update
+  /// itself.
+  var updateSetting: (any AutomaticUpdateSetting)? {
+    updater.updatesItself ? updater : nil
   }
 
   /// Looks for a new version at once and shows the result.
@@ -354,7 +361,8 @@ extension AppDelegate: NSMenuItemValidation {
   /// Set Up Git Integration… works while Git is not known to be missing and its sheet is not
   /// shown, Install Command Line Tool… while no sheet hangs on the welcome window, and is
   /// called Remove Command Line Tool… once the command of this copy is installed; Check for
-  /// Updates… works while no check runs; the other commands of the app always work.
+  /// Updates… works while no check runs, and never in a development build; the other commands of
+  /// the app always work.
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     switch menuItem.action {
     case #selector(showGitIntegration(_:)):

@@ -5,7 +5,7 @@ import Testing
 
 /// Updates with Sparkle: that the updater starts with the app, that its windows wait while a
 /// session window is in front, that the app never relaunches or quits for an update while a helper
-/// waits, and the one setting.
+/// waits, the one setting, and that a development build does not update itself.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1)))
 struct UpdaterTests {
@@ -191,8 +191,45 @@ struct UpdaterTests {
     #expect(!delegate.validateMenuItem(item))
   }
 
+  @Test func onlyAReleaseHasSparklesUpdater() async throws {
+    let sandbox = try AppSandbox()
+    let coordinator = try sandbox.startCoordinator(recorder: WindowRecorder())
+    let updater = Updater(helpers: coordinator) { _ in SoftwareUpdaterDouble() }
+
+    #expect(Updater.sparkle(for: updater, version: AppVersion("1.0.0+dev")) == nil)
+    #expect(Updater.sparkle(for: updater, version: AppVersion("1.0.0")) is SparkleUpdater)
+    #expect(Updater.sparkle(for: updater, version: AppVersion("1.1.0-beta.1")) is SparkleUpdater)
+    await coordinator.finish()
+  }
+
+  @Test func appWithoutAnUpdaterNeitherChecksNorOffersTheSetting() async throws {
+    let sandbox = try AppSandbox()
+    let delegate = makeDelegate(in: sandbox, softwareUpdater: nil)
+    let appMenu = try #require(delegate.mainMenu.menu.items.first?.submenu)
+    let item = try #require(appMenu.items.first { $0.title == "Check for Updates…" })
+
+    delegate.applicationDidFinishLaunching(
+      Notification(name: NSApplication.didFinishLaunchingNotification))
+    delegate.updater.windowDidBecomeKey(showsSession: false)
+    delegate.updater.checksAutomatically = true
+
+    #expect(!delegate.updater.updatesItself)
+    #expect(!delegate.updater.checksAutomatically)
+    #expect(!delegate.validateMenuItem(item))
+    #expect(delegate.updateSetting == nil)
+    await delegate.coordinator.finish()
+  }
+
+  @Test func appWithAnUpdaterOffersTheSetting() throws {
+    let sandbox = try AppSandbox()
+    let delegate = makeDelegate(in: sandbox, softwareUpdater: SoftwareUpdaterDouble())
+
+    #expect(delegate.updater.updatesItself)
+    #expect(delegate.updateSetting === delegate.updater)
+  }
+
   private func makeDelegate(
-    in sandbox: AppSandbox, softwareUpdater: SoftwareUpdaterDouble
+    in sandbox: AppSandbox, softwareUpdater: SoftwareUpdaterDouble?
   ) -> AppDelegate {
     AppDelegate(
       arguments: ["Seamerge", HelperLaunch.argument], defaults: sandbox.defaults,

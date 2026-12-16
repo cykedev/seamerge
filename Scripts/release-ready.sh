@@ -5,8 +5,9 @@
 #
 # Usage: Scripts/release-ready.sh
 #
-# The version is MARKETING_VERSION in App/Config/Version.xcconfig and the tag
-# is v<version>. The checks, in this order: CHANGELOG.md has a section for the
+# The version is SEAMERGE_VERSION in App/Config/Version.xcconfig and the tag
+# is v<version>. The checks, in this order: the version is one of a release,
+# without build metadata such as +dev; CHANGELOG.md has a section for the
 # version; the tag exists neither here nor on the remote; the working tree is
 # clean; the commit is on the remote branch the current branch tracks; and
 # Scripts/check.sh passes for this commit. The script changes nothing: it
@@ -27,8 +28,10 @@ fail() {
   exit 1
 }
 
-version=$(sed -n 's/^MARKETING_VERSION = //p' App/Config/Version.xcconfig)
-[ -n "$version" ] || fail "App/Config/Version.xcconfig sets no MARKETING_VERSION"
+version=$(sed -n 's/^SEAMERGE_VERSION = //p' App/Config/Version.xcconfig)
+[ -n "$version" ] || fail "App/Config/Version.xcconfig sets no SEAMERGE_VERSION"
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] \
+  || fail "SEAMERGE_VERSION is '$version'; a release needs a version such as 1.2.0 or 1.2.0-beta.1, without build metadata such as +dev"
 tag=v$version
 echo "Version $version, tag $tag"
 

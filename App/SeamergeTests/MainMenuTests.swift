@@ -118,15 +118,14 @@ import Testing
   }
 
   @Test func userGuideOfAReleaseStandsAtItsTagAndOfADevelopmentBuildOnMain() {
+    let main = "https://github.com/cykedev/seamerge/blob/main/Documentation/UserGuide.md"
     #expect(
-      UserGuide.url(version: "1.2.0", isDevelopmentBuild: false).absoluteString
+      UserGuide.url(version: AppVersion("1.2.0"), isDebugBuild: false).absoluteString
         == "https://github.com/cykedev/seamerge/blob/v1.2.0/Documentation/UserGuide.md")
+    #expect(UserGuide.url(version: AppVersion("1.2.0"), isDebugBuild: true).absoluteString == main)
     #expect(
-      UserGuide.url(version: "1.2.0", isDevelopmentBuild: true).absoluteString
-        == "https://github.com/cykedev/seamerge/blob/main/Documentation/UserGuide.md")
-    #expect(
-      UserGuide.url(version: nil, isDevelopmentBuild: false).absoluteString
-        == "https://github.com/cykedev/seamerge/blob/main/Documentation/UserGuide.md")
+      UserGuide.url(version: AppVersion("1.2.0+dev"), isDebugBuild: false).absoluteString == main)
+    #expect(UserGuide.url(version: nil, isDebugBuild: false).absoluteString == main)
   }
 
   /// A menu bar whose Seamerge Help opens nothing.

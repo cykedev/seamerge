@@ -1,8 +1,14 @@
 // The version of the app and of its command-line helper.
 //
-// MARKETING_VERSION follows Semantic Versioning and is what `seamerge --version`
-// prints. CURRENT_PROJECT_VERSION is the build number and rises by one with every
-// release, never resetting: Sparkle compares it to decide whether an update is newer.
+// SEAMERGE_VERSION follows Semantic Versioning and is the version of the next or the last
+// release. Only Scripts/release.sh builds the app with MARKETING_VERSION set to it. Every other
+// build, from Xcode, an archive or Scripts/check.sh, marks it as a development build, such as
+// 1.0.0+dev, which About Seamerge, the welcome window and `seamerge --version` show; such a build
+// neither checks for updates nor installs one, and its Seamerge Help opens the guide on main.
+//
+// CURRENT_PROJECT_VERSION is the build number and rises by one with every release, never
+// resetting: Sparkle compares it to decide whether an update is newer.
 
-MARKETING_VERSION = 1.0.0
+SEAMERGE_VERSION = 1.0.0
+MARKETING_VERSION = $(SEAMERGE_VERSION)+dev
 CURRENT_PROJECT_VERSION = 14

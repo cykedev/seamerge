@@ -24,25 +24,25 @@ final class UserGuide: NSObject {
   }
 
   /// The guide of the app in `bundle` as it stands at the tag of its version, so that it
-  /// describes the version that runs, or on the main branch for a build of the development,
-  /// whose version no tag names.
+  /// describes the version that runs, or on the main branch for a debug build or another build
+  /// of the development, whose version no tag names.
   static func url(of bundle: Bundle) -> URL {
     #if DEBUG
-      let isDevelopmentBuild = true
+      let isDebugBuild = true
     #else
-      let isDevelopmentBuild = false
+      let isDebugBuild = false
     #endif
-    return url(
-      version: bundle.infoDictionary?["CFBundleShortVersionString"] as? String,
-      isDevelopmentBuild: isDevelopmentBuild)
+    return url(version: AppVersion(of: bundle), isDebugBuild: isDebugBuild)
   }
 
-  /// The guide at the tag of `version`, or on the main branch for a build of the development or
-  /// without a version.
-  static func url(version: String?, isDevelopmentBuild: Bool) -> URL {
-    let reference = isDevelopmentBuild ? nil : version.map { "v\($0)" }
-    let address =
-      "https://github.com/cykedev/seamerge/blob/\(reference ?? "main")/Documentation/UserGuide.md"
+  /// The guide at the tag of `version`, or on the main branch for a debug build, a development
+  /// build or a build without a version.
+  static func url(version: AppVersion?, isDebugBuild: Bool) -> URL {
+    var reference = "main"
+    if let version, !isDebugBuild, !version.isDevelopmentBuild {
+      reference = "v\(version.text)"
+    }
+    let address = "https://github.com/cykedev/seamerge/blob/\(reference)/Documentation/UserGuide.md"
     guard let url = URL(string: address) else {
       preconditionFailure("The address of the user guide is no URL: \(address)")
     }

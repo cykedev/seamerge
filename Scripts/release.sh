@@ -25,7 +25,9 @@
 #
 # The script builds the commit that is checked out, from an export of it, and
 # refuses to run while the working tree has changes. It builds the app in the
-# Release configuration with the Hardened Runtime and a secure timestamp; signs
+# Release configuration with the Hardened Runtime and a secure timestamp, and
+# with the version SEAMERGE_VERSION of App/Config/Version.xcconfig, which every
+# other build marks as a development build; signs
 # the parts of Sparkle from the inside out and then the app; checks the
 # signatures and asks Gatekeeper; notarizes the app and staples the ticket to
 # it; packs it as Seamerge-<version>.zip and as a signed, notarized and stapled
@@ -88,11 +90,17 @@ cd "$root"
 setting() {
   sed -n "s/^$1 = //p" "$2"
 }
-version=$(setting MARKETING_VERSION App/Config/Version.xcconfig)
+version=$(setting SEAMERGE_VERSION App/Config/Version.xcconfig)
 build=$(setting CURRENT_PROJECT_VERSION App/Config/Version.xcconfig)
 team=$(setting DEVELOPMENT_TEAM App/Config/Signing.xcconfig)
 if [ -z "$version" ] || [ -z "$team" ]; then
   echo "error: no version in Version.xcconfig or no team in Signing.xcconfig" >&2
+  exit 1
+fi
+# A release carries the bare version; build metadata such as +dev marks the
+# builds that are no release.
+if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+  echo "error: SEAMERGE_VERSION in Version.xcconfig is '$version'; a release needs a version such as 1.2.0 or 1.2.0-beta.1, without build metadata such as +dev" >&2
   exit 1
 fi
 out=.build/release/$version
@@ -238,15 +246,23 @@ mkdir "$source"
 git archive --format=tar "$commit" | tar -x -C "$source" || fail "the commit could not be exported"
 
 # Packages come from a cache of the repository, and the keychain is never asked
-# for credentials of GitHub, so that no dialog stops the build.
+# for credentials of GitHub, so that no dialog stops the build. Every other build
+# marks its version as a development build; the release alone carries the bare
+# SEAMERGE_VERSION.
 step "Building Seamerge $version"
+# shellcheck disable=SC2016 # xcodebuild expands $(SEAMERGE_VERSION) itself
 xcodebuild -project "$source/App/Seamerge.xcodeproj" -scheme Seamerge -configuration Release \
   -derivedDataPath "$out/DerivedData" -packageCachePath "$root/.build/package-cache" \
   -packageAuthorizationProvider netrc -onlyUsePackageVersionsFromResolvedFile \
   -xcconfig "$source/App/Config/Signing.xcconfig" CODE_SIGN_IDENTITY="$identity" \
+  'MARKETING_VERSION=$(SEAMERGE_VERSION)' \
   clean build >> "$log" 2>&1 || fail "the build failed"
 app=$out/Seamerge.app
 ditto "$out/DerivedData/Build/Products/Release/Seamerge.app" "$app"
+built_version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist") \
+  || fail "the app states no version"
+[ "$built_version" = "$version" ] \
+  || fail "the app states version $built_version, not the version $version of the release"
 helper=$app/Contents/Helpers/seamerge
 sparkle=$app/Contents/Frameworks/Sparkle.framework
 sparkle_version=$sparkle/Versions/B
