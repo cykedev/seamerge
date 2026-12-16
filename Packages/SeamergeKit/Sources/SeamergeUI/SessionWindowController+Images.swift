@@ -2,14 +2,15 @@ import AppKit
 import ImageCompare
 import MergeModel
 import PaneKit
+import UniformTypeIdentifiers
 
 extension SessionWindowController {
   /// The commands that have an effect while the window shows images, as far as their
-  /// requirements hold: zooming, arranging and coupling the panes, opening the file in an
-  /// editor and showing the details of a side.
+  /// requirements hold: zooming, arranging and coupling the panes, drawing SVG files, opening
+  /// the file in an editor and showing the details of a side.
   static let commandsOfImages: Set<SessionCommand> = [
     .zoomIn, .zoomOut, .actualSize, .zoomToFit, .toggleScrollSynchronization, .showAlignedLines,
-    .showConnectedSides, .showSingleColumn, .openInEditor, .showDetails,
+    .showConnectedSides, .showSingleColumn, .showAsImage, .openInEditor, .showDetails,
   ]
 
   /// Shows `sides` in place of the lines of the files: each image in place of the pane of its
@@ -110,6 +111,76 @@ extension SessionWindowController {
         localized: "\(command.title), \(percent) percent", bundle: .module,
         comment: "VoiceOver after a command that zooms images, such as Zoom In, 200 percent."))
   }
+
+  /// Draws the SVG files of the window as images, or shows their text again, as the window
+  /// shows them now.
+  @objc func toggleImageView(_ sender: Any?) {
+    guard canPerform(.showAsImage) else { return }
+    if phase.images != nil {
+      imageDisplay.showsDrawingsAsImages = false
+      showTextOfDrawings()
+    } else {
+      imageDisplay.showsDrawingsAsImages = true
+      drawShownFiles()
+    }
+  }
+
+  /// Whether the window shows an SVG file, as text or as an image.
+  var showsDrawing: Bool {
+    if let images = phase.images {
+      return images.sides.old?.isDrawing == true || images.sides.new?.isDrawing == true
+    }
+    guard case .ready = phase, presentation.changes.session.kind == .diff else { return false }
+    return presentation.changes.session.inputs.values.contains { file in
+      Self.isDrawingName(file.label) || file.url.map { Self.isDrawingName($0.path) } == true
+    }
+  }
+
+  /// Whether the file name or path `name` ends in the extension of SVG files.
+  private static func isDrawingName(_ name: String) -> Bool {
+    let pathExtension = (name as NSString).pathExtension
+    return UTType(filenameExtension: pathExtension)?.conforms(to: .svg) == true
+  }
+
+  /// Draws the files in view as images, if they are SVG documents, once they are drawn; files
+  /// that cannot be drawn stay text, and so do files with copied changes that are not saved,
+  /// which an image could not show.
+  func drawShownFiles() {
+    guard case .ready = phase, showsDrawing, changedSides.shownChanges == nil else { return }
+    let session = presentation.changes.session
+    imageDisplay.drawing?.cancel()
+    imageDisplay.drawing = Task { [weak self] in
+      let sides = await ImageSides.drawings(of: session)
+      guard let self, !Task.isCancelled, case .ready = phase,
+        presentation.changes.session.holdsTheSameFiles(as: session)
+      else { return }
+      guard let sides else {
+        presentation.announce(
+          String(
+            localized: "Can’t draw this file", bundle: .module,
+            comment: "VoiceOver: an SVG file cannot be drawn as an image and stays text."))
+        NSSound.beep()
+        return
+      }
+      showImages(sides)
+      sessionDidChange()
+      stateDidChange()
+    }
+  }
+
+  /// Shows the text of the SVG files in view again, in place of their images.
+  func showTextOfDrawings() {
+    imageDisplay.drawing?.cancel()
+    guard phase.images != nil else { return }
+    let hadFocus = focusedImageSide != nil
+    phase = .ready
+    layout.showLinesAgain()
+    if hadFocus, let pane = presentation.leadingPane {
+      window?.makeFirstResponder(pane.documentView)
+    }
+    sessionDidChange()
+    stateDidChange()
+  }
 }
 
 extension SessionWindowController: ImagePanesDelegate {
@@ -160,9 +231,10 @@ extension SessionWindowController {
   /// another app may have saved it: reads both sides again, and keeps the image in view if its
   /// bytes are the same.
   ///
-  /// Tells whether the window shows images, which it reloads so.
+  /// Tells whether the window shows images of pixels, which it reloads so; SVG documents shown as
+  /// images reload as text.
   func reloadChangedImages() async -> Bool {
-    guard let images = phase.images else { return false }
+    guard let images = phase.images, !images.sides.areDrawings else { return false }
     let session = presentation.changes.session
     guard let old = Self.file(session.inputs.a), let new = Self.file(session.inputs.b) else {
       return true
@@ -193,5 +265,13 @@ extension SessionWindowController {
     sessionDidChange()
     stateDidChange()
     return true
+  }
+}
+
+extension Session {
+  /// Whether `other` compares the same files with the same bytes.
+  fileprivate func holdsTheSameFiles(as other: Session) -> Bool {
+    inputs.a.url == other.inputs.a.url && inputs.b.url == other.inputs.b.url
+      && inputs.a.bytes == other.inputs.a.bytes && inputs.b.bytes == other.inputs.b.bytes
   }
 }

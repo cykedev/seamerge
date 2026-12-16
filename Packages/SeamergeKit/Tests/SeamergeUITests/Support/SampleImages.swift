@@ -66,6 +66,17 @@ enum SampleImages {
     return (old, new)
   }
 
+  /// A small SVG document, a circle in a square of `side` units, filled with `color`.
+  static func svg(side: Int = 40, color: String = "#3366cc") -> String {
+    """
+    <svg xmlns="http://www.w3.org/2000/svg" width="\(side)" height="\(side)" \
+    viewBox="0 0 \(side) \(side)">
+      <circle cx="\(side / 2)" cy="\(side / 2)" r="\(side / 3)" fill="\(color)"/>
+    </svg>
+
+    """
+  }
+
   /// The images of `old` and `new`, either of which may be `/dev/null`.
   static func sides(old: URL, new: URL) async throws -> ImageSides {
     try #require(

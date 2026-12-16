@@ -492,6 +492,7 @@ extension SessionWindowController {
     if !withoutLines {
       takeFiles(of: collected)
     }
+    imageDisplay.drawing?.cancel()
     if let unavailable = collected.unavailable {
       layout.showInPlaceOfTheLines(
         UnavailableComparisonView(
@@ -518,6 +519,9 @@ extension SessionWindowController {
       restorePlace(of: file)
     }
     window?.representedURL = editableFileURL
+    if !withoutLines, imageDisplay.showsDrawingsAsImages {
+      drawShownFiles()
+    }
     if collected.unavailable != nil, let window,
       layout.sourcePanes.contains(where: { window.firstResponder === $0.pane.documentView })
     {

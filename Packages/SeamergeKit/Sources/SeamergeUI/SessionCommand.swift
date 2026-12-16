@@ -154,6 +154,9 @@ public enum SessionCommand: CaseIterable, Sendable {
   /// Fits the images in their panes, as they are when they open.
   case zoomToFit
 
+  /// Draws the SVG files of the window as images, or shows their text again.
+  case showAsImage
+
   /// Asks for a line and jumps to it in the pane with the focus.
   case goToLine
 
@@ -354,6 +357,10 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(localized: "Actual Size", bundle: .module, comment: "View menu command.")
     case .zoomToFit:
       String(localized: "Zoom to Fit", bundle: .module, comment: "View menu command for images.")
+    case .showAsImage:
+      String(
+        localized: "Show as Image", bundle: .module,
+        comment: "View menu command: draws an SVG file, which shows as text, as an image.")
     case .goToLine:
       String(localized: "Go to Line…", bundle: .module, comment: "Go menu command.")
     case .openInEditor:
@@ -551,6 +558,10 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(localized: "Hide Ignored Changes", bundle: .module, comment: "View menu command.")
     case .toggleFooter:
       String(localized: "Show Footer", bundle: .module, comment: "View menu command.")
+    case .showAsImage:
+      String(
+        localized: "Show as Text", bundle: .module,
+        comment: "View menu command: shows the text of an SVG file, which shows as an image.")
     default:
       nil
     }
@@ -646,6 +657,10 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(
         localized: "Fit the images in their panes", bundle: .module,
         comment: "Help tag of View > Zoom to Fit.")
+    case .showAsImage:
+      String(
+        localized: "Draw the SVG files of this window as images, or show their text",
+        bundle: .module, comment: "Help tag of View > Show as Image and Show as Text.")
     default:
       nil
     }
@@ -723,6 +738,7 @@ public enum SessionCommand: CaseIterable, Sendable {
     case .zoomOut: #selector(SessionWindowController.zoomOut(_:))
     case .actualSize: #selector(SessionWindowController.actualSize(_:))
     case .zoomToFit: #selector(SessionWindowController.zoomToFit(_:))
+    case .showAsImage: #selector(SessionWindowController.toggleImageView(_:))
     case .goToLine: #selector(SessionWindowController.goToLine(_:))
     case .openInEditor: #selector(SessionWindowController.openInEditor(_:))
     case .showDetails: #selector(SessionWindowController.showDetails(_:))

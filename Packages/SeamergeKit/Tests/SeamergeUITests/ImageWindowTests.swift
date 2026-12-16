@@ -172,7 +172,7 @@ import UniformTypeIdentifiers
       #expect(controller.canPerform(command), "\(command)")
     }
     for command in [
-      SessionCommand.zoomToFit, .copyToRight, .copyToLeft, .copyAllChangesToRight,
+      SessionCommand.zoomToFit, .showAsImage, .copyToRight, .copyToLeft, .copyAllChangesToRight,
       .find, .findAndReplace, .goToLine, .swapSides, .compareExactly, .toggleInvisibles,
       .toggleLineWrapping, .showAllLines, .collapseUnchangedLines, .toggleSyntaxHighlighting,
       .nextChange, .copyBlock, .save, .nextPane,
@@ -443,5 +443,79 @@ import UniformTypeIdentifiers
     left.insertTab(nil)
     #expect(window.firstResponder !== left)
     #expect(left.nextValidKeyView != nil)
+  }
+}
+
+/// SVG files: as text when they open, drawn as images on Show as Image for every SVG file of
+/// the window, and as text again on Show as Text.
+@MainActor
+@Suite(.timeLimit(.minutes(1))) struct DrawingWindowTests {
+  @Test func svgFileOpensAsTextAndShowsAsImageOnDemand() async throws {
+    let session = try await SampleDiffs.diff(
+      old: SampleImages.svg(color: "#3366cc"), new: SampleImages.svg(color: "#cc3366"),
+      label: "Icons/dot.svg")
+    let controller = try Windows.controller(for: session)
+    #expect(controller.phase.images == nil)
+    let item = NSMenuItem(title: "", action: SessionCommand.showAsImage.action, keyEquivalent: "")
+    #expect(controller.validateUserInterfaceItem(item) && item.title == "Show as Image")
+
+    controller.toggleImageView(nil)
+    await controller.imageDisplay.drawing?.value
+    let images = try #require(controller.phase.images)
+    #expect(images.sides.old?.isDrawing == true)
+    #expect(controller.presentation.headers[.a]?.imageSummary == "40 × 40 · SVG")
+    #expect(controller.validateUserInterfaceItem(item) && item.title == "Show as Text")
+    #expect(controller.canPerform(.zoomIn) && controller.canPerform(.copyPatch))
+    await images.waitForComparison()
+    guard case .compared(.changed(let areas)) = images.outcome else {
+      Issue.record("The drawings differ in color: \(images.outcome)")
+      return
+    }
+    #expect(areas.count == 1)
+
+    controller.toggleImageView(nil)
+    #expect(controller.phase.images == nil)
+    #expect(controller.layout.sourcePanes.allSatisfy { !$0.pane.isHidden })
+    #expect(controller.presentation.headers[.a]?.imageSummary == nil)
+    #expect(controller.canPerform(.find) && controller.canPerform(.toggleInvisibles))
+  }
+
+  @Test func showAsImageIsInvalidWhileTheSVGFileHasUnsavedChanges() async throws {
+    let session = try await WritableComparisons.diff(
+      old: Data(SampleImages.svg(color: "#3366cc").utf8),
+      new: Data(SampleImages.svg(color: "#cc3366").utf8), oldName: "dot-old.svg",
+      newName: "dot.svg")
+    let controller = try Windows.controller(for: session)
+    #expect(controller.canPerform(.showAsImage))
+    controller.copyAllChangesToRight(nil)
+    await controller.comparisonSwitcher.copying?.value
+    #expect(controller.hasUnsavedChanges)
+    #expect(!controller.canPerform(.showAsImage))
+    controller.toggleImageView(nil)
+    #expect(controller.phase.images == nil && controller.hasUnsavedChanges)
+
+    #expect(await controller.saveChangedFiles())
+    #expect(controller.canPerform(.showAsImage))
+  }
+
+  @Test func titleSaysWhatTheCommandDoesWithWhatTheWindowShows() async throws {
+    // A document that draws nothing is no image and stays text.
+    let empty = #"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>"#
+    let session = try await SampleDiffs.diff(
+      old: empty + "\n", new: empty + "\n\n", label: "Icons/empty.svg")
+    let controller = try Windows.controller(for: session)
+    let item = NSMenuItem(title: "", action: SessionCommand.showAsImage.action, keyEquivalent: "")
+    controller.toggleImageView(nil)
+    await controller.imageDisplay.drawing?.value
+    #expect(controller.phase.images == nil)
+    #expect(controller.validateUserInterfaceItem(item) && item.title == "Show as Image")
+  }
+
+  @Test func showAsImageActsOnlyOnSVGFiles() async throws {
+    let controller = try Windows.controller(for: try await SampleDiffs.greeting())
+    #expect(!controller.canPerform(.showAsImage))
+    #expect(SessionCommand.zoomToFit.keyEquivalent(in: .diff)?.key == "9")
+    #expect(SessionCommand.showAsImage.keyEquivalent(in: .diff) == nil)
+    #expect(!controller.canPerform(.zoomToFit))
   }
 }

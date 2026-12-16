@@ -72,6 +72,10 @@ extension SessionCommand {
     /// Fitting the images needs images that the user zoomed.
     case zoomedImages
 
+    /// Showing a file as an image or as text needs an SVG file in view without copied changes
+    /// that are not saved, which an image could not show.
+    case drawing
+
     /// Opening the file needs one on disk.
     case fileOnDisk
 
@@ -172,6 +176,7 @@ extension SessionCommand {
     case .zoomOut: .smallerSize
     case .actualSize: .otherSize
     case .zoomToFit: .zoomedImages
+    case .showAsImage: .drawing
     case .openInEditor: .fileOnDisk
     case .showDetails: .sideWithFocus
     case .copyBlock: .blockText

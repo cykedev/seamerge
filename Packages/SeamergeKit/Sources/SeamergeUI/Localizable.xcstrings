@@ -604,6 +604,9 @@
     "Base shown" : {
       "comment" : "VoiceOver after View > Show Base."
     },
+    "Can’t draw this file" : {
+      "comment" : "VoiceOver: an SVG file cannot be drawn as an image and stays text."
+    },
     "Can’t Read" : {
       "comment" : "A file or folder in the sidebar of which a side cannot be read."
     },
@@ -1001,6 +1004,9 @@
     },
     "Done" : {
       "comment" : "Toolbar button: save and close."
+    },
+    "Draw the SVG files of this window as images, or show their text" : {
+      "comment" : "Help tag of View > Show as Image and Show as Text."
     },
     "Drop a File" : {
       "comment" : "Compare Files: an empty field, which takes a file dragged onto it."
@@ -1807,6 +1813,12 @@
     },
     "Show All Lines" : {
       "comment" : "View menu command."
+    },
+    "Show as Image" : {
+      "comment" : "View menu command: draws an SVG file, which shows as text, as an image."
+    },
+    "Show as Text" : {
+      "comment" : "View menu command: shows the text of an SVG file, which shows as an image."
     },
     "Show Base" : {
       "comment" : "View menu command, and the setting of whether a new merge shows the base."

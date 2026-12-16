@@ -4,6 +4,7 @@ import ImageCompare
 import ImageIO
 import MergeModel
 import TextIO
+import UniformTypeIdentifiers
 import os
 
 /// The image of one side of a comparison.
@@ -13,6 +14,9 @@ struct ShownImage: Sendable {
 
   /// What the image tells about itself.
   var info: ImageInfo { file.info }
+
+  /// Whether the image is an SVG document drawn, rather than a file of pixels.
+  var isDrawing: Bool { info.format == .svg }
 }
 
 /// The images of the two sides of a comparison, either of which may be missing, as for a new or
@@ -23,6 +27,11 @@ struct ImageSides: Sendable {
 
   /// The image of the newer file, or `nil` if the file is missing.
   let new: ShownImage?
+
+  /// Whether the images are SVG documents drawn, rather than files of pixels.
+  var areDrawings: Bool {
+    old?.isDrawing == true || new?.isDrawing == true
+  }
 
   /// Whether `other` holds the same files with the same bytes on each side.
   func holdsTheSameFiles(as other: ImageSides) -> Bool {
@@ -68,6 +77,21 @@ struct ImageSides: Sendable {
     }
   }
 
+  /// Draws the SVG documents of `session`, a comparison of text files, away from the main actor;
+  /// `nil` unless both are SVG documents, or one is and the other side is missing.
+  ///
+  /// Drawing a document once tells whether it draws anything, which takes as long as its shapes.
+  @concurrent
+  static func drawings(of session: Session) async -> ImageSides? {
+    let (old, new) = (Self.drawing(of: session.inputs.a), Self.drawing(of: session.inputs.b))
+    switch (old, new) {
+    case (.image(let old), .image(let new)): return ImageSides(old: old, new: new)
+    case (.image(let old), .missing): return ImageSides(old: old, new: nil)
+    case (.missing, .image(let new)): return ImageSides(old: nil, new: new)
+    default: return nil
+    }
+  }
+
   /// What a side of a comparison of images holds.
   private enum Content {
     case image(ShownImage)
@@ -92,6 +116,20 @@ struct ImageSides: Sendable {
       return .other
     }
     return ImageFile(file: loaded).map { .image(ShownImage(file: $0)) }
+      ?? .other
+  }
+
+  /// Reads the side `file` of a comparison as an SVG document.
+  private static func drawing(of file: SourceFile) -> Content {
+    if let url = file.url, FileOrigin(url: url) == .missing { return .missing }
+    let loaded: LoadedFile
+    do {
+      loaded = try LoadedFile(bytes: file.bytes)
+    } catch {
+      logger.error("Cannot read a side as text to draw it: \(String(describing: error))")
+      return .other
+    }
+    return ImageFile(svgFile: loaded).map { .image(ShownImage(file: $0)) }
       ?? .other
   }
 

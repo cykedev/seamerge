@@ -100,6 +100,9 @@ public final class SessionWindowController: NSWindowController {
     }
   }
 
+  /// How the window shows the SVG files among its files.
+  var imageDisplay = ImageDisplay()
+
   /// Which file of its collection a window that compares several files shows, and what it has
   /// read of them; `nil` for a window of one session.
   let collectionNavigator: CollectionNavigator?
@@ -629,6 +632,7 @@ extension SessionWindowController: NSWindowDelegate {
   public func windowWillClose(_ notification: Notification) {
     comparisonSwitcher.stopBringingBack()
     phase.images?.close()
+    imageDisplay.drawing?.cancel()
     fileLoad?.cancel()
     presentation.search.close()
     // The steps of undo keep the comparisons they bring back. The find bar's field editor may
@@ -768,10 +772,11 @@ extension SessionWindowController: NSUserInterfaceValidations {
   }
 
   /// Whether what `command` switches is on: the base hidden, the result maximized, the
-  /// invisible characters shown, the footer hidden.
+  /// invisible characters shown, the footer hidden, SVG files drawn as images.
   func isSwitchedOn(_ command: SessionCommand) -> Bool {
     switch command {
     case .toggleFooter: !settings.showsFooter
+    case .showAsImage: phase.images?.sides.areDrawings == true
     case .toggleBase: !layout.showsBase
     case .toggleResultMaximized: layout.maximizesResult
     case .toggleInvisibles: presentation.allPanes.contains(where: \.showsInvisibles)
@@ -849,6 +854,8 @@ extension SessionWindowController: NSUserInterfaceValidations {
         ?? (fontSize != settings.fontSize)
     case .zoomedImages:
       phase.images?.canFit ?? false
+    case .drawing:
+      showsDrawing && changedSides.shownChanges == nil
     case .fileOnDisk:
       editableFileURL != nil
     case .sideWithFocus:

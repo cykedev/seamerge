@@ -82,6 +82,16 @@ extension SessionWindowController {
       changed[role] = SourceFile(bytes: bytes, label: file.label, url: url)
     }
     guard !changed.isEmpty else { return }
+    // SVG documents shown as images reload as text and are drawn again.
+    let redraws = phase.images != nil
+    if redraws {
+      showTextOfDrawings()
+    }
+    defer {
+      if redraws, imageDisplay.showsDrawingsAsImages {
+        drawShownFiles()
+      }
+    }
     collectionNavigator?.shownFileChangedOnDisk()
     // Reloaded or not, the window has seen these bytes: it asks no more about them, and an undo
     // that brings back the files before stays.
