@@ -136,6 +136,7 @@ extension SessionWindowController {
     images.showsInOnePlace = usesColumn
     layout.columnOffersSides = view == .toggle
     placeImagesInPanes(images)
+    images.updateNavigators()
   }
 
   /// Shows the image of the other side in place of the one in Toggle, at once, at the same zoom

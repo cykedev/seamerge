@@ -794,6 +794,9 @@
     "chosen as the result" : {
       "comment" : "VoiceOver: the image of a side that a merge takes as its result, after its name."
     },
+    "Click or drag to show another part of the image" : {
+      "comment" : "Help tag of the navigator, the small picture of a zoomed image."
+    },
     "Clipboard" : {
       "comment" : "The name of a side that holds text pasted from the clipboard."
     },

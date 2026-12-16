@@ -20,6 +20,12 @@ protocol ImagePaneViewDelegate: AnyObject {
   /// The image of the pane cannot be decoded in full.
   func imagePaneCannotDecode(_ pane: ImagePaneView)
 
+  /// The pane shows its image in another rendition, as once it is decoded for the zoom.
+  func imagePaneDidShowRendition(_ pane: ImagePaneView)
+
+  /// The pointer moved over the pane.
+  func imagePanePointerDidMove(_ pane: ImagePaneView)
+
   /// How large the image of `pane` shows, in percent of its actual size, or `nil` if it shows
   /// none.
   func percentOfActualSize(of pane: ImagePaneView) -> Int?
@@ -30,7 +36,8 @@ protocol ImagePaneViewDelegate: AnyObject {
 
 /// One side of a comparison of images: the image on the background of text, in its frame, which
 /// starts at the top-left of the pane, zoomed and scrolled in a scroll view, a quiet
-/// checkerboard where it is transparent, and above it the highlights of what changed.
+/// checkerboard where it is transparent, above it the highlights of what changed, and in its
+/// top-right corner, while the image is zoomed beyond the pane, the navigator.
 ///
 /// A pane without an image, the side of a new or a deleted file, shows the background alone.
 @MainActor
@@ -64,6 +71,10 @@ final class ImagePaneView: NSView {
   /// The changes the pane highlights, or `nil` while there are none.
   private(set) var changes: ImageChanges?
 
+  /// The small picture of the whole image that shows where the pane stands, while the window
+  /// shows it here.
+  let navigator = ImageNavigatorView()
+
   /// The changes for VoiceOver, while there are any.
   private var changeElements: ImageChangeElements?
 
@@ -95,6 +106,8 @@ final class ImagePaneView: NSView {
     scrollView.autoresizingMask = [.width, .height]
     addSubview(scrollView)
     addSubview(highlight)
+    navigator.pane = self
+    addSubview(navigator)
     let clipView = scrollView.contentView
     clipView.postsBoundsChangedNotifications = true
     NotificationCenter.default.addObserver(
@@ -132,6 +145,20 @@ final class ImagePaneView: NSView {
 
   override func keyDown(with event: NSEvent) {
     interpretKeyEvents([event])
+  }
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    for area in trackingAreas where area.owner === self {
+      removeTrackingArea(area)
+    }
+    addTrackingArea(
+      NSTrackingArea(
+        rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self))
+  }
+
+  override func mouseMoved(with event: NSEvent) {
+    delegate?.imagePanePointerDidMove(self)
   }
 
   override func moveUp(_ sender: Any?) {
@@ -219,6 +246,7 @@ final class ImagePaneView: NSView {
     highlight.halo = colors.halo
     highlight.rim = colors.currentChangeRim
     highlight.fadesIn = colors.fadesInTheCurrentChange
+    navigator.take(colors)
   }
 
   /// Highlights the current change of `changes`, and with `overlaid` its changed pixels, or
@@ -283,6 +311,30 @@ final class ImagePaneView: NSView {
     canvas.setFrameOrigin(offset)
     show(
       magnification: magnification, origin: CGPoint(x: origin.x + shift.x, y: origin.y + shift.y))
+  }
+
+  /// Whether the frame of the image reaches beyond the room for it at the zoom, so that only a
+  /// part of it is in view.
+  var isZoomedBeyondItsRoom: Bool {
+    guard let frameSize else { return false }
+    let room = roomForImage
+    return frameSize.width * magnification > room.width + Self.roundingSlack
+      || frameSize.height * magnification > room.height + Self.roundingSlack
+  }
+
+  /// How far a frame may reach beyond the room for it, in points, and still count as fitting,
+  /// for the rounding of a fitted zoom.
+  private static let roundingSlack: CGFloat = 0.5
+
+  /// The part of the frame of the image in view, in its pixels, within the frame.
+  var visibleFrameRect: CGRect {
+    guard let frameSize else { return .zero }
+    return scrollView.contentView.bounds.intersection(CGRect(origin: .zero, size: frameSize))
+  }
+
+  /// The image as the pane shows it now, the rendition decoded last, or `nil` before any.
+  var shownImage: CGImage? {
+    rendition?.image
   }
 
   /// The room the image has in the pane, in points, inside the margin around it.
@@ -480,6 +532,7 @@ final class ImagePaneView: NSView {
       }
       self.rendition = rendition
       canvas.show(rendition.image)
+      delegate?.imagePaneDidShowRendition(self)
     }
   }
 
@@ -496,6 +549,7 @@ final class ImagePaneView: NSView {
   func close() {
     renditionTask?.cancel()
     highlight.close()
+    navigator.close()
     NotificationCenter.default.removeObserver(self)
   }
 }

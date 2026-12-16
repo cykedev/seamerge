@@ -26,11 +26,16 @@ final class ImageDividerView: NSView {
   /// Keeps the leading pane to the left of the divider.
   private let leadingClip = NSView()
 
+  /// The navigator of the trailing pane, above both panes and the divider, which the leading
+  /// pane would cover in the pane itself.
+  let navigator = ImageNavigatorView()
+
   override init(frame frameRect: NSRect) {
     super.init(frame: frameRect)
     leadingClip.clipsToBounds = true
     addSubview(leadingClip)
     addSubview(handle)
+    addSubview(navigator)
     handle.didMove = { [weak self] in self?.needsLayout = true }
     handle.paneBelow = { [weak self] in self?.trailing }
   }
@@ -46,6 +51,7 @@ final class ImageDividerView: NSView {
   func show(leading: ImagePaneView, trailing: ImagePaneView) {
     self.leading = leading
     self.trailing = trailing
+    navigator.pane = trailing
     for pane in [trailing, leading] {
       pane.removeFromSuperview()
       pane.translatesAutoresizingMaskIntoConstraints = true
@@ -92,6 +98,7 @@ final class ImageDividerView: NSView {
     }
     let width = WindowMetrics.imageDividerHitWidth
     handle.frame = CGRect(x: x - width / 2, y: 0, width: width, height: bounds.height)
+    navigator.update()
   }
 }
 

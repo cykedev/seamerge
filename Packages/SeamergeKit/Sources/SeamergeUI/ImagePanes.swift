@@ -31,6 +31,10 @@ protocol ImagePanesDelegate: AnyObject {
 /// at its center as the alignment says; all show the same pixel of that frame at their top-left
 /// corners at the same magnification, so that images of different sizes stand in the same scale
 /// and their difference in size stays visible.
+///
+/// While an image is zoomed beyond its pane, a navigator in the top-right corner shows the whole
+/// image and where the pane stands: one for panes that show together, at the right, and one for
+/// each pane that zooms on its own.
 @MainActor
 final class ImagePanes {
   /// How far the comparison of the pixels has come.
@@ -158,6 +162,7 @@ final class ImagePanes {
       for (role, pane) in panes {
         pane.highlight.showsOverlay = isOverlaid(role)
       }
+      updateNavigators()
     }
   }
 
@@ -169,6 +174,7 @@ final class ImagePanes {
       for pane in panes.values {
         pane.highlight.showsSpotlight = showsSpotlight
       }
+      updateNavigators()
     }
   }
 
@@ -284,9 +290,11 @@ final class ImagePanes {
     for (role, pane) in panes {
       pane.show(shown[role], overlaid: isOverlaid(role))
     }
+    updateNavigators()
   }
 
-  /// Gives the panes and the divider `colors`, as when the display options change.
+  /// Gives the panes, the divider and the navigators `colors`, as when the display options
+  /// change.
   func take(_ colors: ImageColors) {
     for pane in panes.values {
       pane.colors = colors
@@ -294,10 +302,11 @@ final class ImagePanes {
     take(divider: colors)
   }
 
-  /// Gives the divider `colors`.
+  /// Gives the divider and its navigator `colors`.
   private func take(divider colors: ImageColors) {
     divider?.handle.lineColor = colors.dividerLine
     divider?.handle.halo = colors.halo
+    divider?.navigator.take(colors)
   }
 
   /// Lays each image into its frame: while the panes show together, the frame they share, the
@@ -325,6 +334,37 @@ final class ImagePanes {
     } else if let leading {
       follow(leading)
     }
+    updateNavigators()
+  }
+
+  /// Has each navigator show its pane as it stands now, or rest where the window does not show it.
+  ///
+  /// Across the divider, the one above the images shows; else, while the panes show together,
+  /// the one of the pane at the right, and one in each pane that zooms on its own. With
+  /// `waking`, the navigators of that pane show, as when the image scrolled or zoomed.
+  func updateNavigators(waking pane: ImagePaneView? = nil) {
+    guard !isClosed else { return }
+    let shown = shownPanes
+    let trailing = shown.last
+    for candidate in panes.values {
+      candidate.navigator.isAllowed =
+        !showsDivider && shown.contains(candidate)
+        && (!zoomsTogether || candidate === trailing)
+    }
+    divider?.navigator.isAllowed = showsDivider
+    for navigator in navigators {
+      navigator.update()
+    }
+    guard let pane else { return }
+    let woken = zoomsTogether ? navigators : navigators.filter { $0.pane === pane }
+    for navigator in woken where navigator.isAllowed {
+      navigator.wake()
+    }
+  }
+
+  /// The navigators of the panes and the one above the divider.
+  var navigators: [ImageNavigatorView] {
+    panes.values.map(\.navigator) + [divider?.navigator].compactMap(\.self)
   }
 
   /// Whether the pane of `role` lays the overlay over the changed pixels: the newer image of a
@@ -511,6 +551,7 @@ final class ImagePanes {
     for pane in panes.values {
       pane.close()
     }
+    divider?.navigator.close()
   }
 
   /// The zoom of `pane`: fitted to its own image, or while the panes show together to the frame
@@ -558,6 +599,7 @@ final class ImagePanes {
     if showsDivider, let divider, divider.handle.keepsToTheImages {
       divider.centerOnTheImages()
     }
+    updateNavigators()
     delegate?.imagePanesDidZoom(self)
   }
 
@@ -631,6 +673,7 @@ final class ImagePanes {
     for role in pairings.first?.highlighted ?? [] {
       panes[role]?.show(changes, overlaid: isOverlaid(role))
     }
+    updateNavigators()
     let area = changes.rect(of: index)
     let room = pane.roomForImage
     let filling = min(
@@ -731,18 +774,38 @@ extension ImagePanes: ImagePaneViewDelegate {
       glide?.stop()
     }
     follow(pane)
+    updateNavigators(waking: pane)
   }
 
   func imagePaneDidMagnify(_ pane: ImagePaneView) {
     glide?.stop()
     isFitted = false
     follow(pane)
+    updateNavigators(waking: pane)
     delegate?.imagePanesDidZoom(self)
   }
 
   func imagePaneDidResize(_ pane: ImagePaneView) {
-    guard isFitted, !isFollowing, !isMoving else { return }
+    guard isFitted, !isFollowing, !isMoving else {
+      updateNavigators()
+      return
+    }
     fit()
+  }
+
+  func imagePanePointerDidMove(_ pane: ImagePaneView) {
+    guard !isClosed else { return }
+    // Only the navigators that serve the pane wake; nothing else moved.
+    for navigator in navigators
+    where navigator.isAllowed && (zoomsTogether || navigator.pane === pane) {
+      navigator.wake()
+    }
+  }
+
+  func imagePaneDidShowRendition(_ pane: ImagePaneView) {
+    for navigator in navigators where navigator.pane === pane {
+      navigator.update()
+    }
   }
 
   func imagePane(_ pane: ImagePaneView, didChangeBackingScaleFrom oldScale: CGFloat) {

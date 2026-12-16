@@ -194,6 +194,31 @@ enum WindowMetrics {
   /// The side of a square of the checkerboard behind a transparent image, at every zoom.
   static let checkerboardSquareSide: CGFloat = 8
 
+  /// The largest size of the navigator of a zoomed image, which shows the whole image at most
+  /// this wide and this tall.
+  static let imageNavigatorSize = CGSize(width: 160, height: 120)
+
+  /// The share of the width and of the height of its pane that the navigator takes at most, so
+  /// that it never hides much of the image.
+  static let imageNavigatorShareOfPane: CGFloat = 0.35
+
+  /// The length below which the navigator would be too small to use, in points of its longer
+  /// side: in a smaller pane, it does not show.
+  static let imageNavigatorLeastSide: CGFloat = 48
+
+  /// How far the navigator stands from the top and the right edge of its pane, clear of the
+  /// scroller.
+  static let imageNavigatorInset: CGFloat = 12
+
+  /// The radius of the corners of the navigator.
+  static let imageNavigatorCornerRadius: CGFloat = 6
+
+  /// The width of the line around the part of the image in view in the navigator.
+  static let imageNavigatorViewLineWidth: CGFloat = 1.5
+
+  /// The diameter of the mark of a change in the navigator.
+  static let imageNavigatorMarkDiameter: CGFloat = 6
+
   /// The size of a new window.
   static let defaultContentSize = CGSize(width: 1280, height: 800)
 
