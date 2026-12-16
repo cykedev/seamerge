@@ -94,17 +94,64 @@ final class DifftoolRun {
 
   isolated deinit {
     // A tool that still waits would keep Git running.
-    let reply = open(replies.path, O_WRONLY | O_NONBLOCK)
-    if reply >= 0 {
-      _ = "1\n".withCString { Darwin.write(reply, $0, 2) }
-      close(reply)
-    }
-    process?.terminate()
+    _ = Self.offer(1, to: replies.path)
+    terminateTree()
     do {
       try FileManager.default.removeItem(at: folder)
     } catch {
       Issue.record("Could not remove \(folder.path): \(error)")
     }
+  }
+
+  /// How long the test waits for Git or the tool before it gives up and ends the run.
+  static let patience = Duration.seconds(30)
+
+  /// Ends Git and everything it started, the helper and the tool, so that no run outlives its
+  /// test, and waits until Git has gone.
+  private func terminateTree() {
+    guard let process, process.isRunning else { return }
+    var tree = [process.processIdentifier]
+    var index = 0
+    while index < tree.count {
+      tree += Self.children(of: tree[index])
+      index += 1
+    }
+    // Children first, so that none is left to start another.
+    for identifier in tree.reversed() {
+      kill(identifier, SIGKILL)
+    }
+    process.waitUntilExit()
+  }
+
+  /// The processes whose parent is `identifier`.
+  private static func children(of identifier: pid_t) -> [pid_t] {
+    let lister = Process()
+    lister.executableURL = URL(filePath: "/usr/bin/pgrep")
+    lister.arguments = ["-P", "\(identifier)"]
+    let pipe = Pipe()
+    lister.standardOutput = pipe
+    lister.standardError = FileHandle.nullDevice
+    do {
+      try lister.run()
+    } catch {
+      return []
+    }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    lister.waitUntilExit()
+    return String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap {
+      pid_t($0)
+    }
+  }
+
+  /// Writes `status` into the pipe at `path` if the tool is reading it right now, and says
+  /// whether it was.
+  private static func offer(_ status: Int32, to path: String) -> Bool {
+    // Without a reader, opening for writing fails at once instead of waiting.
+    let descriptor = open(path, O_WRONLY | O_NONBLOCK)
+    guard descriptor >= 0 else { return false }
+    defer { close(descriptor) }
+    let line = Array("\(status)\n".utf8)
+    return Darwin.write(descriptor, line, line.count) == line.count
   }
 
   /// Writes `text` into the file at `path` of the working tree.
@@ -155,16 +202,28 @@ final class DifftoolRun {
     }
   }
 
-  /// The next comparison Git hands the tool, once it does.
+  /// The next comparison Git hands the tool, once it does; it fails when that takes longer than
+  /// `patience` or Git ends without one.
   func nextComparison() async throws -> Comparison {
-    let path = requests.path
-    let text = await Task.detached {
-      // Opening the pipe waits until the tool opens it to write.
-      let handle = FileHandle(forReadingAtPath: path)
-      return handle.map { String(decoding: $0.readDataToEndOfFile(), as: UTF8.self) }
-    }.value
-    let lines = try #require(text?.components(separatedBy: "\n"))
-    try #require(lines.count >= 4, "The tool wrote \(lines)")
+    // Opening for reading and writing never waits for the tool, and the pipe never ends while the
+    // test holds it, so that the wait below can give up.
+    let descriptor = open(requests.path, O_RDWR | O_NONBLOCK)
+    try #require(descriptor >= 0, "Cannot open \(requests.path)")
+    defer { close(descriptor) }
+    var received = Data()
+    var buffer = [UInt8](repeating: 0, count: 4096)
+    let deadline = ContinuousClock.now + Self.patience
+    while received.filter({ $0 == UInt8(ascii: "\n") }).count < 4 {
+      let count = read(descriptor, &buffer, buffer.count)
+      if count > 0 {
+        received.append(contentsOf: buffer[..<count])
+        continue
+      }
+      try #require(process?.isRunning == true, "Git ended before it handed over a comparison")
+      try #require(ContinuousClock.now < deadline, "The tool wrote nothing in time")
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    let lines = String(decoding: received, as: UTF8.self).components(separatedBy: "\n")
     // Git passes the working copy by its path from the folder it starts the tool in.
     let workingDirectory = URL(filePath: lines[0], directoryHint: .isDirectory)
     let side = { (path: String) in URL(filePath: path, relativeTo: workingDirectory).absoluteURL }
@@ -173,28 +232,49 @@ final class DifftoolRun {
       path: lines[3])
   }
 
-  /// Ends the comparison Git waits for with `status`, as the helper ends with the outcome of its
-  /// window: 0 for saved, 1 for cancelled.
+  /// Ends the comparison Git waits for with `status`.
+  ///
+  /// The status is the helper's outcome of its window: 0 for saved, 1 for cancelled. Records an
+  /// issue when the tool does not take it in `patience`.
   func reply(_ status: Int32) async {
     let path = replies.path
-    await Task.detached {
-      // Opening the pipe waits until the tool opens it to read.
-      guard let handle = FileHandle(forWritingAtPath: path) else {
-        Issue.record("Cannot open \(path)")
+    let deadline = ContinuousClock.now + Self.patience
+    while !Self.offer(status, to: path) {
+      guard ContinuousClock.now < deadline, process?.isRunning == true else {
+        Issue.record("The tool did not take the reply")
         return
       }
       do {
-        try handle.write(contentsOf: Data("\(status)\n".utf8))
-        try handle.close()
+        try await Task.sleep(for: .milliseconds(10))
       } catch {
-        Issue.record("Cannot reply to the tool: \(error)")
+        return
       }
-    }.value
+    }
   }
 
   /// Waits until `git difftool` ends and returns its exit status and what it wrote.
+  ///
+  /// When Git does not end in `patience`, it is ended with everything it started and the status
+  /// is -1.
   func finish() async throws -> (status: Int32, output: String) {
-    let status = await finished?.value ?? -1
+    var status: Int32 = -1
+    if let finished {
+      let ended = await withTaskGroup(of: Int32?.self) { group in
+        group.addTask { await finished.value }
+        group.addTask {
+          try? await Task.sleep(for: Self.patience)
+          return nil
+        }
+        let first = await group.next() ?? nil
+        if first == nil {
+          Issue.record("git difftool did not end")
+          terminateTree()
+        }
+        group.cancelAll()
+        return first
+      }
+      status = ended ?? -1
+    }
     return (status, try String(contentsOf: output, encoding: .utf8))
   }
 }
