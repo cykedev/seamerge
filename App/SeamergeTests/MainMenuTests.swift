@@ -97,6 +97,8 @@ import Testing
   }
 
   @Test func seamergeHelpIsActiveAndOpensTheUserGuide() throws {
+    // A menu validates its items through the application, which no other test may have made yet.
+    let application = NSApplication.shared
     var opened: [URL] = []
     let guide = URL(filePath: "/guide")
     let mainMenu = MainMenu(
@@ -110,7 +112,7 @@ import Testing
     mainMenu.helpMenu.update()
     #expect(help.isEnabled)
     let action = try #require(help.action)
-    #expect(NSApplication.shared.sendAction(action, to: help.target, from: help))
+    #expect(application.sendAction(action, to: help.target, from: help))
 
     #expect(opened == [guide])
   }
