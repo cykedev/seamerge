@@ -16,6 +16,9 @@ enum SessionWindowContent {
   /// Why the files of `comparison` cannot be compared, in place of their lines.
   case unavailable(UnavailableComparison)
 
+  /// The images of the files of a comparison, in place of their lines.
+  case images(ImageSides)
+
   /// Why the files of `merge`, which are not text, show no lines, with the sheet that asks which
   /// side to take as a whole once the window shows.
   case binaryMerge(BinaryMerge)
@@ -28,13 +31,18 @@ enum SessionWindowContent {
   var workKeeper: MergeWorkKeeper? {
     switch self {
     case .lines(let keeper), .pending(_, let keeper): keeper
-    case .unavailable, .binaryMerge, .collection: nil
+    case .unavailable, .images, .binaryMerge, .collection: nil
     }
   }
 
   /// The comparison whose files cannot be compared, or `nil`.
   var unavailable: UnavailableComparison? {
     if case .unavailable(let comparison) = self { comparison } else { nil }
+  }
+
+  /// The images of the files, or `nil`.
+  var images: ImageSides? {
+    if case .images(let sides) = self { sides } else { nil }
   }
 
   /// The merge of files that are not text, or `nil`.

@@ -23,6 +23,10 @@ public enum SessionLoadingError: LocalizedError, Equatable {
   /// lines.
   case binaryFileInPatch(URL)
 
+  /// The file is an image whose pixels cannot be decoded in full, as when it is damaged or cut
+  /// short.
+  case undecodableImage(URL)
+
   /// Why the comparison of `files` failed, if the files are known.
   init(_ error: MergeModelError, files: Session.Inputs<SessionFile>?) {
     self =
@@ -70,6 +74,10 @@ public enum SessionLoadingError: LocalizedError, Equatable {
       String(
         localized: "The patch holds no lines of “\(url.lastPathComponent)”.",
         bundle: .module, comment: "Alert: a patch only says that a binary file differs.")
+    case .undecodableImage(let url):
+      String(
+        localized: "Seamerge can’t show the image “\(url.lastPathComponent)”.",
+        bundle: .module, comment: "Alert: the pixels of an image cannot be decoded.")
     }
   }
 
@@ -100,6 +108,10 @@ public enum SessionLoadingError: LocalizedError, Equatable {
       String(
         localized: "Compare the files themselves to see how they differ.",
         bundle: .module, comment: "Alert: what to do about a file that a patch shows no lines of.")
+    case .undecodableImage:
+      String(
+        localized: "The file may be damaged or incomplete. Open it in the app that made it.",
+        bundle: .module, comment: "Alert: what to do about an image that cannot be decoded.")
     }
   }
 }

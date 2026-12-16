@@ -1,7 +1,8 @@
 /// What a session window shows of the lines of its files.
 ///
 /// The window takes the commands of the lines only while it shows them and brings back no earlier
-/// comparison; otherwise it takes those of a window of several files and of the footer.
+/// comparison; otherwise it takes those of a window of several files and of the footer, and
+/// while it shows images those that zoom and arrange them.
 enum SessionPhase {
   /// The headers of the files above empty panes, while the task gets the lines ready; without
   /// one, before the window begins to wait for the lines of a file of its collection.
@@ -12,6 +13,9 @@ enum SessionPhase {
 
   /// Why a window of several files shows none of them, in place of the lines.
   case placeholder(CollectionPlaceholder)
+
+  /// The images of the files, in place of their lines.
+  case images(ImagePanes)
 
   /// The lines of the files.
   case ready
@@ -31,11 +35,17 @@ enum SessionPhase {
     if case .placeholder(let placeholder) = self { placeholder } else { nil }
   }
 
-  /// Whether the window shows lines, or will once they are ready, rather than why it shows none.
+  /// The images the window shows in place of the lines, or `nil`.
+  var images: ImagePanes? {
+    if case .images(let images) = self { images } else { nil }
+  }
+
+  /// Whether the window shows lines, or will once they are ready, rather than images or why it
+  /// shows none.
   var showsLines: Bool {
     switch self {
     case .loading, .ready: true
-    case .unavailable, .placeholder: false
+    case .unavailable, .placeholder, .images: false
     }
   }
 }

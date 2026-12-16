@@ -496,6 +496,8 @@ extension SessionWindowController {
       layout.showInPlaceOfTheLines(
         UnavailableComparisonView(
           title: unavailable.title, message: unavailable.message(in: SessionContext())))
+    } else if !withoutLines, let images = collected.images {
+      showImages(images, compared: collected.imageComparison)
     } else {
       layout.showLinesAgain()
     }
@@ -534,6 +536,9 @@ extension SessionWindowController {
     case .loading:
       return
     case .ready:
+      collectionNavigator.keepPlace(currentPlace)
+      collectionNavigator.keepChanges(changedSides.shownChanges)
+    case .images:
       collectionNavigator.keepPlace(currentPlace)
       collectionNavigator.keepChanges(changedSides.shownChanges)
     case .unavailable, .placeholder:

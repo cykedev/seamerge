@@ -41,6 +41,7 @@ extension SessionWindowController {
   @objc func toggleScrollSynchronization(_ sender: Any?) {
     guard canPerform(.toggleScrollSynchronization) else { return }
     presentation.scrollSync.isEnabled.toggle()
+    phase.images?.isCoupled = presentation.scrollSync.isEnabled
     updateFooter()
     announceOutcome(of: .toggleScrollSynchronization)
   }
@@ -66,12 +67,18 @@ extension SessionWindowController {
   func show(_ arrangement: LineArrangement) {
     guard arrangement != presentation.lineArrangement, canShow(arrangement) else { return }
     let hadFocus = presentation.allPanes.contains { $0.isShown && $0.holdsFocus }
+    let hadImageFocus = focusedImageSide != nil
     if arrangement != .singleColumn {
       presentation.setAlignsLines(arrangement == .aligned)
     }
     let paneWithFocus = presentation.setShowsSingleColumn(arrangement == .singleColumn)
     if hadFocus, let paneWithFocus {
       window?.makeFirstResponder(paneWithFocus.documentView)
+    }
+    if hadImageFocus, let images = phase.images {
+      let arrangement = presentation.arrangement
+      window?.makeFirstResponder(
+        images.panes[layout.showsSingleColumn ? arrangement.trailingRole : arrangement.leadingRole])
     }
     announce(arrangement)
     updateMinimumSize()
@@ -146,18 +153,22 @@ extension SessionWindowController {
     return result.row(containingOffset: result.documentView.selectedRange().location)
   }
 
-  /// Makes the text larger, by a step of the font sizes.
+  /// Makes the text larger, by a step of the font sizes, or zooms into the images.
   @objc func zoomIn(_ sender: Any?) {
+    guard !zoomImages(by: .zoomIn) else { return }
     zoom(to: Self.fontSizes.first { $0 > fontSize } ?? fontSize, by: .zoomIn)
   }
 
-  /// Makes the text smaller, by a step of the font sizes.
+  /// Makes the text smaller, by a step of the font sizes, or zooms out of the images.
   @objc func zoomOut(_ sender: Any?) {
+    guard !zoomImages(by: .zoomOut) else { return }
     zoom(to: Self.fontSizes.last { $0 < fontSize } ?? fontSize, by: .zoomOut)
   }
 
-  /// Shows the text at the size of the settings.
+  /// Shows the text at the size of the settings, or each pixel of the images on a pixel of the
+  /// display.
   @objc func actualSize(_ sender: Any?) {
+    guard !zoomImages(by: .actualSize) else { return }
     zoom(to: settings.fontSize, by: .actualSize)
   }
 
@@ -233,6 +244,9 @@ extension SessionWindowController {
   /// of the pane with the focus, or in the single column the side of the line where its
   /// selection starts; `nil` while the focus is elsewhere, as in the result.
   var sideWithFocus: (role: Role, pane: PaneView)? {
+    if let image = focusedImageSide {
+      return (image.role, image.pane)
+    }
     guard let pane = presentation.allPanes.first(where: { $0.isShown && $0.holdsFocus }) else {
       return nil
     }

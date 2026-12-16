@@ -1,6 +1,7 @@
 import FolderCompare
 import Foundation
 import GitSupport
+import ImageCompare
 import MergeModel
 import TextBasics
 import os
@@ -20,17 +21,23 @@ struct FilePlace: Equatable {
 }
 
 /// A file of a collection as the window read it: its comparison, or the empty one of a file it
-/// cannot compare, with the reason.
+/// cannot compare as text, with its images or the reason.
 struct CollectedComparison {
   var session: Session
   var unavailable: UnavailableComparison?
+
+  /// The images of a file whose sides are images, which the window shows in place of lines.
+  var images: ImageSides?
+
+  /// How the pixels of the images differ, once the window compared them.
+  var imageComparison: ImageComparison?
 
   /// When the window began to read the files, or `nil` if it did not read them.
   var readSince: Date?
 
   /// Reads both sides of `file` and compares them in `mode` without the text that the enabled
-  /// rules of `rules` match; a file that cannot be compared, such as an image, gets an empty
-  /// comparison that names it, and the reason.
+  /// rules of `rules` match; a file of images gets an empty comparison that names it, and its
+  /// images, and a file that cannot be compared one that names it, and the reason.
   ///
   /// - Throws: ``SessionLoadingError/comparisonFailed`` if not even the empty comparison can be
   ///   made.
@@ -44,8 +51,15 @@ struct CollectedComparison {
       unavailable = nil
     } catch {
       let unavailable = UnavailableComparison(old: file.old, new: file.new, reason: error)
-      session = try await unavailable.emptySession()
-      self.unavailable = unavailable
+      if case .binaryFile = error,
+        let images = await ImageSides.read(old: file.old, new: file.new)
+      {
+        session = try await unavailable.emptySession(keepingLocations: true)
+        self.images = images
+      } else {
+        session = try await unavailable.emptySession()
+        self.unavailable = unavailable
+      }
     }
   }
 
@@ -444,9 +458,12 @@ final class CollectionNavigator {
     if let changed = changedFiles[file.path] {
       return await comparison(of: changed, at: file.path, mode: mode, ignoring: rules)
     }
-    if let collected = readFiles[file], collected.session.options.mode == mode,
-      collected.unavailable != nil
-        || collected.session.ignoreRules.hasTheSameEffect(as: rules)
+    // Images are compared by their pixels, whatever the mode and the rules.
+    if let collected = readFiles[file],
+      collected.images != nil
+        || collected.session.options.mode == mode
+          && (collected.unavailable != nil
+            || collected.session.ignoreRules.hasTheSameEffect(as: rules))
     {
       return collected
     }
@@ -483,6 +500,12 @@ final class CollectionNavigator {
       Self.logger.error("Cannot compare \(path, privacy: .public) anew: \(error, privacy: .public)")
       return nil
     }
+  }
+
+  /// Keeps how the pixels of the images of `file` differ, as the window compared them, as long
+  /// as the window keeps what it read of the file: until the file changes on disk.
+  func keep(_ comparison: ImageComparison, ofImagesOf file: CollectedFile) {
+    readFiles[file]?.imageComparison = comparison
   }
 
   /// Keeps `collected`, the comparison of `file` read since the change on disk of `generation`,

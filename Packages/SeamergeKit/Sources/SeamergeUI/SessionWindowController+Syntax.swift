@@ -27,9 +27,9 @@ extension SessionWindowController {
   }
 
   /// Whether a language can be chosen now: while the code is colored and the window shows the
-  /// lines of its files.
+  /// lines of its files, not their images.
   var canChooseSyntax: Bool {
-    highlightsSyntax && phase.unavailable == nil && binaryMerge == nil
+    highlightsSyntax && phase.unavailable == nil && phase.images == nil && binaryMerge == nil
   }
 
   /// Puts a checkmark at the choice in effect, names the recognized language in Automatic, and

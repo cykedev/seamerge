@@ -28,7 +28,7 @@
       "comment" : "Welcome window: the kind of a recent comparison before its folder, such as Merge ·."
     },
     "%@ · %@" : {
-      "comment" : "The name of a commit followed by its branch, such as 1a2b3c4 Fix typo · main."
+      "comment" : "Header of an image: its width and height, and its format, such as 1024 × 768 · PNG.\nThe name of a commit followed by its branch, such as 1a2b3c4 Fix typo · main."
     },
     "%@ (%@: %@)" : {
       "comment" : "Help tag of a file in the sidebar that cannot be read: its path, the state and the reason, such as Logs (Can’t Read: You don’t have permission.)."
@@ -42,11 +42,17 @@
     "%@ ↔ %@ ↔ %@" : {
       "comment" : "A recent merge: the names of A, the base and B."
     },
+    "%@ × %@" : {
+      "comment" : "The width and height of an image in pixels, such as 1024 × 768."
+    },
     "%@ added as %@" : {
       "comment" : "VoiceOver: a file was put in a field, such as LoginView.swift added as Base."
     },
     "%@ and %@" : {
       "comment" : "Two sides that share a toggle, such as feature/login and main."
+    },
+    "%@ by %@ pixels, %@" : {
+      "comment" : "VoiceOver: the size and format of an image, such as 1024 by 768 pixels, PNG."
     },
     "%@ changed on disk. Reloading discards %lld decisions." : {
       "comment" : "Sheet before reloading a changed file, with the name of its side, such as main changed on disk. Reloading discards 3 decisions.",
@@ -91,6 +97,9 @@
     "%@ or %@" : {
       "comment" : "Keyboard Shortcuts: two single keys that do the same, such as “1 or ←”."
     },
+    "%@ pixels" : {
+      "comment" : "Details of an image: its width and height, such as 1024 × 768 pixels."
+    },
     "%@ removed from %@" : {
       "comment" : "VoiceOver: a field was emptied, such as LoginView.swift removed from Left."
     },
@@ -119,6 +128,9 @@
     },
     "%@, %@, or %@" : {
       "comment" : "VoiceOver, Keyboard Shortcuts: a command, its shortcut and its single keys."
+    },
+    "%@, %lld percent" : {
+      "comment" : "VoiceOver after a command that zooms images, such as Zoom In, 200 percent."
     },
     "%@, %lld points" : {
       "comment" : "VoiceOver after a command that sizes the text, such as Zoom In, 14 points."
@@ -167,8 +179,11 @@
         }
       }
     },
+    "%lld bits per channel" : {
+      "comment" : "Details of an image: the depth of its colors, such as 8 bits per channel."
+    },
     "%lld changes" : {
-      "comment" : "Subtitle: the blocks of lines a comparison changes, such as 3 changes.",
+      "comment" : "Subtitle: the areas in which the pixels of two images differ, such as 3 changes.\nSubtitle: the blocks of lines a comparison changes, such as 3 changes.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -328,8 +343,14 @@
         }
       }
     },
+    "%lld frames, first shown" : {
+      "comment" : "Details of an animated image: how many frames it has; the first one shows."
+    },
     "%lld from B" : {
       "comment" : "Subtitle: the changes of the own side after those of A, such as 5 from B."
+    },
+    "%lld images, largest shown" : {
+      "comment" : "Details of a file of several images, such as an icon: the largest one shows."
     },
     "%lld lines · %@" : {
       "comment" : "Compare Files: below Clipboard in a field, such as 12 lines · 14:32.",
@@ -553,6 +574,9 @@
     "All whitespace ignored" : {
       "comment" : "Subtitle: the comparison ignores spaces and tabs entirely."
     },
+    "Alpha" : {
+      "comment" : "Details of an image: whether it has alpha."
+    },
     "Also Use %@" : {
       "comment" : "Context menu of a changed block of a side: add its lines after those taken."
     },
@@ -775,6 +799,9 @@
         }
       }
     },
+    "Color Profile" : {
+      "comment" : "Details of an image: its color profile."
+    },
     "Command" : {
       "comment" : "VoiceOver: the command to type in Install the seamerge Command."
     },
@@ -834,6 +861,9 @@
     },
     "Connected Sides" : {
       "comment" : "View menu, toolbar and Settings: the files side by side with bands between changes."
+    },
+    "Contents" : {
+      "comment" : "Details of an image: the frames or images of the file, and which shows."
     },
     "Copied the patch" : {
       "comment" : "VoiceOver after copying the patch of a comparison of two files."
@@ -941,6 +971,9 @@
     },
     "Deleted File" : {
       "comment" : "Header of the missing later side of a comparison of a deleted file."
+    },
+    "Depth" : {
+      "comment" : "Details of an image: the depth of its colors."
     },
     "Details about %@" : {
       "comment" : "VoiceOver: the ⓘ of a header, such as Details about A, main."
@@ -1132,6 +1165,9 @@
     "File %lld of %lld" : {
       "comment" : "Subtitle: which file of a git difftool run is compared, such as File 3 of 12."
     },
+    "File Size" : {
+      "comment" : "Details of an image: the length of its file."
+    },
     "file-status.added" : {
       "comment" : "Sidebar: the letter of an added file, as Git writes it.",
       "localizations" : {
@@ -1214,6 +1250,9 @@
     "First Change" : {
       "comment" : "Go menu command."
     },
+    "Fit the images in their panes" : {
+      "comment" : "Help tag of View > Zoom to Fit."
+    },
     "Folder Comparison" : {
       "comment" : "Welcome window: the kind of a recent comparison of two folders."
     },
@@ -1225,6 +1264,9 @@
     },
     "Footer" : {
       "comment" : "VoiceOver: the footer with the comparison mode and the view toggles."
+    },
+    "Format" : {
+      "comment" : "Details of an image: its format."
     },
     "From %@" : {
       "comment" : "VoiceOver: a part of the result taken from one side, such as From A."
@@ -1457,6 +1499,9 @@
     "Next Pane" : {
       "comment" : "Go menu command."
     },
+    "No" : {
+      "comment" : "Details of an image: it has no alpha."
+    },
     "No changes" : {
       "comment" : "Subtitle: the files of a comparison are equal, or neither side changed the base.\nVoiceOver: a key that jumps to the first or last change found no change."
     },
@@ -1489,6 +1534,15 @@
     },
     "No Recent Comparisons" : {
       "comment" : "Welcome window: the list of recent comparisons while it is empty."
+    },
+    "No visible changes" : {
+      "comment" : "Subtitle: two images have the same pixels, but their files differ."
+    },
+    "No visible changes in the first frame" : {
+      "comment" : "Subtitle: two animations have the same first frame; later frames may differ."
+    },
+    "None" : {
+      "comment" : "Details of an image: no color profile."
     },
     "Nothing taken" : {
       "comment" : "VoiceOver: a part of the result that takes no lines."
@@ -1727,6 +1781,9 @@
     "Seamerge can’t show the differences of “%@”" : {
       "comment" : "Comparison window: the files cannot be compared, such as of “logo.png”."
     },
+    "Seamerge can’t show the image “%@”." : {
+      "comment" : "Alert: the pixels of an image cannot be decoded."
+    },
     "Seamerge compares two or three files, or two folders." : {
       "comment" : "Compare Files: below the fields after Compare with Seamerge in the Finder was used on a selection that Seamerge does not compare."
     },
@@ -1833,7 +1890,10 @@
       "comment" : "Keyboard Shortcuts: when the keys without Command work in a comparison."
     },
     "Size" : {
-      "comment" : "Settings: the size of the code."
+      "comment" : "Details of an image: its width and height.\nSettings: the size of the code."
+    },
+    "Size changed" : {
+      "comment" : "Subtitle: two images differ in width or height, so their pixels are not compared."
     },
     "Skip Remaining Files" : {
       "comment" : "File menu of a comparison: end the comparisons that are left of the run."
@@ -1892,6 +1952,9 @@
     "The comparison failed. Try again, or use another tool for this file." : {
       "comment" : "Comparison window: the comparison failed for another reason."
     },
+    "The file may be damaged or incomplete. Open it in the app that made it." : {
+      "comment" : "Alert: what to do about an image that cannot be decoded."
+    },
     "The files are too large to compare." : {
       "comment" : "Alert: the files of a merge or comparison do not fit in memory."
     },
@@ -1923,6 +1986,9 @@
     },
     "The folders have the same files." : {
       "comment" : "Window of two folders: no file differs."
+    },
+    "The image “%@” can’t be decoded in full. It may be damaged or incomplete." : {
+      "comment" : "Comparison window: the pixels of an image cannot be decoded."
     },
     "The patch can’t be read. Open a unified diff, as git diff writes it." : {
       "comment" : "Comparison window: a patch is not a unified diff."
@@ -2008,6 +2074,9 @@
     },
     "Toggle Source" : {
       "comment" : "Merge menu: the submenu that adds or removes a side."
+    },
+    "Too large to compare pixels" : {
+      "comment" : "Subtitle: two images are too large for their pixels to be compared."
     },
     "Treat “a  b” and “ab” as equal" : {
       "comment" : "Help tag of Compare > Ignore All Whitespace, with an example."
@@ -2120,6 +2189,9 @@
     "Wrap long lines at the width of the panes" : {
       "comment" : "Help tag of the footer toggle of line wrapping while lines run on."
     },
+    "Yes" : {
+      "comment" : "Details of an image: it has alpha."
+    },
     "Your changes to %@ will be lost if you don’t save them." : {
       "comment" : "Sheet before copied changes of several files would be lost: what follows, such as to main.swift and README.md."
     },
@@ -2140,6 +2212,9 @@
     },
     "Zoom Out" : {
       "comment" : "View menu command."
+    },
+    "Zoom to Fit" : {
+      "comment" : "View menu command for images."
     }
   },
   "version" : "1.0"

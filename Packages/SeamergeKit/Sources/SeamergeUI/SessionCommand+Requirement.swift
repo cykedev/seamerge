@@ -59,14 +59,18 @@ extension SessionCommand {
     /// Collapsing needs a run of unchanged lines without work that is expanded.
     case collapsibleRows
 
-    /// Zooming in needs a larger size left.
-    case largerFontSize
+    /// Zooming in needs a larger size left, of the text or of the images.
+    case largerSize
 
-    /// Zooming out needs a smaller size left.
-    case smallerFontSize
+    /// Zooming out needs a smaller size left, of the text or of the images.
+    case smallerSize
 
-    /// Actual Size needs another size than the standard one.
-    case otherFontSize
+    /// Actual Size needs another size than the standard one of the text, or than a pixel of the
+    /// images on a pixel of the display.
+    case otherSize
+
+    /// Fitting the images needs images that the user zoomed.
+    case zoomedImages
 
     /// Opening the file needs one on disk.
     case fileOnDisk
@@ -164,9 +168,10 @@ extension SessionCommand {
     case .showSingleColumn: .singleColumn
     case .showAllLines: .collapsedRows
     case .collapseUnchangedLines: .collapsibleRows
-    case .zoomIn: .largerFontSize
-    case .zoomOut: .smallerFontSize
-    case .actualSize: .otherFontSize
+    case .zoomIn: .largerSize
+    case .zoomOut: .smallerSize
+    case .actualSize: .otherSize
+    case .zoomToFit: .zoomedImages
     case .openInEditor: .fileOnDisk
     case .showDetails: .sideWithFocus
     case .copyBlock: .blockText

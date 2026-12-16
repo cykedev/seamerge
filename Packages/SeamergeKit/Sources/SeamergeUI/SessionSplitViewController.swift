@@ -37,7 +37,7 @@ final class SessionSplitViewController: NSSplitViewController {
 
   private let sourcesController = PanesSplitViewController()
   private let sourcesItem: NSSplitViewItem
-  private var viewInPlaceOfTheLines: NSView?
+  private var inPlaceOfTheLines: InPlaceOfTheLines?
   private let sourceHeaderViews: [HeaderHostingView<SideHeaderView>]
   private let resultHeaderView: HeaderHostingView<ResultHeaderView>?
   private let columnItem: NSSplitViewItem?
@@ -136,43 +136,99 @@ final class SessionSplitViewController: NSSplitViewController {
       let (shown, hidden) = newValue ? (columnItem, sourcesItem) : (sourcesItem, columnItem)
       removeSplitViewItem(hidden)
       insertSplitViewItem(shown, at: 0)
-      if let viewInPlaceOfTheLines {
-        showInPlaceOfTheLines(viewInPlaceOfTheLines)
+      if let inPlaceOfTheLines {
+        show(inPlaceOfTheLines)
       }
       view.layoutSubtreeIfNeeded()
+    }
+  }
+
+  /// What shows below the headers in place of the lines of the panes.
+  private enum InPlaceOfTheLines {
+    /// One view across the panes side by side, or across the single column.
+    case across(NSView)
+
+    /// A view in place of each pane, by role, of which the single column shows the one of
+    /// `columnRole`.
+    case perPane([Role: NSView], columnRole: Role)
+
+    /// Every view.
+    var views: [NSView] {
+      switch self {
+      case .across(let view): [view]
+      case .perPane(let views, _): Array(views.values)
+      }
     }
   }
 
   /// Shows `view` across the panes side by side, below their headers, in place of their lines,
   /// which a comparison does whose files cannot be compared.
   func showInPlaceOfTheLines(_ view: NSView) {
-    viewInPlaceOfTheLines?.removeFromSuperview()
-    viewInPlaceOfTheLines = view
+    show(.across(view))
+  }
+
+  /// Shows each of `views` in place of the pane of its role, below its header; the single
+  /// column shows the view of `columnRole` in place of its lines.
+  func showInPlaceOfThePanes(_ views: [Role: NSView], columnRole: Role) {
+    show(.perPane(views, columnRole: columnRole))
+  }
+
+  private func show(_ shown: InPlaceOfTheLines) {
+    for view in inPlaceOfTheLines?.views ?? [] where !shown.views.contains(view) {
+      view.removeFromSuperview()
+    }
+    inPlaceOfTheLines = shown
     for pane in sourcePanes.map(\.pane) + [columnPane].compactMap(\.self) {
       pane.isHidden = true
     }
-    let shown: (header: NSView, container: NSView)? =
-      if showsSingleColumn, let columnHeaderView, let columnItem {
-        (columnHeaderView, columnItem.viewController.view)
-      } else {
-        sourceHeaderViews.first.map { ($0, sourcesController.view) }
+    let columnContainer =
+      showsSingleColumn ? columnItem.map { $0.viewController.view } : nil
+    switch shown {
+    case .across(let view):
+      let placement: (header: NSView, container: NSView)? =
+        if let columnContainer, let columnHeaderView {
+          (columnHeaderView, columnContainer)
+        } else {
+          sourceHeaderViews.first.map { ($0, sourcesController.view) }
+        }
+      guard let (header, container) = placement else { return }
+      place(view, in: container, below: header.bottomAnchor)
+    case .perPane(let views, let columnRole):
+      for (index, (role, _)) in sourcePanes.enumerated() {
+        guard let view = views[role] else { continue }
+        if let columnContainer {
+          if role == columnRole {
+            place(view, in: columnContainer, below: columnContainer.safeAreaLayoutGuide.topAnchor)
+          } else {
+            view.removeFromSuperview()
+          }
+        } else {
+          let container = sourcesController.splitViewItems[index].viewController.view
+          place(view, in: container, below: container.safeAreaLayoutGuide.topAnchor)
+        }
       }
-    guard let (header, container) = shown else { return }
+    }
+  }
+
+  /// Puts `view` into `container` below `top`, across its width and down to its bottom.
+  private func place(_ view: NSView, in container: NSView, below top: NSLayoutYAxisAnchor) {
+    view.removeFromSuperview()
     view.translatesAutoresizingMaskIntoConstraints = false
     container.addSubview(view)
     NSLayoutConstraint.activate([
-      view.topAnchor.constraint(equalTo: header.bottomAnchor),
+      view.topAnchor.constraint(equalTo: top),
       view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
       view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
       view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
     ])
   }
 
-  /// Shows the lines in the panes again, in place of the view that said why they could not be
-  /// shown.
+  /// Shows the lines in the panes again, in place of the views that stood there.
   func showLinesAgain() {
-    viewInPlaceOfTheLines?.removeFromSuperview()
-    viewInPlaceOfTheLines = nil
+    for view in inPlaceOfTheLines?.views ?? [] {
+      view.removeFromSuperview()
+    }
+    inPlaceOfTheLines = nil
     for pane in sourcePanes.map(\.pane) + [columnPane].compactMap(\.self) {
       pane.isHidden = false
     }

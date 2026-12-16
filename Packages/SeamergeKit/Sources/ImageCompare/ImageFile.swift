@@ -21,7 +21,7 @@ package struct ImageFile: Sendable {
   package let info: ImageInfo
 
   /// The bytes of the file.
-  let bytes: Data
+  package let bytes: Data
 
   /// How the shown image is decoded from `bytes`.
   let content: Content

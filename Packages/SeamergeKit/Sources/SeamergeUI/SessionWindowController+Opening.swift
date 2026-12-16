@@ -329,7 +329,7 @@ extension SessionWindowController {
   }
 
   /// The file of the window that `file` of the session without lines names, if it has a path.
-  private static func file(_ file: SourceFile) -> SessionFile? {
+  static func file(_ file: SourceFile) -> SessionFile? {
     file.url.map { SessionFile(url: $0, label: file.label) }
   }
 

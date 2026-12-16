@@ -1,6 +1,7 @@
 import FolderCompare
 import Foundation
 import GitSupport
+import ImageCompare
 import MergeModel
 import TextBasics
 
@@ -71,6 +72,10 @@ struct SideHeader: Equatable {
 
   /// Whether the file has copied changes that are not saved, which the header says quietly.
   var isEdited = false
+
+  /// What the file tells about the image it holds, while the pane shows it as an image; the
+  /// header names its size and format quietly, and its popover the rest.
+  var image: ImageInfo?
 
   /// The headers of the panes of the inputs of `session` in `context`, by role.
   static func headers(of session: Session, context: SessionContext) -> [Role: SideHeader] {

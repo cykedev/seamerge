@@ -89,8 +89,16 @@ public final class SessionWindowController: NSWindowController {
   var changeFilesSheet: CompareFilesWindowController?
 
   /// What the window shows of the lines of its files: the lines, the headers of the files above
-  /// empty panes while it waits for the lines, or why it shows none.
-  var phase = SessionPhase.ready
+  /// empty panes while it waits for the lines, their images, or why it shows none.
+  ///
+  /// Images that the window no longer shows stop comparing and decoding.
+  var phase = SessionPhase.ready {
+    didSet {
+      if let images = oldValue.images, images !== phase.images {
+        images.close()
+      }
+    }
+  }
 
   /// Which file of its collection a window that compares several files shows, and what it has
   /// read of them; `nil` for a window of one session.
@@ -203,19 +211,27 @@ public final class SessionWindowController: NSWindowController {
       undoManager: undoManager, settings: settings, environment: .standard)
   }
 
-  /// Opens a window for `comparison`, whose files cannot be compared.
+  /// Opens a window for `comparison`, whose files cannot be compared as text.
   ///
-  /// The window names the files in its headers and says why in place of their lines; every
-  /// command but Skip Remaining Files is invalid. Closing it lets Git go on to the next file, as
-  /// for any comparison.
+  /// If the files are images, or one is and the other is missing, the window shows them side by
+  /// side. Otherwise it names the files in its headers and says why in place of their lines;
+  /// every command but Skip Remaining Files is invalid. Closing it lets Git go on to the next
+  /// file, as for any comparison.
   ///
   /// - Throws: ``SessionLoadingError/comparisonFailed`` if not even the headers can be made.
   public convenience init(
     unavailable comparison: UnavailableComparison, context: SessionContext,
     undoManager: UndoManager, settings: UserSettings
   ) async throws(SessionLoadingError) {
+    let images =
+      if case .binaryFile = comparison.reason {
+        await ImageSides.read(old: comparison.old, new: comparison.new)
+      } else {
+        nil as ImageSides?
+      }
     self.init(
-      session: try await comparison.emptySession(), content: .unavailable(comparison),
+      session: try await comparison.emptySession(keepingLocations: images != nil),
+      content: images.map(SessionWindowContent.images) ?? .unavailable(comparison),
       context: context, undoManager: undoManager, settings: settings, environment: .standard)
   }
 
@@ -258,6 +274,7 @@ public final class SessionWindowController: NSWindowController {
     let collectionNavigator = content.collectionNavigator
     let unavailable = content.unavailable
     let binaryMerge = content.binaryMerge
+    let imageSides = content.images
     let workKeeper = content.workKeeper
     let isPending = if case .pending = content { true } else { false }
     let displayOptions =
@@ -339,9 +356,20 @@ public final class SessionWindowController: NSWindowController {
       : presentation.result.map {
         ResultSaving(result: $0, session: session, url: context.resultURL)
       }
-    phase = unavailable.map(SessionPhase.unavailable) ?? .ready
+    let isCoupled = presentation.scrollSync.isEnabled
+    let images = imageSides.map {
+      ImagePanes(sides: $0, colors: ImageColors(displayOptions), isCoupled: isCoupled)
+    }
+    phase =
+      if let images {
+        .images(images)
+      } else {
+        unavailable.map(SessionPhase.unavailable) ?? .ready
+      }
     self.binaryMerge = binaryMerge
-    if let unavailable {
+    if let images {
+      layout.showInPlaceOfThePanes(images.panes, columnRole: arrangement.trailingRole)
+    } else if let unavailable {
       layout.showInPlaceOfTheLines(
         UnavailableComparisonView(
           title: unavailable.title,
@@ -396,7 +424,11 @@ public final class SessionWindowController: NSWindowController {
     layout.seamDelegate = self
     layout.chooseResultFormat = { [weak self] choice in self?.choose(choice) }
     window.keyHandler = self
-    if unavailable == nil, binaryMerge == nil, let first = presentation.leadingPane?.documentView {
+    if let images {
+      takeImages(images)
+    } else if unavailable == nil, binaryMerge == nil,
+      let first = presentation.leadingPane?.documentView
+    {
       window.initialFirstResponder = first
       window.makeFirstResponder(first)
     }
@@ -409,7 +441,7 @@ public final class SessionWindowController: NSWindowController {
     switch content {
     case .pending(let comparison, _): wait(for: comparison)
     case .collection(_, let firstFile): setUpCollection(comparingFirstFile: firstFile)
-    case .lines, .unavailable, .binaryMerge: break
+    case .lines, .unavailable, .images, .binaryMerge: break
     }
     stateDidChange()
     watchFiles()
@@ -432,7 +464,7 @@ public final class SessionWindowController: NSWindowController {
   var toolbarCount: SessionToolbar.Count {
     switch phase {
     case .loading: return .waiting
-    case .unavailable, .placeholder: return .nothing
+    case .unavailable, .placeholder, .images: return .nothing
     case .ready: break
     }
     let changes = presentation.changes
@@ -481,7 +513,8 @@ public final class SessionWindowController: NSWindowController {
   func showFocus() {
     let pane =
       window?.isKeyWindow == true
-      ? presentation.allPanes.first { $0.isShown && $0.holdsFocus } : nil
+      ? presentation.allPanes.first { $0.isShown && $0.holdsFocus } ?? focusedImageSide?.pane
+      : nil
     layout.showFocus(in: pane)
   }
 
@@ -512,6 +545,9 @@ public final class SessionWindowController: NSWindowController {
     presentation.apply(theme)
     content.footer.theme = theme
     content.footer.quietTextColor = CompareFilesColors(displayOptions).quietText
+    for pane in phase.images?.panes.values.map(\.self) ?? [] {
+      pane.colors = ImageColors(displayOptions)
+    }
   }
 
   /// Titles the window after the session it shows now.
@@ -524,10 +560,12 @@ public final class SessionWindowController: NSWindowController {
       case .conflicts, .changes: true
       case .nothing, .waiting: false
       }
+    showImageInfoInHeaders()
     summary = SessionSummary(
       changes: presentation.changes, context: context, arrangement: presentation.arrangement,
       startMode: settings.comparisonMode, ignoredDifferences: presentation.ignoredDifferences,
-      countsChanges: countsChanges, restoredWorkNote: restoredWorkSubtitle)
+      countsChanges: countsChanges, restoredWorkNote: restoredWorkSubtitle,
+      imageChanges: phase.images?.subtitle)
     window?.title = summary.title
     window?.setAccessibilityTitle(summary.accessibilityTitle)
     updateSubtitle()
@@ -590,6 +628,7 @@ extension SessionWindowController: NSWindowDelegate {
   /// comparison means it was seen, so that Git goes on to the next file.
   public func windowWillClose(_ notification: Notification) {
     comparisonSwitcher.stopBringingBack()
+    phase.images?.close()
     fileLoad?.cancel()
     presentation.search.close()
     // The steps of undo keep the comparisons they bring back. The find bar's field editor may
@@ -748,7 +787,8 @@ extension SessionWindowController: NSUserInterfaceValidations {
   /// Whether `command` can have an effect now; while the window cannot show the lines of its
   /// files, or makes ready the comparison that undo or redo brings back, only skipping the
   /// remaining files, the commands of the list, and in a window of several files the patch of
-  /// all of them and saving the changes of the others can.
+  /// all of them and saving the changes of the others can, and while it shows images those that
+  /// zoom and arrange them.
   func canPerform(_ command: SessionCommand) -> Bool {
     let takesCommandsOfTheLines =
       if case .ready = phase { comparisonSwitcher.bringingBack == nil } else { false }
@@ -756,7 +796,8 @@ extension SessionWindowController: NSUserInterfaceValidations {
       ![
         .skipRemainingFiles, .toggleFooter, .nextFile, .previousFile, .filterFiles,
         .toggleIdenticalFiles, .copyPatch, .exportPatch, .save, .saveAndClose,
-      ].contains(command)
+      ].contains(command),
+      phase.images == nil || !Self.commandsOfImages.contains(command)
     {
       return false
     }
@@ -797,12 +838,17 @@ extension SessionWindowController: NSUserInterfaceValidations {
       presentation.hasPlacesOfIgnoredChanges
     case .collapsibleRows:
       presentation.canCollapseUnchangedRows(caretLine: caretLineInTextMode)
-    case .largerFontSize:
-      fontSize < Self.fontSizes[Self.fontSizes.count - 1]
-    case .smallerFontSize:
-      fontSize > Self.fontSizes[0]
-    case .otherFontSize:
-      fontSize != settings.fontSize
+    case .largerSize:
+      phase.images.map { $0.zoomedIn(focused: focusedImageSide?.view) != nil }
+        ?? (fontSize < Self.fontSizes[Self.fontSizes.count - 1])
+    case .smallerSize:
+      phase.images.map { $0.zoomedOut(focused: focusedImageSide?.view) != nil }
+        ?? (fontSize > Self.fontSizes[0])
+    case .otherSize:
+      phase.images.map { $0.canShowActualSize(focused: focusedImageSide?.view) }
+        ?? (fontSize != settings.fontSize)
+    case .zoomedImages:
+      phase.images?.canFit ?? false
     case .fileOnDisk:
       editableFileURL != nil
     case .sideWithFocus:

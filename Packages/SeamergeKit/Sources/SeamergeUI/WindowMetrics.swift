@@ -142,6 +142,16 @@ enum WindowMetrics {
   /// The widest the list of files gets.
   static let maximumSidebarWidth: CGFloat = 400
 
+  /// The room around an image in its pane, which keeps the image off the edges and leaves room
+  /// for the outline of a change at its edge.
+  static let imageMargin: CGFloat = 8
+
+  /// How far an arrow key scrolls an image, in points of its pane.
+  static let imageScrollStep: CGFloat = 40
+
+  /// The side of a square of the checkerboard behind a transparent image, at every zoom.
+  static let checkerboardSquareSide: CGFloat = 8
+
   /// The size of a new window.
   static let defaultContentSize = CGSize(width: 1280, height: 800)
 

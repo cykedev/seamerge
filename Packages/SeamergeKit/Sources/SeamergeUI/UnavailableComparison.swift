@@ -24,14 +24,17 @@ public struct UnavailableComparison: Sendable {
     self.reason = reason
   }
 
-  /// The comparison of the two files without their lines, which gives the window its headers.
+  /// The comparison of the two files without their lines, which gives the window its headers;
+  /// `keepingLocations`, it knows where the files lie, as the window of their images does, which
+  /// opens them in an editor and names them in its details.
   ///
   /// - Throws: ``SessionLoadingError/comparisonFailed`` if even that fails.
-  func emptySession() async throws(SessionLoadingError) -> Session {
+  func emptySession(keepingLocations: Bool = false) async throws(SessionLoadingError) -> Session {
     do {
       return try await Session.diff(
-        old: SourceFile(bytes: Data(), label: old.label),
-        new: SourceFile(bytes: Data(), label: new.label), mode: .windowDefault)
+        old: SourceFile(bytes: Data(), label: old.label, url: keepingLocations ? old.url : nil),
+        new: SourceFile(bytes: Data(), label: new.label, url: keepingLocations ? new.url : nil),
+        mode: .windowDefault)
     } catch {
       throw .comparisonFailed
     }
@@ -74,6 +77,11 @@ public struct UnavailableComparison: Sendable {
         String(
           localized: "The patch only says that the file differs, as for a binary file.",
           bundle: .module, comment: "Comparison window: a patch holds no lines of a file.")
+      case .undecodableImage(let url):
+        String(
+          localized:
+            "The image “\(name(of: url))” can’t be decoded in full. It may be damaged or incomplete.",
+          bundle: .module, comment: "Comparison window: the pixels of an image cannot be decoded.")
       }
     guard context.difftool.map(\.hasFilesAfterThisOne) == true else { return reason }
     return reason + " "

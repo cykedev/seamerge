@@ -30,10 +30,12 @@ struct SessionSummary: Equatable {
   /// merge.
   ///
   /// A merge ends its changes with `restoredWorkNote`, which says that it put back earlier work.
+  /// A comparison of images says `imageChanges`, how their pixels differ, in place of the changes
+  /// of lines.
   init(
     changes: SessionChanges, context: SessionContext, arrangement: PaneArrangement,
     startMode: ComparisonMode, ignoredDifferences: IgnoredDifferences?, countsChanges: Bool = true,
-    restoredWorkNote: String? = nil
+    restoredWorkNote: String? = nil, imageChanges: String? = nil
   ) {
     let session = changes.session
     // A rule that empties a whole file leaves no change; the note says why.
@@ -58,11 +60,16 @@ struct SessionSummary: Equatable {
       name =
         context.patch?.title ?? context.difftool?.path
         ?? Self.title(of: arrangement.sourceRoles.compactMap { session.inputs[$0] })
-      self.changes = [
-        countsChanges ? Self.changeKinds(of: changes, readTo: arrangement.trailingRole) : nil,
-        modeNotes,
-      ]
-      .compactMap(\.self).joined(separator: Self.separator)
+      self.changes =
+        if let imageChanges {
+          imageChanges
+        } else {
+          [
+            countsChanges ? Self.changeKinds(of: changes, readTo: arrangement.trailingRole) : nil,
+            modeNotes,
+          ]
+          .compactMap(\.self).joined(separator: Self.separator)
+        }
     }
     // A label from the command line may hold a tab or a line break; the title stands on one
     // line, as the headers do.
@@ -188,7 +195,7 @@ struct SessionSummary: Equatable {
   }
 
   /// What the subtitle says when the files do not differ.
-  private static var noChanges: String {
+  static var noChanges: String {
     String(
       localized: "No changes", bundle: .module,
       comment: "Subtitle: the files of a comparison are equal, or neither side changed the base.")

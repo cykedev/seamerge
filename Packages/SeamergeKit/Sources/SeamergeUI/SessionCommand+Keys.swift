@@ -44,6 +44,7 @@ extension SessionCommand {
     case .zoomIn: return ("+", [.command])
     case .zoomOut: return ("-", [.command])
     case .actualSize: return ("0", [.command])
+    case .zoomToFit: return ("9", [.command])
     case .goToLine: return ("l", [.command])
     case .openInEditor: return ("o", [.option, .command])
     // Shift-Command-] arrives as Command-}, which the menu matches.

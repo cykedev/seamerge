@@ -71,6 +71,7 @@ extension SessionWindowController {
   /// to keep the window's version, which Save writes over the file later, or to reload it. A
   /// file without such changes reloads at once.
   private func reloadChangedSources() async {
+    guard await !reloadChangedImages() else { return }
     let session = presentation.changes.session
     var changed: [Role: SourceFile] = [:]
     for (role, file) in session.inputs {

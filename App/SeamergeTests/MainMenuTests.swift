@@ -298,6 +298,7 @@ import Testing
       Zoom In ⌘+
       Zoom Out ⌘-
       Actual Size ⌘0
+      Zoom to Fit ⌘9
       ---
       Hide Footer ⌘/
       ---

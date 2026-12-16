@@ -48,7 +48,7 @@ extension SessionCommand {
           .toggleScrollSynchronization, .toggleSyntaxHighlighting, .toggleInvisibles,
           .toggleLineWrapping, .toggleIgnoredChanges, .showAllLines, .collapseUnchangedLines,
         ],
-        [.zoomIn, .zoomOut, .actualSize],
+        [.zoomIn, .zoomOut, .actualSize, .zoomToFit],
         [.toggleFooter],
         [.toggleIdenticalFiles],
       ]

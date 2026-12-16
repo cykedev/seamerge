@@ -170,7 +170,7 @@ final class MainMenu {
           + commands(
             .toggleInvisibles, .toggleLineWrapping, .toggleIgnoredChanges, .showAllLines,
             .collapseUnchangedLines),
-        commands(.zoomIn, .zoomOut, .actualSize),
+        commands(.zoomIn, .zoomOut, .actualSize, .zoomToFit),
         commands(.toggleFooter),
         [
           Self.item(

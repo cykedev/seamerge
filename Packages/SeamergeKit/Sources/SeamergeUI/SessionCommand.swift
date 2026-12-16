@@ -142,14 +142,17 @@ public enum SessionCommand: CaseIterable, Sendable {
   /// Puts the focus into the field that filters the list of the files.
   case filterFiles
 
-  /// Makes the text larger.
+  /// Makes the text larger, or zooms into the images.
   case zoomIn
 
-  /// Makes the text smaller.
+  /// Makes the text smaller, or zooms out of the images.
   case zoomOut
 
-  /// Shows the text at its standard size.
+  /// Shows the text at its standard size, or a pixel of the images on a pixel of the display.
   case actualSize
+
+  /// Fits the images in their panes, as they are when they open.
+  case zoomToFit
 
   /// Asks for a line and jumps to it in the pane with the focus.
   case goToLine
@@ -349,6 +352,8 @@ public enum SessionCommand: CaseIterable, Sendable {
     case .zoomOut: String(localized: "Zoom Out", bundle: .module, comment: "View menu command.")
     case .actualSize:
       String(localized: "Actual Size", bundle: .module, comment: "View menu command.")
+    case .zoomToFit:
+      String(localized: "Zoom to Fit", bundle: .module, comment: "View menu command for images.")
     case .goToLine:
       String(localized: "Go to Line…", bundle: .module, comment: "Go menu command.")
     case .openInEditor:
@@ -637,6 +642,10 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(
         localized: "Show where the side in the pane with the focus comes from", bundle: .module,
         comment: "Help tag of File > Show Details.")
+    case .zoomToFit:
+      String(
+        localized: "Fit the images in their panes", bundle: .module,
+        comment: "Help tag of View > Zoom to Fit.")
     default:
       nil
     }
@@ -713,6 +722,7 @@ public enum SessionCommand: CaseIterable, Sendable {
     case .zoomIn: #selector(SessionWindowController.zoomIn(_:))
     case .zoomOut: #selector(SessionWindowController.zoomOut(_:))
     case .actualSize: #selector(SessionWindowController.actualSize(_:))
+    case .zoomToFit: #selector(SessionWindowController.zoomToFit(_:))
     case .goToLine: #selector(SessionWindowController.goToLine(_:))
     case .openInEditor: #selector(SessionWindowController.openInEditor(_:))
     case .showDetails: #selector(SessionWindowController.showDetails(_:))
