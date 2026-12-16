@@ -22,7 +22,9 @@ extension SessionWindowController {
   /// undo that takes it back to the merge as loaded.
   ///
   /// - Throws: ``SessionLoadingError`` with the file that cannot be read or is not text, or why
-  ///   the files cannot be merged if that is known before the window opens.
+  ///   the files cannot be merged if that is known before the window opens;
+  ///   ``SessionLoadingError/imageMergeWithoutResult`` for images, which only a merge with a
+  ///   result can take a side of.
   public static func openMerge(
     base: SessionFile?, a: SessionFile, b: SessionFile, mode: ComparisonMode,
     context: SessionContext, undoManager: UndoManager, settings: UserSettings,
@@ -42,16 +44,24 @@ extension SessionWindowController {
     workKeeper: MergeWorkKeeper
   ) async throws(SessionLoadingError) -> SessionWindowController {
     let files = Session.Inputs(base: base, a: a, b: b)
-    return try await open(
-      files, kind: .merge, mode: mode, context: context, undoManager: undoManager,
-      settings: settings, workKeeper: workKeeper
-    ) { read, mode throws(SessionLoadingError) in
-      do throws(MergeModelError) {
-        return try await Session.merge(
-          base: read.base, a: read.a, b: read.b, options: ComparisonOptions(mode: mode))
-      } catch {
-        throw SessionLoadingError(error, files: files)
+    do {
+      return try await open(
+        files, kind: .merge, mode: mode, context: context, undoManager: undoManager,
+        settings: settings, workKeeper: workKeeper
+      ) { read, mode throws(SessionLoadingError) in
+        do throws(MergeModelError) {
+          return try await Session.merge(
+            base: read.base, a: read.a, b: read.b, options: ComparisonOptions(mode: mode))
+        } catch {
+          throw SessionLoadingError(error, files: files)
+        }
       }
+    } catch .binaryFile(let url) {
+      // A merge of images takes one of them as a whole and saves it to the result, which only
+      // git mergetool names; without one, saying so beats calling the images no text.
+      guard context.resultURL == nil, await ImageSides.areImages([base, a, b].compactMap(\.self))
+      else { throw .binaryFile(url) }
+      throw .imageMergeWithoutResult
     }
   }
 

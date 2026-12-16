@@ -4,6 +4,7 @@ import ImageCompare
 import ImageIO
 import MergeModel
 import PaneKit
+import SessionStorageTestSupport
 import Testing
 import UniformTypeIdentifiers
 
@@ -566,5 +567,52 @@ import UniformTypeIdentifiers
         mode: .exact, context: SessionContext(), undoManager: UndoManager(),
         settings: .private())
     }
+  }
+
+  /// Three images chosen to merge in the welcome window, which names no file to save to, are
+  /// declined with the reason and the way to merge images, not called files that are no text;
+  /// git mergetool, which names one, merges them as before.
+  @Test func imagesToMergeWithoutAResultSayWhereImagesAreMerged() async throws {
+    let files = try ImageMerges.write(in: try SampleImages.folder())
+    let work = WorkFolder()
+    let label = files.output.lastPathComponent
+    func file(_ url: URL?) throws -> SessionFile {
+      SessionFile(url: try #require(url), label: label)
+    }
+    await #expect(throws: SessionLoadingError.imageMergeWithoutResult) {
+      _ = try await SessionWindowController.openMerge(
+        base: try file(files.base), a: try file(files.a), b: try file(files.b),
+        mode: .windowDefault, context: SessionContext(), undoManager: UndoManager(),
+        settings: .private(), workStore: work.store)
+    }
+    let error = SessionLoadingError.imageMergeWithoutResult
+    #expect(error.errorDescription == "Images can be merged only from git mergetool.")
+    #expect(error.recoverySuggestion?.contains("compare") == true)
+    #expect(try work.fileNames.isEmpty)
+
+    // With a file to save to, as git mergetool names it, the images are no text, as before,
+    // which opens the window that takes a side as a whole.
+    let fromGit = await #expect(throws: SessionLoadingError.self) {
+      _ = try await SessionWindowController.openMerge(
+        base: try file(files.base), a: try file(files.a), b: try file(files.b),
+        mode: .windowDefault, context: SessionContext(resultURL: files.output),
+        undoManager: UndoManager(), settings: .private(), workStore: work.store)
+    }
+    #expect(Self.isBinaryFile(fromGit))
+    // A text file beside images is no merge of images.
+    let text = files.output.deletingLastPathComponent().appending(path: "notes.txt")
+    try Data("text\n".utf8).write(to: text)
+    let withText = await #expect(throws: SessionLoadingError.self) {
+      _ = try await SessionWindowController.openMerge(
+        base: SessionFile(url: text, label: label), a: try file(files.a), b: try file(files.b),
+        mode: .windowDefault, context: SessionContext(), undoManager: UndoManager(),
+        settings: .private(), workStore: work.store)
+    }
+    #expect(Self.isBinaryFile(withText))
+  }
+
+  /// Whether `error` says that a file is no text.
+  private static func isBinaryFile(_ error: SessionLoadingError?) -> Bool {
+    if case .binaryFile = error { true } else { false }
   }
 }

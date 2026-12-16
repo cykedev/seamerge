@@ -100,6 +100,14 @@ struct ImageSides: Sendable {
     return ImageSides(old: a, new: b, base: base)
   }
 
+  /// Whether every one of `files` is an image, read away from the main actor.
+  @concurrent
+  static func areImages(_ files: [SessionFile]) async -> Bool {
+    files.allSatisfy { file in
+      if case .image = Self.read(file) { true } else { false }
+    }
+  }
+
   /// Draws the SVG documents of `session`, a comparison of text files, away from the main actor;
   /// `nil` unless both are SVG documents, or one is and the other side is missing.
   ///

@@ -88,7 +88,7 @@ The welcome window appears when Seamerge starts without a task, and when you cli
 
 - **Compare Files…** (`⌘O`) shows a sheet with two fields, Left and Right, for two files or two folders. Two images open as images (see [Comparing images](#comparing-images)); an image and a text file cannot be compared.
 - **Compare Folders…** shows the same sheet and asks for the left folder first.
-- **Merge Files…** shows a sheet with three fields, A, Base and B.
+- **Merge Files…** shows a sheet with three fields, A, Base and B. Images are merged only from `git mergetool`, which names the file to save the chosen image to; three images chosen here say so, and two of them can be compared instead.
 - Drop a file on a field, or click **Choose…** in it. **Swap Sides** exchanges the outer fields. **Compare** or **Merge** opens the files in the roles shown.
 - Two files or two folders dropped on the window open at once. Three files fill the sheet Merge Files. One file fills the left field of the sheet Compare Files.
 - The list shows the recent comparisons under **Today** and **Earlier**, each with its kind, its folder, and the time or the day. A double click or Return opens one. A comparison whose files are gone is left out.

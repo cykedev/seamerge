@@ -1378,6 +1378,9 @@
     "Git keeps the file unresolved." : {
       "comment" : "Sheet before closing a merge of images that Git waits for, without saving."
     },
+    "Git names the file to save the chosen image to. To see how two images differ, compare them." : {
+      "comment" : "Alert: what to do with images chosen to merge in the welcome window."
+    },
     "Go" : {
       "comment" : "Button: jump to the line.\nMenu bar."
     },
@@ -1473,6 +1476,9 @@
     },
     "Image View" : {
       "comment" : "Toolbar: the choice of how images show, Side by Side, Highlight, Swipe or Toggle."
+    },
+    "Images can be merged only from git mergetool." : {
+      "comment" : "Alert: three images chosen to merge in the welcome window."
     },
     "incoming" : {
       "comment" : "Role: the branch being merged in."

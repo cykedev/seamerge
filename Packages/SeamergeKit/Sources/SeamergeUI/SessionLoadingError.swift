@@ -27,6 +27,10 @@ public enum SessionLoadingError: LocalizedError, Equatable {
   /// short.
   case undecodableImage(URL)
 
+  /// The files of a merge are images, but the merge has no file to save the chosen image to, as
+  /// one from the welcome window; only `git mergetool` names one.
+  case imageMergeWithoutResult
+
   /// Why the comparison of `files` failed, if the files are known.
   init(_ error: MergeModelError, files: Session.Inputs<SessionFile>?) {
     self =
@@ -78,6 +82,10 @@ public enum SessionLoadingError: LocalizedError, Equatable {
       String(
         localized: "Seamerge can’t show the image “\(url.lastPathComponent)”.",
         bundle: .module, comment: "Alert: the pixels of an image cannot be decoded.")
+    case .imageMergeWithoutResult:
+      String(
+        localized: "Images can be merged only from git mergetool.",
+        bundle: .module, comment: "Alert: three images chosen to merge in the welcome window.")
     }
   }
 
@@ -112,6 +120,12 @@ public enum SessionLoadingError: LocalizedError, Equatable {
       String(
         localized: "The file may be damaged or incomplete. Open it in the app that made it.",
         bundle: .module, comment: "Alert: what to do about an image that cannot be decoded.")
+    case .imageMergeWithoutResult:
+      String(
+        localized:
+          "Git names the file to save the chosen image to. To see how two images differ, compare them.",
+        bundle: .module,
+        comment: "Alert: what to do with images chosen to merge in the welcome window.")
     }
   }
 }
