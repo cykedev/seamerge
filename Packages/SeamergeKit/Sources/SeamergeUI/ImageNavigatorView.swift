@@ -235,18 +235,23 @@ final class ImageNavigatorView: NSView {
     layOutMarks(of: pane, in: content, scale: scale)
   }
 
-  /// Puts a mark on the middle of each change of `pane` that the window highlights, with a ring
-  /// around the current one, unless they lie where they lay.
+  /// Puts a mark on the middle of each change of `pane` that the window highlights, and of each
+  /// area its spotlight lights, with a ring around the current change, unless they lie where they
+  /// lay.
   private func layOutMarks(of pane: ImagePaneView, in content: CGRect, scale: CGFloat) {
     let marksChanges = pane.highlight.showsSpotlight || pane.highlight.showsOverlay
     let offset = pane.imageOffset
+    // The base of a merge marks the areas that the sides changed in it, as its spotlight lights.
+    let shownAreas =
+      (pane.changes.map { changes in changes.areas.indices.map(changes.rect(of:)) } ?? [])
+      + pane.highlight.litAreas
     let areas =
       marksChanges
-      ? (pane.changes?.areas ?? []).map {
+      ? shownAreas.map {
         CGRect(
-          x: content.minX + (CGFloat($0.x) + offset.x) * scale,
-          y: content.minY + (CGFloat($0.y) + offset.y) * scale,
-          width: CGFloat($0.width) * scale, height: CGFloat($0.height) * scale)
+          x: content.minX + ($0.minX + offset.x) * scale,
+          y: content.minY + ($0.minY + offset.y) * scale,
+          width: $0.width * scale, height: $0.height * scale)
       } : []
     let current = marksChanges ? pane.changes?.current : nil
     if let laidOut = laidOutMarks, laidOut.areas == areas, laidOut.current == current,

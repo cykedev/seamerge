@@ -30,7 +30,8 @@ protocol ImagePanesDelegate: AnyObject {
 /// share, as wide as the widest and as tall as the tallest of them, each at its top-left corner or
 /// at its center as the alignment says; all show the same pixel of that frame at their top-left
 /// corners at the same magnification, so that images of different sizes stand in the same scale
-/// and their difference in size stays visible.
+/// and their difference in size stays visible. Where the frame is smaller than a pane, it stands
+/// in the middle of the pane, as a fitted image does.
 ///
 /// While an image is zoomed beyond its pane, a navigator in the top-right corner shows the whole
 /// image and where the pane stands: one for panes that show together, at the right, and one for
@@ -274,8 +275,12 @@ final class ImagePanes {
 
   /// Takes the changed areas of each pairing as changes, none current, and highlights them in the
   /// panes of the pairing; the changes of the only pairing become those of the window.
+  ///
+  /// The base of a merge, compared with each side but highlighted by neither, lights the areas
+  /// that the sides changed in it, so that the spotlight treats it as it treats the sides.
   private func showChanges() {
     var shown: [Role: ImageChanges] = [:]
+    var lit: [Role: [CGRect]] = [:]
     for (pairing, outcome) in zip(pairings, outcomes) {
       guard case .compared(.changed(let pixels)) = outcome, let image = sides[pairing.to] else {
         continue
@@ -285,10 +290,14 @@ final class ImagePanes {
       for role in pairing.highlighted {
         shown[role] = changes
       }
+      if !pairing.highlighted.contains(pairing.from) {
+        lit[pairing.from, default: []] += changes.areas.indices.map(changes.rect(of:))
+      }
     }
     changes = pairings.count == 1 ? pairings[0].highlighted.first.flatMap { shown[$0] } : nil
     for (role, pane) in panes {
       pane.show(shown[role], overlaid: isOverlaid(role))
+      pane.light(lit[role] ?? [])
     }
     updateNavigators()
   }
@@ -584,8 +593,8 @@ final class ImagePanes {
     return true
   }
 
-  /// Fits the images in their panes, the top-left corners of their frames in view, and keeps them
-  /// fitted.
+  /// Fits the images in their panes, their frames in the middle of the room for them, and keeps
+  /// them fitted.
   func fit() {
     glide?.stop()
     isFitted = true
@@ -755,7 +764,8 @@ final class ImagePanes {
   }
 
   /// The origin that puts the top-left corner of an image at the top-left of its pane: the
-  /// smallest there is, which the pane moves to the start of its margin.
+  /// smallest there is, which the pane moves to the start of its margin, or, where the image is
+  /// smaller than the pane, to where the image stands in the middle.
   private static let topLeft = CGPoint(x: -farAway, y: -farAway)
 
   /// A distance in pixels beyond the edge of any image.

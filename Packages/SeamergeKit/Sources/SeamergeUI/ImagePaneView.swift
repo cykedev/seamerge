@@ -35,7 +35,8 @@ protocol ImagePaneViewDelegate: AnyObject {
 }
 
 /// One side of a comparison of images: the image on the background of text, in its frame, which
-/// starts at the top-left of the pane, zoomed and scrolled in a scroll view, a quiet
+/// stands in the middle of the pane where it is smaller than the pane and starts at its edge where
+/// it reaches beyond, zoomed and scrolled in a scroll view, a quiet
 /// checkerboard where it is transparent, above it the highlights of what changed, and in its
 /// top-right corner, while the image is zoomed beyond the pane, the navigator.
 ///
@@ -265,6 +266,14 @@ final class ImagePaneView: NSView {
     placeOverlays()
   }
 
+  /// Lights `areas`, in pixels of the image, in the spotlight, without making them changes of
+  /// the pane: on the base of a merge, the areas that either side changed in it.
+  func light(_ areas: [CGRect]) {
+    guard areas != highlight.litAreas else { return }
+    highlight.litAreas = areas
+    placeOverlays()
+  }
+
   /// The frame on the screen of the area of change `index`, as the image lies now.
   func screenFrame(ofChange index: Int) -> CGRect {
     guard highlight.areas.indices.contains(index) else { return .zero }
@@ -464,7 +473,7 @@ final class ImagePaneView: NSView {
       }
       checkerboard.imageFrame = imageFrame
     }
-    guard highlight.pixels != nil else { return }
+    guard highlight.pixels != nil || !highlight.litAreas.isEmpty else { return }
     if highlight.frame != room {
       highlight.frame = room
     }
@@ -559,6 +568,7 @@ final class ImagePaneView: NSView {
 final class ImageScrollView: NSScrollView {
   override init(frame frameRect: NSRect) {
     super.init(frame: frameRect)
+    contentView = ImageClipView()
     allowsMagnification = true
     hasVerticalScroller = true
     hasHorizontalScroller = true
@@ -581,5 +591,33 @@ extension PixelSize {
   /// The size as a size of Core Graphics.
   var size: CGSize {
     CGSize(width: width, height: height)
+  }
+}
+
+/// The clip view of an image pane, which keeps the frame of the image in the middle of the room
+/// for it in each direction in which the frame is smaller than the room, as Preview does, and
+/// lets it scroll as any document where it reaches beyond.
+///
+/// Every place the pane shows goes through ``constrainBoundsRect(_:)``: fitting, zooming, jumps,
+/// and panes that follow one another, so that each pane centers its frame in its own room.
+@MainActor
+final class ImageClipView: NSClipView {
+  override func constrainBoundsRect(_ proposedBounds: NSRect) -> NSRect {
+    var bounds = super.constrainBoundsRect(proposedBounds)
+    guard let frame = documentView?.frame, bounds.width > 0, bounds.height > 0 else {
+      return bounds
+    }
+    // The margin around the room is the same on each side, so the middle of the bounds is the
+    // middle of the room. The image starts on a pixel of the display, so that it stays sharp.
+    let pixelsPerUnit = (window?.backingScaleFactor ?? 1) * self.frame.width / bounds.width
+    if frame.width < bounds.width {
+      let gap = ((bounds.width - frame.width) / 2 * pixelsPerUnit).rounded(.down) / pixelsPerUnit
+      bounds.origin.x = frame.minX - gap
+    }
+    if frame.height < bounds.height {
+      let gap = ((bounds.height - frame.height) / 2 * pixelsPerUnit).rounded(.down) / pixelsPerUnit
+      bounds.origin.y = frame.minY - gap
+    }
+    return bounds
   }
 }

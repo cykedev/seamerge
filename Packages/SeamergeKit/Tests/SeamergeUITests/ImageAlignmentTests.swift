@@ -64,10 +64,12 @@ import Testing
     #expect(announcements.texts.last == SessionCommand.alignCenters.title)
     #expect(!footer.imageAlignmentControl.isHidden)
     #expect(footer.imageAlignmentControl.selectedSegment == 1)
-    // The middle of both images shows at the same place of the panes.
-    let leftMiddle = left.shownImageFrame.map { CGPoint(x: $0.midX, y: $0.midY) }
-    let rightMiddle = right.shownImageFrame.map { CGPoint(x: $0.midX, y: $0.midY) }
-    #expect(leftMiddle != nil && leftMiddle == rightMiddle)
+    // The middle of both images shows at the same place of the panes, the middle of each, which
+    // lie within a point of each other where the panes differ in width by a point.
+    let leftMiddle = try #require(left.shownImageFrame.map { CGPoint(x: $0.midX, y: $0.midY) })
+    let rightMiddle = try #require(right.shownImageFrame.map { CGPoint(x: $0.midX, y: $0.midY) })
+    #expect(abs(leftMiddle.x - rightMiddle.x) <= 1, "\(leftMiddle) \(rightMiddle)")
+    #expect(abs(leftMiddle.y - rightMiddle.y) < 0.001)
 
     footer.imageAlignmentControl.selectedSegment = 0
     controller.chooseImageAlignment(footer.imageAlignmentControl)

@@ -8,6 +8,10 @@ import ImageCompare
 /// changes, while the spotlight is on, a faint shade over the image with a softly rounded opening
 /// over each change, and a fine rim in the accent color around the current one.
 ///
+/// The shade lies over the image alone, never over the empty room around it. The base of a
+/// merge, which has no changes of its own, takes the same shade with an opening over each area
+/// that a side changed in it (``litAreas``).
+///
 /// The overlays are drawn for each step of the zoom, away from the main actor, on a grid of one
 /// square per pixel from the actual size on and coarser below it (``MaskGrid``), so that a single
 /// changed pixel stays visible however far the image is zoomed out. Scrolling and zooming move
@@ -24,6 +28,16 @@ final class ChangeHighlightView: NSView {
 
   /// The changed areas, in pixels of the image from its top-left corner.
   private(set) var areas: [CGRect] = []
+
+  /// Areas that the spotlight lights without being changes of this image, in pixels of the image
+  /// from its top-left corner: on the base of a merge, the areas that either side changed in it,
+  /// so that the base shows under the same light as the sides.
+  var litAreas: [CGRect] = [] {
+    didSet {
+      guard litAreas != oldValue else { return }
+      placeSpotlight(fadingIn: false)
+    }
+  }
 
   /// The index of the current change, which a rim marks, or `nil`.
   var current: Int? {
@@ -223,7 +237,11 @@ final class ChangeHighlightView: NSView {
 
   /// The rectangle of area `index` in the view, at the zoom of the image.
   func shownRect(of index: Int) -> CGRect {
-    let area = areas[index]
+    shownRect(ofArea: areas[index])
+  }
+
+  /// The rectangle of `area`, in pixels of the image, in the view, at the zoom of the image.
+  private func shownRect(ofArea area: CGRect) -> CGRect {
     let scaleX = imageFrame.width / max(pixelSize.width, 1)
     let scaleY = imageFrame.height / max(pixelSize.height, 1)
     return CGRect(
@@ -414,20 +432,41 @@ final class ChangeHighlightView: NSView {
       shown = shown.insetBy(
         dx: min(shown.width / 2 - dotReach, 0), dy: min(shown.height / 2 - dotReach, 0))
     }
+    return opening(around: shown)
+  }
+
+  /// The opening in the shade around `area`, a lit area in pixels of the image, with room around.
+  private func lightRect(ofArea area: CGRect) -> CGRect {
+    opening(around: shownRect(ofArea: area))
+  }
+
+  /// The opening in the shade around `shown`, a rectangle in the view, with room around, on
+  /// pixels of the display.
+  private func opening(around shown: CGRect) -> CGRect {
     let padding = WindowMetrics.currentChangePadding
     return backingAlignedRect(
       shown.insetBy(dx: -padding, dy: -padding), options: .alignAllEdgesNearest)
   }
 
-  /// Lays the shade over the view with a rounded opening over each change in view, and the rim
-  /// around the current change, or takes them away while the spotlight is off or there are no
-  /// changes; with `fadingIn`, the rim, and the shade if it was hidden, fade in unless
-  /// ``fadesIn`` is off.
+  /// The part of the view that the shade covers while it shows: the image, as far as it is in
+  /// view.
+  var shadedRect: CGRect {
+    imageFrame.intersection(bounds)
+  }
+
+  /// Lays the shade over the image, as far as it shows in the view, with a rounded opening over
+  /// each change and each lit area in view, and the rim around the current change, or takes them
+  /// away while the spotlight is off or there is nothing to light; with `fadingIn`, the rim, and
+  /// the shade if it was hidden, fade in unless ``fadesIn`` is off.
+  ///
+  /// The empty room around the image stays as it is, so that a small image is not framed by
+  /// shade and the panes of a window look alike whatever their images.
   ///
   /// Openings that touch make one, so their overlap is not shaded twice; there are at most as
-  /// many as there are areas, 50, whatever the size of the image.
+  /// many as there are areas, 50 for each image compared, whatever the size of the image.
   private func placeSpotlight(fadingIn: Bool) {
-    guard showsSpotlight, !areas.isEmpty else {
+    let shadedRect = shadedRect
+    guard showsSpotlight, !areas.isEmpty || !litAreas.isEmpty, !shadedRect.isEmpty else {
       spotlightOpenings = []
       withoutAnimation {
         shadeLayer.isHidden = true
@@ -436,13 +475,14 @@ final class ChangeHighlightView: NSView {
       }
       return
     }
-    spotlightOpenings = areas.indices.map(lightRect).filter { $0.intersects(bounds) }
+    spotlightOpenings = (areas.indices.map(lightRect) + litAreas.map(lightRect(ofArea:)))
+      .filter { $0.intersects(shadedRect) }
     let openings = CGMutablePath()
     for opening in spotlightOpenings {
       let radius = Self.cornerRadius(of: opening)
       openings.addRoundedRect(in: opening, cornerWidth: radius, cornerHeight: radius)
     }
-    let shaded = CGPath(rect: bounds, transform: nil).subtracting(openings)
+    let shaded = CGPath(rect: shadedRect, transform: nil).subtracting(openings)
     let wasHidden = shadeLayer.isHidden
     var rimPath: CGPath?
     if let current, areas.indices.contains(current) {
