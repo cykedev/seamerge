@@ -109,8 +109,8 @@ struct SVGComparisonTests {
     let new = try svg(size, #"<rect x="10" y="10" width="20" height="20" fill="blue"/>"#)
 
     #expect(
-      try await ImageComparison.compare(old, new)
-        == .changed([PixelRect(x: 16, y: 16, width: 48, height: 48)]))
+      try await ImageComparison.compare(old, new).changedAreas
+        == [PixelRect(x: 16, y: 16, width: 48, height: 48)])
   }
 
   /// The attributes of the root element that give a size of 100 by 50.

@@ -86,7 +86,7 @@ Seamerge compares two files with `git difftool`, from Git-Tower, or from the wel
 
 The welcome window appears when Seamerge starts without a task, and when you click its Dock icon while no window is open.
 
-- **Compare Files…** (`⌘O`) shows a sheet with two fields, Left and Right, for two files or two folders.
+- **Compare Files…** (`⌘O`) shows a sheet with two fields, Left and Right, for two files or two folders. Two images open as images (see [Comparing images](#comparing-images)); an image and a text file cannot be compared.
 - **Compare Folders…** shows the same sheet and asks for the left folder first.
 - **Merge Files…** shows a sheet with three fields, A, Base and B.
 - Drop a file on a field, or click **Choose…** in it. **Swap Sides** exchanges the outer fields. **Compare** or **Merge** opens the files in the roles shown.
@@ -134,18 +134,25 @@ A line longer than 20,000 characters is shown cut off at a character boundary, f
 
 Seamerge compares two images the way it compares text. A file is compared as an image when macOS reads its content as one, whatever its name. The formats are those that macOS reads, such as PNG, JPEG, HEIC, AVIF, WebP, GIF, TIFF, ICO and ICNS, so they depend on the version of macOS. PDF files are not compared as images.
 
-The two images stand side by side, in the panes of a text comparison. While **Synchronize Scrolling** (`⌥⌘Y`) is on, the zoom and the position of both images are linked. The images are aligned at their top left corner, so the same pixel is at the same place. Images of different sizes are shown at the same scale, and the difference in size stays visible.
+The window shows the images in one of four views, which the toolbar offers in place of the arrangement of text and the View menu with **Side by Side** (`⌥⌘1`), **Highlight** (`⌥⌘2`), **Swipe** (`⌥⌘3`) and **Toggle** (`⌥⌘4`). The view holds for every image of the window. Two images open in Swipe; a merge of images, and a new or deleted image, open Side by Side. The images are aligned at their top left corner, so the same pixel is at the same place; images of different sizes are shown at the same scale, and the difference in size stays visible. While **Synchronize Scrolling** (`⌥⌘Y`) is on, the zoom and the position of the images side by side are linked; in Swipe and Toggle they always are.
+
+- **Side by Side** shows both images side by side.
+- **Highlight** shows both images side by side, and on the newer one every changed pixel under magenta at half strength, so the pixel below still shows through.
+- **Swipe** shows both images in one place: A to the left of a vertical line and B to the right of it, at the same zoom and position. Drag the line to move it; it stays in the middle of the images until you do. Tab reaches the line after the images; with the line selected, the Left and Right arrow keys move it in steps of 5 %, and with the Option key in steps of 1 %. **View ▸ Move Divider Left** and **Move Divider Right** move it in steps of 5 % wherever the focus is. Scrolling, zooming and double-clicks on the line act on the images. VoiceOver reads the line as a slider, such as `Divider, 50 percent`.
+- **Toggle** shows one image at a time in one place, the newer one first. Click A or B at the end of the header, or press Space while no text has the focus, or choose **View ▸ Show Other Side**, to show the other one at once, at the same zoom and position.
+
+In every view, **View ▸ Highlight Changes**, or the button with the light at the start of the footer, keeps the places that changed bright and dims the rest of the images a little, with a soft rounded edge around each place. It is on when a window opens; switched off, the images show exactly as they are, apart from the magenta of Highlight. The current change, after a jump, also has a fine rim in the accent color of the system; with **Reduce motion** on, the rim appears without fading in.
 
 A comparison of pixels is exact, with no threshold and no setting, as **Exact** is for text. A re-encoded JPEG therefore usually differs everywhere, and it shows as one change over the whole image.
 
-- **Zoom.** Pinch on the trackpad, or use **Zoom In** (`⌘+`), **Zoom Out** (`⌘-`), **Actual Size** (`⌘0`), where one image pixel covers one screen pixel, and **Zoom to Fit** (`⌘9`). An image opens fitted, and a small image is enlarged up to eight times. A fitted image stays fitted when the window grows, until you zoom yourself. From 100 % the pixels are sharp; below that they are smoothed.
+- **Zoom.** Pinch on the trackpad, or use **Zoom In** (`⌘+`), **Zoom Out** (`⌘-`), **Actual Size** (`⌘0`), where one image pixel covers one screen pixel, and **Zoom to Fit** (`⌘9`). An image opens fitted, and a small image is enlarged up to eight times. A fitted image stays fitted when the window grows, until you zoom yourself. From 100 % the pixels are sharp; below that they are smoothed. The footer shows how large the images show, with buttons to zoom out, zoom in and fit them. A double-click on an image fits the images, and a second double-click goes back to the zoom before; Escape fits them while they are zoomed.
 - **Transparency.** Where an image is transparent, a faint checkerboard shows behind it.
-- **Changes.** Each place where the pixels differ gets a thin outline, drawn just outside it in the color of its side. The image keeps its own colors. The toolbar counts the changes, as in `3 Changes`, and shows the current one, as in `Change 2 of 3`. **Next Change** (`⌥⌘↓`), **Previous Change** (`⌥⌘↑`), **First Change**, **Last Change** and the **Changes** rotor of VoiceOver move from one change to the next. A jump brings the change to the middle and zooms in until it fills at most half the height and half the width of the pane. The jump glides for a quarter of a second, unless Reduce Motion is on. Scrolling or zooming by hand stops the glide.
-- **Subtitle.** The subtitle under the title says what the comparison found. `3 changes`: the places where the pixels differ. `No visible changes`: the pixels are the same, and the files differ only in other bytes, such as metadata or compression. `Size changed`: the sizes differ; no outlines are drawn, and the header of each side names its size. `Too large to compare pixels`: the images are shown, but not compared. An animated image compares its first frame only, and `No visible changes in the first frame` says that only the later frames differ.
-- **Single column.** **Single Column** (`⌥⌘U`) shows both images in one place. While no text has the focus, the Space key or **View ▸ Show Other Side** switches at once between the left and the right image. The header names the image that is shown, and its outline takes the color of its side.
+- **Changed pixels.** In Highlight, zoomed out, a single changed pixel still covers at least one screen pixel, and a change too small to see at the zoom gets a magenta dot instead, until zooming in shows it. In a merge of images, A and B each show what they changed in the base; a merge offers Side by Side and Highlight.
+- **Changes.** Nearby changed pixels form a change. The toolbar counts the changes, as in `3 Changes`, and shows the current one, as in `Change 2 of 3`. **Next Change** (`⌥⌘↓`), **Previous Change** (`⌥⌘↑`), **First Change**, **Last Change** and the **Changes** rotor of VoiceOver move from one change to the next. A jump keeps the zoom and brings the change into view; only a change too small to see is zoomed in on, as far as it takes and at most to 800 %. The current change has a fine rim in the accent color while **Highlight Changes** is on. The jump glides for a quarter of a second, unless Reduce Motion is on. Scrolling or zooming by hand stops the glide.
+- **Subtitle.** The subtitle under the title says what the comparison found. `3 changes`: the places where the pixels differ. `No visible changes`: the pixels are the same, and the files differ only in other bytes, such as metadata or compression. `Size changed`: the sizes differ; no pixels are highlighted, and the header of each side names its size. `Too large to compare pixels`: the images are shown, but not compared. An animated image compares its first frame only, and `No visible changes in the first frame` says that only the later frames differ.
 - **Header.** The header shows the size and the format, such as `1024 × 768 · PNG`. The ⓘ button lists the file size, the color profile, the bit depth and whether the image has alpha. For an animation, or a file with several images, it also says which one is shown.
 - **SVG files.** An SVG file opens as text. **View ▸ Show as Image** draws the SVG files of the window as images, and **View ▸ Show as Text** shows them as text again. The command applies to all SVG files of the window, and it works only on SVG files. It is available only when no changes are unsaved. SVG files are drawn and compared at twice the resolution.
-- **Large images.** A very large image is shown at the size that the zoom needs. The window opens at once, the pixels follow, and the outlines come last.
+- **Large images.** A very large image is shown at the size that the zoom needs. The window opens at once, the pixels follow, and the highlights of the changed pixels come last.
 - **Not for images.** Copy to Right, Copy to Left, Find, Go to Line and editing do not apply to images. The footer's comparison mode, invisible characters, collapsing, line wrapping and syntax colors are off, and keep their state for the next text file. Swap Sides works on images. Copy Patch and Export as Patch are not available for images, as for other binary files.
 
 An image beside a file that is not an image cannot be compared. The window then shows its empty state. A new or deleted image stands on its own side, and the other side is empty.
@@ -231,7 +238,7 @@ Long runs of unchanged lines fold into a bar. Click the bar to expand the run, a
 
 ![Connected sides in a merge](Images/connected-light.png)
 
-The toolbar has a segment with three arrangements: **Aligned Lines**, **Connected Sides** and **Single Column**. In a merge, the segment offers the first two. The View menu has the same three, with a checkmark on the one in use.
+The toolbar has a segment with three arrangements: **Aligned Lines**, **Connected Sides** and **Single Column**. In a merge, the segment offers the first two. The View menu has the same three, with a checkmark on the one in use. While a window shows images, the segment offers the four views of images in their place (see [Comparing images](#comparing-images)).
 
 - **Aligned Lines** (`⌥⌘A`) is the default. The panes line up row by row, so a line sits at the same height in every pane, and the gaps fill with empty rows.
 - **Connected Sides** (`⌥⇧⌘A`) shows each pane as continuous text with its own line numbers. The seam between two panes carries a band for each changed block. A band fades from the tint of one side to the tint of the other and ends where the block begins and ends in each pane. A block without lines in one pane is marked there by a hairline. When you scroll one pane, the others follow along the same blocks, so the block at the reading line stays at the same height in every pane.
@@ -696,7 +703,10 @@ Commands with a Command or Option key work in any window. The keys without them,
 | Show details of the side with the focus (File ▸ Show Details) | `⌥⌘I` |
 | Zoom in, zoom out, actual size (steps from 9 to 24 pt) | `⌘+`, `⌘-`, `⌘0` |
 | Zoom to fit (images) | `⌘9` |
-| Show the other side of an image in Single Column, when no text has the focus | `Space` |
+| Show the other image in Toggle, when no text has the focus | `Space` |
+| Side by Side, Highlight, Swipe, Toggle (comparison of two images) | `⌥⌘1` to `⌥⌘4` |
+| Move the divider between two images, when it has the focus | `←`, `→`; with `⌥` in fine steps |
+| Fit zoomed images, when an image has the focus | `Esc` |
 | Settings | `⌘,` |
 
 The menus list every command with its shortcut, and **Help ▸ Keyboard Shortcuts** shows them in one window. **Help ▸ Seamerge Help** opens this guide.

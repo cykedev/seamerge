@@ -56,7 +56,7 @@ struct ImageComparisonTests {
       TestImages.gray(width: 100, height: 60),
       TestImages.gray(width: 100, height: 60, red: [[37, 21]]))
 
-    #expect(comparison == .changed([PixelRect(x: 32, y: 16, width: 8, height: 8)]))
+    #expect(comparison.changedAreas == [PixelRect(x: 32, y: 16, width: 8, height: 8)])
   }
 
   @Test func twoDistantChangesAreTwoAreas() async throws {
@@ -65,11 +65,11 @@ struct ImageComparisonTests {
       TestImages.gray(width: 200, height: 100, red: [[190, 5], [3, 90]]))
 
     #expect(
-      comparison
-        == .changed([
+      comparison.changedAreas
+        == [
           PixelRect(x: 184, y: 0, width: 8, height: 8),
           PixelRect(x: 0, y: 88, width: 8, height: 8),
-        ]))
+        ])
   }
 
   /// Cells with one unchanged cell between them belong to one area; two unchanged cells keep
@@ -82,12 +82,12 @@ struct ImageComparisonTests {
       TestImages.gray(width: 64, height: 64),
       TestImages.gray(width: 64, height: 64, red: [[0, 0], [24, 0]]))
 
-    #expect(joined == .changed([PixelRect(x: 0, y: 0, width: 24, height: 24)]))
+    #expect(joined.changedAreas == [PixelRect(x: 0, y: 0, width: 24, height: 24)])
     #expect(
-      apart
-        == .changed([
+      apart.changedAreas
+        == [
           PixelRect(x: 0, y: 0, width: 8, height: 8), PixelRect(x: 24, y: 0, width: 8, height: 8),
-        ]))
+        ])
   }
 
   /// An area at the edge of an image whose size is no multiple of a cell ends at the edge.
@@ -96,7 +96,7 @@ struct ImageComparisonTests {
       TestImages.gray(width: 21, height: 13),
       TestImages.gray(width: 21, height: 13, red: [[20, 12]]))
 
-    #expect(comparison == .changed([PixelRect(x: 16, y: 8, width: 5, height: 5)]))
+    #expect(comparison.changedAreas == [PixelRect(x: 16, y: 8, width: 5, height: 5)])
   }
 
   /// Groups whose rectangles would overlap are one area: here an L around a pixel that is more
@@ -112,7 +112,7 @@ struct ImageComparisonTests {
       TestImages.gray(width: 256, height: 256),
       TestImages.gray(width: 256, height: 256, red: changed))
 
-    #expect(comparison == .changed([PixelRect(x: 56, y: 56, width: 160, height: 160)]))
+    #expect(comparison.changedAreas == [PixelRect(x: 56, y: 56, width: 160, height: 160)])
   }
 
   @Test func colorUnderFullTransparencyDoesNotCount() async throws {
@@ -142,7 +142,7 @@ struct ImageComparisonTests {
 
     let comparison = try await compare(image(step: 0), image(step: 1))
 
-    #expect(comparison == .changed([PixelRect(x: 8, y: 0, width: 8, height: 8)]))
+    #expect(comparison.changedAreas == [PixelRect(x: 8, y: 0, width: 8, height: 8)])
   }
 
   @Test func differenceBeyondWhiteCounts() async throws {
@@ -159,7 +159,7 @@ struct ImageComparisonTests {
 
     let comparison = try await ImageComparison.compare(exr(brightness: 3), exr(brightness: 3.5))
 
-    #expect(comparison == .changed([PixelRect(x: 0, y: 0, width: 8, height: 8)]))
+    #expect(comparison.changedAreas == [PixelRect(x: 0, y: 0, width: 8, height: 8)])
   }
 
   @Test func unchangedNotANumberIsNoChange() async throws {
@@ -176,7 +176,7 @@ struct ImageComparisonTests {
 
     let comparison = try await ImageComparison.compare(exr(changed: false), exr(changed: true))
 
-    #expect(comparison == .changed([PixelRect(x: 40, y: 0, width: 8, height: 8)]))
+    #expect(comparison.changedAreas == [PixelRect(x: 40, y: 0, width: 8, height: 8)])
   }
 
   /// An image wider than a tile is compared in tiles side by side; a change in the second tile is
@@ -187,11 +187,11 @@ struct ImageComparisonTests {
       TestImages.gray(width: 20_000, height: 16, red: [[16_383, 3], [19_999, 15]]))
 
     #expect(
-      comparison
-        == .changed([
+      comparison.changedAreas
+        == [
           PixelRect(x: 16_376, y: 0, width: 8, height: 8),
           PixelRect(x: 19_992, y: 8, width: 8, height: 8),
-        ]))
+        ])
   }
 
   @Test func differentSizesAreSizeChanged() async throws {
@@ -213,7 +213,7 @@ struct ImageComparisonTests {
       TestImages.gray(width: 800, height: 600),
       TestImages.gray(width: 800, height: 600, red: changed))
 
-    guard case .changed(let areas) = comparison else {
+    guard let areas = comparison.changedAreas else {
       Issue.record("Expected changed areas, got \(comparison)")
       return
     }
@@ -229,11 +229,11 @@ struct ImageComparisonTests {
       TestImages.gray(width: 1024, height: 300, red: [[500, 127], [500, 128], [1023, 299]]))
 
     #expect(
-      comparison
-        == .changed([
+      comparison.changedAreas
+        == [
           PixelRect(x: 496, y: 120, width: 8, height: 16),
           PixelRect(x: 1016, y: 296, width: 8, height: 4),
-        ]))
+        ])
   }
 
   @Test func animationIsComparedByItsFirstFrame() async throws {
@@ -254,7 +254,7 @@ struct ImageComparisonTests {
       gif([first, first]), gif([changed, first]))
 
     #expect(laterFrameChanged == .noVisibleChanges)
-    #expect(firstFrameChanged == .changed([PixelRect(x: 0, y: 0, width: 8, height: 8)]))
+    #expect(firstFrameChanged.changedAreas == [PixelRect(x: 0, y: 0, width: 8, height: 8)])
   }
 
   @Test func ofSeveralImagesTheLargestIsCompared() async throws {
@@ -334,7 +334,7 @@ struct ImageComparisonTests {
     let squareTurned = try await ImageComparison.compare(file(square, .up), file(square, .right))
     let wideTurned = try await ImageComparison.compare(file(wide, .up), file(wide, .right))
 
-    #expect(squareTurned == .changed([PixelRect(x: 0, y: 0, width: 16, height: 8)]))
+    #expect(squareTurned.changedAreas == [PixelRect(x: 0, y: 0, width: 16, height: 8)])
     #expect(wideTurned == .sizeChanged)
   }
 

@@ -252,11 +252,12 @@ public final class SessionWindowController: NSWindowController {
       undoManager: undoManager, settings: settings, environment: .standard)
   }
 
-  /// Opens a window for `comparison`, whose files cannot be compared as text.
+  /// Opens a window for `comparison`, whose files cannot be compared, neither as text nor, as
+  /// ``openDiff(old:new:mode:ignoring:context:undoManager:settings:)`` found out before, as
+  /// images.
   ///
-  /// If the files are images, or one is and the other is missing, the window shows them side by
-  /// side. Otherwise it names the files in its headers and says why in place of their lines;
-  /// every command but Skip Remaining Files is invalid. Closing it lets Git go on to the next
+  /// It names the files in its headers and says why in place of their lines; every command but
+  /// Skip Remaining Files is invalid. Closing it lets Git go on to the next
   /// file, as for any comparison.
   ///
   /// - Throws: ``SessionLoadingError/comparisonFailed`` if not even the headers can be made.
@@ -264,16 +265,22 @@ public final class SessionWindowController: NSWindowController {
     unavailable comparison: UnavailableComparison, context: SessionContext,
     undoManager: UndoManager, settings: UserSettings
   ) async throws(SessionLoadingError) {
-    let images =
-      if case .binaryFile = comparison.reason {
-        await ImageSides.read(old: comparison.old, new: comparison.new)
-      } else {
-        nil as ImageSides?
-      }
     self.init(
-      session: try await comparison.emptySession(keepingLocations: images != nil),
-      content: images.map(SessionWindowContent.images) ?? .unavailable(comparison),
+      session: try await comparison.emptySession(), content: .unavailable(comparison),
       context: context, undoManager: undoManager, settings: settings, environment: .standard)
+  }
+
+  /// Opens a window that shows `images`, the files of `comparison`, which are no text.
+  ///
+  /// - Throws: ``SessionLoadingError/comparisonFailed`` if not even the headers can be made.
+  convenience init(
+    images: ImageSides, comparison: UnavailableComparison, context: SessionContext,
+    undoManager: UndoManager, settings: UserSettings
+  ) async throws(SessionLoadingError) {
+    self.init(
+      session: try await comparison.emptySession(keepingLocations: true),
+      content: .images(images), context: context, undoManager: undoManager, settings: settings,
+      environment: .standard)
   }
 
   /// Opens a window for `merge`, whose files are not text.
@@ -368,6 +375,7 @@ public final class SessionWindowController: NSWindowController {
     pasteboard = environment.pasteboard
     workspace = environment.workspace
     prompts = environment.prompts
+    imageDisplay.view = environment.imageView
     toolbar = SessionToolbar(
       kind: session.kind, doneStyle: environment.doneStyle, hasSidebar: collection != nil)
     self.collectionNavigator = collectionNavigator
@@ -430,7 +438,10 @@ public final class SessionWindowController: NSWindowController {
         unavailable.map(SessionPhase.unavailable) ?? .ready
       }
     if let images {
-      layout.showInPlaceOfThePanes(images.panes, columnRole: images.shownInColumn)
+      // A new window shows the images in the view its environment starts with, Swipe or, where
+      // Swipe cannot show them, Side by Side.
+      layout.showInPlaceOfThePanes(
+        images.panes, column: images.columnImages, divider: images.divider)
     } else if let unavailable {
       layout.showInPlaceOfTheLines(
         UnavailableComparisonView(
@@ -463,6 +474,7 @@ public final class SessionWindowController: NSWindowController {
     contentController.showsFooter = settings.showsFooter
     window.toolbar = toolbar.toolbar
     toolbar.insertArrangementOnce(rememberingIn: settings)
+    toolbar.insertImageViewChoiceOnce(rememberingIn: settings)
     window.setContentSize(WindowMetrics.defaultContentSize)
     window.contentMinSize = minimumContentSize
     window.title = summary.title
@@ -485,8 +497,11 @@ public final class SessionWindowController: NSWindowController {
     layout.seamDelegate = self
     layout.chooseResultFormat = { [weak self] choice in self?.choose(choice) }
     layout.chooseSide = { [weak self] role in self?.perform(.use(role)) }
+    layout.showColumnImages = { [weak self] images in self?.showColumnImages(images) }
     window.keyHandler = self
     if let images {
+      // The images take the view every window starts with.
+      placeImages(images)
       takeImages(images)
     } else if unavailable == nil, sheetMerge == nil,
       let first = presentation.leadingPane?.documentView
@@ -519,7 +534,8 @@ public final class SessionWindowController: NSWindowController {
     toolbar.update(
       count: toolbarCount, isComparing: showsComparisonProgress,
       lineArrangement: presentation.lineArrangement, showsImages: phase.images != nil,
-      canShow: canShow, isValid: canPerform)
+      canShow: canShow, imageView: shownImageView,
+      isValid: canPerform)
     window?.isDocumentEdited = hasUnsavedChanges
     updateFooter()
     updateSubtitle()
@@ -824,8 +840,8 @@ extension SessionWindowController: NSUserInterfaceValidations {
         menuItem.state = arrangement == presentation.lineArrangement ? .on : .off
       } else if [
         .toggleScrollSynchronization, .toggleSyntaxHighlighting, .toggleLineWrapping,
-        .toggleIdenticalFiles,
-      ].contains(command) {
+        .toggleIdenticalFiles, .toggleChangeSpotlight,
+      ].contains(command) || ImageView(command: command) != nil {
         // The window's own state, also while the command can have no effect, as Synchronize
         // Scrolling in a single column, which the panes side by side keep for their return.
         menuItem.state = isSwitchedOn(command) ? .on : .off
@@ -864,6 +880,9 @@ extension SessionWindowController: NSUserInterfaceValidations {
     case .toggleSyntaxHighlighting: highlightsSyntax
     case .toggleLineWrapping: presentation.wrapsLines
     case .toggleIdenticalFiles: collectionNavigator?.filter.showsIdenticalFiles ?? false
+    case .showSideBySide, .showHighlight, .showSwipe, .showToggle:
+      ImageView(command: command) == shownImageView
+    case .toggleChangeSpotlight: imageDisplay.showsSpotlight
     default: false
     }
   }
@@ -938,7 +957,13 @@ extension SessionWindowController: NSUserInterfaceValidations {
     case .zoomedImages:
       phase.images?.canFit ?? false
     case .imageInSingleColumn:
-      showsImageInSingleColumn
+      shownImageView == .toggle
+    case .imageView(let view):
+      canShow(view)
+    case .comparedImages:
+      phase.images.map { !$0.pairings.isEmpty } ?? false
+    case .divider:
+      shownImageView == .swipe && phase.images?.divider != nil
     case .drawing:
       showsDrawing && changedSides.shownChanges == nil
     case .fileOnDisk:

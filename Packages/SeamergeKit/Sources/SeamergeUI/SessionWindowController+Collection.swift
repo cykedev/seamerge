@@ -501,6 +501,7 @@ extension SessionWindowController {
       showImages(images, compared: collected.imageComparison)
     } else {
       layout.showLinesAgain()
+      restoreLineArrangement()
     }
     resultUndo.endTypingRun()
     presentation.showOtherFiles(prepared)

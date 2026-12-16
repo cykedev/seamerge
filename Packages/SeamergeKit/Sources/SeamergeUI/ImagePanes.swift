@@ -12,14 +12,18 @@ protocol ImagePanesDelegate: AnyObject {
   /// The image of `role` cannot be decoded in full, or the images cannot be compared, for
   /// `nil`; the window says so in place of the images.
   func imagePanes(_ panes: ImagePanes, cannotShowImageOf role: Role?)
+
+  /// The panes zoomed, which changes how large the footer says the images show.
+  func imagePanesDidZoom(_ panes: ImagePanes)
 }
 
 /// The two images of a comparison, or those of a merge, as a window shows them: a pane for each
 /// side, their zoom, which starts fitted and stays so until the user zooms, the coupling of their
 /// zoom and scrolling, and the comparison of their pixels, which runs once they show.
 ///
-/// The images of a comparison are compared with each other, and both panes outline where they
-/// differ. Each side of a merge is compared with the base, and its pane outlines what it changed;
+/// The images of a comparison are compared with each other; the newer one lays an overlay over the
+/// changed pixels, and both light the current change. Each side of a merge is compared with the
+/// base, and its pane lays the overlay over what it changed;
 /// a merge without a base compares its sides as a comparison does.
 ///
 /// While the panes are coupled, all show the same pixel of their images at their top-left
@@ -39,16 +43,17 @@ final class ImagePanes {
     case notCompared
   }
 
-  /// Two images whose pixels are compared, and the panes that outline where they differ.
+  /// Two images whose pixels are compared, and the panes that highlight where they differ.
   struct Pairing: Equatable {
     /// The image that the other is compared with: the older one, or the base of a merge.
     let from: Role
 
-    /// The image compared with it.
+    /// The image compared with it, whose pane lays the overlay over the changed pixels.
     let to: Role
 
-    /// The sides whose panes outline the changed areas.
-    let outlined: [Role]
+    /// The sides whose panes show the changes: the light around the current one, and the
+    /// changes for VoiceOver.
+    let highlighted: [Role]
   }
 
   /// The images of the sides.
@@ -85,8 +90,45 @@ final class ImagePanes {
   /// until the user zooms.
   private(set) var isFitted = true
 
-  /// The side whose image the single column shows, which Show Other Side switches.
+  /// The side whose image the single column shows, which Show Other Side switches, and which
+  /// leads while the column shows the divider.
   var shownInColumn: Role
+
+  /// Whether the single column shows both images across the divider, in place of the image of
+  /// one side; the images then zoom and scroll together, whether or not the panes side by side
+  /// are coupled.
+  var showsDivider = false
+
+  /// The view that shows the images of a comparison across the divider, or `nil` where there are
+  /// not two images to compare.
+  let divider: ImageDividerView?
+
+  /// What the single column shows of the images.
+  var columnImages: ColumnImages {
+    showsDivider ? .divider : .side(shownInColumn)
+  }
+
+  /// Whether the newer image, or each side of a merge, lays the overlay over its changed pixels
+  /// and dots its small changes, as Highlight shows them.
+  var showsOverlay = true {
+    didSet {
+      guard showsOverlay != oldValue else { return }
+      for (role, pane) in panes {
+        pane.highlight.showsOverlay = isOverlaid(role)
+      }
+    }
+  }
+
+  /// Whether the panes show the spotlight: the images shaded faintly but for an opening over each
+  /// change, and a rim around the current one; without it, they show as they are.
+  var showsSpotlight = true {
+    didSet {
+      guard showsSpotlight != oldValue else { return }
+      for pane in panes.values {
+        pane.highlight.showsSpotlight = showsSpotlight
+      }
+    }
+  }
 
   /// Whether the panes zoom and scroll together.
   var isCoupled: Bool {
@@ -98,6 +140,11 @@ final class ImagePanes {
         follow(leading)
       }
     }
+  }
+
+  /// Whether the panes zoom and scroll together: while they are coupled, and across the divider.
+  private var zoomsTogether: Bool {
+    isCoupled || showsDivider
   }
 
   /// Receives the end of the comparison; the panes do not retain it.
@@ -113,7 +160,11 @@ final class ImagePanes {
   /// neither follows the other nor fits anew.
   private var isMoving = false
 
-  /// Creates the panes of `sides`, with the checkerboard and the outlines in `colors`, coupled if
+  /// The zoom and the place before a double-click or Escape fitted the images, to which a second
+  /// double-click goes back.
+  private var zoomBeforeFit: (magnification: CGFloat, origin: CGPoint)?
+
+  /// Creates the panes of `sides`, with the checkerboard and the highlights in `colors`, coupled if
   /// `isCoupled`, of which a single column shows the side of `shownInColumn`; with
   /// `comparison`, the outcome of an earlier comparison of the two files of a comparison, which
   /// they do not compare again.
@@ -131,14 +182,18 @@ final class ImagePanes {
     if let base = sides.base {
       panes[.base] = ImagePaneView(image: base, role: .base, colors: colors)
       pairings = [
-        Pairing(from: .base, to: .a, outlined: [.a]), Pairing(from: .base, to: .b, outlined: [.b]),
+        Pairing(from: .base, to: .a, highlighted: [.a]),
+        Pairing(from: .base, to: .b, highlighted: [.b]),
       ]
     } else if sides.old != nil, sides.new != nil {
-      pairings = [Pairing(from: .a, to: .b, outlined: [.a, .b])]
+      pairings = [Pairing(from: .a, to: .b, highlighted: [.a, .b])]
     } else {
       pairings = []
     }
     self.panes = panes
+    divider = sides.base == nil && sides.old != nil && sides.new != nil ? ImageDividerView() : nil
+    divider?.handle.lineColor = colors.dividerLine
+    divider?.handle.halo = colors.halo
     outcomes =
       if pairings.isEmpty {
         [.notCompared]
@@ -153,24 +208,30 @@ final class ImagePanes {
     showChanges()
   }
 
-  /// Takes the changed areas of each pairing as changes, none current, and outlines them in the
+  /// Takes the changed areas of each pairing as changes, none current, and highlights them in the
   /// panes of the pairing; the changes of the only pairing become those of the window.
   private func showChanges() {
     var shown: [Role: ImageChanges] = [:]
     for (pairing, outcome) in zip(pairings, outcomes) {
-      guard case .compared(.changed(let areas)) = outcome, let image = sides[pairing.to] else {
+      guard case .compared(.changed(let pixels)) = outcome, let image = sides[pairing.to] else {
         continue
       }
       let changes = ImageChanges(
-        areas: areas, pixelSize: image.info.pixelSize, scale: image.info.scale)
-      for role in pairing.outlined {
+        pixels: pixels, pixelSize: image.info.pixelSize, scale: image.info.scale)
+      for role in pairing.highlighted {
         shown[role] = changes
       }
     }
-    changes = pairings.count == 1 ? pairings[0].outlined.first.flatMap { shown[$0] } : nil
+    changes = pairings.count == 1 ? pairings[0].highlighted.first.flatMap { shown[$0] } : nil
     for (role, pane) in panes {
-      pane.show(shown[role])
+      pane.show(shown[role], overlaid: isOverlaid(role))
     }
+  }
+
+  /// Whether the pane of `role` lays the overlay over the changed pixels: the newer image of a
+  /// comparison, and each side of a merge, against the base.
+  private func isOverlaid(_ role: Role) -> Bool {
+    showsOverlay && pairings.contains { $0.to == role }
   }
 
   /// Where the jumps of the Go menu lead from the current change; nowhere while the images have
@@ -296,7 +357,7 @@ final class ImagePanes {
   /// smaller of the panes.
   private func zoom(of pane: ImagePaneView) -> ImageZoom? {
     guard let backingScale = pane.window?.backingScaleFactor else { return nil }
-    guard isCoupled else {
+    guard zoomsTogether else {
       return ImageZoom(
         pixelSizes: [pane.pixelSize].compactMap(\.self), paneSize: pane.roomForImage,
         backingScale: backingScale)
@@ -311,6 +372,17 @@ final class ImagePanes {
       backingScale: backingScale)
   }
 
+  /// Fits the images while they are zoomed, as a double-click or Escape does, and remembers the
+  /// zoom and the place of `pane`, the one with the focus or under the pointer, for a second
+  /// double-click to go back to; returns whether they were zoomed.
+  @discardableResult
+  func fitRememberingTheZoom(of pane: ImagePaneView?) -> Bool {
+    guard !isClosed, !isFitted, let pane = leadingPane(focused: pane) else { return false }
+    zoomBeforeFit = (pane.magnification, pane.visibleOrigin)
+    fit()
+    return true
+  }
+
   /// Fits the images in their panes, their top-left corners in view, and keeps them fitted.
   func fit() {
     glide?.stop()
@@ -322,6 +394,10 @@ final class ImagePanes {
       pane.allowMagnifications(from: zoom.minimumMagnification, to: zoom.maximumMagnification)
       pane.show(magnification: zoom.fitMagnification, origin: Self.topLeft)
     }
+    if showsDivider, let divider, divider.handle.keepsToTheImages {
+      divider.centerOnTheImages()
+    }
+    delegate?.imagePanesDidZoom(self)
   }
 
   /// The pane that the zoom commands start from: the one with the focus, else the first with an
@@ -369,6 +445,7 @@ final class ImagePanes {
     isFitted = false
     pane.zoom(to: magnification)
     follow(pane)
+    delegate?.imagePanesDidZoom(self)
   }
 
   /// Zooms the pane with the focus to Actual Size.
@@ -377,9 +454,10 @@ final class ImagePanes {
     self.zoom(to: zoom.actualSize, focused: pane)
   }
 
-  /// Makes change `index` current and brings it to the middle of the panes, zoomed in until it
-  /// fills at most half of the room for the image in either direction, never smaller than
-  /// fitted; the panes glide there if `glides`, else they cut.
+  /// Makes change `index` current and brings it into view: a change large enough to see at the
+  /// zoom only moves to the middle if it is not in view, a smaller one is zoomed in on until its
+  /// longer side takes ``WindowMetrics/zoomedChangeSide``, at most half of the room for the image
+  /// and 800 %; the panes glide there if `glides`, else they cut.
   ///
   /// Both panes show the change, coupled or not: the images have the same size where they
   /// differ in areas.
@@ -389,20 +467,34 @@ final class ImagePanes {
     else { return }
     changes.current = index
     self.changes = changes
-    for role in pairings.first?.outlined ?? [] {
-      panes[role]?.show(changes)
+    for role in pairings.first?.highlighted ?? [] {
+      panes[role]?.show(changes, overlaid: isOverlaid(role))
     }
     let area = changes.rect(of: index)
     let room = pane.roomForImage
     let filling = min(
       room.width * Self.shareOfRoom / max(area.width, 1),
       room.height * Self.shareOfRoom / max(area.height, 1))
+    let current = pane.magnification
+    // A change large enough to see at the zoom keeps the zoom, and the image moves only if the
+    // change is not in view; a smaller one is zoomed in on as far as it takes to see it.
+    let isLargeEnough = max(area.width, area.height) * current >= WindowMetrics.changeDotThreshold
+    let magnification =
+      isLargeEnough
+      ? current
+      : zoom.magnification(
+        showingAtLeast: WindowMetrics.zoomedChangeSide / max(area.width, area.height),
+        atMost: filling, from: current)
+    let visible = pane.visibleImageRect
+    if magnification == current, visible.contains(area) {
+      delegate?.imagePanesDidZoom(self)
+      return
+    }
     let end = ImageGlide.Place(
-      magnification: zoom.magnification(showingAtMost: filling),
-      center: CGPoint(x: area.midX, y: area.midY))
+      magnification: magnification, center: CGPoint(x: area.midX, y: area.midY))
     glide?.stop()
     glide = nil
-    isFitted = false
+    isFitted = isFitted && magnification == current
     guard glides else {
       show(end, leading: pane)
       return
@@ -425,6 +517,7 @@ final class ImagePanes {
     for other in shownPanes where other !== leading {
       other.show(magnification: leading.magnification, origin: leading.visibleOrigin)
     }
+    delegate?.imagePanesDidZoom(self)
   }
 
   /// Lets `move` move the panes, as into or out of the single column, without either following
@@ -449,7 +542,7 @@ final class ImagePanes {
 
   /// Has the other panes show what `pane` shows, while they are coupled.
   private func follow(_ pane: ImagePaneView) {
-    guard isCoupled, !isFollowing, !isMoving else { return }
+    guard zoomsTogether, !isFollowing, !isMoving else { return }
     isFollowing = true
     defer { isFollowing = false }
     for other in shownPanes where other !== pane {
@@ -483,6 +576,7 @@ extension ImagePanes: ImagePaneViewDelegate {
     glide?.stop()
     isFitted = false
     follow(pane)
+    delegate?.imagePanesDidZoom(self)
   }
 
   func imagePaneDidResize(_ pane: ImagePaneView) {
@@ -505,6 +599,19 @@ extension ImagePanes: ImagePaneViewDelegate {
 
   func percentOfActualSize(of pane: ImagePaneView) -> Int? {
     percentOfActualSize(focused: pane)
+  }
+
+  func imagePaneWasDoubleClicked(_ pane: ImagePaneView) {
+    guard !isClosed else { return }
+    if !fitRememberingTheZoom(of: pane), let (magnification, origin) = zoomBeforeFit {
+      zoomBeforeFit = nil
+      isFitted = false
+      isFollowing = true
+      pane.show(magnification: magnification, origin: origin)
+      isFollowing = false
+      follow(pane)
+      delegate?.imagePanesDidZoom(self)
+    }
   }
 
   func imagePaneCannotDecode(_ pane: ImagePaneView) {

@@ -143,25 +143,50 @@ enum WindowMetrics {
   static let maximumSidebarWidth: CGFloat = 400
 
   /// The room around an image in its pane, which keeps the image off the edges and leaves room
-  /// for the outline of a change at its edge.
+  /// for the light around a current change at its edge.
   static let imageMargin: CGFloat = 8
 
-  /// How far the outline of a changed area of an image stays outside the area, so that it hides
-  /// none of its changed pixels.
-  static let changeOutlineDistance: CGFloat = 2
+  /// How far the light around the current change of an image reaches beyond the area.
+  static let currentChangePadding: CGFloat = 6
 
-  /// The width of the line in the background of text around the outline of a changed area,
-  /// which gives the outline an edge with contrast on any content.
-  static let changeOutlineHaloWidth: CGFloat = 1
+  /// The radius of the corners of the light around the current change of an image.
+  static let currentChangeCornerRadius: CGFloat = 8
 
-  /// How much wider the outline of the current change is than the others.
-  static let currentChangeOutlineExtraWidth: CGFloat = 1
+  /// The width of the line of the rim around the current change of an image.
+  static let currentChangeRimWidth: CGFloat = 1.5
 
-  /// The width of the outline of a changed area of an image: a hairline, or two points with
-  /// increased contrast.
-  static func changeOutlineWidth(increasesContrast: Bool) -> CGFloat {
-    increasesContrast ? 2 : 1
-  }
+  /// The width of the soft glow under the rim around the current change of an image.
+  static let currentChangeRimGlowWidth: CGFloat = 5
+
+  /// The diameter of the dot that marks a changed area of an image too small to see at its zoom.
+  static let changeDotDiameter: CGFloat = 8
+
+  /// The width of the ring in the background of text around the dot of a changed area, which
+  /// gives the dot an edge with contrast on any content.
+  static let changeDotHaloWidth: CGFloat = 1.5
+
+  /// The side in points that a jump zooms a change too small to see to, at the least.
+  static let zoomedChangeSide: CGFloat = 32
+
+  /// The size in points below which a changed area of an image, at its zoom, is marked with a
+  /// dot: smaller, its pixels are hard to find even where the mask shows them.
+  static let changeDotThreshold: CGFloat = 6
+
+  /// The width of the line of the divider between two images in a single column.
+  static let imageDividerLineWidth: CGFloat = 2
+
+  /// The width of the line in the background of text on either side of the line of the divider.
+  static let imageDividerHaloWidth: CGFloat = 1
+
+  /// The size of the round grip in the middle of the divider between two images.
+  static let imageDividerGripSize = CGSize(width: 28, height: 28)
+
+  /// The width around the line of the divider that takes clicks and drags: the grip's.
+  static let imageDividerHitWidth: CGFloat = 28
+
+  /// How far an arrow key moves the divider between two images, in percent of the pane, and with
+  /// the Option key.
+  static let imageDividerStep = (standard: 5, fine: 1)
 
   /// How far an arrow key scrolls an image, in points of its pane.
   static let imageScrollStep: CGFloat = 40

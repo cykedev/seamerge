@@ -21,8 +21,8 @@ extension SessionWindowController {
     updateFooter()
   }
 
-  /// Shows in the footer the comparison mode, the state of each toggle and the number of
-  /// collapsed lines as they are now.
+  /// Shows in the footer the comparison mode or the zoom of images, the state of each toggle and
+  /// the number of collapsed lines as they are now.
   func updateFooter() {
     let footer = content.footer
     guard footer.superview != nil, !footer.isHidden else { return }
@@ -38,7 +38,11 @@ extension SessionWindowController {
     let language = syntaxChoice.language(detected: detectedLanguage)
     footer.show(
       SessionFooterView.State(
-        mode: mode, canChangeMode: canPerform(.compareExactly), toggles: toggles,
+        mode: mode, canChangeMode: canPerform(.compareExactly),
+        imageZoom: phase.images?.percentOfActualSize(focused: focusedImageSide?.view),
+        imageSpotlight: canPerform(.toggleChangeSpotlight) ? imageDisplay.showsSpotlight : nil,
+        validZoomCommands: Set(SessionFooterView.zoomCommands.filter(canPerform)),
+        toggles: toggles,
         syntaxChoice: syntaxChoice, language: syntaxChoice.languageTitle(of: language),
         automaticTitle: SyntaxChoice.automatic.title(detected: detectedLanguage),
         canChooseSyntax: canChooseSyntax,

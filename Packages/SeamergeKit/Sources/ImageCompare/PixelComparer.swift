@@ -1,12 +1,12 @@
 import Foundation
 
-/// Finds the cells in which two decoded images of the same size differ, drawing both in tiles
+/// Finds the pixels in which two decoded images of the same size differ, drawing both in tiles
 /// into the common format of ``DecodedImage``.
 ///
 /// A tile takes at most ``tileByteCount`` bytes per image, however wide the image is, so the
-/// memory beyond the decoded images stays small. Tiles are compared on all cores but one, so
-/// that other work of the app finds a thread, and each worker lets other tasks run between its
-/// tiles.
+/// memory beyond the decoded images stays small: the tiles under way and one bit for each pixel.
+/// Tiles are compared on all cores but one, so that other work of the app finds a thread, and
+/// each worker lets other tasks run between its tiles.
 struct PixelComparer: Sendable {
   /// The image compared against.
   let old: DecodedImage
@@ -40,29 +40,41 @@ struct PixelComparer: Sendable {
     tileSize = PixelSize(width: width, height: height)
   }
 
-  /// The cells of the grid of ``ChangedAreas/cellSize`` in which a pixel differs.
+  /// The pixels that differ.
   ///
-  /// Two pixels are the same if ``samePixel(_:_:)`` says so.
+  /// Two pixels are the same if ``samePixel(_:_:)`` says so. Each worker hands on the bits of a
+  /// tile as soon as it is compared, so that only the mask of the whole image and the tiles under
+  /// way take memory.
   ///
   /// - Throws: ``ImageCompareError/undrawableImage`` if a tile cannot be drawn, or
   ///   `CancellationError` if the task is cancelled.
-  func changedCells() async throws -> ChangedCells {
+  func changedPixels() async throws -> PixelMask {
     let columns = (size.width + tileSize.width - 1) / tileSize.width
     let rows = (size.height + tileSize.height - 1) / tileSize.height
     let tileCount = columns * rows
     let workerCount = max(min(tileCount, ProcessInfo.processInfo.activeProcessorCount - 1), 1)
-    return try await withThrowingTaskGroup(of: ChangedCells.self) { group in
+    let (tiles, delivery) = AsyncThrowingStream.makeStream(of: TileMask.self)
+    return try await withThrowingTaskGroup(of: Void.self) { group in
       for worker in 0..<workerCount {
         group.addTask {
-          try await changedCells(
-            inTiles: stride(from: worker, to: tileCount, by: workerCount), columns: columns)
+          do {
+            try await compareTiles(
+              stride(from: worker, to: tileCount, by: workerCount), columns: columns,
+              delivering: delivery)
+          } catch {
+            delivery.finish(throwing: error)
+          }
         }
       }
-      var cells = emptyCells()
-      for try await part in group {
-        cells.formUnion(part)
+      var mask = PixelMask(size: size)
+      var received = 0
+      for try await tile in tiles {
+        mask.insert(tile)
+        received += 1
+        if received == tileCount { break }
       }
-      return cells
+      try Task.checkCancellation()
+      return mask
     }
   }
 
@@ -74,11 +86,12 @@ struct PixelComparer: Sendable {
     return (0..<4).allSatisfy { old[$0] == new[$0] || old[$0].bitPattern == new[$0].bitPattern }
   }
 
-  /// The changed cells in the tiles `tiles`, numbered row by row in a grid `columns` wide, each
-  /// drawn into memory of this worker's own.
-  private func changedCells(inTiles tiles: StrideTo<Int>, columns: Int) async throws
-    -> ChangedCells
-  {
+  /// Compares the tiles `tiles`, numbered row by row in a grid `columns` wide, each drawn into
+  /// memory of this worker's own, and hands the bits of each to `delivery`.
+  private func compareTiles(
+    _ tiles: StrideTo<Int>, columns: Int,
+    delivering delivery: AsyncThrowingStream<TileMask, any Error>.Continuation
+  ) async throws {
     let byteCount = tileSize.width * tileSize.height * DecodedImage.bytesPerPixel
     let isUpright = old.isUpright && new.isUpright
     let buffers = (0..<(isUpright ? 2 : 3)).map { _ in
@@ -93,7 +106,6 @@ struct PixelComparer: Sendable {
     let newPixels = buffers[1]
     let scratch = isUpright ? nil : buffers[2]
 
-    var cells = emptyCells()
     for tile in tiles {
       try Task.checkCancellation()
       let firstColumn = tile % columns * tileSize.width
@@ -102,32 +114,30 @@ struct PixelComparer: Sendable {
       let tileRows = firstRow..<min(firstRow + tileSize.height, size.height)
       try old.draw(columns: tileColumns, rows: tileRows, into: oldPixels, scratch: scratch)
       try new.draw(columns: tileColumns, rows: tileRows, into: newPixels, scratch: scratch)
-      cells.insertChanges(
-        old: oldPixels, new: newPixels, columns: tileColumns, rows: tileRows)
+      delivery.yield(
+        TileMask(old: oldPixels, new: newPixels, columns: tileColumns, rows: tileRows))
       await Task.yield()
     }
-    return cells
-  }
-
-  /// A grid of cells over the images with none changed.
-  private func emptyCells() -> ChangedCells {
-    let cellSize = ChangedAreas.cellSize
-    return ChangedCells(
-      columns: roundedUp(size.width, to: cellSize) / cellSize,
-      rows: roundedUp(size.height, to: cellSize) / cellSize)
   }
 }
 
-extension ChangedCells {
-  /// Marks the cells in which the pixels `old` and `new` of `columns` and `rows`, one row of
-  /// `columns` after the other, differ.
-  fileprivate mutating func insertChanges(
+extension TileMask {
+  /// The bits of the pixels in which `old` and `new` of `columns` and `rows`, one row of
+  /// `columns` after the other, differ; no words if none does.
+  ///
+  /// - Precondition: The tile starts on the corner of a cell.
+  fileprivate init(
     old: UnsafeMutableRawPointer,
     new: UnsafeMutableRawPointer,
     columns: Range<Int>,
     rows: Range<Int>
   ) {
-    let cellSize = ChangedAreas.cellSize
+    let side = PixelMask.side
+    let cellColumns = (columns.count + side - 1) / side
+    let cellRows = (rows.count + side - 1) / side
+    self.init(
+      firstColumn: columns.lowerBound / side, firstRow: rows.lowerBound / side,
+      columns: cellColumns, rows: cellRows, words: [])
     let bytesPerRow = columns.count * DecodedImage.bytesPerPixel
     let oldPixels = old.assumingMemoryBound(to: SIMD4<Float>.self)
     let newPixels = new.assumingMemoryBound(to: SIMD4<Float>.self)
@@ -135,11 +145,18 @@ extension ChangedCells {
       let offset = index * columns.count
       let byteOffset = offset * DecodedImage.bytesPerPixel
       guard memcmp(old + byteOffset, new + byteOffset, bytesPerRow) != 0 else { continue }
-      for x in columns where !contains(column: x / cellSize, row: row / cellSize) {
+      for x in columns {
         let pixel = offset + x - columns.lowerBound
-        if !PixelComparer.samePixel(oldPixels[pixel], newPixels[pixel]) {
-          insert(column: x / cellSize, row: row / cellSize)
+        let oldPixel = oldPixels[pixel]
+        let newPixel = newPixels[pixel]
+        guard oldPixel != newPixel, !PixelComparer.samePixel(oldPixel, newPixel) else {
+          continue
         }
+        if words.isEmpty {
+          words = Array(repeating: 0, count: cellColumns * cellRows)
+        }
+        let cell = index / side * cellColumns + (x - columns.lowerBound) / side
+        words[cell] |= PixelMask.bit(x: x, y: row)
       }
     }
   }

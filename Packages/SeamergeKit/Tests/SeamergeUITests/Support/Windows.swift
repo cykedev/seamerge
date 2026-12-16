@@ -92,12 +92,15 @@ extension SessionWindowEnvironment {
     options: DisplayOptions = DisplayOptions(), workspace: WorkspaceRecorder = WorkspaceRecorder(),
     prompts: PromptRecorder = PromptRecorder(), doneStyle: SessionToolbar.DoneStyle = .standard,
     syntaxChoices: SyntaxChoices = SyntaxChoices(), window: SessionWindow = SessionWindow(),
-    now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now }
+    now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
+    imageView: ImageView = .swipe
   ) -> SessionWindowEnvironment {
-    SessionWindowEnvironment(
+    var environment = SessionWindowEnvironment(
       accessibility: .fixed(options), pasteboard: .withUniqueName(), workspace: workspace,
       prompts: prompts, doneStyle: doneStyle, syntaxChoices: syntaxChoices, window: window,
       now: now)
+    environment.imageView = imageView
+    return environment
   }
 }
 

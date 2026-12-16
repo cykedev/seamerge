@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 @testable import SeamergeUI
 
-/// The changed areas of two images in a window: outlined above the images, counted in the
+/// The changed areas of two images in a window: highlighted above the images, counted in the
 /// toolbar, stepped through with the commands of the Go menu and the keys of block mode, zoomed
 /// in on, and named for VoiceOver.
 @MainActor
@@ -49,13 +49,6 @@ import UniformTypeIdentifiers
     return (controller, images, announcements)
   }
 
-  /// Whether `first` and `second` look the same in the light and the dark appearance.
-  private static func isSame(_ first: NSColor, _ second: NSColor) -> Bool {
-    [Look.light, .dark].allSatisfy { look in
-      first.resolved(in: look.appearance) == second.resolved(in: look.appearance)
-    }
-  }
-
   /// What VoiceOver hears.
   private final class Announcements {
     var texts: [String] = []
@@ -69,12 +62,10 @@ import UniformTypeIdentifiers
     #expect(!controller.canPerform(.nextChange))
     await images.waitForComparison()
     #expect(
-      images.outcome
-        == .compared(
-          .changed([
-            PixelRect(x: 304, y: 224, width: 40, height: 32),
-            PixelRect(x: 560, y: 400, width: 40, height: 32),
-          ])))
+      images.changes?.areas == [
+        PixelRect(x: 304, y: 224, width: 40, height: 32),
+        PixelRect(x: 560, y: 400, width: 40, height: 32),
+      ])
     #expect(SessionToolbar.countText(controller.toolbarCount) == "2 Changes")
     #expect(controller.canPerform(.nextChange) && controller.canPerform(.firstChange))
     #expect(controller.canPerform(.lastChange) && !controller.canPerform(.previousChange))
@@ -97,111 +88,6 @@ import UniformTypeIdentifiers
     #expect(images.changes?.current == 1)
     controller.selectPreviousChange(nil)
     #expect(images.changes?.current == 0)
-  }
-
-  @Test func jumpBringsTheChangeToTheMiddleZoomedInUntilItFillsHalfThePane() async throws {
-    let (controller, images, _) = try await Self.comparedWindow()
-    let left = try #require(images.panes[.a])
-    let right = try #require(images.panes[.b])
-    controller.toggleScrollSynchronization(nil)
-    #expect(!images.isCoupled)
-
-    controller.selectNextChange(nil)
-    let magnification = left.magnification
-    let room = left.roomForImage
-    let area = Self.middle
-    #expect(area.width * magnification <= room.width / 2)
-    #expect(area.height * magnification <= room.height / 2)
-    // The next step of the zoom would fill more than half the pane.
-    #expect(
-      area.width * magnification * 2 > room.width / 2
-        || area.height * magnification * 2 > room.height / 2)
-    // The middle of the change in the middle of the pane, though the zoom brought in scrollers.
-    #expect(abs(left.visibleCenter.x - area.midX) < 1 && abs(left.visibleCenter.y - area.midY) < 1)
-    // Both panes show the change, coupled or not.
-    #expect(right.magnification == magnification)
-    #expect(right.visibleOrigin == left.visibleOrigin)
-    #expect(!images.isFitted && controller.canPerform(.zoomToFit))
-  }
-
-  @Test func outlinesStandOutsideTheChangedAreasAndOnlyThoseInViewShow() async throws {
-    let (controller, images, _) = try await Self.comparedWindow()
-    let left = try #require(images.panes[.a])
-    let outlines = left.outlines
-    #expect(outlines.areas == [Self.middle, CGRect(x: 560, y: 400, width: 40, height: 32)])
-    #expect(outlines.shownOutlines == [0, 1])
-    for index in outlines.areas.indices {
-      let area = outlines.shownRect(of: index)
-      let line = outlines.lineFrame(of: index)
-      // The line stands two points away from the area and hides none of its pixels.
-      #expect(line.minX <= area.minX - 3 + 0.5 && line.maxX >= area.maxX + 3 - 0.5)
-      let inside = line.insetBy(dx: outlines.lineWidth, dy: outlines.lineWidth)
-      #expect(inside.contains(area))
-    }
-
-    controller.selectNextChange(nil)
-    #expect(outlines.current == 0)
-    #expect(outlines.lineWidth(of: 0) == outlines.lineWidth + 1)
-    #expect(outlines.lineWidth(of: 1) == outlines.lineWidth)
-    #expect(outlines.shownOutlines == [0])
-    #expect(images.panes[.b]?.outlines.current == 0)
-  }
-
-  @Test func outlinesMoveWithTheImageWithoutDrawingAnew() async throws {
-    let (controller, images, _) = try await Self.comparedWindow()
-    let left = try #require(images.panes[.a])
-    let outlines = left.outlines
-    controller.selectNextChange(nil)
-    outlines.displayIfNeeded()
-    let layers = try #require(outlines.layer?.sublayers)
-    // A halo and a line for each change, whose borders the graphics card draws.
-    #expect(layers.count == 4)
-    let before = outlines.shownRect(of: 0)
-    for _ in 1...10 {
-      let origin = left.visibleOrigin
-      left.scrollView.contentView.scroll(to: CGPoint(x: origin.x + 1, y: origin.y + 1))
-      outlines.displayIfNeeded()
-    }
-    #expect(outlines.shownRect(of: 0).minX < before.minX)
-    let after = try #require(outlines.layer?.sublayers)
-    #expect(after.count == layers.count && zip(after, layers).allSatisfy { $0 === $1 })
-    #expect(outlines.layer?.contents == nil && after.allSatisfy { $0.contents == nil })
-  }
-
-  @Test func outlinesTakeTheColorOfTheirSideAndAreWiderWithIncreasedContrast() async throws {
-    let options = DisplayOptions(increasesContrast: true, reducesMotion: true)
-    let (_, images, _) = try await Self.comparedWindow(options: options)
-    let colors = ImageColors(options)
-    for role in [Role.a, .b] {
-      let outlines = try #require(images.panes[role]?.outlines)
-      #expect(outlines.lineWidth == 2)
-      #expect(Self.isSame(outlines.lineColor, colors.outlineColor(for: role)))
-    }
-  }
-
-  @Test(arguments: Look.all)
-  func outlinesStandOutOnAnyImageWithTheirHalo(look: Look) async throws {
-    let options = DisplayOptions(increasesContrast: look.increasesContrast, reducesMotion: true)
-    let (_, images, _) = try await Self.comparedWindow(options: options)
-    for role in [Role.a, .b] {
-      let outlines = try #require(images.panes[role]?.outlines)
-      outlines.appearance = look.appearance
-      outlines.needsDisplay = true
-      outlines.displayIfNeeded()
-      // The halo and the line of the first outline, in the colors the layers draw.
-      let layers = try #require(outlines.layer?.sublayers)
-      let halo = try #require(layers[0].borderColor.flatMap(NSColor.init(cgColor:)))
-      let line = try #require(
-        layers[1].borderColor.flatMap(NSColor.init(cgColor:))?.usingColorSpace(.sRGB))
-      // The line lies on the halo, the halo on the image: on an image of the color of the side,
-      // and on the blue of an icon below the outline of A, the halo alone gives the line an
-      // edge, a mark of at least 3:1.
-      for content in [line, NSColor(srgbRed: 0.23, green: 0.49, blue: 0.85, alpha: 1)] {
-        let surface = Contrast.over(halo, content)
-        let ratio = Contrast.ratio(line, surface)
-        #expect(ratio >= 3, "\(role) on \(content): \(ratio)")
-      }
-    }
   }
 
   @Test func keysOfBlockModeThatDoNothingForImagesDoNothingButTheSideArrowsScroll() async throws {
@@ -267,6 +153,9 @@ import UniformTypeIdentifiers
     #expect(images.changes?.current == 0)
 
     // The side arrows copy text; beside images they scroll.
+    controller.actualSize(nil)
+    controller.zoomIn(nil)
+    left.scrollView.contentView.scroll(to: CGPoint(x: 200, y: 0))
     let origin = left.visibleOrigin
     try press(SessionCommand.leftArrow, in: controller)
     #expect(left.visibleOrigin.x < origin.x)
@@ -318,6 +207,7 @@ import UniformTypeIdentifiers
 
   @Test func swapSidesPutsEachImageOnTheOtherSideAndKeepsTheFocus() async throws {
     let (controller, images, _) = try await Self.comparedWindow()
+    controller.showHighlight(nil)
     let window = try #require(controller.window)
     let left = try #require(images.panes[.a])
     let right = try #require(images.panes[.b])
@@ -328,8 +218,8 @@ import UniformTypeIdentifiers
     #expect(controller.presentation.arrangement.leadingRole == .b)
     #expect(right.convert(right.bounds, to: nil).minX < left.convert(left.bounds, to: nil).minX)
     #expect(window.firstResponder === left)
-    #expect(
-      Self.isSame(left.outlines.lineColor, ImageColors(DisplayOptions()).outlineColor(for: .a)))
+    // The newer image keeps the overlay of the changes, on whichever side it stands.
+    #expect(right.highlight.showsOverlay && !left.highlight.showsOverlay)
   }
 
   @Test func imagesOfAnotherSizeOrWithoutVisibleChangesHaveNoChangesToStepThrough() async throws {
@@ -355,7 +245,7 @@ import UniformTypeIdentifiers
     await resized.phase.images?.waitForComparison()
     #expect(resized.phase.images?.outcome == .compared(.sizeChanged))
     #expect(resized.toolbarCount == .nothing)
-    #expect(resized.phase.images?.panes[.a]?.outlines.areas.isEmpty == true)
+    #expect(resized.phase.images?.panes[.a]?.highlight.areas.isEmpty == true)
   }
 
   @Test func changesOfAnSVGFileShownAsImageAreSteppedThroughInItsUnits() async throws {
@@ -379,21 +269,21 @@ import UniformTypeIdentifiers
     #expect(!controller.canPerform(.nextChange))
   }
 
-  /// Where the area of outline `index` of `pane` stands on the screen, worked out through the
+  /// Where the area of change `index` of `pane` stands on the screen, worked out through the
   /// window rather than as VoiceOver asks for it.
-  private static func screenFrame(ofOutline index: Int, in pane: ImagePaneView) -> CGRect {
-    let outlines = pane.outlines
-    let inWindow = outlines.convert(outlines.shownRect(of: index), to: nil)
+  private static func screenFrame(ofChange index: Int, in pane: ImagePaneView) -> CGRect {
+    let highlight = pane.highlight
+    let inWindow = highlight.convert(highlight.shownRect(of: index), to: nil)
     return pane.window?.convertToScreen(inWindow) ?? .null
   }
 
-  @Test func changesStandForVoiceOverWhereTheirOutlinesStandOnTheScreen() async throws {
+  @Test func changesStandForVoiceOverWhereTheyStandOnTheScreen() async throws {
     let (controller, images, _) = try await Self.comparedWindow()
     let left = try #require(images.panes[.a])
     let elements = try #require(left.accessibilityChildren() as? [ImageChangeElement])
     func expectInPlace(_ moment: String) {
       for element in elements {
-        let expected = Self.screenFrame(ofOutline: element.index, in: left)
+        let expected = Self.screenFrame(ofChange: element.index, in: left)
         let frame = element.accessibilityFrame()
         #expect(
           abs(frame.minX - expected.minX) < 1 && abs(frame.minY - expected.minY) < 1
@@ -420,7 +310,7 @@ import UniformTypeIdentifiers
       children.map { $0.accessibilityLabel() } == [
         "Change 1 of 2, 40 by 32 pixels, center", "Change 2 of 2, 40 by 32 pixels, bottom right",
       ])
-    #expect(children[0].accessibilityFrame() == Self.screenFrame(ofOutline: 0, in: left))
+    #expect(children[0].accessibilityFrame() == Self.screenFrame(ofChange: 0, in: left))
 
     let rotor = try #require(left.accessibilityCustomRotors().first)
     #expect(rotor.label == "Changes")
@@ -429,10 +319,10 @@ import UniformTypeIdentifiers
     parameters.searchDirection = .next
     let first = try #require(delegate.rotor(rotor, resultFor: parameters))
     #expect(first.customLabel == "Change 1 of 2, 40 by 32 pixels, center")
-    // VoiceOver lands on the change itself, framed where its outline stands.
+    // VoiceOver lands on the change itself, framed where its area stands.
     let element = try #require(first.targetElement as? ImageChangeElement)
     #expect(element.index == 0 && element === children[0])
-    #expect(element.accessibilityFrame() == Self.screenFrame(ofOutline: 0, in: left))
+    #expect(element.accessibilityFrame() == Self.screenFrame(ofChange: 0, in: left))
     parameters.currentItem = first
     let second = try #require(delegate.rotor(rotor, resultFor: parameters))
     #expect(second.customLabel?.hasPrefix("Change 2 of 2") == true)
@@ -445,22 +335,34 @@ import UniformTypeIdentifiers
     #expect(left.accessibilityValue() as? String == "100 percent")
   }
 
+  /// A jump to a change out of view glides there at the same zoom, unless the user asks for less
+  /// motion; scrolling stops the glide.
   @Test func jumpGlidesUnlessTheUserAsksForLessMotionAndScrollingStopsIt() async throws {
+    func zoomedOut(of controller: SessionWindowController, _ images: ImagePanes) throws
+      -> CGFloat
+    {
+      controller.actualSize(nil)
+      controller.zoomIn(nil)
+      controller.zoomIn(nil)
+      let left = try #require(images.panes[.a])
+      left.scrollView.contentView.scroll(to: .zero)
+      return left.magnification
+    }
     let (moving, images, _) = try await Self.comparedWindow(options: DisplayOptions())
     let window = try #require(moving.window)
     window.orderFront(nil)
     defer { window.close() }
     let left = try #require(images.panes[.a])
-    let fitted = left.magnification
+    let zoom = try zoomedOut(of: moving, images)
 
     moving.selectNextChange(nil)
     let glide = try #require(images.glide)
     #expect(glide.isGliding)
-    #expect(glide.start.magnification == fitted)
+    #expect(glide.start.magnification == zoom && glide.end.magnification == zoom)
     #expect(glide.end.center == CGPoint(x: Self.middle.midX, y: Self.middle.midY))
     glide.finish()
     #expect(!glide.isGliding)
-    #expect(left.magnification == glide.end.magnification)
+    #expect(left.magnification == zoom)
 
     moving.selectNextChange(nil)
     let next = try #require(images.glide)
@@ -473,8 +375,10 @@ import UniformTypeIdentifiers
     let stillWindow = try #require(still.window)
     stillWindow.orderFront(nil)
     defer { stillWindow.close() }
+    let stillZoom = try zoomedOut(of: still, stillImages)
     still.selectNextChange(nil)
     #expect(stillImages.glide == nil)
-    #expect(stillImages.panes[.a]?.magnification == glide.end.magnification)
+    #expect(stillImages.panes[.a]?.magnification == stillZoom)
   }
+
 }

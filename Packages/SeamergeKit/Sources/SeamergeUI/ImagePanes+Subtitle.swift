@@ -40,9 +40,9 @@ extension ImagePanes {
       String(
         localized: "Too large to compare pixels", bundle: .module,
         comment: "Subtitle: two images are too large for their pixels to be compared.")
-    case .changed(let areas):
+    case .changed(let pixels):
       String(
-        localized: "\(areas.count) changes", bundle: .module,
+        localized: "\(pixels.areas.count) changes", bundle: .module,
         comment: "Subtitle: the areas in which the pixels of two images differ, such as 3 changes.")
     }
   }
@@ -55,7 +55,7 @@ extension ImagePanes {
     func changeCount(_ comparison: ImageComparison) -> Int? {
       switch comparison {
       case .identical, .noVisibleChanges: 0
-      case .changed(let areas): areas.count
+      case .changed(let pixels): pixels.areas.count
       case .sizeChanged, .tooLarge: nil
       }
     }

@@ -71,7 +71,7 @@ import Testing
 
     #expect(
       toolbar.toolbarDefaultItemIdentifiers(toolbar.toolbar) == [
-        .changeCount, .changeNavigation, .flexibleSpace, .lineArrangement,
+        .changeCount, .changeNavigation, .flexibleSpace, .lineArrangement, .imageView,
       ])
     #expect(toolbar.toolbar.centeredItemIdentifiers == [.changeCount, .changeNavigation])
     #expect(items[.done] == nil)

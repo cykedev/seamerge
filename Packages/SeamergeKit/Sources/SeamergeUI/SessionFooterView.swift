@@ -6,6 +6,9 @@ import SyntaxKit
 /// code is colored as, each in a pop-up button, beside them the toggles of how the panes show
 /// the files, and after them how many lines are collapsed.
 ///
+/// While the window shows images, it shows only what acts on them: the toggle of the spotlight
+/// on their changes, and at the trailing end how large they show with the buttons of the zoom.
+///
 /// It answers how the files are compared and shown now, and changes that quickly. Every entry
 /// sends the action of a command of the window, which the main menu offers with its key
 /// equivalent as well; the footer keeps no state of its own and shows what the window tells it.
@@ -23,6 +26,18 @@ final class SessionFooterView: NSView {
 
     /// Whether the comparison mode can change now.
     var canChangeMode: Bool
+
+    /// How large the images show, in percent of their actual size, which the zoom at the trailing
+    /// end of the footer shows with its buttons, or `nil` while the window shows no images; while
+    /// it shows images, the footer hides what acts on text alone, which keeps its state.
+    var imageZoom: Int?
+
+    /// Whether the images show the spotlight on their changes, which a toggle at the leading end
+    /// switches, or `nil` while the window shows no compared images.
+    var imageSpotlight: Bool?
+
+    /// The commands of the zoom of images that can act now.
+    var validZoomCommands: Set<SessionCommand> = []
 
     /// The state of each toggle of the footer, and whether it can act now.
     var toggles: [FooterToggle: Toggle]
@@ -61,6 +76,9 @@ final class SessionFooterView: NSView {
   ]
 
   private let comparisonButton = NSPopUpButton(frame: .zero, pullsDown: false)
+  private let zoomLabel = NSTextField(labelWithString: "")
+  private let zoomButtons: [NSButton]
+  private let spotlightButton = SessionFooterView.spotlightToggle()
   private let syntaxButton = NSPopUpButton(frame: .zero, pullsDown: false)
 
   /// The width of the pop-up button of the language: room for the longest name of a language,
@@ -93,6 +111,7 @@ final class SessionFooterView: NSView {
   /// Creates a footer with `toggles`, in their order.
   init(toggles: [FooterToggle]) {
     toggleButtons = toggles.map { ($0, Self.button(for: $0)) }
+    zoomButtons = Self.zoomCommands.map(Self.zoomButton)
     super.init(frame: CGRect(x: 0, y: 0, width: 400, height: WindowMetrics.footerHeight))
     comparisonButton.controlSize = .small
     comparisonButton.font = .systemFont(ofSize: NSFont.systemFontSize(for: .small))
@@ -105,6 +124,12 @@ final class SessionFooterView: NSView {
       comparisonButton.menu?.addItem(item)
     }
     addSubview(comparisonButton)
+    addSubview(spotlightButton)
+    setUpZoomLabel()
+    addSubview(zoomLabel)
+    for button in zoomButtons {
+      addSubview(button)
+    }
     setUpSyntaxButton()
     addSubview(syntaxButton)
     for (_, button) in toggleButtons {
@@ -118,6 +143,95 @@ final class SessionFooterView: NSView {
       String(
         localized: "Footer", bundle: .module,
         comment: "VoiceOver: the footer with the comparison mode and the view toggles."))
+  }
+
+  /// Makes the value of the zoom of images, how large they show.
+  private func setUpZoomLabel() {
+    zoomLabel.font = comparisonButton.font
+    zoomLabel.textColor = .secondaryLabelColor
+    zoomLabel.alignment = .right
+    zoomLabel.isHidden = true
+  }
+
+  /// The button of the zoom of images that sends `command`, Zoom Out, Zoom In or Zoom to Fit,
+  /// with its symbol, as the View menu offers them with their keys.
+  private static func zoomButton(_ command: SessionCommand) -> NSButton {
+    let symbol =
+      switch command {
+      case .zoomOut: "minus.magnifyingglass"
+      case .zoomIn: "plus.magnifyingglass"
+      default: "arrow.down.right.and.arrow.up.left"
+      }
+    let button = NSButton(
+      image: NSImage(systemSymbolName: symbol, accessibilityDescription: command.title)
+        ?? NSImage(),
+      target: nil, action: command.action)
+    button.bezelStyle = .accessoryBarAction
+    button.controlSize = .small
+    button.toolTip = command.help ?? command.title
+    button.setAccessibilityLabel(command.title)
+    button.isHidden = true
+    return button
+  }
+
+  /// The toggle of the spotlight on the changes of images: a toggle of the footer, its symbol in
+  /// the accent color on a gray area while it is on, that sends Highlight Changes.
+  private static func spotlightToggle() -> FooterToggleButton {
+    let command = SessionCommand.toggleChangeSpotlight
+    let button = FooterToggleButton(
+      title: "",
+      image: NSImage(systemSymbolName: "light.max", accessibilityDescription: command.title)
+        ?? NSImage(),
+      target: nil, action: command.action)
+    button.setButtonType(.pushOnPushOff)
+    button.isBordered = false
+    button.controlSize = .small
+    button.imagePosition = .imageOnly
+    button.toolTip = command.help ?? command.title
+    button.setAccessibilityLabel(command.title)
+    button.isHidden = true
+    return button
+  }
+
+  /// The toggle of the spotlight on the changes of images.
+  var imageSpotlightButton: NSButton {
+    spotlightButton
+  }
+
+  /// The buttons of the zoom of images: Zoom Out, Zoom In and Zoom to Fit.
+  var imageZoomButtons: [NSButton] {
+    zoomButtons
+  }
+
+  /// How large the images show, next to the buttons of the zoom.
+  var imageZoomField: NSTextField {
+    zoomLabel
+  }
+
+  /// The commands of the buttons of the zoom of images, in their order.
+  static let zoomCommands: [SessionCommand] = [.zoomOut, .zoomIn, .zoomToFit]
+
+  /// The width of a button of the zoom.
+  private static let zoomButtonWidth: CGFloat = 26
+
+  /// The width of the value of the zoom, room for “3200 %”.
+  private static let zoomLabelWidth: CGFloat = 52
+
+  /// The width of the zoom of images: its value and its buttons, with room before them.
+  private var zoomWidth: CGFloat {
+    Self.zoomLabelWidth + WindowMetrics.footerToggleSpacing + zoomButtonsWidth
+      + WindowMetrics.footerGroupSpacing
+  }
+
+  /// The width of the buttons of the zoom side by side.
+  private var zoomButtonsWidth: CGFloat {
+    CGFloat(zoomButtons.count) * Self.zoomButtonWidth
+      + CGFloat(zoomButtons.count - 1) * WindowMetrics.footerToggleSpacing
+  }
+
+  /// Whether the footer shows the controls of images.
+  private var showsImageControls: Bool {
+    !zoomLabel.isHidden
   }
 
   /// Gives the pop-up button of the language the choices of the Syntax menu.
@@ -212,6 +326,12 @@ final class SessionFooterView: NSView {
       comparisonButton.selectItem(at: index)
     }
     comparisonButton.isEnabled = state.canChangeMode
+    let showsImages = state.imageZoom != nil
+    comparisonButton.isHidden = showsImages
+    syntaxButton.isHidden = showsImages
+    for (_, button) in toggleButtons {
+      button.isHidden = showsImages
+    }
     for item in syntaxButton.itemArray {
       guard let choice = SyntaxChoice(item: item) else { continue }
       item.state = choice == state.syntaxChoice ? .on : .off
@@ -238,6 +358,27 @@ final class SessionFooterView: NSView {
         : toggle.disabledHelp(showsSingleColumn: state.showsSingleColumn)
       button.setAccessibilityValueDescription(toggle.accessibilityValue(in: toggleState.state))
     }
+    spotlightButton.isHidden = state.imageSpotlight == nil
+    if let isOn = state.imageSpotlight {
+      spotlightButton.state = isOn ? .on : .off
+      spotlightButton.contentTintColor = Self.symbolColor(in: spotlightButton.state)
+      spotlightButton.setAccessibilityValueDescription(
+        isOn
+          ? String(
+            localized: "On", bundle: .module, comment: "VoiceOver: a footer toggle that is on.")
+          : String(
+            localized: "Off", bundle: .module, comment: "VoiceOver: a footer toggle that is off."))
+    }
+    zoomLabel.isHidden = state.imageZoom == nil
+    for (button, command) in zip(zoomButtons, Self.zoomCommands) {
+      button.isHidden = state.imageZoom == nil
+      button.isEnabled = state.validZoomCommands.contains(command)
+    }
+    if let zoom = state.imageZoom {
+      zoomLabel.stringValue = String(
+        localized: "\(zoom) %", bundle: .module,
+        comment: "Footer: how large images show, in percent of their actual size, such as 200 %.")
+    }
     showHiddenLines(state.hiddenLineCount)
     needsLayout = true
   }
@@ -261,13 +402,23 @@ final class SessionFooterView: NSView {
   /// The narrowest the footer gets with everything in view: the pop-up buttons at the width of
   /// their longest titles and the toggles beside them.
   var minimumWidth: CGFloat {
-    WindowMetrics.footerInset * 2 + comparisonButton.intrinsicContentSize.width
+    guard !showsImageControls else {
+      // Images: the toggle of the spotlight and the zoom.
+      let spotlightWidth =
+        spotlightButton.isHidden ? 0 : toggleWidth + WindowMetrics.footerGroupSpacing
+      return WindowMetrics.footerInset * 2 + spotlightWidth + zoomWidth
+    }
+    return WindowMetrics.footerInset * 2 + comparisonButton.intrinsicContentSize.width
       + WindowMetrics.footerPopUpSpacing + syntaxButtonWidth + WindowMetrics.footerGroupSpacing
       + togglesWidth
   }
 
   override func layout() {
     super.layout()
+    guard !showsImageControls else {
+      layOutImageControls()
+      return
+    }
     var room =
       bounds.width - WindowMetrics.footerInset * 2 - WindowMetrics.footerPopUpSpacing
       - WindowMetrics.footerGroupSpacing - togglesWidth
@@ -291,6 +442,24 @@ final class SessionFooterView: NSView {
       x += toggleWidth + WindowMetrics.footerToggleSpacing
     }
     layOutHiddenLines()
+  }
+
+  /// Places the controls of images: the toggle of the spotlight at the leading end, and the zoom
+  /// at the trailing end, where the eye looks for the size of a picture.
+  private func layOutImageControls() {
+    hiddenLinesLabel.isHidden = true
+    let height = comparisonButton.intrinsicContentSize.height
+    if !spotlightButton.isHidden {
+      place(spotlightButton, x: WindowMetrics.footerInset, width: toggleWidth, height: height)
+    }
+    var x = bounds.width - WindowMetrics.footerInset - zoomButtonsWidth
+    place(
+      zoomLabel, x: x - WindowMetrics.footerToggleSpacing - Self.zoomLabelWidth,
+      width: Self.zoomLabelWidth, height: zoomLabel.intrinsicContentSize.height)
+    for button in zoomButtons {
+      place(button, x: x, width: Self.zoomButtonWidth, height: height)
+      x += Self.zoomButtonWidth + WindowMetrics.footerToggleSpacing
+    }
   }
 
   /// Places the number of collapsed lines after the toggles if it fits beside the controls at

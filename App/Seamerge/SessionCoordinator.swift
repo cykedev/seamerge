@@ -533,11 +533,11 @@ final class SessionCoordinator {
   /// A merge knows who waits for it: Git where the command line says so, else the command line.
   /// Every side of a merge shows the name of the file it is merged into, since Git hands over
   /// temporary copies; so does every side of a comparison that Git started, unless the command
-  /// line names it. A comparison whose files cannot be compared, such as of an image, still gets
-  /// a window that says why, so that a run of `git difftool` goes on past it; the merge of a
-  /// file that is not text gets a window that takes one side as a whole: of images it shows
-  /// them, else it asks which side. A merge or comparison that takes a moment shows the headers
-  /// of its files until it is ready.
+  /// line names it. Images open as images; a comparison whose files cannot be compared, such as
+  /// of a PDF file, still gets a window that says why, so that a run of `git difftool` goes on
+  /// past it; the merge of a file that is not text gets a window that takes one side as a whole:
+  /// of images it shows them, else it asks which side. A merge or comparison that takes a moment
+  /// shows the headers of its files until it is ready.
   ///
   /// - Throws: Why the files of a merge cannot be opened.
   private static func makeWindow(

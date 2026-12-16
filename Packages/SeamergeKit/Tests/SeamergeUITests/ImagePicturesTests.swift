@@ -5,7 +5,7 @@ import Testing
 
 /// Draws the pictures of a comparison of two images: in every look, without color, with reduced
 /// transparency, in the smallest window, zoomed to their actual size, at their current change,
-/// and in a single column.
+/// side by side, in Toggle, and in Swipe.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1))) struct ImagePicturesTests {
   /// An icon of 256 pixels with transparent corners, whose newer version has a red dot.
@@ -53,7 +53,7 @@ import Testing
   ) async throws {
     let (old, new) = try icons()
     let controller = try await SampleImages.controller(
-      old: old, new: new, label: "Assets/AppIcon.png", options: options)
+      old: old, new: new, label: "Assets/AppIcon.png", options: options, view: .swipe)
     let window = try #require(controller.window)
     defer { window.close() }
     Rendering.prepare(window, size: size ?? window.contentMinSize, appearance: look.appearance)
@@ -62,8 +62,12 @@ import Testing
     let images = try #require(controller.phase.images)
     await images.waitForComparison()
     prepare(controller)
+    images.glide?.finish()
+    window.contentView?.layoutSubtreeIfNeeded()
     for pane in images.panes.values {
       await pane.waitForRendition()
+      pane.highlight.displayIfNeeded()
+      await pane.highlight.waitForMasks()
     }
     controller.stateDidChange()
     try Rendering.write(Rendering.bitmap(of: window), named: name)
@@ -117,26 +121,26 @@ import Testing
   }
 
   @Test(arguments: Look.all)
-  func imagesArePicturedInASingleColumn(look: Look) async throws {
+  func imagesArePicturedInToggle(look: Look) async throws {
     try await Self.picture(
       look: look, options: DisplayOptions(increasesContrast: look.increasesContrast),
-      named: "images-single-column-\(look.name)"
+      named: "images-toggle-\(look.name)"
     ) { controller in
-      controller.showSingleColumn(nil)
+      controller.showToggle(nil)
     }
   }
 
   @Test(arguments: [Look.light, .dark])
-  func imagesArePicturedInASingleColumnShowingTheOtherSide(look: Look) async throws {
+  func imagesArePicturedInToggleShowingTheOtherSide(look: Look) async throws {
     try await Self.picture(
-      look: look, options: DisplayOptions(), named: "images-single-column-other-side-\(look.name)"
+      look: look, options: DisplayOptions(), named: "images-toggle-other-side-\(look.name)"
     ) { controller in
-      controller.showSingleColumn(nil)
+      controller.showToggle(nil)
       controller.showOtherSide(nil)
     }
   }
 
-  @Test func singleColumnIsPicturedWithoutColorWithReducedTransparencyAndSmallest() async throws {
+  @Test func toggleIsPicturedWithoutColorWithReducedTransparencyAndSmallest() async throws {
     let standard = CGSize(width: 1000, height: 640)
     let cases: [(name: String, options: DisplayOptions, size: CGSize?)] = [
       ("without-color", DisplayOptions(differentiatesWithoutColor: true), standard),
@@ -145,10 +149,68 @@ import Testing
     ]
     for (name, options, size) in cases {
       try await Self.picture(
-        look: .light, options: options, size: size, named: "images-single-column-\(name)-light"
+        look: .light, options: options, size: size, named: "images-toggle-\(name)-light"
       ) { controller in
-        controller.showSingleColumn(nil)
+        controller.showToggle(nil)
       }
+    }
+  }
+
+  @Test(arguments: [Look.light, .dark])
+  func imagesArePicturedSideBySide(look: Look) async throws {
+    try await Self.picture(
+      look: look, options: DisplayOptions(), named: "images-side-by-side-\(look.name)"
+    ) { controller in
+      controller.showSideBySide(nil)
+      controller.phase.images?.showChange(0, focused: nil, glides: false)
+    }
+  }
+
+  @Test(arguments: Look.all)
+  func imagesArePicturedInSwipe(look: Look) async throws {
+    try await Self.picture(
+      look: look, options: DisplayOptions(increasesContrast: look.increasesContrast),
+      named: "images-swipe-\(look.name)"
+    ) { controller in
+      controller.showToggle(nil)
+      controller.showSwipe(nil)
+      controller.window?.makeFirstResponder(controller.phase.images?.divider?.handle)
+    }
+  }
+
+  @Test func swipeIsPicturedWithoutColorWithReducedTransparencyAndSmallest() async throws {
+    let standard = CGSize(width: 1000, height: 640)
+    let cases: [(name: String, options: DisplayOptions, size: CGSize?)] = [
+      ("without-color", DisplayOptions(differentiatesWithoutColor: true), standard),
+      ("reduced-transparency", DisplayOptions(reducesTransparency: true), standard),
+      ("smallest", DisplayOptions(), nil),
+    ]
+    for (name, options, size) in cases {
+      try await Self.picture(
+        look: .light, options: options, size: size, named: "images-swipe-\(name)-light"
+      ) { controller in
+        controller.showToggle(nil)
+        controller.showSwipe(nil)
+      }
+    }
+  }
+
+  @Test(arguments: Look.all)
+  func imagesArePicturedInHighlight(look: Look) async throws {
+    try await Self.picture(
+      look: look, options: DisplayOptions(), named: "images-highlight-\(look.name)"
+    ) { controller in
+      controller.showHighlight(nil)
+      controller.phase.images?.showChange(0, focused: nil, glides: false)
+    }
+  }
+
+  @Test(arguments: [Look.light, .dark])
+  func imagesArePicturedWithoutTheSpotlight(look: Look) async throws {
+    try await Self.picture(
+      look: look, options: DisplayOptions(), named: "images-without-spotlight-\(look.name)"
+    ) { controller in
+      controller.toggleChangeSpotlight(nil)
     }
   }
 }

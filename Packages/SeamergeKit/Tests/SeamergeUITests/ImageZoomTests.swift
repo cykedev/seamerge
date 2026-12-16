@@ -75,9 +75,19 @@ struct ImageZoomTests {
     // 3 points per pixel lies between the steps 2 and 4.
     #expect(zoom.magnification(showingAtMost: 3) == 2)
     #expect(zoom.magnification(showingAtMost: 0.5) == 0.5)
-    // A change larger than half the pane at the fit stays fitted, a tiny one stops at the
-    // largest zoom.
+    // A change larger than half the pane at the fit stays fitted; a tiny one stops at 800 %,
+    // eight times the actual size, so that what lies around it stays in view.
     #expect(zoom.magnification(showingAtMost: 0.01) == zoom.fitMagnification)
-    #expect(zoom.magnification(showingAtMost: 1000) == zoom.maximumMagnification)
+    #expect(zoom.magnification(showingAtMost: 1000) == zoom.actualSize * 8)
+    #expect(zoom.magnification(showingAtMost: 1000) < zoom.maximumMagnification)
+  }
+
+  /// A small image fitted at more than 800 % stays fitted when the window jumps to a change.
+  @Test func jumpNeverZoomsBelowTheFit() {
+    let zoom = ImageZoom(
+      pixelSizes: [CGSize(width: 16, height: 16)], paneSize: CGSize(width: 800, height: 600),
+      backingScale: 2)
+    #expect(zoom.fitMagnification == zoom.actualSize * 8)
+    #expect(zoom.magnification(showingAtMost: 1000) == zoom.fitMagnification)
   }
 }

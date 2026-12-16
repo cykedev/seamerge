@@ -42,6 +42,10 @@ struct SessionWindowEnvironment {
   /// Tells the time, which ends a run of typing after a pause.
   var now: () -> ContinuousClock.Instant
 
+  /// The view in which the window first shows images: Swipe, or Side by Side where Swipe cannot
+  /// show them.
+  var imageView = ImageView.swipe
+
   /// An environment that draws with the settings of `accessibility`, copies to `pasteboard`,
   /// opens files with `workspace`, asks with `prompts`, shows the button that saves and closes
   /// in `doneStyle`, keeps the languages chosen for files in `syntaxChoices`, lays the window out

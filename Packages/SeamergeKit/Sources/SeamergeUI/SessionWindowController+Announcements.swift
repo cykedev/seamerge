@@ -45,7 +45,8 @@ extension SessionWindowController {
         : String(
           localized: "Ignored changes hidden", bundle: .module,
           comment: "VoiceOver after View > Hide Ignored Changes.")
-    case .toggleScrollSynchronization, .toggleLineWrapping, .toggleIdenticalFiles:
+    case .toggleScrollSynchronization, .toggleLineWrapping, .toggleIdenticalFiles,
+      .toggleChangeSpotlight:
       return Self.switchedText(command.title, isOn: isOn)
     case .toggleIgnoreRules:
       return Self.counted(Self.switchedText(command.title, isOn: usesIgnoreRules), count: countText)

@@ -18,7 +18,7 @@ package enum ImageComparison: Sendable, Hashable {
 
   /// The pixels differ in these areas, at most 50 of them, from top to bottom and, at the same
   /// height, from left to right.
-  case changed([PixelRect])
+  case changed(ChangedPixels)
 
   /// The most bytes that the decoded pixels of both images may take together: 4 GiB, or a sixth
   /// of the memory of the Mac if that is less.
@@ -54,9 +54,17 @@ package enum ImageComparison: Sendable, Hashable {
     let oldImage = try DecodedImage(old)
     try Task.checkCancellation()
     let newImage = try DecodedImage(new)
-    let cells = try await PixelComparer(old: oldImage, new: newImage).changedCells()
+    let mask = try await PixelComparer(old: oldImage, new: newImage).changedPixels()
+    let cells = mask.cells
     guard !cells.isEmpty else { return .noVisibleChanges }
-    return .changed(ChangedAreas.rectangles(of: cells, in: old.info.pixelSize))
+    let rects = ChangedAreas.rectangles(of: cells, in: old.info.pixelSize)
+    return .changed(ChangedPixels(areas: rects.map(mask.area)))
+  }
+
+  /// The changed areas, or `nil` unless the pixels differ in areas.
+  package var changedAreas: [PixelRect]? {
+    guard case .changed(let pixels) = self else { return nil }
+    return pixels.rects
   }
 }
 

@@ -11,8 +11,9 @@ extension SessionWindowController {
   /// hide the base, open a file in an editor and show the details of a side.
   static let commandsOfImageMerges: Set<SessionCommand> = [
     .useA, .useBase, .useB, .resetChange, .save, .saveAndClose, .leaveUnresolved, .toggleFooter,
-    .zoomIn, .zoomOut, .actualSize, .zoomToFit, .toggleScrollSynchronization, .showAlignedLines,
-    .showConnectedSides, .toggleBase, .openInEditor, .showDetails, .nextPane, .previousPane,
+    .zoomIn, .zoomOut, .actualSize, .zoomToFit, .toggleScrollSynchronization, .toggleBase,
+    .openInEditor, .showDetails, .nextPane, .previousPane,
+    .showSideBySide, .showHighlight, .toggleChangeSpotlight,
   ]
 
   /// The commands that act on the images the window shows: those of a merge of images, or those

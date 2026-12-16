@@ -219,6 +219,39 @@ import Testing
     #expect(reread.toolbarsWithArrangement == [toolbar.identifier])
   }
 
+  /// The choice of the view of images comes into a toolbar the user saved without it once, after
+  /// the arrangement, and stays out once the user removes it.
+  @Test func savedToolbarWithoutTheViewsOfImagesGetsThemOnce() throws {
+    let settings = UserSettings.private()
+    let sessionToolbar = SessionToolbar(kind: .diff, doneStyle: .standard)
+    let toolbar = sessionToolbar.toolbar
+    let window = NSWindow(
+      contentRect: CGRect(x: 0, y: 0, width: 900, height: 400), styleMask: [.titled],
+      backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    defer { window.close() }
+    window.toolbar = toolbar
+    let original = toolbar.itemIdentifiers
+    defer { toolbar.itemIdentifiers = original }
+    while let index = toolbar.items.firstIndex(where: { $0.itemIdentifier == .imageView }) {
+      toolbar.removeItem(at: index)
+    }
+    let saved = toolbar.items.map(\.itemIdentifier)
+    let arrangement = try #require(saved.firstIndex(of: .lineArrangement))
+
+    sessionToolbar.insertImageViewChoiceOnce(rememberingIn: settings)
+    var expected = saved
+    expected.insert(.imageView, at: arrangement + 1)
+    #expect(toolbar.items.map(\.itemIdentifier) == expected)
+    #expect(settings.toolbarsWithImageViews == [toolbar.identifier])
+
+    toolbar.removeItem(at: arrangement + 1)
+    sessionToolbar.insertImageViewChoiceOnce(rememberingIn: settings)
+    #expect(toolbar.items.map(\.itemIdentifier) == saved)
+    #expect(
+      UserSettings(defaults: settings.defaults).toolbarsWithImageViews == [toolbar.identifier])
+  }
+
   @Test func searchGoesThroughTheRowsOfTheColumnOnce() async throws {
     try await FindPasteboard.preserving {
       let session = try await SampleDiffs.diff(

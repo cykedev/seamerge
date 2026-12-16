@@ -38,7 +38,7 @@ Seamerge shows two files side by side, or a three-way merge with its base, and l
     <source media="(prefers-color-scheme: dark)" srcset="Documentation/Images/screenshot-folders-dark.png">
     <img src="Documentation/Images/screenshot-folders-light.png" alt="Two folders compared in one window: the sidebar groups the files that differ by folder, says 8 of 12 files differ and has a field to filter by file name; the selected file is shown side by side with bands between the sides and arrows to copy a change to the other side.">
   </picture>
-- **Images.** Compare two images side by side, with zoom and position linked, outlines around the changed areas and a single-column view. SVG files open as text and can be drawn on request. See [Comparing images](Documentation/UserGuide.md#comparing-images).
+- **Images.** Compare two images side by side, with the changed pixels highlighted on the newer one, a swipe across a movable divider, or one image at a time, with zoom and position linked. SVG files open as text and can be drawn on request. See [Comparing images](Documentation/UserGuide.md#comparing-images).
 - **Welcome window.** Start a comparison, a comparison of folders or a merge, or open one of the recent comparisons again, grouped into today and earlier. Two files or folders dropped on the window open at once.
 
   <picture>

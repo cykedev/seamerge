@@ -9,10 +9,11 @@ extension SessionWindowController {
   /// requirements hold: zooming, arranging and coupling the panes, drawing SVG files, opening
   /// the file in an editor and showing the details of a side.
   static let commandsOfImages: Set<SessionCommand> = [
-    .zoomIn, .zoomOut, .actualSize, .zoomToFit, .toggleScrollSynchronization, .showAlignedLines,
-    .showConnectedSides, .showSingleColumn, .showAsImage, .openInEditor, .showDetails,
+    .zoomIn, .zoomOut, .actualSize, .zoomToFit, .toggleScrollSynchronization, .showAsImage,
+    .openInEditor, .showDetails,
     .nextChange, .previousChange, .firstChange, .lastChange, .nextPane, .previousPane, .swapSides,
-    .showOtherSide,
+    .showOtherSide, .showSideBySide, .showHighlight, .showSwipe, .showToggle,
+    .toggleChangeSpotlight, .moveDividerLeft, .moveDividerRight,
   ]
 
   /// Shows `sides` in place of the lines of the files: each image in place of the pane of its
@@ -28,12 +29,12 @@ extension SessionWindowController {
     takeImages(images)
   }
 
-  /// Puts each image of `images` in place of the pane of its side, as the panes stand now, and
-  /// keeps the focus on the image that had it.
+  /// Puts each image of `images` in place of the pane of its side, as the view of the window
+  /// shows them, and keeps the focus on the image that had it.
   func placeImages(_ images: ImagePanes) {
     let focused = focusedImageSide?.view
     images.move {
-      layout.showInPlaceOfThePanes(images.panes, columnRole: images.shownInColumn)
+      applyImageView(to: images)
       layout.view.layoutSubtreeIfNeeded()
     }
     if let focused, focused.window != nil {
@@ -48,8 +49,8 @@ extension SessionWindowController {
     case .comparing: .waiting
     case .notCompared, .compared(.sizeChanged), .compared(.tooLarge): .nothing
     case .compared(.identical), .compared(.noVisibleChanges): .changes(current: nil, total: 0)
-    case .compared(.changed(let areas)):
-      .changes(current: images.changes?.current, total: areas.count)
+    case .compared(.changed(let pixels)):
+      .changes(current: images.changes?.current, total: pixels.areas.count)
     }
   }
 
@@ -209,6 +210,7 @@ extension SessionWindowController {
     let hadFocus = focusedImageSide != nil
     phase = .ready
     layout.showLinesAgain()
+    restoreLineArrangement()
     if hadFocus, let pane = presentation.leadingPane {
       window?.makeFirstResponder(pane.documentView)
     }
@@ -218,6 +220,12 @@ extension SessionWindowController {
 }
 
 extension SessionWindowController: ImagePanesDelegate {
+  /// Shows in the footer how large the images show now.
+  func imagePanesDidZoom(_ panes: ImagePanes) {
+    guard phase.images === panes else { return }
+    updateFooter()
+  }
+
   /// Says how the images differ, and tells VoiceOver once the window shows; a window of several
   /// files keeps how they differ for when it shows them again.
   func imagePanesDidCompare(_ panes: ImagePanes) {

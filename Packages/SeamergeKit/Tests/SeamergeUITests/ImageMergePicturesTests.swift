@@ -32,8 +32,11 @@ import Testing
     let images = try #require(controller.phase.images)
     await images.waitForComparison()
     prepare(controller)
+    window.contentView?.layoutSubtreeIfNeeded()
     for pane in images.panes.values {
       await pane.waitForRendition()
+      pane.highlight.displayIfNeeded()
+      await pane.highlight.waitForMasks()
     }
     controller.stateDidChange()
     try Rendering.write(Rendering.bitmap(of: window), named: name)
@@ -53,6 +56,15 @@ import Testing
       named: "image-merge-chosen-\(look.name)"
     ) { controller in
       controller.perform(.useA)
+    }
+  }
+
+  @Test(arguments: [Look.light, .dark])
+  func mergeIsPicturedInHighlight(look: Look) async throws {
+    try await Self.picture(
+      look: look, options: DisplayOptions(), named: "image-merge-highlight-\(look.name)"
+    ) { controller in
+      controller.showHighlight(nil)
     }
   }
 

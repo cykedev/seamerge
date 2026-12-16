@@ -116,10 +116,13 @@ final class SessionToolbar: NSObject {
   ///   - showsImages: Whether the window shows images in place of the lines, which the help tag of
   ///     the single column names.
   ///   - canShow: Whether the lines can be laid out in an arrangement now.
+  ///   - imageView: How the window shows its images, or `nil` while it shows lines; the choice
+  ///     of the view of images then takes the place of the choice of the arrangement.
   ///   - isValid: Whether a command can act now.
   func update(
     count: Count, isComparing: Bool, lineArrangement: LineArrangement, showsImages: Bool,
-    canShow: (LineArrangement) -> Bool, isValid: (SessionCommand) -> Bool
+    canShow: (LineArrangement) -> Bool, imageView: ImageView?,
+    isValid: (SessionCommand) -> Bool
   ) {
     countLabel.stringValue = isComparing ? Self.comparingText : Self.countText(count)
     countView.setAccessibilityLabel(countLabel.stringValue)
@@ -140,7 +143,17 @@ final class SessionToolbar: NSObject {
         subitem.isEnabled = SessionCommand(action: subitem.action).map(isValid) ?? false
       }
     }
+    let viewGroup = items[.imageView] as? NSToolbarItemGroup
+    viewGroup?.isHidden = imageView == nil
+    if let viewGroup, let imageView {
+      viewGroup.selectedIndex = ImageView.allCases.firstIndex(of: imageView) ?? -1
+      for (subitem, view) in zip(viewGroup.subitems, ImageView.allCases) {
+        subitem.isEnabled = isValid(view.command)
+      }
+    }
     if let group = items[.lineArrangement] as? NSToolbarItemGroup {
+      // The choice of the view of images stands in for the arrangement while it is there.
+      group.isHidden = imageView != nil && viewGroup != nil
       group.selectedIndex = arrangements.firstIndex(of: lineArrangement) ?? -1
       for (subitem, arrangement) in zip(group.subitems, arrangements) {
         subitem.isEnabled = canShow(arrangement)
@@ -263,6 +276,8 @@ final class SessionToolbar: NSObject {
       return item
     case .lineArrangement:
       return arrangementGroup()
+    case .imageView:
+      return imageViewGroup()
     case .done:
       let item = NSToolbarItem(itemIdentifier: identifier)
       let title = String(
@@ -339,6 +354,45 @@ final class SessionToolbar: NSObject {
     return group
   }
 
+  /// The choice of how images show: one segment for each view, with its symbol, of which the one
+  /// in effect is selected.
+  ///
+  /// A click sends ``SessionWindowController/chooseImageView(_:)`` with the group, whose selected
+  /// segment names the view; the View menu offers the same views in the same words.
+  private func imageViewGroup() -> NSToolbarItemGroup {
+    let views = ImageView.allCases
+    let group = NSToolbarItemGroup(
+      itemIdentifier: .imageView,
+      images: views.map { view in
+        NSImage(systemSymbolName: view.symbolName, accessibilityDescription: view.command.title)
+          ?? NSImage()
+      },
+      selectionMode: .selectOne, labels: views.map(\.command.title), target: nil,
+      action: #selector(SessionWindowController.chooseImageView(_:)))
+    for (subitem, view) in zip(group.subitems, views) {
+      subitem.toolTip = view.command.help
+      subitem.autovalidates = false
+    }
+    group.label = Self.imageViewLabel
+    group.paletteLabel = Self.imageViewLabel
+    group.autovalidates = false
+    group.isHidden = true
+    return group
+  }
+
+  /// The label of the choice of how images show.
+  static var imageViewLabel: String {
+    String(
+      localized: "Image View", bundle: .module,
+      comment: "Toolbar: the choice of how images show, Side by Side, Highlight, Swipe or Toggle.")
+  }
+
+  /// The view whose segment is selected in `group`, the choice of the toolbar, if any.
+  func imageView(chosenIn group: NSToolbarItemGroup) -> ImageView? {
+    ImageView.allCases.indices.contains(group.selectedIndex)
+      ? ImageView.allCases[group.selectedIndex] : nil
+  }
+
   /// The label of the choice of how the lines are laid out.
   static var arrangementLabel: String {
     String(
@@ -386,8 +440,12 @@ extension SessionToolbar: NSToolbarDelegate {
     let sidebarItems: [NSToolbarItem.Identifier] =
       hasSidebar ? [.toggleSidebar, .sidebarTrackingSeparator] : []
     return switch kind {
-    case .merge: [.conflictCount, .conflictNavigation, .flexibleSpace, .lineArrangement, .done]
-    case .diff: sidebarItems + [.changeCount, .changeNavigation, .flexibleSpace, .lineArrangement]
+    case .merge:
+      [.conflictCount, .conflictNavigation, .flexibleSpace, .lineArrangement, .imageView, .done]
+    case .diff:
+      sidebarItems + [
+        .changeCount, .changeNavigation, .flexibleSpace, .lineArrangement, .imageView,
+      ]
     }
   }
 
@@ -395,12 +453,15 @@ extension SessionToolbar: NSToolbarDelegate {
     switch kind {
     case .merge:
       [
-        .conflictCount, .conflictNavigation, .changeNavigation, .lineArrangement, .comparison,
-        .done, .flexibleSpace, .space,
+        .conflictCount, .conflictNavigation, .changeNavigation, .lineArrangement, .imageView,
+        .comparison, .done, .flexibleSpace, .space,
       ]
     case .diff:
       (hasSidebar ? [.toggleSidebar, .sidebarTrackingSeparator] : [])
-        + [.changeCount, .changeNavigation, .lineArrangement, .comparison, .flexibleSpace, .space]
+        + [
+          .changeCount, .changeNavigation, .lineArrangement, .imageView, .comparison,
+          .flexibleSpace, .space,
+        ]
     }
   }
 
@@ -419,6 +480,24 @@ extension SessionToolbar: NSToolbarDelegate {
     toolbar.insertItem(
       withItemIdentifier: .lineArrangement,
       at: identifiers.firstIndex(of: .done) ?? identifiers.count)
+  }
+
+  /// Adds the choice of the view of images to the toolbar once, if a configuration that the user
+  /// saved before the choice existed leaves it out: after the choice of the arrangement, else
+  /// before the button that saves and closes or at the end; the rest of the configuration stays.
+  ///
+  /// Each kind of toolbar does so once, as `settings` remember, so that a user who removes the
+  /// choice later does not get it back.
+  func insertImageViewChoiceOnce(rememberingIn settings: UserSettings) {
+    let identifier = toolbar.identifier
+    guard !settings.toolbarsWithImageViews.contains(identifier) else { return }
+    settings.toolbarsWithImageViews.insert(identifier)
+    let identifiers = toolbar.items.map(\.itemIdentifier)
+    guard !identifiers.contains(.imageView) else { return }
+    let index =
+      identifiers.firstIndex(of: .lineArrangement).map { $0 + 1 }
+      ?? identifiers.firstIndex(of: .done) ?? identifiers.count
+    toolbar.insertItem(withItemIdentifier: .imageView, at: index)
   }
 
   /// Shows the button that shows and hides the sidebar, or hides it while the window has too
@@ -442,5 +521,6 @@ extension NSToolbarItem.Identifier {
   static let changeNavigation = Self("changeNavigation")
   static let comparison = Self("comparison")
   static let lineArrangement = Self("lineArrangement")
+  static let imageView = Self("imageView")
   static let done = Self("done")
 }

@@ -13,7 +13,9 @@ import Testing
     let toolbar = SessionToolbar(kind: .merge, doneStyle: .standard)
     let defaults = toolbar.toolbarDefaultItemIdentifiers(toolbar.toolbar)
     #expect(
-      defaults == [.conflictCount, .conflictNavigation, .flexibleSpace, .lineArrangement, .done])
+      defaults == [
+        .conflictCount, .conflictNavigation, .flexibleSpace, .lineArrangement, .imageView, .done,
+      ])
     #expect(toolbar.toolbar.centeredItemIdentifiers == [.conflictCount, .conflictNavigation])
     let allowed = toolbar.toolbarAllowedItemIdentifiers(toolbar.toolbar)
     #expect(allowed.contains(.changeNavigation))

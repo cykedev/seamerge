@@ -8,6 +8,9 @@ import ImageCompare
 /// The areas are in pixels of the upright images, which have the same size where they differ in
 /// areas, from the top-left corner, in the order of reading.
 struct ImageChanges: Equatable {
+  /// The changed pixels, area by area.
+  let pixels: ChangedPixels
+
   /// The changed areas.
   let areas: [PixelRect]
 
@@ -21,9 +24,11 @@ struct ImageChanges: Equatable {
   /// The index of the current change, which the last jump went to, or `nil` before any.
   var current: Int?
 
-  /// The changes of images of `pixelSize` and `scale` that differ in `areas`, none current.
-  init(areas: [PixelRect], pixelSize: PixelSize, scale: Int) {
-    self.areas = areas
+  /// The changes of images of `pixelSize` and `scale` that differ in `pixels`, one for each of
+  /// their areas, none current.
+  init(pixels: ChangedPixels, pixelSize: PixelSize, scale: Int) {
+    self.pixels = pixels
+    areas = pixels.rects
     self.pixelSize = pixelSize
     self.scale = max(scale, 1)
   }

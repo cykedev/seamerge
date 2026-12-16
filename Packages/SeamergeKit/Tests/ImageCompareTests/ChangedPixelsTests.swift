@@ -1,0 +1,150 @@
+import CoreGraphics
+import Foundation
+import ImageCompare
+import Testing
+
+/// The changed pixels that a comparison finds: exactly the pixels that differ, each in one of the
+/// areas the comparison steps through, and drawn coarser so that each stays visible.
+@Suite(.timeLimit(.minutes(1)))
+struct ChangedPixelsTests {
+  /// Pixels spread by a fixed rule over an image wider than one tile and taller than one strip,
+  /// some side by side, some alone, some at the edges.
+  private static func scattered(width: Int, height: Int, count: Int) -> Set<[Int]> {
+    var pixels: Set<[Int]> = [[0, 0], [width - 1, height - 1], [width - 1, 0], [5, 6], [6, 6]]
+    var value: UInt64 = 0x9E37_79B9_7F4A_7C15
+    while pixels.count < count {
+      value = value &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+      pixels.insert([Int(value >> 33) % width, Int(value >> 13 & 0xF_FFFF) % height])
+    }
+    return pixels
+  }
+
+  @Test func exactlyTheChangedPixelsAreSet() async throws {
+    let changed = Self.scattered(width: 1_100, height: 300, count: 400)
+
+    let pixels = try await changedPixels(
+      TestImages.gray(width: 1_100, height: 300),
+      TestImages.gray(width: 1_100, height: 300, red: changed))
+
+    #expect(pixels.count == changed.count)
+    var found: Set<[Int]> = []
+    for y in 0..<300 {
+      for x in 0..<1_100 where pixels.contains(x: x, y: y) {
+        found.insert([x, y])
+      }
+    }
+    #expect(found == changed)
+  }
+
+  /// A wide image is compared in tiles side by side; the pixels are set in the tile they lie in.
+  @Test func pixelsInTilesSideBySideAreSetWhereTheyAre() async throws {
+    let changed: Set<[Int]> = [[16_383, 3], [16_384, 3], [19_999, 15]]
+
+    let pixels = try await changedPixels(
+      TestImages.gray(width: 20_000, height: 16),
+      TestImages.gray(width: 20_000, height: 16, red: changed))
+
+    #expect(pixels.count == 3)
+    #expect(changed.allSatisfy { pixels.contains(x: $0[0], y: $0[1]) })
+    #expect(!pixels.contains(x: 16_382, y: 3) && !pixels.contains(x: 19_999, y: 14))
+  }
+
+  /// Every changed pixel lies in an area, and every area holds one: the pixels and the areas tell
+  /// the same story.
+  @Test func everyAreaHoldsChangedPixelsAndEveryChangedPixelLiesInAnArea() async throws {
+    let changed = Self.scattered(width: 800, height: 600, count: 900)
+
+    let pixels = try await changedPixels(
+      TestImages.gray(width: 800, height: 600),
+      TestImages.gray(width: 800, height: 600, red: changed))
+
+    #expect(pixels.areas.count <= 50)
+    #expect(changed.allSatisfy { pixels.rects.cover(x: $0[0], y: $0[1]) })
+    for area in pixels.areas {
+      let rect = area.rect
+      let holdsOne = changed.contains {
+        rect.x <= $0[0] && $0[0] < rect.x + rect.width && rect.y <= $0[1]
+          && $0[1] < rect.y + rect.height
+      }
+      #expect(holdsOne)
+    }
+  }
+
+  /// The bits of one changed pixel in an image of three megapixels take one word, not the image.
+  @Test func pixelsTakeOneBitForEachPixelOfTheirAreasOnly() async throws {
+    let one = try await changedPixels(
+      TestImages.gray(width: 2_000, height: 1_500),
+      TestImages.gray(width: 2_000, height: 1_500, red: [[1_001, 749]]))
+    #expect(one.byteCount == 8)
+
+    let all = try await changedPixels(
+      TestImages.gray(width: 256, height: 128),
+      try TestImages.image(width: 256, height: 128) { _, _ in [0, 0, 255, 255] })
+    #expect(all.count == 256 * 128)
+    #expect(all.byteCount == 256 * 128 / 8)
+  }
+
+  @Test func coverageOfFactorOneIsThePixels() async throws {
+    let changed: Set<[Int]> = [[9, 9], [10, 9], [12, 14]]
+    let pixels = try await changedPixels(
+      TestImages.gray(width: 32, height: 32), TestImages.gray(width: 32, height: 32, red: changed))
+
+    let coverage = pixels.coverage(of: 0, poolingBy: 1)
+
+    #expect(coverage.rect == PixelRect(x: 8, y: 8, width: 8, height: 8))
+    for y in 0..<8 {
+      for x in 0..<8 {
+        let isChanged = changed.contains([x + 8, y + 8])
+        #expect((coverage.bytes[y * 8 + x] == 255) == isChanged)
+      }
+    }
+  }
+
+  /// Zoomed out, a square of the coarser grid holds a changed pixel whenever any of its pixels
+  /// changed, so a single pixel stays one square, never less.
+  @Test func coarserCoverageKeepsEverySinglePixel() async throws {
+    let changed: Set<[Int]> = [[1_000, 700], [3, 2], [3, 3], [999, 701]]
+    let pixels = try await changedPixels(
+      TestImages.gray(width: 1_024, height: 768),
+      TestImages.gray(width: 1_024, height: 768, red: changed))
+
+    for factor in [2, 4, 8, 16, 64] {
+      var squares: Set<[Int]> = []
+      for index in pixels.areas.indices {
+        let coverage = pixels.coverage(of: index, poolingBy: factor)
+        #expect(coverage.factor == factor)
+        for (offset, byte) in coverage.bytes.enumerated() where byte == 255 {
+          squares.insert([
+            coverage.rect.x + offset % coverage.rect.width,
+            coverage.rect.y + offset / coverage.rect.width,
+          ])
+        }
+      }
+      #expect(squares == Set(changed.map { [$0[0] / factor, $0[1] / factor] }))
+    }
+  }
+
+  @Test func imagesWithoutChangesHaveNoPixels() async throws {
+    let image = try TestImages.gray(width: 40, height: 40)
+    let comparison = try await ImageComparison.compare(
+      TestImages.imageFile(TestImages.png(image)),
+      TestImages.imageFile(TestImages.png(image, properties: [:])))
+
+    #expect(comparison.changedAreas == nil)
+  }
+
+  /// The changed pixels of `old` and `new`, which must differ.
+  private func changedPixels(_ old: CGImage, _ new: CGImage) async throws -> ChangedPixels {
+    let comparison = try await ImageComparison.compare(
+      TestImages.imageFile(TestImages.png(old)), TestImages.imageFile(TestImages.png(new)))
+    guard case .changed(let pixels) = comparison else {
+      throw UnexpectedComparison(comparison: comparison)
+    }
+    return pixels
+  }
+
+  /// A comparison that found no changed pixels where the test made some.
+  private struct UnexpectedComparison: Error {
+    let comparison: ImageComparison
+  }
+}

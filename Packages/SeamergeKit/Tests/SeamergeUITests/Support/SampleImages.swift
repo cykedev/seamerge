@@ -89,13 +89,14 @@ enum SampleImages {
 
   /// The controller of a window that compares the images `old` and `new`, as `git difftool`
   /// opens it, laid out at its standard size without a screen, with `options` and `settings`,
-  /// in `window`.
+  /// in `window`, showing them in `view`: Side by Side unless a test asks for another, so that
+  /// both panes show; the window itself opens in Swipe.
   @MainActor
   static func controller(
     old: URL, new: URL, label: String = "Images/logo.png",
     options: DisplayOptions = DisplayOptions(reducesMotion: true),
     settings: UserSettings = .private(), workspace: WorkspaceRecorder = WorkspaceRecorder(),
-    window: SessionWindow = SessionWindow()
+    window: SessionWindow = SessionWindow(), view: ImageView = .sideBySide
   ) async throws -> SessionWindowController {
     WindowAnimations.turnOff()
     TransparentWindows.turnOn()
@@ -106,7 +107,8 @@ enum SampleImages {
     let controller = SessionWindowController(
       session: try await comparison.emptySession(keepingLocations: true), content: .images(sides),
       context: context(path: label), undoManager: UndoManager(), settings: settings,
-      environment: .recording(options: options, workspace: workspace, window: window))
+      environment: .recording(
+        options: options, workspace: workspace, window: window, imageView: view))
     try #require(controller.window).contentView?.layoutSubtreeIfNeeded()
     return controller
   }

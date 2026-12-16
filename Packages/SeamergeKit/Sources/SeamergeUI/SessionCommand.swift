@@ -160,6 +160,28 @@ public enum SessionCommand: CaseIterable, Sendable {
   /// Shows the image of the other side in place of the one in the single column.
   case showOtherSide
 
+  /// Shows both images side by side as they are, without marks.
+  case showSideBySide
+
+  /// Lays a translucent color over the pixels in which the images differ.
+  case showHighlight
+
+  /// Shows both images in one place across a divider, A on its left and B on its right.
+  case showSwipe
+
+  /// Shows one image at a time in one place, the other one a click or Space away.
+  case showToggle
+
+  /// Brightens the changed areas of the images and shades the rest faintly, or shows the images
+  /// as they are.
+  case toggleChangeSpotlight
+
+  /// Moves the divider of Swipe a step to the left, which shows more of B.
+  case moveDividerLeft
+
+  /// Moves the divider of Swipe a step to the right, which shows more of A.
+  case moveDividerRight
+
   /// Asks for a line and jumps to it in the pane with the focus.
   case goToLine
 
@@ -368,6 +390,34 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(
         localized: "Show Other Side", bundle: .module,
         comment: "View menu command: shows the image of the other side in the single column.")
+    case .showSideBySide:
+      String(
+        localized: "Side by Side", bundle: .module,
+        comment: "View menu and toolbar: both images side by side as they are.")
+    case .showHighlight:
+      String(
+        localized: "Highlight", bundle: .module,
+        comment: "View menu and toolbar: the changed pixels of two images under a color.")
+    case .showSwipe:
+      String(
+        localized: "Swipe", bundle: .module,
+        comment: "View menu and toolbar: both images in one place across a movable divider.")
+    case .showToggle:
+      String(
+        localized: "Toggle", bundle: .module,
+        comment: "View menu and toolbar: one image at a time in one place.")
+    case .toggleChangeSpotlight:
+      String(
+        localized: "Highlight Changes", bundle: .module,
+        comment: "View menu and footer: the changed areas of images bright, the rest dimmed.")
+    case .moveDividerLeft:
+      String(
+        localized: "Move Divider Left", bundle: .module,
+        comment: "View menu: moves the divider between two images in Swipe a step to the left.")
+    case .moveDividerRight:
+      String(
+        localized: "Move Divider Right", bundle: .module,
+        comment: "View menu: moves the divider between two images in Swipe a step to the right.")
     case .goToLine:
       String(localized: "Go to Line…", bundle: .module, comment: "Go menu command.")
     case .openInEditor:
@@ -672,6 +722,34 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(
         localized: "Show the image of the other side in its place", bundle: .module,
         comment: "Help tag of View > Show Other Side.")
+    case .showSideBySide:
+      String(
+        localized: "Show both images as they are", bundle: .module,
+        comment: "Help tag of View > Side by Side.")
+    case .showHighlight:
+      String(
+        localized: "Color the pixels in which the images differ", bundle: .module,
+        comment: "Help tag of View > Highlight.")
+    case .showSwipe:
+      String(
+        localized: "Show A left and B right of a divider you can drag", bundle: .module,
+        comment: "Help tag of View > Swipe.")
+    case .showToggle:
+      String(
+        localized: "Show one image at a time; Space shows the other", bundle: .module,
+        comment: "Help tag of View > Toggle.")
+    case .toggleChangeSpotlight:
+      String(
+        localized: "Brighten the changed areas and dim the rest of the images", bundle: .module,
+        comment: "Help tag of View > Highlight Changes and of its button in the footer.")
+    case .moveDividerLeft:
+      String(
+        localized: "Show more of B; the Left Arrow does so while the divider has the focus",
+        bundle: .module, comment: "Help tag of View > Move Divider Left.")
+    case .moveDividerRight:
+      String(
+        localized: "Show more of A; the Right Arrow does so while the divider has the focus",
+        bundle: .module, comment: "Help tag of View > Move Divider Right.")
     default:
       nil
     }
@@ -751,6 +829,13 @@ public enum SessionCommand: CaseIterable, Sendable {
     case .zoomToFit: #selector(SessionWindowController.zoomToFit(_:))
     case .showAsImage: #selector(SessionWindowController.toggleImageView(_:))
     case .showOtherSide: #selector(SessionWindowController.showOtherSide(_:))
+    case .showSideBySide: #selector(SessionWindowController.showSideBySide(_:))
+    case .showHighlight: #selector(SessionWindowController.showHighlight(_:))
+    case .showSwipe: #selector(SessionWindowController.showSwipe(_:))
+    case .showToggle: #selector(SessionWindowController.showToggle(_:))
+    case .toggleChangeSpotlight: #selector(SessionWindowController.toggleChangeSpotlight(_:))
+    case .moveDividerLeft: #selector(SessionWindowController.moveDividerLeft(_:))
+    case .moveDividerRight: #selector(SessionWindowController.moveDividerRight(_:))
     case .goToLine: #selector(SessionWindowController.goToLine(_:))
     case .openInEditor: #selector(SessionWindowController.openInEditor(_:))
     case .showDetails: #selector(SessionWindowController.showDetails(_:))

@@ -23,11 +23,14 @@ protocol ImagePaneViewDelegate: AnyObject {
   /// How large the image of `pane` shows, in percent of its actual size, or `nil` if it shows
   /// none.
   func percentOfActualSize(of pane: ImagePaneView) -> Int?
+
+  /// The user double-clicked the image of `pane`, which fits the images, or zooms them back.
+  func imagePaneWasDoubleClicked(_ pane: ImagePaneView)
 }
 
 /// One side of a comparison of images: the image on the background of text, with its top-left
 /// corner at the top-left of the pane, zoomed and scrolled in a scroll view, a quiet
-/// checkerboard where it is transparent, and the outlines of the changed areas above it.
+/// checkerboard where it is transparent, and above it the highlights of what changed.
 ///
 /// A pane without an image, the side of a new or a deleted file, shows the background alone.
 @MainActor
@@ -48,10 +51,10 @@ final class ImagePaneView: NSView {
   /// The checkerboard behind the transparent parts of the image.
   let checkerboard: CheckerboardView
 
-  /// The outlines of the changed areas, above the image.
-  let outlines = ChangeOutlineView()
+  /// The highlights of the changed pixels and of the current change, above the image.
+  let highlight = ChangeHighlightView()
 
-  /// The changed areas the pane outlines, or `nil` while there are none to outline.
+  /// The changes the pane highlights, or `nil` while there are none.
   private(set) var changes: ImageChanges?
 
   /// The changes for VoiceOver, while there are any.
@@ -64,7 +67,7 @@ final class ImagePaneView: NSView {
   private(set) var requestedSide = 0
 
   /// Creates the pane of the side of `role` for `image`, or an empty one for `nil`, with the
-  /// checkerboard and the outlines in `colors`.
+  /// checkerboard and the highlights in `colors`.
   init(image: ShownImage?, role: Role, colors: ImageColors) {
     self.image = image
     self.role = role
@@ -79,7 +82,7 @@ final class ImagePaneView: NSView {
     scrollView.frame = bounds
     scrollView.autoresizingMask = [.width, .height]
     addSubview(scrollView)
-    addSubview(outlines)
+    addSubview(highlight)
     let clipView = scrollView.contentView
     clipView.postsBoundsChangedNotifications = true
     NotificationCenter.default.addObserver(
@@ -108,6 +111,10 @@ final class ImagePaneView: NSView {
 
   override func mouseDown(with event: NSEvent) {
     window?.makeFirstResponder(self)
+    if event.clickCount == 2, image != nil {
+      delegate?.imagePaneWasDoubleClicked(self)
+      return
+    }
     super.mouseDown(with: event)
   }
 
@@ -183,7 +190,7 @@ final class ImagePaneView: NSView {
     layer?.backgroundColor = NSColor.textBackgroundColor.cgColor
   }
 
-  /// The colors of the checkerboard and the outlines.
+  /// The colors of the checkerboard and the highlights.
   var colors: ImageColors {
     get { checkerboard.colors }
     set {
@@ -192,19 +199,27 @@ final class ImagePaneView: NSView {
     }
   }
 
-  /// Gives the outlines the color of the side and the width of `colors`.
+  /// Gives the highlights the colors and strengths of `colors`.
   private func take(_ colors: ImageColors) {
-    outlines.lineColor = colors.outlineColor(for: role)
-    outlines.lineWidth = colors.outlineWidth
+    highlight.overlayColor = colors.changedPixels
+    highlight.overlayOpacity = colors.overlayOpacity
+    highlight.shade = colors.shade
+    highlight.halo = colors.halo
+    highlight.rim = colors.currentChangeRim
+    highlight.fadesIn = colors.fadesInTheCurrentChange
   }
 
-  /// Outlines the changed areas of `changes` and the current one, or none for `nil`.
-  func show(_ changes: ImageChanges?) {
-    let areasChanged = changes?.areas != self.changes?.areas
+  /// Highlights the current change of `changes`, and with `overlaid` its changed pixels, or
+  /// nothing for `nil`.
+  func show(_ changes: ImageChanges?, overlaid: Bool) {
+    highlight.showsOverlay = overlaid
+    let pixelsChanged = changes?.pixels != self.changes?.pixels
     self.changes = changes
-    outlines.current = changes?.current
-    guard areasChanged else { return }
-    outlines.areas = changes.map { changes in changes.areas.indices.map(changes.rect(of:)) } ?? []
+    if pixelsChanged {
+      highlight.pixels = changes?.pixels
+    }
+    highlight.current = changes?.current
+    guard pixelsChanged else { return }
     changeElements = changes.map { ImageChangeElements(changes: $0, in: self) }
     setAccessibilityCustomRotors(changeElements?.rotor.map { [$0] } ?? [])
     placeOverlays()
@@ -212,8 +227,8 @@ final class ImagePaneView: NSView {
 
   /// The frame on the screen of the area of change `index`, as the image lies now.
   func screenFrame(ofChange index: Int) -> CGRect {
-    guard outlines.areas.indices.contains(index) else { return .zero }
-    return NSAccessibility.screenRect(fromView: outlines, rect: outlines.shownRect(of: index))
+    guard highlight.areas.indices.contains(index) else { return .zero }
+    return NSAccessibility.screenRect(fromView: highlight, rect: highlight.shownRect(of: index))
   }
 
   /// The image and its changes for VoiceOver.
@@ -226,7 +241,9 @@ final class ImagePaneView: NSView {
     guard image != nil, let percent = delegate?.percentOfActualSize(of: self) else { return nil }
     return String(
       localized: "\(percent) percent", bundle: .module,
-      comment: "VoiceOver: how large an image shows, in percent of its actual size.")
+      comment:
+        "VoiceOver: a share in percent: how large an image shows, or where the divider between two images stands."
+    )
   }
 
   /// The size of the image in pixels, upright, or `nil` for a missing file.
@@ -267,6 +284,11 @@ final class ImagePaneView: NSView {
       scrollView.reflectScrolledClipView(clipView)
     }
     updateForMagnification()
+  }
+
+  /// The part of the image in view, in its pixels.
+  var visibleImageRect: CGRect {
+    scrollView.contentView.bounds
   }
 
   /// The pixel of the image in the middle of the pane.
@@ -343,30 +365,52 @@ final class ImagePaneView: NSView {
   }
 
   /// Puts the checkerboard behind the part of the image in view, its squares starting at the
-  /// top-left corner of the image, and the outlines of the changes above it.
-  ///
-  /// The place is worked out from the zoom and the scrolling, which the scroll view may not
-  /// have passed on to the frame of the image yet.
+  /// top-left corner of the image, and the highlights of the changes above it.
   private func placeOverlays() {
     guard let canvas else { return }
-    let clipView = scrollView.contentView
-    let room = convert(clipView.frame, from: scrollView)
-    let magnification = scrollView.magnification
-    let imageFrame = CGRect(
-      x: -clipView.bounds.minX * magnification, y: -clipView.bounds.minY * magnification,
-      width: canvas.bounds.width * magnification, height: canvas.bounds.height * magnification)
+    let room = self.room
+    let imageFrame = imageFrameInRoom(of: canvas)
     if !checkerboard.isHidden {
       if checkerboard.frame != room {
         checkerboard.frame = room
       }
       checkerboard.imageFrame = imageFrame
     }
-    guard !outlines.areas.isEmpty else { return }
-    if outlines.frame != room {
-      outlines.frame = room
+    guard highlight.pixels != nil else { return }
+    if highlight.frame != room {
+      highlight.frame = room
     }
-    outlines.pixelSize = canvas.bounds.size
-    outlines.imageFrame = imageFrame
+    if let scale = window?.backingScaleFactor {
+      highlight.backingScale = scale
+    }
+    highlight.pixelSize = canvas.bounds.size
+    highlight.imageFrame = imageFrame
+  }
+
+  /// The part of the pane in which the image scrolls, inside the scrollers.
+  private var room: CGRect {
+    convert(scrollView.contentView.frame, from: scrollView)
+  }
+
+  /// Where the image lies at its zoom, from the top-left corner of the room for it.
+  ///
+  /// The place is worked out from the zoom and the scrolling, which the scroll view may not
+  /// have passed on to the frame of the image yet.
+  private func imageFrameInRoom(of canvas: ImageCanvasView) -> CGRect {
+    let clipView = scrollView.contentView
+    let magnification = scrollView.magnification
+    return CGRect(
+      x: -clipView.bounds.minX * magnification, y: -clipView.bounds.minY * magnification,
+      width: canvas.bounds.width * magnification, height: canvas.bounds.height * magnification)
+  }
+
+  /// The part of the pane in which the image shows now, or `nil` where none shows.
+  var shownImageFrame: CGRect? {
+    guard let canvas else { return nil }
+    let room = self.room
+    let shown = imageFrameInRoom(of: canvas).offsetBy(dx: room.minX, dy: room.minY)
+      .intersection(room)
+    return shown.isEmpty ? nil : shown
   }
 
   /// Draws the pixels sharp at Actual Size and above, smoothed below, and decodes the image
@@ -414,6 +458,7 @@ final class ImagePaneView: NSView {
   /// Stops decoding, as the pane goes away.
   func close() {
     renditionTask?.cancel()
+    highlight.close()
     NotificationCenter.default.removeObserver(self)
   }
 }

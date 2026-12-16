@@ -16,7 +16,8 @@ extension SessionWindowController: SessionKeyHandling {
   /// go to the view with the focus instead and move through the text, as they do in any text,
   /// also beside the result, whose decision column passes them on, so that reading neither
   /// jumps, chooses nor copies. Return resolves the current block by hand, which moves into text
-  /// mode, and moves into text mode where there is no block to resolve; Escape leaves text mode.
+  /// mode, and moves into text mode where there is no block to resolve; Escape leaves text mode,
+  /// and beside zoomed images fits them.
   func handleKeyDown(_ event: NSEvent) -> Bool {
     let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
       .subtracting([.function, .numericPad, .capsLock])
@@ -27,6 +28,24 @@ extension SessionWindowController: SessionKeyHandling {
       [" ", SessionCommand.leftArrow, SessionCommand.rightArrow].contains(key)
     {
       return false
+    }
+    if key == Self.escape, modifiers.isEmpty, let images = phase.images,
+      focusedImageSide != nil || window?.firstResponder === images.divider?.handle
+    {
+      // Escape goes back from a zoomed image to the whole of it; fitted, it has nothing to do.
+      return images.fitRememberingTheZoom(of: focusedImageSide?.view)
+    }
+    // The divider takes its arrow keys; Tab and Shift-Tab move on through the images, as they do
+    // from an image.
+    if let handle = phase.images?.divider?.handle, window?.firstResponder === handle {
+      guard [SessionCommand.tab, SessionCommand.backTab].contains(key),
+        modifiers.isDisjoint(with: [.command, .control, .option])
+      else { return false }
+      let command = key == SessionCommand.tab ? SessionCommand.nextPane : .previousPane
+      if !leavePanes(by: command) {
+        perform(command)
+      }
+      return true
     }
     if isInTextMode {
       guard key == Self.escape, modifiers.isEmpty,
@@ -127,12 +146,15 @@ extension SessionWindowController: SessionKeyHandling {
   }
 
   /// The views that take the focus in the panes in view, in the order the focus moves through
-  /// them: the texts of the panes, or the images in place of them, from left to right.
+  /// them: the texts of the panes, or the images in place of them, from left to right, and in
+  /// Swipe the divider after them.
   var focusableViews: [NSView] {
     guard let images = phase.images else { return focusablePanes.map(\.documentView) }
-    return presentation.arrangement.sourceRoles.compactMap { images.panes[$0] }.filter {
-      $0.window != nil && $0.acceptsFirstResponder
-    }
+    let panes: [NSView] = presentation.arrangement.sourceRoles.compactMap { images.panes[$0] }
+      .filter { $0.window != nil && $0.acceptsFirstResponder }
+    // In Swipe, the divider follows the images, as a slider follows what it acts on.
+    guard let handle = images.divider?.handle, handle.window != nil else { return panes }
+    return panes + [handle]
   }
 
   /// Carries out `command`, as its menu item does, if it can have an effect now; a jump that

@@ -121,7 +121,7 @@ import UniformTypeIdentifiers
     #expect(
       controller.presentation.headers[.b]?.image?.pixelSize == PixelSize(width: 640, height: 480))
     await images.waitForComparison()
-    #expect(images.outcome == .compared(.changed([PixelRect(x: 8, y: 8, width: 8, height: 8)])))
+    #expect(images.changes?.areas == [PixelRect(x: 8, y: 8, width: 8, height: 8)])
     #expect(controller.window?.subtitle.hasPrefix("1 change") == true)
     let label = try #require(images.panes[.b]?.accessibilityLabel())
     #expect(label.hasSuffix("640 by 480 pixels, PNG"))
@@ -166,8 +166,8 @@ import UniformTypeIdentifiers
     let controller = try await SampleImages.controller(old: old, new: new, workspace: workspace)
     for command in [
       SessionCommand.zoomIn, .zoomOut, .actualSize, .toggleScrollSynchronization,
-      .showAlignedLines, .showConnectedSides, .showSingleColumn, .openInEditor, .showDetails,
-      .toggleFooter, .skipRemainingFiles, .swapSides, .nextPane, .previousPane,
+      .showSideBySide, .showSwipe, .showToggle, .openInEditor, .showDetails, .toggleFooter,
+      .skipRemainingFiles, .swapSides, .nextPane, .previousPane,
     ] {
       #expect(controller.canPerform(command), "\(command)")
     }
@@ -175,7 +175,7 @@ import UniformTypeIdentifiers
       SessionCommand.zoomToFit, .showAsImage, .copyToRight, .copyToLeft, .copyAllChangesToRight,
       .find, .findAndReplace, .goToLine, .compareExactly, .toggleInvisibles,
       .toggleLineWrapping, .showAllLines, .collapseUnchangedLines, .toggleSyntaxHighlighting,
-      .nextChange, .copyBlock, .save,
+      .nextChange, .copyBlock, .save, .showAlignedLines, .showConnectedSides, .showSingleColumn,
     ] {
       #expect(!controller.canPerform(command), "\(command)")
     }
@@ -454,11 +454,11 @@ import UniformTypeIdentifiers
     #expect(controller.validateUserInterfaceItem(item) && item.title == "Show as Text")
     #expect(controller.canPerform(.zoomIn) && controller.canPerform(.copyPatch))
     await images.waitForComparison()
-    guard case .compared(.changed(let areas)) = images.outcome else {
+    guard case .compared(.changed(let pixels)) = images.outcome else {
       Issue.record("The drawings differ in color: \(images.outcome)")
       return
     }
-    #expect(areas.count == 1)
+    #expect(pixels.areas.count == 1)
 
     controller.toggleImageView(nil)
     #expect(controller.phase.images == nil)
@@ -504,5 +504,39 @@ import UniformTypeIdentifiers
     #expect(SessionCommand.zoomToFit.keyEquivalent(in: .diff)?.key == "9")
     #expect(SessionCommand.showAsImage.keyEquivalent(in: .diff) == nil)
     #expect(!controller.canPerform(.zoomToFit))
+  }
+
+  /// Two images open as images wherever a comparison opens from, in Swipe; an image and a text
+  /// file cannot be compared, as before.
+  @Test func imagesOpenAsImagesAndAnImageWithTextCannotBeCompared() async throws {
+    let folder = try SampleImages.folder()
+    let (old, new) = try SampleImages.pair(in: folder)
+    let controller = try await SessionWindowController.openDiff(
+      old: SessionFile(url: old, label: "old.png"), new: SessionFile(url: new, label: "new.png"),
+      mode: .exact, context: SessionContext(), undoManager: UndoManager(),
+      settings: .private())
+    defer { controller.window?.close() }
+    let images = try #require(controller.phase.images)
+    #expect(images.panes[.a]?.image != nil && images.panes[.b]?.image != nil)
+    #expect(controller.shownImageView == .swipe)
+
+    // The window of files that cannot be compared does not decide again: only openDiff reads
+    // files as images, once.
+    let unavailable = try await SessionWindowController(
+      unavailable: UnavailableComparison(
+        old: SessionFile(url: old, label: "old.png"), new: SessionFile(url: new, label: "new.png"),
+        reason: .binaryFile(old)),
+      context: SessionContext(), undoManager: UndoManager(), settings: .private())
+    defer { unavailable.window?.close() }
+    #expect(unavailable.phase.images == nil && unavailable.phase.unavailable != nil)
+
+    let text = folder.appending(path: "notes.txt")
+    try Data("text\n".utf8).write(to: text)
+    await #expect(throws: SessionLoadingError.binaryFile(old)) {
+      _ = try await SessionWindowController.openDiff(
+        old: SessionFile(url: old, label: "old.png"), new: SessionFile(url: text, label: "notes"),
+        mode: .exact, context: SessionContext(), undoManager: UndoManager(),
+        settings: .private())
+    }
   }
 }

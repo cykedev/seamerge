@@ -123,6 +123,13 @@ public final class UserSettings {
     didSet { defaults.set(toolbarsWithArrangement.sorted(), forKey: Key.toolbarsWithArrangement) }
   }
 
+  /// The toolbars, by their identifiers, that have shown the choice of the view of images once,
+  /// by default or added to a configuration the user saved before it existed; the user may remove
+  /// it from them for good.
+  var toolbarsWithImageViews: Set<String> {
+    didSet { defaults.set(toolbarsWithImageViews.sorted(), forKey: Key.toolbarsWithImageViews) }
+  }
+
   /// Whether a new window shows spaces, tabs and line endings.
   public var showsInvisibles: Bool {
     didSet { defaults.set(showsInvisibles, forKey: Key.showsInvisibles) }
@@ -235,6 +242,7 @@ public final class UserSettings {
     alignsLines = !defaults.bool(forKey: Key.connectsChanges)
     showsSingleColumn = defaults.bool(forKey: Key.showsSingleColumn)
     toolbarsWithArrangement = Set(defaults.stringArray(forKey: Key.toolbarsWithArrangement) ?? [])
+    toolbarsWithImageViews = Set(defaults.stringArray(forKey: Key.toolbarsWithImageViews) ?? [])
     showsInvisibles = defaults.bool(forKey: Key.showsInvisibles)
     goesToNextChange = !defaults.bool(forKey: Key.staysOnDecidedConflict)
     showsFooter = !defaults.bool(forKey: Key.hidesFooter)
@@ -315,6 +323,7 @@ public final class UserSettings {
     static let connectsChanges = "ConnectsChanges"
     static let showsSingleColumn = "ShowsSingleColumn"
     static let toolbarsWithArrangement = "ToolbarsWithArrangement"
+    static let toolbarsWithImageViews = "ToolbarsWithImageViews"
     static let showsInvisibles = "ShowsInvisibles"
     static let staysOnDecidedConflict = "StaysOnDecidedConflict"
     static let hidesFooter = "HidesFooter"

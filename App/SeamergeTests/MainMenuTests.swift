@@ -51,6 +51,8 @@ import Testing
     #expect(try Self.keys(of: item(.filterFiles)) == "⇧⌘F")
     #expect(try Self.keys(of: item(.showSingleColumn)) == "⌥⌘U")
     #expect(try Self.keys(of: item(.showConnectedSides)) == "⌥⇧⌘A")
+    #expect(try Self.keys(of: item(.showSideBySide)) == "⌥⌘1")
+    #expect(try Self.keys(of: item(.showToggle)) == "⌥⌘4")
     #expect(try Self.keys(of: item(.copyToRight)) == "⌥⌘→")
     #expect(try Self.keys(of: item(.copyToLeft)) == "⌥⌘←")
     #expect(try Self.keys(of: item(.copyAllChangesToRight)) == "")
@@ -259,7 +261,15 @@ import Testing
       Connected Sides ⌥⇧⌘A
       Single Column
       ---
+      Side by Side
+      Highlight
+      Swipe
+      Toggle
+      ---
+      Highlight Changes
       Show Other Side
+      Move Divider Left
+      Move Divider Right
       Show as Image
       ---
       Synchronize Scrolling ⌥⌘Y

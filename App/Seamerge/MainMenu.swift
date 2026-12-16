@@ -165,7 +165,9 @@ final class MainMenu {
       [
         commands(.toggleBase, .toggleResultMaximized),
         commands(.showAlignedLines, .showConnectedSides, .showSingleColumn),
-        commands(.showOtherSide, .showAsImage),
+        commands(.showSideBySide, .showHighlight, .showSwipe, .showToggle),
+        commands(
+          .toggleChangeSpotlight, .showOtherSide, .moveDividerLeft, .moveDividerRight, .showAsImage),
         commands(.toggleScrollSynchronization, .toggleSyntaxHighlighting)
           + [Self.syntaxSubmenu()]
           + commands(

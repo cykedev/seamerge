@@ -58,12 +58,13 @@ struct ImageZoom: Equatable {
   }
 
   /// The magnification for a jump to a change that fills the room at `filling`: the step of
-  /// Zoom In and Zoom Out at or below it, so that the pixels stay whole, but no smaller than
-  /// the fit and no larger than the largest.
+  /// Zoom In and Zoom Out at or below it, so that the pixels stay whole, at most eight times the
+  /// actual size, so that a small change keeps what lies around it in view, but never smaller
+  /// than the fit.
   func magnification(showingAtMost filling: CGFloat) -> CGFloat {
     let step = (log2(filling / actualSize) + Self.tolerance).rounded(.down)
     let stepped = actualSize * pow(2, step)
-    return min(max(stepped, fitMagnification), maximumMagnification)
+    return max(min(stepped, actualSize * Self.largestJumpFactor), fitMagnification)
   }
 
   /// Whether `magnification` shows each pixel of the image on a pixel of a display with
@@ -80,6 +81,20 @@ struct ImageZoom: Equatable {
 
   /// How much larger than its actual size a small image gets when it is fitted.
   private static let largestFitFactor: CGFloat = 8
+
+  /// The magnification for a jump to a change too small to see: the step of Zoom In at or above
+  /// `needed`, so that the pixels stay whole, but no larger than the step at or below `cap`, nor
+  /// than eight times the actual size, and never smaller than `current`.
+  func magnification(showingAtLeast needed: CGFloat, atMost cap: CGFloat, from current: CGFloat)
+    -> CGFloat
+  {
+    let step = (log2(needed / actualSize) - Self.tolerance).rounded(.up)
+    let stepped = actualSize * pow(2, step)
+    return max(min(stepped, magnification(showingAtMost: cap)), current)
+  }
+
+  /// How much larger than its actual size a jump to a change shows an image at most.
+  private static let largestJumpFactor: CGFloat = 8
 
   /// How much larger than its actual size an image gets at most.
   private static let largestFactor: CGFloat = 32

@@ -32,26 +32,10 @@ struct ChangedCells: Sendable, Hashable, Sequence {
     words.allSatisfy { $0 == 0 }
   }
 
-  /// Whether the cell at `column` and `row` is changed.
-  func contains(column: Int, row: Int) -> Bool {
-    let index = row * columns + column
-    return words[index / 64] & (1 << (index % 64)) != 0
-  }
-
   /// Marks the cell at `column` and `row` as changed.
   mutating func insert(column: Int, row: Int) {
     let index = row * columns + column
     words[index / 64] |= 1 << (index % 64)
-  }
-
-  /// Marks the cells changed in `other` as changed, too.
-  ///
-  /// - Precondition: Both grids have the same size.
-  mutating func formUnion(_ other: ChangedCells) {
-    precondition(columns == other.columns && rows == other.rows, "The grids differ in size")
-    for index in words.indices {
-      words[index] |= other.words[index]
-    }
   }
 
   /// The grid of cells twice as large, each changed where one of the four it covers is.

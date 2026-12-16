@@ -45,7 +45,14 @@ extension SessionCommand {
     case .zoomOut: return ("-", [.command])
     case .actualSize: return ("0", [.command])
     case .zoomToFit: return ("9", [.command])
-    case .showAsImage, .showOtherSide: return nil
+    case .showAsImage, .showOtherSide, .toggleChangeSpotlight, .moveDividerLeft,
+      .moveDividerRight:
+      return nil
+    // The merge uses Option-Command with the first digits for its sources.
+    case .showSideBySide: return kind == .diff ? ("1", [.option, .command]) : nil
+    case .showHighlight: return kind == .diff ? ("2", [.option, .command]) : nil
+    case .showSwipe: return kind == .diff ? ("3", [.option, .command]) : nil
+    case .showToggle: return kind == .diff ? ("4", [.option, .command]) : nil
     case .goToLine: return ("l", [.command])
     case .openInEditor: return ("o", [.option, .command])
     // Shift-Command-] arrives as Command-}, which the menu matches.
@@ -66,9 +73,10 @@ extension SessionCommand {
     case .useAThenB: return ("4", [.command])
     case .useBThenA: return ("5", [.command])
     case .useNone: return ("6", [.command])
-    case .toggleSourceA: return ("1", [.option, .command])
-    case .toggleSourceBase: return ("2", [.option, .command])
-    case .toggleSourceB: return ("3", [.option, .command])
+    // The sources of a block exist only in a merge; a comparison has the views of images there.
+    case .toggleSourceA: return kind == .merge ? ("1", [.option, .command]) : nil
+    case .toggleSourceBase: return kind == .merge ? ("2", [.option, .command]) : nil
+    case .toggleSourceB: return kind == .merge ? ("3", [.option, .command]) : nil
     case .resetChange: return (Self.backspace, [.option, .command])
     case .resetAllDecisions: return (Self.backspace, [.shift, .option, .command])
     case .resolveManually, .reopenAllConflicts, .resolveAllWithA, .resolveAllWithB: return nil

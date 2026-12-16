@@ -38,6 +38,10 @@ final class SessionSplitViewController: NSSplitViewController {
   /// Takes the file of a side as the result of a merge of images, as its header asks.
   var chooseSide: (Role) -> Void = { _ in }
 
+  /// Shows in the single column what its header asks for of two images: one side, or both
+  /// across the divider.
+  var showColumnImages: (ColumnImages) -> Void = { _ in }
+
   private let sourcesController = PanesSplitViewController()
   private let sourcesItem: NSSplitViewItem
   private var inPlaceOfTheLines: InPlaceOfTheLines?
@@ -75,6 +79,7 @@ final class SessionSplitViewController: NSSplitViewController {
     columnItem = columnPane.map { NSSplitViewItem(viewController: PaneItemController(pane: $0)) }
     super.init(nibName: nil, bundle: nil)
     if let columnItem, let columnHeaderView {
+      columnHeaderView.rootView.show = { [weak self] images in self?.showColumnImages(images) }
       columnItem.minimumThickness = WindowMetrics.minimumPaneHeight
       columnItem.addTopAlignedAccessoryViewController(Self.accessory(columnHeaderView))
     }
@@ -123,11 +128,9 @@ final class SessionSplitViewController: NSSplitViewController {
         focusLineWidth: headerView.rootView.focusLineWidth, choose: headerView.rootView.choose)
     }
     if let columnHeaderView {
-      columnHeaderView.rootView = ColumnHeaderView(
-        headers: headers, theme: columnHeaderView.rootView.theme,
-        details: columnHeaderView.rootView.details,
-        focusLineWidth: columnHeaderView.rootView.focusLineWidth,
-        shownRole: columnHeaderView.rootView.shownRole)
+      var header = columnHeaderView.rootView
+      header.headers = headers
+      columnHeaderView.rootView = header
     }
   }
 
@@ -157,23 +160,39 @@ final class SessionSplitViewController: NSSplitViewController {
     /// One view across the panes side by side, or across the single column.
     case across(NSView)
 
-    /// A view in place of each pane, by role, of which the single column shows the one of
-    /// `columnRole`.
-    case perPane([Role: NSView], columnRole: Role)
+    /// A view in place of each pane, by role, of which the single column shows what `column`
+    /// names: the view of a role, or `divider`, which holds the views of both.
+    case perPane([Role: ImagePaneView], column: ColumnImages, divider: ImageDividerView?)
 
     /// Every view.
     var views: [NSView] {
       switch self {
       case .across(let view): [view]
-      case .perPane(let views, _): Array(views.values)
+      case .perPane(let views, _, let divider):
+        views.values.map { $0 as NSView } + [divider].compactMap { $0 as NSView? }
       }
     }
   }
 
-  /// The side whose image the header of the single column names, or `nil` while the column
+  /// Whether the window has a single column, as a comparison of two files has.
+  var hasSingleColumn: Bool {
+    columnItem != nil
+  }
+
+  /// Whether the header of the single column offers the segmented control of the sides of two
+  /// images, as in Toggle.
+  var columnOffersSides: Bool {
+    get { columnHeaderView?.rootView.offersSides ?? false }
+    set {
+      guard let columnHeaderView, columnHeaderView.rootView.offersSides != newValue else { return }
+      columnHeaderView.rootView.offersSides = newValue
+    }
+  }
+
+  /// What the header of the single column names of two images, or `nil` while the column
   /// shows the lines of both sides.
-  var columnHeaderRole: Role? {
-    columnHeaderView?.rootView.shownRole
+  var columnHeaderImages: ColumnImages? {
+    columnHeaderView?.rootView.images
   }
 
   /// Shows `view` across the panes side by side, below their headers, in place of their lines,
@@ -183,9 +202,12 @@ final class SessionSplitViewController: NSSplitViewController {
   }
 
   /// Shows each of `views` in place of the pane of its role, below its header; the single
-  /// column shows the view of `columnRole` in place of its lines.
-  func showInPlaceOfThePanes(_ views: [Role: NSView], columnRole: Role) {
-    show(.perPane(views, columnRole: columnRole))
+  /// column shows what `column` names in place of its lines: the view of a role, or `divider`,
+  /// which holds the views of both roles.
+  func showInPlaceOfThePanes(
+    _ views: [Role: ImagePaneView], column: ColumnImages, divider: ImageDividerView? = nil
+  ) {
+    show(.perPane(views, column: column, divider: divider))
   }
 
   private func show(_ shown: InPlaceOfTheLines) {
@@ -193,9 +215,9 @@ final class SessionSplitViewController: NSSplitViewController {
       view.removeFromSuperview()
     }
     inPlaceOfTheLines = shown
-    let shownRole: Role? = if case .perPane(_, let role) = shown { role } else { nil }
-    if let columnHeaderView, columnHeaderView.rootView.shownRole != shownRole {
-      columnHeaderView.rootView.shownRole = shownRole
+    let images: ColumnImages? = if case .perPane(_, let column, _) = shown { column } else { nil }
+    if let columnHeaderView, columnHeaderView.rootView.images != images {
+      columnHeaderView.rootView.images = images
     }
     for pane in sourcePanes.map(\.pane) + [columnPane].compactMap(\.self) {
       pane.isHidden = true
@@ -212,11 +234,18 @@ final class SessionSplitViewController: NSSplitViewController {
         }
       guard let (header, container) = placement else { return }
       place(view, in: container, below: header.bottomAnchor)
-    case .perPane(let views, let columnRole):
+    case .perPane(let views, let column, let divider):
+      if let columnContainer, column == .divider, let divider, let leading = views[.a],
+        let trailing = views[.b]
+      {
+        place(divider, in: columnContainer, below: columnContainer.safeAreaLayoutGuide.topAnchor)
+        divider.show(leading: leading, trailing: trailing)
+        return
+      }
       for (index, (role, _)) in sourcePanes.enumerated() {
         guard let view = views[role] else { continue }
         if let columnContainer {
-          if role == columnRole {
+          if column == .side(role) {
             place(view, in: columnContainer, below: columnContainer.safeAreaLayoutGuide.topAnchor)
           } else {
             view.removeFromSuperview()
@@ -248,7 +277,7 @@ final class SessionSplitViewController: NSSplitViewController {
       view.removeFromSuperview()
     }
     inPlaceOfTheLines = nil
-    columnHeaderView?.rootView.shownRole = nil
+    columnHeaderView?.rootView.images = nil
     for pane in sourcePanes.map(\.pane) + [columnPane].compactMap(\.self) {
       pane.isHidden = false
     }
@@ -410,9 +439,9 @@ final class SessionSplitViewController: NSSplitViewController {
         choose: headerView.rootView.choose)
     }
     if let columnHeaderView {
-      columnHeaderView.rootView = ColumnHeaderView(
-        headers: columnHeaderView.rootView.headers, theme: theme,
-        details: columnHeaderView.rootView.details)
+      var header = columnHeaderView.rootView
+      header.theme = theme
+      columnHeaderView.rootView = header
     }
     // The line of the focus takes the thickness of the new theme.
     showFocus(in: paneWithFocus)

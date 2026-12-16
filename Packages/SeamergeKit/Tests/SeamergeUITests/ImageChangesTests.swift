@@ -1,14 +1,18 @@
 import Foundation
-import ImageCompare
 import Testing
 
+@testable import ImageCompare
 @testable import SeamergeUI
 
 /// The changed areas of images as changes: where the jumps lead, what VoiceOver says for each,
 /// and the glide to one.
 struct ImageChangesTests {
+  /// The changes of `areas`, whose pixels these tests leave out.
   private static func changes(_ areas: [PixelRect], scale: Int = 1) -> ImageChanges {
-    ImageChanges(areas: areas, pixelSize: PixelSize(width: 300, height: 300), scale: scale)
+    ImageChanges(
+      pixels: ChangedPixels(
+        areas: areas.map { ChangedPixels.Area(rect: $0, columns: 0, words: []) }),
+      pixelSize: PixelSize(width: 300, height: 300), scale: scale)
   }
 
   @Test func jumpsLeadFromChangeToChangeAndStopAtTheEnds() {

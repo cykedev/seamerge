@@ -156,6 +156,9 @@
     "%@. %@. %@" : {
       "comment" : "VoiceOver after a decision that went on to the next open conflict, such as Chosen: B. 2 Conflicts Left. Conflict 2 of 3, open, Line 14."
     },
+    "%lld %%" : {
+      "comment" : "Footer: how large images show, in percent of their actual size, such as 200 %."
+    },
     "%lld additions" : {
       "comment" : "Subtitle: the blocks of lines a comparison adds, such as 4 additions.",
       "localizations" : {
@@ -524,7 +527,7 @@
       "comment" : "The end of a list of files with unsaved changes, such as 4 other files."
     },
     "%lld percent" : {
-      "comment" : "VoiceOver: how large an image shows, in percent of its actual size."
+      "comment" : "VoiceOver: a share in percent: how large an image shows, or where the divider between two images stands."
     },
     "%lld pt" : {
       "comment" : "Settings: the size of the code, such as 13 pt."
@@ -638,6 +641,9 @@
     },
     "bottom right" : {
       "comment" : "VoiceOver: place in an image."
+    },
+    "Brighten the changed areas and dim the rest of the images" : {
+      "comment" : "Help tag of View > Highlight Changes and of its button in the footer."
     },
     "Can’t draw this file" : {
       "comment" : "VoiceOver: an SVG file cannot be drawn as an image and stays text."
@@ -849,6 +855,9 @@
     "Color Profile" : {
       "comment" : "Details of an image: its color profile."
     },
+    "Color the pixels in which the images differ" : {
+      "comment" : "Help tag of View > Highlight."
+    },
     "Command" : {
       "comment" : "VoiceOver: the command to type in Install the seamerge Command."
     },
@@ -1031,6 +1040,9 @@
     "Differs from the line endings of the other files" : {
       "comment" : "Help tag of the line endings in a header, shown only where they differ."
     },
+    "Divider" : {
+      "comment" : "VoiceOver: the divider between image A on its left and image B on its right."
+    },
     "Do you want to leave “%@” unresolved?" : {
       "comment" : "Sheet before a merge of images is left unresolved."
     },
@@ -1047,10 +1059,13 @@
       "comment" : "Sheet before closing a merge that a command waits for, with unsaved changes."
     },
     "Don’t Save" : {
-      "comment" : "Button: close without saving.\nButton: leave a file that another app changed as it is."
+      "comment" : "Button: close without saving."
     },
     "Done" : {
       "comment" : "Toolbar button: save and close."
+    },
+    "Drag to show more of A or of B" : {
+      "comment" : "Help tag of the divider between two images in a single column."
     },
     "Draw the SVG files of this window as images, or show their text" : {
       "comment" : "Help tag of View > Show as Image and Show as Text."
@@ -1393,6 +1408,12 @@
     "Hide the base and give A and B its room" : {
       "comment" : "Help tag of the footer toggle of the base while the base is shown."
     },
+    "Highlight" : {
+      "comment" : "View menu and toolbar: the changed pixels of two images under a color."
+    },
+    "Highlight Changes" : {
+      "comment" : "View menu and footer: the changed areas of images bright, the rest dimmed."
+    },
     "Highlight Syntax" : {
       "comment" : "View menu command."
     },
@@ -1428,6 +1449,9 @@
     },
     "Ignored Text" : {
       "comment" : "Settings: the page of the ignore rules, and its toolbar item."
+    },
+    "Image View" : {
+      "comment" : "Toolbar: the choice of how images show, Side by Side, Highlight, Swipe or Toggle."
     },
     "incoming" : {
       "comment" : "Role: the branch being merged in."
@@ -1542,6 +1566,12 @@
     },
     "Modified" : {
       "comment" : "A file in the sidebar whose two sides differ."
+    },
+    "Move Divider Left" : {
+      "comment" : "View menu: moves the divider between two images in Swipe a step to the left."
+    },
+    "Move Divider Right" : {
+      "comment" : "View menu: moves the divider between two images in Swipe a step to the right."
     },
     "Name" : {
       "comment" : "Settings: the column of the rule names, and the placeholder of a rule without one."
@@ -1876,6 +1906,12 @@
     "SF Mono" : {
       "comment" : "Settings: the monospaced font of the system."
     },
+    "Show %@" : {
+      "comment" : "Help tag of a segment in the header of a single column of images, such as Show Earlier Version."
+    },
+    "Show A left and B right of a divider you can drag" : {
+      "comment" : "Help tag of View > Swipe."
+    },
     "Show All Lines" : {
       "comment" : "View menu command."
     },
@@ -1887,6 +1923,9 @@
     },
     "Show Base" : {
       "comment" : "View menu command, and the setting of whether a new merge shows the base."
+    },
+    "Show both images as they are" : {
+      "comment" : "Help tag of View > Side by Side."
     },
     "Show both images in one place" : {
       "comment" : "Help tag of Single Column in the toolbar while the window shows two images."
@@ -1923,6 +1962,15 @@
     },
     "Show Invisibles" : {
       "comment" : "View menu command."
+    },
+    "Show more of A; the Right Arrow does so while the divider has the focus" : {
+      "comment" : "Help tag of View > Move Divider Right."
+    },
+    "Show more of B; the Left Arrow does so while the divider has the focus" : {
+      "comment" : "Help tag of View > Move Divider Left."
+    },
+    "Show one image at a time; Space shows the other" : {
+      "comment" : "Help tag of View > Toggle."
     },
     "Show or hide the base (restore the layout first)" : {
       "comment" : "Help tag of the footer toggle of the base while the result fills the window."
@@ -1963,8 +2011,11 @@
     "Showing %@" : {
       "comment" : "VoiceOver: the single column shows the image of a side now, such as Showing Later Version."
     },
+    "Shown Image" : {
+      "comment" : "VoiceOver: the segmented control in the header of a single column of images: A, B."
+    },
     "Side by Side" : {
-      "comment" : "Settings: how a new window lays out the files side by side."
+      "comment" : "Settings: how a new window lays out the files side by side.\nView menu and toolbar: both images side by side as they are."
     },
     "Sides swapped, %@ on the left" : {
       "comment" : "VoiceOver after Compare > Swap Sides, such as Sides swapped, B on the left."
@@ -1999,12 +2050,6 @@
     "Space" : {
       "comment" : "Keyboard Shortcuts: the space bar, a single key of a command."
     },
-    "Space shows" : {
-      "comment" : "Header of a single column of images: the key that shows the other side."
-    },
-    "Space shows %@" : {
-      "comment" : "VoiceOver: the end of the header of a single column of images, such as Space shows A, old.png."
-    },
     "Spacious" : {
       "comment" : "Settings: lines far apart."
     },
@@ -2019,6 +2064,9 @@
     },
     "Swapped %@ and %@" : {
       "comment" : "VoiceOver: two fields swapped their files."
+    },
+    "Swipe" : {
+      "comment" : "View menu and toolbar: both images in one place across a movable divider."
     },
     "Switch" : {
       "comment" : "Button: switch anyway."
@@ -2169,6 +2217,9 @@
     },
     "Today" : {
       "comment" : "Welcome window: the heading of the comparisons opened today."
+    },
+    "Toggle" : {
+      "comment" : "View menu and toolbar: one image at a time in one place."
     },
     "Toggle A" : {
       "comment" : "Undo menu: A was switched on or off for a block."

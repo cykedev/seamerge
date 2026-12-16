@@ -72,8 +72,18 @@ extension SessionCommand {
     /// Fitting the images needs images that the user zoomed.
     case zoomedImages
 
-    /// Showing the other side needs images in the single column.
+    /// Showing the other side needs the images of a comparison in Toggle.
     case imageInSingleColumn
+
+    /// Showing images in a view needs images in the window, and for Swipe and Toggle a
+    /// comparison of two images.
+    case imageView(ImageView)
+
+    /// Lighting the changes of images needs images whose pixels are compared.
+    case comparedImages
+
+    /// Moving the divider needs Swipe, the view that shows it.
+    case divider
 
     /// Showing a file as an image or as text needs an SVG file in view without copied changes
     /// that are not saved, which an image could not show.
@@ -181,6 +191,10 @@ extension SessionCommand {
     case .zoomToFit: .zoomedImages
     case .showAsImage: .drawing
     case .showOtherSide: .imageInSingleColumn
+    case .toggleChangeSpotlight: .comparedImages
+    case .moveDividerLeft, .moveDividerRight: .divider
+    case .showSideBySide, .showHighlight, .showSwipe, .showToggle:
+      ImageView(command: self).map(Requirement.imageView) ?? .nothing
     case .openInEditor: .fileOnDisk
     case .showDetails: .sideWithFocus
     case .copyBlock: .blockText

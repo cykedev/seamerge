@@ -1,6 +1,8 @@
 import AppKit
+import ImageIO
 import SeamergeUI
 import Testing
+import UniformTypeIdentifiers
 
 /// The service Compare with Seamerge: how the app declares and registers it, and what it opens
 /// for each kind of selection in the Finder.
@@ -183,6 +185,45 @@ struct FinderServiceTests {
     #expect(
       labelTexts(in: window).contains("Seamerge compares two or three files, or two folders."))
     #expect(fileFields(in: window).map(\.value) == ["empty", "empty"])
+  }
+
+  /// Two images from the Finder, the welcome window or the Dock open as images, in Swipe.
+  @Test func twoImagesOpenAsImages() async throws {
+    let sandbox = try AppSandbox()
+    let delegate = makeDelegate(in: sandbox)
+    let recorder = WindowRecorder()
+    delegate.coordinator.delegate = recorder
+    let older = try Self.png(named: "old.png", gray: 0.2, in: sandbox.folder)
+    let newer = try Self.png(named: "new.png", gray: 0.8, in: sandbox.folder)
+
+    await delegate.compare(.comparison(FileComparison(left: older, right: newer)))
+    let opened = await recorder.nextOpened()
+    defer { opened.close() }
+
+    let swipe = NSMenuItem(title: "", action: NSSelectorFromString("showSwipe:"), keyEquivalent: "")
+    #expect(opened.validateUserInterfaceItem(swipe) && swipe.state == .on)
+    #expect(delegate.welcomeWindowController?.window?.attachedSheet == nil)
+    #expect(sandbox.presenter.errors.isEmpty)
+    #expect(
+      delegate.recentComparisons.comparisons == [FileComparison(left: older, right: newer)])
+  }
+
+  /// A PNG of 8 by 8 pixels in one shade of `gray`, named `name` in `folder`.
+  private static func png(named name: String, gray: CGFloat, in folder: URL) throws -> URL {
+    let url = folder.appending(path: name)
+    let context = try #require(
+      CGContext(
+        data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    context.setFillColor(CGColor(gray: gray, alpha: 1))
+    context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+    let image = try #require(context.makeImage())
+    let destination = try #require(
+      CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil))
+    CGImageDestinationAddImage(destination, image, nil)
+    #expect(CGImageDestinationFinalize(destination))
+    return url
   }
 
   @Test func filesThatCannotBeOpenedStandInTheSheetCompareFilesWithTheReason() async throws {

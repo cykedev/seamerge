@@ -61,24 +61,37 @@ extension SessionWindowController {
   ///
   /// The files are read before the window opens. A comparison that is ready soon opens as it is.
   /// A longer one opens with the headers of the files and empty panes, which fill once it is
-  /// ready; should it then fail, the window says why in place of the lines.
+  /// ready; should it then fail, the window says why in place of the lines. Files that are not
+  /// text but images, or an image and a missing file, open as images, compared pixel by pixel,
+  /// wherever the comparison comes from: the welcome window, the Finder, the Dock or the command
+  /// line.
   ///
-  /// - Throws: ``SessionLoadingError`` with the file that cannot be read or is not text, or why
-  ///   the files cannot be compared if that is known before the window opens.
+  /// - Throws: ``SessionLoadingError`` with the file that cannot be read or is not text and no
+  ///   image, or why the files cannot be compared if that is known before the window opens.
   public static func openDiff(
     old: SessionFile, new: SessionFile, mode: ComparisonMode, ignoring rules: [IgnoreRule] = [],
     context: SessionContext, undoManager: UndoManager, settings: UserSettings
   ) async throws(SessionLoadingError) -> SessionWindowController {
     let files = Session.Inputs(a: old, b: new)
-    return try await open(
-      files, kind: .diff, mode: mode, context: context, undoManager: undoManager,
-      settings: settings
-    ) { read, mode throws(SessionLoadingError) in
-      do throws(MergeModelError) {
-        return try await Session.diff(old: read.a, new: read.b, mode: mode, ignoring: rules)
-      } catch {
-        throw SessionLoadingError(error, files: files)
+    do {
+      return try await open(
+        files, kind: .diff, mode: mode, context: context, undoManager: undoManager,
+        settings: settings
+      ) { read, mode throws(SessionLoadingError) in
+        do throws(MergeModelError) {
+          return try await Session.diff(old: read.a, new: read.b, mode: mode, ignoring: rules)
+        } catch {
+          throw SessionLoadingError(error, files: files)
+        }
       }
+    } catch .binaryFile(let url) {
+      guard let images = await ImageSides.read(old: old, new: new) else {
+        throw .binaryFile(url)
+      }
+      return try await SessionWindowController(
+        images: images,
+        comparison: UnavailableComparison(old: old, new: new, reason: .binaryFile(url)),
+        context: context, undoManager: undoManager, settings: settings)
     }
   }
 
