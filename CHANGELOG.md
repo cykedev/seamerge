@@ -7,6 +7,8 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 ### Added
 
 - Seamerge compares images. Two images stand side by side with linked zoom and position, each place where the pixels differ gets an outline, and Next Change steps through them as through text. Single Column shows both images in one place, and Space switches between them. The header names size and format, and the subtitle says whether the pixels differ, only the bytes, or the size. SVG files open as text and View ▸ Show as Image draws them.
+- Images can be compared in four views: Swipe, where a divider shows the older image on one side and the newer on the other, Side by Side, Highlight, where changed pixels are tinted magenta, and Toggle. A spotlight keeps every changed area bright and dims the rest, and Tolerance leaves out small differences such as those of a re-saved JPEG. Zoom to Fit is a click in the bottom bar, a double-click or Esc.
+- The welcome window, the Finder and the Dock open two images as an image comparison.
 - `git mergetool` on an image opens a window with the images of both sides and their base. Use A, Use Base or Use B in the header of a side takes that image as the result, and Done writes it.
 - Each file in the list of a folder or Git comparison shows the icon of its kind and, at the end of the row, the letter Git uses for its state: M for modified, A for added, D for deleted, = for identical and ? for a file that cannot be read. The help tag and VoiceOver say the state in words.
 - File ▸ Show Details (⌥⌘I) shows the details of the side that has the focus, the same as the ⓘ button in its header.
