@@ -1,7 +1,9 @@
 import CoreGraphics
 import Foundation
 import ImageCompare
+import ImageIO
 import Testing
+import UniformTypeIdentifiers
 
 /// The changed pixels that a comparison finds: exactly the pixels that differ, each in one of the
 /// areas the comparison steps through, and drawn coarser so that each stays visible.
@@ -131,6 +133,42 @@ struct ChangedPixelsTests {
       TestImages.imageFile(TestImages.png(image, properties: [:])))
 
     #expect(comparison.changedAreas == nil)
+  }
+
+  /// A photo saved again as JPEG at another quality differs a little almost everywhere: exactly
+  /// compared, most of it changed; with a tolerance over the differences of the same comparison,
+  /// only the real edit is left.
+  @Test func toleranceLeavesOnlyTheRealEditOfAReencodedJPEG() async throws {
+    func photo(edited: Bool) throws -> CGImage {
+      try TestImages.image(width: 256, height: 192) { x, y in
+        if edited, (120..<152).contains(x), (80..<112).contains(y) { return [255, 0, 0, 255] }
+        let ripple = Int(40 * sin(Double(x) / 9) * cos(Double(y) / 13))
+        return [90 + x / 4 + ripple, 120 + y / 3, 200 - x / 3 - ripple / 2, 255]
+      }
+    }
+    let quality = kCGImageDestinationLossyCompressionQuality
+    let old = try TestImages.imageFile(
+      TestImages.file([photo(edited: false)], as: .jpeg, imageProperties: [[quality: 0.95]]))
+    let new = try TestImages.imageFile(
+      TestImages.file([photo(edited: true)], as: .jpeg, imageProperties: [[quality: 0.7]]))
+
+    let exact = try await ImageComparison.compare(old, new)
+    guard case .changed(let everywhere) = exact else {
+      Issue.record("Expected changes, got \(exact)")
+      return
+    }
+    let tolerant = everywhere.differences.changes(tolerance: 0.1)
+    guard case .changed(let edit) = tolerant else {
+      Issue.record("Expected the edit, got \(tolerant)")
+      return
+    }
+    // The differences take a byte for each pixel of the cells in which a pixel differs.
+    #expect(everywhere.differences.byteCount <= 256 * 192 + 256 * 192 / 64 * 4)
+    #expect(everywhere.count > 256 * 192 / 2)
+    #expect(edit.contains(x: 136, y: 96))
+    // What is left lies at the edit, with the ringing of the JPEG around its edges.
+    #expect(edit.rects.allSatisfy { $0.x >= 104 && $0.y >= 64 && $0.x + $0.width <= 168 })
+    #expect(edit.rects.allSatisfy { $0.y + $0.height <= 128 })
   }
 
   /// The changed pixels of `old` and `new`, which must differ.

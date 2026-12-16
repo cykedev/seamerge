@@ -1,0 +1,133 @@
+import AppKit
+import ImageCompare
+import MergeModel
+import Testing
+
+@testable import SeamergeUI
+
+/// The tolerance of Highlight: a slider in the footer, exact as the window opens, and Exact
+/// Pixels, Increase Tolerance and Decrease Tolerance in the Compare menu; moving it thins out the
+/// changes from the differences of the one comparison, without comparing the images again.
+@MainActor
+@Suite(.timeLimit(.minutes(1))) struct ImageToleranceTests {
+  /// Two images of 320 by 240 pixels, the newer one a shade lighter everywhere, as after saving
+  /// again, and with a dark square of 16 pixels at 96, 80 from the top left.
+  private static func pair() throws -> (old: URL, new: URL) {
+    let folder = try SampleImages.folder()
+    let old = try SampleImages.write(width: 320, height: 240, named: "old.png", in: folder) {
+      $0.setFillColor(CGColor(srgbRed: 0.85, green: 0.85, blue: 0.85, alpha: 1))
+      $0.fill(CGRect(x: 0, y: 0, width: 320, height: 240))
+    }
+    let new = try SampleImages.write(width: 320, height: 240, named: "new.png", in: folder) {
+      $0.setFillColor(CGColor(srgbRed: 0.86, green: 0.86, blue: 0.86, alpha: 1))
+      $0.fill(CGRect(x: 0, y: 0, width: 320, height: 240))
+      $0.setFillColor(CGColor(srgbRed: 0.1, green: 0.1, blue: 0.1, alpha: 1))
+      // The origin lies at the bottom left: 240 - 80 - 16.
+      $0.fill(CGRect(x: 96, y: 144, width: 16, height: 16))
+    }
+    return (old, new)
+  }
+
+  private static let whole = [PixelRect(x: 0, y: 0, width: 320, height: 240)]
+  private static let edit = [PixelRect(x: 96, y: 80, width: 16, height: 16)]
+
+  @Test func toleranceLeavesOutWhatMovesLessWithoutComparingAgain() async throws {
+    let (old, new) = try Self.pair()
+    let controller = try await SampleImages.controller(old: old, new: new)
+    let images = try #require(controller.phase.images)
+    await images.waitForComparison()
+    controller.showHighlight(nil)
+    controller.stateDidChange()
+    var announcements: [String] = []
+    controller.presentation.announce = { announcements.append($0) }
+    #expect(images.changes?.areas == Self.whole)
+    let exact = try #require(images.exactComparison)
+    let footer = controller.content.footer
+    let slider = footer.imageToleranceSlider
+    #expect(!slider.isHidden && footer.comparisonModeButton.isHidden)
+    #expect(footer.imageToleranceField.stringValue == "Exact")
+    #expect(!controller.canPerform(.decreaseTolerance) && controller.canPerform(.increaseTolerance))
+
+    // The slider sends its value as it moves; each value is a threshold over the differences.
+    slider.doubleValue = 0.02
+    controller.chooseImageTolerance(slider)
+    await images.waitForTolerance()
+    #expect(images.changes?.areas == Self.edit)
+    #expect(images.exactComparison == exact)
+    #expect(SessionToolbar.countText(controller.toolbarCount) == "1 Change")
+    #expect(footer.imageToleranceField.stringValue == "2 %")
+    #expect(images.panes[.b]?.highlight.areas == [CGRect(x: 96, y: 80, width: 16, height: 16)])
+    controller.selectNextChange(nil)
+    #expect(images.changes?.current == 0)
+
+    controller.decreaseTolerance(nil)
+    controller.decreaseTolerance(nil)
+    #expect(announcements.last == "Exact")
+    await images.waitForTolerance()
+    #expect(images.changes?.areas == Self.whole)
+
+    controller.increaseTolerance(nil)
+    #expect(announcements.last == "1 %")
+    controller.compareExactPixels(nil)
+    #expect(announcements.last == "Exact")
+    await images.waitForTolerance()
+    #expect(images.changes?.areas == Self.whole)
+    let item = NSMenuItem(
+      title: "", action: SessionCommand.compareExactPixels.action, keyEquivalent: "")
+    #expect(controller.validateUserInterfaceItem(item) && item.state == .on)
+  }
+
+  /// Images that differ only by what the tolerance leaves out have no visible changes, which the
+  /// subtitle and the toolbar say.
+  @Test func aToleranceAboveEveryDifferenceLeavesNoVisibleChanges() async throws {
+    let folder = try SampleImages.folder()
+    let old = try SampleImages.write(width: 64, height: 48, named: "old.png", in: folder) {
+      $0.setFillColor(CGColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1))
+      $0.fill(CGRect(x: 0, y: 0, width: 64, height: 48))
+    }
+    let new = try SampleImages.write(width: 64, height: 48, named: "new.png", in: folder) {
+      $0.setFillColor(CGColor(srgbRed: 0.51, green: 0.5, blue: 0.5, alpha: 1))
+      $0.fill(CGRect(x: 0, y: 0, width: 64, height: 48))
+    }
+    let controller = try await SampleImages.controller(old: old, new: new)
+    let images = try #require(controller.phase.images)
+    await images.waitForComparison()
+    controller.showHighlight(nil)
+    for _ in 1...3 {
+      controller.increaseTolerance(nil)
+    }
+    await images.waitForTolerance()
+    controller.stateDidChange()
+    #expect(images.outcome == .compared(.noVisibleChanges))
+    #expect(SessionToolbar.countText(controller.toolbarCount) == "No Changes")
+    #expect(images.panes[.b]?.highlight.pixels == nil)
+  }
+
+  /// The tolerance governs the count, the spotlight and the overlay in every view, so the slider
+  /// shows it in every view of compared images, and the Compare menu changes it there.
+  @Test func toleranceShowsInEveryViewAndStandsInTheCompareMenu() async throws {
+    #expect(
+      SessionCommand.groups(in: .compare).contains([
+        .compareExactPixels, .increaseTolerance, .decreaseTolerance,
+      ]))
+    #expect(SessionCommand.increaseTolerance.title == "Increase Tolerance")
+    let (old, new) = try Self.pair()
+    let controller = try await SampleImages.controller(old: old, new: new)
+    await controller.phase.images?.waitForComparison()
+    controller.showHighlight(nil)
+    controller.increaseTolerance(nil)
+    let footer = controller.content.footer
+    for view in [SessionCommand.showSwipe, .showSideBySide, .showToggle] {
+      _ = NSApp.sendAction(view.action, to: controller, from: nil)
+      #expect(!footer.imageToleranceSlider.isHidden)
+      #expect(footer.imageToleranceField.stringValue == "1 %")
+      #expect(
+        controller.canPerform(.increaseTolerance) && controller.canPerform(.decreaseTolerance))
+    }
+
+    let text = try Windows.controller(for: try await SampleDiffs.greeting())
+    #expect(!text.canPerform(.compareExactPixels))
+    #expect(text.content.footer.imageToleranceSlider.isHidden)
+    #expect(!text.content.footer.comparisonModeButton.isHidden)
+  }
+}

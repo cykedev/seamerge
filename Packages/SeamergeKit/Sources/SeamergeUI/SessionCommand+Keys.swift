@@ -46,7 +46,7 @@ extension SessionCommand {
     case .actualSize: return ("0", [.command])
     case .zoomToFit: return ("9", [.command])
     case .showAsImage, .showOtherSide, .toggleChangeSpotlight, .moveDividerLeft,
-      .moveDividerRight:
+      .moveDividerRight, .compareExactPixels, .increaseTolerance, .decreaseTolerance:
       return nil
     // The merge uses Option-Command with the first digits for its sources.
     case .showSideBySide: return kind == .diff ? ("1", [.option, .command]) : nil

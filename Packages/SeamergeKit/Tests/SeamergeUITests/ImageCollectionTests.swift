@@ -1,6 +1,7 @@
 import AppKit
 import FolderCompareTestSupport
 import GitSupport
+import ImageCompare
 import MergeModel
 import Testing
 
@@ -78,6 +79,53 @@ import Testing
     await controller.fileLoad?.value
     await controller.imageDisplay.drawing?.value
     #expect(controller.phase.images?.sides.new?.isDrawing == true)
+  }
+
+  /// The tolerance of the window holds for the next image, compared anew, and for an image it
+  /// shows again from the comparison it kept.
+  @Test func toleranceHoldsForEveryImageOfTheWindow() async throws {
+    let folder = try SampleImages.folder()
+    func image(_ name: String, edited: Bool) throws -> URL {
+      try SampleImages.write(width: 160, height: 120, named: name, in: folder) {
+        let gray = edited ? 0.86 : 0.85
+        $0.setFillColor(CGColor(srgbRed: gray, green: gray, blue: gray, alpha: 1))
+        $0.fill(CGRect(x: 0, y: 0, width: 160, height: 120))
+        if edited {
+          $0.setFillColor(CGColor(srgbRed: 0.1, green: 0.1, blue: 0.1, alpha: 1))
+          // The origin lies at the bottom left: 120 - 40 - 16.
+          $0.fill(CGRect(x: 48, y: 64, width: 16, height: 16))
+        }
+      }
+    }
+    func file(_ name: String, number: Int) throws -> CollectedFile {
+      CollectedFile(
+        old: SessionFile(url: try image("old-\(name)", edited: false), label: name),
+        new: SessionFile(url: try image("new-\(name)", edited: true), label: name),
+        difftool: DifftoolContext(path: name, filePosition: FilePosition(number: number, count: 2)))
+    }
+    let controller = try await Windows.controller(
+      for: FileCollection(files: [try file("a.png", number: 1), try file("b.png", number: 2)]))
+    defer { controller.window?.close() }
+    await controller.fileLoad?.value
+    let edit = [PixelRect(x: 48, y: 40, width: 16, height: 16)]
+    func shownAreas(ofFile index: Int) async throws -> [PixelRect]? {
+      controller.showFile(at: index)
+      await controller.fileLoad?.value
+      let images = try #require(controller.phase.images)
+      await images.waitForComparison()
+      await images.waitForTolerance()
+      return images.changes?.areas
+    }
+    #expect(try await shownAreas(ofFile: 0) == [PixelRect(x: 0, y: 0, width: 160, height: 120)])
+    controller.increaseTolerance(nil)
+    controller.increaseTolerance(nil)
+    await controller.phase.images?.waitForTolerance()
+    #expect(controller.phase.images?.changes?.areas == edit)
+
+    // Compared anew, with the tolerance of the window.
+    #expect(try await shownAreas(ofFile: 1) == edit)
+    // Shown again from the exact comparison the window kept.
+    #expect(try await shownAreas(ofFile: 0) == edit)
   }
 
   @Test func imagesThatTheWindowLeavesStopAndImagesComparedOnceAreNotComparedAgain() async throws {

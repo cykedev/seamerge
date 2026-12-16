@@ -85,6 +85,10 @@ extension SessionCommand {
     /// Moving the divider needs Swipe, the view that shows it.
     case divider
 
+    /// Choosing the tolerance needs images whose pixels are compared, in any view; lowering it,
+    /// a tolerance above zero, and raising it, one below the largest.
+    case tolerance(SessionCommand)
+
     /// Showing a file as an image or as text needs an SVG file in view without copied changes
     /// that are not saved, which an image could not show.
     case drawing
@@ -195,6 +199,7 @@ extension SessionCommand {
     case .moveDividerLeft, .moveDividerRight: .divider
     case .showSideBySide, .showHighlight, .showSwipe, .showToggle:
       ImageView(command: self).map(Requirement.imageView) ?? .nothing
+    case .compareExactPixels, .increaseTolerance, .decreaseTolerance: .tolerance(self)
     case .openInEditor: .fileOnDisk
     case .showDetails: .sideWithFocus
     case .copyBlock: .blockText

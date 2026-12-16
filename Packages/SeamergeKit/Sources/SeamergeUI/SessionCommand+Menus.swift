@@ -65,7 +65,8 @@ extension SessionCommand {
     case .compare:
       [
         [.compareExactly, .ignoreLineEndings, .ignoreWhitespaceChanges, .ignoreAllWhitespace],
-        [.toggleIgnoreRules], [.swapSides],
+        [.compareExactPixels, .increaseTolerance, .decreaseTolerance], [.toggleIgnoreRules],
+        [.swapSides],
         [.copyToRight, .copyToLeft, .copyAllChangesToRight, .copyAllChangesToLeft],
       ]
     case .merge:
@@ -78,6 +79,20 @@ extension SessionCommand {
         [.resolveAllWithA, .resolveAllWithB],
       ]
     }
+  }
+
+  /// The name of the choice of the tolerance of images, the slider in the footer.
+  static var imageToleranceLabel: String {
+    String(
+      localized: "Tolerance", bundle: .module,
+      comment: "The choice of how far a pixel may change: the slider of the footer.")
+  }
+
+  /// The help tag of the choice of the tolerance of images.
+  static var imageToleranceHelp: String {
+    String(
+      localized: "Choose how far a pixel may change before it counts", bundle: .module,
+      comment: "Help tag of the slider of the tolerance of images in the footer.")
   }
 
   /// The name of the choice of the comparison mode, where the toolbar or the footer offers the

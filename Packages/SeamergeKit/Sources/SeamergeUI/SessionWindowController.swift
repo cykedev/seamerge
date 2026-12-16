@@ -840,7 +840,7 @@ extension SessionWindowController: NSUserInterfaceValidations {
         menuItem.state = arrangement == presentation.lineArrangement ? .on : .off
       } else if [
         .toggleScrollSynchronization, .toggleSyntaxHighlighting, .toggleLineWrapping,
-        .toggleIdenticalFiles, .toggleChangeSpotlight,
+        .toggleIdenticalFiles, .compareExactPixels, .toggleChangeSpotlight,
       ].contains(command) || ImageView(command: command) != nil {
         // The window's own state, also while the command can have no effect, as Synchronize
         // Scrolling in a single column, which the panes side by side keep for their return.
@@ -883,6 +883,7 @@ extension SessionWindowController: NSUserInterfaceValidations {
     case .showSideBySide, .showHighlight, .showSwipe, .showToggle:
       ImageView(command: command) == shownImageView
     case .toggleChangeSpotlight: imageDisplay.showsSpotlight
+    case .compareExactPixels: imageDisplay.tolerance == 0
     default: false
     }
   }
@@ -964,6 +965,8 @@ extension SessionWindowController: NSUserInterfaceValidations {
       phase.images.map { !$0.pairings.isEmpty } ?? false
     case .divider:
       shownImageView == .swipe && phase.images?.divider != nil
+    case .tolerance(let command):
+      canChangeTolerance(by: command)
     case .drawing:
       showsDrawing && changedSides.shownChanges == nil
     case .fileOnDisk:

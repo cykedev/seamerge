@@ -157,7 +157,7 @@
       "comment" : "VoiceOver after a decision that went on to the next open conflict, such as Chosen: B. 2 Conflicts Left. Conflict 2 of 3, open, Line 14."
     },
     "%lld %%" : {
-      "comment" : "Footer: how large images show, in percent of their actual size, such as 200 %."
+      "comment" : "Footer and VoiceOver: the tolerance of images in percent, such as 2 %.\nFooter: how large images show, in percent of their actual size, such as 200 %."
     },
     "%lld additions" : {
       "comment" : "Subtitle: the blocks of lines a comparison adds, such as 4 additions.",
@@ -746,6 +746,9 @@
     "Choose Compare Files… or drop two files on this window." : {
       "comment" : "Welcome window: the next step below No Recent Comparisons."
     },
+    "Choose how far a pixel may change before it counts" : {
+      "comment" : "Help tag of the slider of the tolerance of images in the footer."
+    },
     "Choose how lines are compared" : {
       "comment" : "Help tag of the choice of the comparison mode in the toolbar and the footer."
     },
@@ -1010,6 +1013,9 @@
     "Count every difference, whitespace and line endings too" : {
       "comment" : "Help tag of Compare > Exact."
     },
+    "Count every pixel that differs at all" : {
+      "comment" : "Help tag of Compare > Exact Pixels."
+    },
     "CR" : {
       "comment" : "Line endings: carriage return."
     },
@@ -1021,6 +1027,9 @@
     },
     "Date" : {
       "comment" : "Details of a side: when the commit was made."
+    },
+    "Decrease Tolerance" : {
+      "comment" : "Compare menu: pixels may move one percent less before they count as changed."
     },
     "Deleted" : {
       "comment" : "A file in the sidebar that has no later side."
@@ -1196,7 +1205,10 @@
       "comment" : "Settings: note below the group of the code font."
     },
     "Exact" : {
-      "comment" : "Compare menu: compare every byte."
+      "comment" : "Compare menu: compare every byte.\nFooter and VoiceOver: the tolerance of images is zero."
+    },
+    "Exact Pixels" : {
+      "comment" : "Compare menu: every pixel of two images that differs at all counts."
     },
     "Expanded %lld unchanged lines" : {
       "comment" : "VoiceOver: a run of unchanged lines was shown, such as 12.",
@@ -1456,6 +1468,9 @@
     "incoming" : {
       "comment" : "Role: the branch being merged in."
     },
+    "Increase Tolerance" : {
+      "comment" : "Compare menu: pixels may move one percent further before they count as changed."
+    },
     "Install" : {
       "comment" : "Install the seamerge Command: the button that makes the link."
     },
@@ -1491,6 +1506,9 @@
     },
     "Layout restored" : {
       "comment" : "VoiceOver after View > Restore Layout."
+    },
+    "Leave out more or fewer small differences between the images" : {
+      "comment" : "Help tag of Compare > Increase Tolerance and Decrease Tolerance."
     },
     "Leave out the text that the rules in Settings match" : {
       "comment" : "Help tag of Compare > Use Ignore Rules."
@@ -2232,6 +2250,9 @@
     },
     "Toggle Source" : {
       "comment" : "Merge menu: the submenu that adds or removes a side."
+    },
+    "Tolerance" : {
+      "comment" : "The choice of how far a pixel may change: the slider of the footer."
     },
     "Too large to compare pixels" : {
       "comment" : "Subtitle: two images are too large for their pixels to be compared."

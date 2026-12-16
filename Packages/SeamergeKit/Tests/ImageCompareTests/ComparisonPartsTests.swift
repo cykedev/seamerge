@@ -21,6 +21,28 @@ struct ComparisonPartsTests {
     #expect(!PixelComparer.samePixel([.nan, 0.2, 0.1, 1], [0.4, 0.2, 0.1, 1]))
   }
 
+  /// The difference of two pixels is the largest of their channels on the square root of linear
+  /// light, close to how sRGB encodes it; a tolerance leaves out the codes up to its own.
+  @Test func differencesWeighDarkAndLightAlikeAndATolerancePassesThemBy() {
+    let near = PixelComparer.difference([0.5, 0.2, 0.1, 1], [0.54, 0.17, 0.1, 1])
+    // The green channel moves most: from 0.2 to 0.17.
+    #expect(abs(near - (Float(0.2).squareRoot() - Float(0.17).squareRoot())) < 0.0001)
+    // The same step in linear light weighs more in the dark: 0.01 to 0.02 is far, 0.9 to 0.91
+    // is near.
+    #expect(PixelComparer.difference([0.01, 0, 0, 1], [0.02, 0, 0, 1]) > 0.04)
+    #expect(PixelComparer.difference([0.9, 0, 0, 1], [0.91, 0, 0, 1]) < 0.006)
+    #expect(PixelDifferences.code(0) == 1)
+    #expect(PixelDifferences.code(1) == 255 && PixelDifferences.code(.nan) == 255)
+    // A channel that is not a number changes fully, unless its bits stay; then the others count.
+    #expect(PixelComparer.difference([.nan, 0.2, 0.1, 1], [0.4, 0.2, 0.1, 1]) == .infinity)
+    let kept = PixelComparer.difference([.nan, 0.25, 0.1, 1], [.nan, 0.16, 0.1, 1])
+    #expect(abs(kept - 0.1) < 0.0001)
+    #expect(PixelDifferences.threshold(0) == 0)
+    let code = PixelDifferences.code(0.03)
+    #expect(code > PixelDifferences.threshold(0.02))
+    #expect(code <= PixelDifferences.threshold(0.04))
+  }
+
   @Test func negativeZeroIsTheSameAsZero() {
     #expect(PixelComparer.samePixel([-0.0, 0.2, 0.1, 1], [0, 0.2, 0.1, 1]))
   }

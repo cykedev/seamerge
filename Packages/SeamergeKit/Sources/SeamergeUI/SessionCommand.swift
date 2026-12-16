@@ -182,6 +182,15 @@ public enum SessionCommand: CaseIterable, Sendable {
   /// Moves the divider of Swipe a step to the right, which shows more of A.
   case moveDividerRight
 
+  /// Counts every pixel of two images that differs at all as changed.
+  case compareExactPixels
+
+  /// Lets the pixels of two images move one percent further before they count as changed.
+  case increaseTolerance
+
+  /// Lets the pixels of two images move one percent less before they count as changed.
+  case decreaseTolerance
+
   /// Asks for a line and jumps to it in the pane with the focus.
   case goToLine
 
@@ -418,6 +427,18 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(
         localized: "Move Divider Right", bundle: .module,
         comment: "View menu: moves the divider between two images in Swipe a step to the right.")
+    case .compareExactPixels:
+      String(
+        localized: "Exact Pixels", bundle: .module,
+        comment: "Compare menu: every pixel of two images that differs at all counts.")
+    case .increaseTolerance:
+      String(
+        localized: "Increase Tolerance", bundle: .module,
+        comment: "Compare menu: pixels may move one percent further before they count as changed.")
+    case .decreaseTolerance:
+      String(
+        localized: "Decrease Tolerance", bundle: .module,
+        comment: "Compare menu: pixels may move one percent less before they count as changed.")
     case .goToLine:
       String(localized: "Go to Line…", bundle: .module, comment: "Go menu command.")
     case .openInEditor:
@@ -750,6 +771,14 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(
         localized: "Show more of A; the Right Arrow does so while the divider has the focus",
         bundle: .module, comment: "Help tag of View > Move Divider Right.")
+    case .compareExactPixels:
+      String(
+        localized: "Count every pixel that differs at all", bundle: .module,
+        comment: "Help tag of Compare > Exact Pixels.")
+    case .increaseTolerance, .decreaseTolerance:
+      String(
+        localized: "Leave out more or fewer small differences between the images", bundle: .module,
+        comment: "Help tag of Compare > Increase Tolerance and Decrease Tolerance.")
     default:
       nil
     }
@@ -836,6 +865,9 @@ public enum SessionCommand: CaseIterable, Sendable {
     case .toggleChangeSpotlight: #selector(SessionWindowController.toggleChangeSpotlight(_:))
     case .moveDividerLeft: #selector(SessionWindowController.moveDividerLeft(_:))
     case .moveDividerRight: #selector(SessionWindowController.moveDividerRight(_:))
+    case .compareExactPixels: #selector(SessionWindowController.compareExactPixels(_:))
+    case .increaseTolerance: #selector(SessionWindowController.increaseTolerance(_:))
+    case .decreaseTolerance: #selector(SessionWindowController.decreaseTolerance(_:))
     case .goToLine: #selector(SessionWindowController.goToLine(_:))
     case .openInEditor: #selector(SessionWindowController.openInEditor(_:))
     case .showDetails: #selector(SessionWindowController.showDetails(_:))

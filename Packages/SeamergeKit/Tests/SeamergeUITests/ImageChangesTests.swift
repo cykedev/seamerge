@@ -11,7 +11,8 @@ struct ImageChangesTests {
   private static func changes(_ areas: [PixelRect], scale: Int = 1) -> ImageChanges {
     ImageChanges(
       pixels: ChangedPixels(
-        areas: areas.map { ChangedPixels.Area(rect: $0, columns: 0, words: []) }),
+        areas: areas.map { ChangedPixels.Area(rect: $0, columns: 0, words: []) },
+        differences: PixelDifferences(size: PixelSize(width: 300, height: 300))),
       pixelSize: PixelSize(width: 300, height: 300), scale: scale)
   }
 

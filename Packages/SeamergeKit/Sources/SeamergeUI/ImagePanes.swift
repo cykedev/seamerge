@@ -67,9 +67,20 @@ final class ImagePanes {
   let pairings: [Pairing]
 
   /// How far the comparison of the pixels of each pairing has come, in the order of
-  /// ``pairings``; one outcome, ``Outcome/notCompared``, where nothing is compared.
+  /// ``pairings``, with the tolerance applied; one outcome, ``Outcome/notCompared``, where
+  /// nothing is compared.
   private(set) var outcomes: [Outcome] {
     didSet { showChanges() }
+  }
+
+  /// The exact comparison of each pairing, once it ended, from which the outcome at any
+  /// tolerance follows; `nil` while it is under way or failed.
+  private var exactComparisons: [ImageComparison?]
+
+  /// The exact comparison of the only pairing of a comparison, which a window of several files
+  /// keeps for when it shows the images again, whatever the tolerance.
+  var exactComparison: ImageComparison? {
+    exactComparisons.first ?? nil
   }
 
   /// How far the comparison of the pixels has come: that of the first pairing, the only one of
@@ -160,19 +171,26 @@ final class ImagePanes {
   /// neither follows the other nor fits anew.
   private var isMoving = false
 
+  /// How far a channel of a pixel may move before the pixel counts as changed, from 0 to 1.
+  private(set) var tolerance: Float
+
   /// The zoom and the place before a double-click or Escape fitted the images, to which a second
   /// double-click goes back.
   private var zoomBeforeFit: (magnification: CGFloat, origin: CGPoint)?
 
+  /// The work that applies the tolerance to the exact comparisons, while it is under way.
+  private var tolerating: Task<Void, Never>?
+
   /// Creates the panes of `sides`, with the checkerboard and the highlights in `colors`, coupled if
-  /// `isCoupled`, of which a single column shows the side of `shownInColumn`; with
-  /// `comparison`, the outcome of an earlier comparison of the two files of a comparison, which
-  /// they do not compare again.
+  /// `isCoupled`, of which a single column shows the side of `shownInColumn`, that count a pixel
+  /// as changed beyond `tolerance`; with `comparison`, the exact comparison of the two files of
+  /// a comparison from before, which they do not compare again.
   init(
     sides: ImageSides, colors: ImageColors, isCoupled: Bool, shownInColumn: Role,
-    comparison: ImageComparison? = nil
+    tolerance: Float = 0, comparison: ImageComparison? = nil
   ) {
     self.sides = sides
+    self.tolerance = tolerance
     self.isCoupled = isCoupled
     self.shownInColumn = shownInColumn
     var panes: [Role: ImagePaneView] = [
@@ -194,11 +212,13 @@ final class ImagePanes {
     divider = sides.base == nil && sides.old != nil && sides.new != nil ? ImageDividerView() : nil
     divider?.handle.lineColor = colors.dividerLine
     divider?.handle.halo = colors.halo
+    let earlier = pairings.count == 1 ? comparison : nil
+    exactComparisons = pairings.map { _ in earlier }
     outcomes =
       if pairings.isEmpty {
         [.notCompared]
-      } else if let comparison, pairings.count == 1 {
-        [.compared(comparison)]
+      } else if let earlier {
+        [.compared(earlier)]
       } else {
         pairings.map { _ in .comparing }
       }
@@ -206,6 +226,9 @@ final class ImagePanes {
       pane.delegate = self
     }
     showChanges()
+    if tolerance > 0, exactComparisons.contains(where: { $0 != nil }) {
+      applyTolerance()
+    }
   }
 
   /// Takes the changed areas of each pairing as changes, none current, and highlights them in the
@@ -276,6 +299,60 @@ final class ImagePanes {
     }
   }
 
+  /// Counts a pixel as changed only beyond `tolerance` from now on.
+  ///
+  /// The changes follow from the exact comparisons, away from the main actor, without comparing
+  /// the images again. While the user drags the slider, one derivation runs at a time and the
+  /// last tolerance wins; the panes show the changes before until it ends.
+  func tolerate(_ tolerance: Float) {
+    guard tolerance != self.tolerance, !isClosed else { return }
+    self.tolerance = tolerance
+    applyTolerance()
+  }
+
+  /// Applies the tolerance to the exact comparisons, unless that is under way already, and again
+  /// as long as the tolerance changed meanwhile.
+  private func applyTolerance() {
+    guard tolerating == nil, !isClosed else { return }
+    tolerating = Task { [weak self] in
+      while let self, !isClosed {
+        let tolerance = self.tolerance
+        let exact = exactComparisons
+        let tolerated = await Self.outcomes(of: exact, tolerance: tolerance)
+        guard !isClosed else { break }
+        // A comparison that ended or a tolerance that moved meanwhile takes another round.
+        guard tolerance == self.tolerance, exact == exactComparisons else { continue }
+        for (index, outcome) in tolerated.enumerated() {
+          if let outcome {
+            outcomes[index] = .compared(outcome)
+          }
+        }
+        delegate?.imagePanesDidCompare(self)
+        break
+      }
+      self?.tolerating = nil
+    }
+  }
+
+  /// The outcomes of `comparisons` with `tolerance`: changed pixels only beyond it; others as
+  /// they are, `nil` where a comparison is still under way.
+  @concurrent
+  private static func outcomes(of comparisons: [ImageComparison?], tolerance: Float) async
+    -> [ImageComparison?]
+  {
+    comparisons.map { comparison in
+      guard case .changed(let pixels) = comparison else { return comparison }
+      return pixels.differences.changes(tolerance: tolerance)
+    }
+  }
+
+  /// Waits until the changes show with the tolerance in effect.
+  func waitForTolerance() async {
+    while let task = tolerating {
+      await task.value
+    }
+  }
+
   /// Compares the pixels of `old` and `new`, the images of `pairing`, the one at `index`, and
   /// tells the delegate how they differ, or that one cannot be decoded in full.
   private func compare(_ old: ShownImage, _ new: ShownImage, of pairing: Pairing, at index: Int)
@@ -313,8 +390,14 @@ final class ImagePanes {
       return
     }
     guard !Task.isCancelled else { return }
-    outcomes[index] = .compared(comparison)
-    delegate?.imagePanesDidCompare(self)
+    exactComparisons[index] = comparison
+    guard tolerance > 0, case .changed = comparison else {
+      outcomes[index] = .compared(comparison)
+      delegate?.imagePanesDidCompare(self)
+      return
+    }
+    // The tolerance applies once the exact comparison is there.
+    applyTolerance()
   }
 
   /// Whether `image` decodes in full, decoded away from the main actor.
@@ -344,6 +427,7 @@ final class ImagePanes {
   /// Stops comparing and decoding, as the panes go away.
   func close() {
     isClosed = true
+    tolerating?.cancel()
     for task in comparing {
       task.cancel()
     }

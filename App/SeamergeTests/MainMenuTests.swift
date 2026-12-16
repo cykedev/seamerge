@@ -346,6 +346,10 @@ import Testing
       Ignore Whitespace Changes
       Ignore All Whitespace
       ---
+      Exact Pixels
+      Increase Tolerance
+      Decrease Tolerance
+      ---
       Use Ignore Rules
       ---
       Swap Sides ⌥⌘S

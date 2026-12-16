@@ -28,14 +28,18 @@ struct PixelMask: Sendable {
     1 << UInt64((y % side) * side + x % side)
   }
 
-  /// Takes the words of `part`, the cells of a tile of the image.
-  mutating func insert(_ part: TileMask) {
-    guard !part.words.isEmpty else { return }
-    for row in 0..<part.rows {
-      let start = (part.firstRow + row) * columns + part.firstColumn
-      let partStart = row * part.columns
-      words.replaceSubrange(
-        start..<start + part.columns, with: part.words[partStart..<partStart + part.columns])
+  /// The pixels of `differences` that differ by more than `threshold`, a code of
+  /// ``PixelDifferences``.
+  init(_ differences: PixelDifferences, above threshold: UInt8) {
+    self.init(size: differences.size)
+    let cellArea = Self.side * Self.side
+    for (number, cell) in differences.cells.enumerated() {
+      var word: UInt64 = 0
+      let start = number * cellArea
+      for bit in 0..<cellArea where differences.codes[start + bit] > threshold {
+        word |= 1 << UInt64(bit)
+      }
+      words[Int(cell)] = word
     }
   }
 
@@ -64,9 +68,10 @@ struct PixelMask: Sendable {
   }
 }
 
-/// The bits of the pixels of one tile of an image: a word for each cell the tile covers, row by
-/// row, or none where no pixel of the tile differs.
-struct TileMask: Sendable {
+/// The differences of the pixels of one tile of an image: a code of ``PixelDifferences`` for
+/// each pixel of the cells the tile covers, cell by cell, row by row, or none where no pixel of
+/// the tile differs.
+struct TileDifferences: Sendable {
   /// The column of the first cell of the tile in the grid of the image.
   let firstColumn: Int
 
@@ -79,6 +84,6 @@ struct TileMask: Sendable {
   /// The number of cells down the tile.
   let rows: Int
 
-  /// A word per cell, row by row, or none if no pixel differs.
-  var words: [UInt64]
+  /// Sixty-four codes per cell, the pixels of the cell row by row, or none if no pixel differs.
+  var codes: [UInt8]
 }

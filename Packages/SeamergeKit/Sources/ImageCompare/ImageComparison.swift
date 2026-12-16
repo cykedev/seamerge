@@ -29,7 +29,9 @@ package enum ImageComparison: Sendable, Hashable {
   package static let decodedByteLimit = min(
     4 << 30, Int(clamping: ProcessInfo.processInfo.physicalMemory / 6))
 
-  /// Compares the shown images of `old` and `new` pixel by pixel, exactly, without a threshold.
+  /// Compares the shown images of `old` and `new` pixel by pixel, exactly, without a threshold;
+  /// how much each pixel differs comes with the changed pixels, so that a tolerance applies later
+  /// without a comparison anew (``PixelDifferences/changes(tolerance:)``).
   ///
   /// Both images are drawn upright into extended linear sRGB, so the same colors under profiles
   /// that describe the same colors are the same pixels. A conversion into another profile changes
@@ -54,11 +56,8 @@ package enum ImageComparison: Sendable, Hashable {
     let oldImage = try DecodedImage(old)
     try Task.checkCancellation()
     let newImage = try DecodedImage(new)
-    let mask = try await PixelComparer(old: oldImage, new: newImage).changedPixels()
-    let cells = mask.cells
-    guard !cells.isEmpty else { return .noVisibleChanges }
-    let rects = ChangedAreas.rectangles(of: cells, in: old.info.pixelSize)
-    return .changed(ChangedPixels(areas: rects.map(mask.area)))
+    let differences = try await PixelComparer(old: oldImage, new: newImage).differences()
+    return differences.changes(tolerance: 0)
   }
 
   /// The changed areas, or `nil` unless the pixels differ in areas.

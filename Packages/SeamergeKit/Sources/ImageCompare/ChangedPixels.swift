@@ -20,6 +20,10 @@ package struct ChangedPixels: Sendable, Hashable {
   /// to right.
   package let areas: [Area]
 
+  /// How much each pixel of the images differs, from which the changed pixels at any tolerance
+  /// follow.
+  package let differences: PixelDifferences
+
   /// Where the changed areas lie.
   package var rects: [PixelRect] {
     areas.map(\.rect)

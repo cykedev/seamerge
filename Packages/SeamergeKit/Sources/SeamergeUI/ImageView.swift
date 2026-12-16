@@ -7,7 +7,7 @@ enum ImageView: CaseIterable, Hashable {
   /// Both images side by side as they are, without marks.
   case sideBySide
 
-  /// The changed pixels under a translucent overlay.
+  /// The changed pixels under a translucent overlay, which the tolerance thins out.
   case highlight
 
   /// Both images in one place across a divider, A on its left and B on its right.

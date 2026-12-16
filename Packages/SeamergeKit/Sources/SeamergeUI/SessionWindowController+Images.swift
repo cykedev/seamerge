@@ -13,17 +13,19 @@ extension SessionWindowController {
     .openInEditor, .showDetails,
     .nextChange, .previousChange, .firstChange, .lastChange, .nextPane, .previousPane, .swapSides,
     .showOtherSide, .showSideBySide, .showHighlight, .showSwipe, .showToggle,
-    .toggleChangeSpotlight, .moveDividerLeft, .moveDividerRight,
+    .toggleChangeSpotlight, .moveDividerLeft, .moveDividerRight, .compareExactPixels,
+    .increaseTolerance, .decreaseTolerance,
   ]
 
   /// Shows `sides` in place of the lines of the files: each image in place of the pane of its
-  /// side, fitted, while their pixels are compared, unless `comparison` tells already how they
-  /// differ.
+  /// side, fitted, while their pixels are compared, unless `comparison`, an exact comparison from
+  /// before, tells already how they differ; the tolerance of the window applies to either.
   func showImages(_ sides: ImageSides, compared comparison: ImageComparison? = nil) {
     let images = ImagePanes(
       sides: sides, colors: ImageColors(displayOptions),
       isCoupled: presentation.scrollSync.isEnabled,
-      shownInColumn: presentation.arrangement.trailingRole, comparison: comparison)
+      shownInColumn: presentation.arrangement.trailingRole,
+      tolerance: imageDisplay.tolerance, comparison: comparison)
     phase = .images(images)
     placeImages(images)
     takeImages(images)
@@ -229,7 +231,7 @@ extension SessionWindowController: ImagePanesDelegate {
   /// Says how the images differ, and tells VoiceOver once the window shows; a window of several
   /// files keeps how they differ for when it shows them again.
   func imagePanesDidCompare(_ panes: ImagePanes) {
-    if case .compared(let comparison) = panes.outcome, let collectionNavigator,
+    if let comparison = panes.exactComparison, let collectionNavigator,
       let file = collectionNavigator.shownFile
     {
       collectionNavigator.keep(comparison, ofImagesOf: file)

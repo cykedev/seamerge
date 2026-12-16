@@ -5,7 +5,7 @@ import Testing
 
 /// Draws the pictures of a comparison of two images: in every look, without color, with reduced
 /// transparency, in the smallest window, zoomed to their actual size, at their current change,
-/// side by side, in Toggle, and in Swipe.
+/// side by side, in Toggle, in Swipe, and with a tolerance.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1))) struct ImagePicturesTests {
   /// An icon of 256 pixels with transparent corners, whose newer version has a red dot.
@@ -62,6 +62,8 @@ import Testing
     let images = try #require(controller.phase.images)
     await images.waitForComparison()
     prepare(controller)
+    // A tolerance applies to the changes away from the main actor.
+    await images.waitForTolerance()
     images.glide?.finish()
     window.contentView?.layoutSubtreeIfNeeded()
     for pane in images.panes.values {
@@ -191,6 +193,18 @@ import Testing
       ) { controller in
         controller.showToggle(nil)
         controller.showSwipe(nil)
+      }
+    }
+  }
+
+  @Test(arguments: [Look.light, .dark])
+  func imagesArePicturedWithATolerance(look: Look) async throws {
+    try await Self.picture(
+      look: look, options: DisplayOptions(), named: "images-tolerance-\(look.name)"
+    ) { controller in
+      controller.showHighlight(nil)
+      for _ in 1...5 {
+        controller.increaseTolerance(nil)
       }
     }
   }
