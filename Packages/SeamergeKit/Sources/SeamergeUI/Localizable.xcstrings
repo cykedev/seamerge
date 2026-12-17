@@ -1711,6 +1711,9 @@
     "Open a unified diff, as git diff writes it." : {
       "comment" : "Alert: what to do when a patch cannot be read."
     },
+    "Open Comparisons In" : {
+      "comment" : "Settings: the view in which a new window shows images, such as Swipe."
+    },
     "Open conflict, line %lld" : {
       "comment" : "VoiceOver: the mark of an open conflict in the overview bar."
     },
