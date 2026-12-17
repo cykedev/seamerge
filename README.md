@@ -38,7 +38,12 @@ Seamerge shows two files side by side, or a three-way merge with its base, and l
     <source media="(prefers-color-scheme: dark)" srcset="Documentation/Images/screenshot-folders-dark.png">
     <img src="Documentation/Images/screenshot-folders-light.png" alt="Two folders compared in one window: the sidebar groups the files that differ by folder, says 8 of 12 files differ and has a field to filter by file name; the selected file is shown side by side with bands between the sides and arrows to copy a change to the other side.">
   </picture>
-- **Images.** Compare two images side by side, with the changed pixels highlighted on the newer one, a tolerance for small differences, a swipe across a movable divider, or one image at a time, with zoom and position linked. SVG files open as text and can be drawn on request. See [Comparing images](Documentation/UserGuide.md#comparing-images).
+- **Images.** Compare two images across a movable divider, side by side, with the changed pixels in magenta on the newer one, or one image at a time, with zoom and position linked. A spotlight keeps every change bright, and a tolerance of 3 % leaves out the noise of an image saved again. `git mergetool` on an image takes one side as the result. SVG files open as text and can be drawn on request. See [Comparing images](Documentation/UserGuide.md#comparing-images).
+
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Documentation/Images/screenshot-images-swipe-dark.png">
+    <img src="Documentation/Images/screenshot-images-swipe-light.png" alt="Two versions of a card for a cabin rental in Swipe: left of the divider the earlier version with a blue Reserve button, right of it the later one with a green button. The changed price, rating and heart stay bright while the rest is dimmed; the toolbar counts 6 changes, and the footer shows a tolerance of 3 %.">
+  </picture>
 - **Welcome window.** Start a comparison, a comparison of folders or a merge, or open one of the recent comparisons again, grouped into today and earlier. Two files or folders dropped on the window open at once.
 
   <picture>
@@ -195,6 +200,7 @@ Choose **Seamerge ▸ Settings…** (`⌘,`) to change how the code looks and ho
 - **New Windows:** how each new window starts: the comparison mode, and whether it highlights syntax, wraps lines, shows invisible characters and shows the base, and which arrangement of the lines it uses: Aligned Lines, Connected Sides or, in a comparison, Single Column. The switches in a window's footer change only that window.
 - **Merging:** **Go to Next Change After Choosing**: whether a choice on an open conflict, or a copy with Copy to Right or Copy to Left, moves on to the next open conflict or change.
 - **Ignored Text:** the rules for text that a comparison leaves out, with a field to try a rule on sample text. Three rules come with the app; each can be switched on or off.
+- **Images:** how strongly the spotlight dims the rest of an image and how opaque the magenta of Highlight is, which open windows follow at once, and how a new comparison of images starts: its view, the spotlight and the tolerance, 3 % unless changed.
 - **Updates:** **Check for Updates Automatically**, see [Updates](#updates).
 
 Each window opens where the last window of its kind was closed, with the size it had and, for a merge, the split above the result. Hiding the footer and the sidebar applies to all windows.
