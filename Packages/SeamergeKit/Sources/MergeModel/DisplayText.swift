@@ -55,10 +55,11 @@ public struct DisplayText: Sendable {
       rowStarts.append(utf16Offset)
       if let source {
         let file = files[source.file]
+        let content = file.content(ofLine: source.line)
         file.utf8.withUnsafeBytes { text in
-          Self.appendShowingLineBreaks(text[file.contentByteRange(ofLine: source.line)], to: &bytes)
+          Self.appendShowingLineBreaks(text[content.bytes], to: &bytes)
         }
-        utf16Offset += file.contentUTF16Length(ofLine: source.line)
+        utf16Offset += content.utf16Length
       }
       utf16Offset += 1
     }

@@ -56,9 +56,7 @@ struct LineText: Sendable {
   ///
   /// Line endings are ASCII, so their length is the same in bytes and in UTF-16.
   func lineEndingLength(before end: Int, notBefore start: Int) -> Int {
-    utf8.withUnsafeBytes { bytes in
-      LineBreakRule.lineEndings(breaksAtLoneCR: true).lineBreak(atEndOf: bytes[start..<end])?
-        .range.count ?? 0
-    }
+    let rule = LineBreakRule.lineEndings(breaksAtLoneCR: true)
+    return rule.lineBreak(endingAt: end, notBefore: start, in: utf8)?.range.count ?? 0
   }
 }

@@ -117,6 +117,57 @@ struct LineBreakRuleTests {
         == LineBreak(range: 2..<3, lineEnding: .lf))
   }
 
+  @Test func theLineBreakThatEndsWithinATextLooksNoFurtherBackThanItIsTold() {
+    let rule = LineBreakRule.lineEndings(breaksAtLoneCR: true)
+    let bytes = Array("a\r\nb\n".utf8)
+
+    #expect(
+      rule.lineBreak(endingAt: 3, notBefore: 0, in: bytes)
+        == LineBreak(range: 1..<3, lineEnding: .crlf))
+    #expect(
+      rule.lineBreak(endingAt: 3, notBefore: 2, in: bytes)
+        == LineBreak(range: 2..<3, lineEnding: .lf))
+    #expect(rule.lineBreak(endingAt: 3, notBefore: 3, in: bytes) == nil)
+    #expect(rule.lineBreak(endingAt: 4, notBefore: 0, in: bytes) == nil)
+  }
+
+  /// A paragraph separator of two or three bytes counts only if all its bytes lie at or after the
+  /// start the rule is given.
+  @Test func aParagraphSeparatorThatStartsBeforeTheGivenStartIsNoLineBreak() {
+    let rule = LineBreakRule.paragraphs
+    let nextLine = Array("a\u{85}".utf8)
+    let lineSeparator = Array("a\u{2028}".utf8)
+
+    #expect(
+      rule.lineBreak(endingAt: 3, notBefore: 1, in: nextLine)
+        == LineBreak(range: 1..<3, lineEnding: nil))
+    #expect(rule.lineBreak(endingAt: 3, notBefore: 2, in: nextLine) == nil)
+    #expect(
+      rule.lineBreak(endingAt: 4, notBefore: 1, in: lineSeparator)
+        == LineBreak(range: 1..<4, lineEnding: nil))
+    #expect(rule.lineBreak(endingAt: 4, notBefore: 2, in: lineSeparator) == nil)
+  }
+
+  /// Reading from the back finds the same line break at the end as reading forward does: the
+  /// longest that starts within the last three bytes and ends at the end, in every text of up to
+  /// four bytes of those that line breaks consist of and a letter.
+  @Test(arguments: rules)
+  func theLineBreakAtTheEndIsTheOneThatReadingForwardFindsThere(rule: LineBreakRule) {
+    let bytes: [UInt8] = [0x61, 0x0A, 0x0D, 0xC2, 0x85, 0xE2, 0x80, 0xA8, 0xA9]
+    var texts: [[UInt8]] = [[]]
+    var longest: [[UInt8]] = [[]]
+    for _ in 1...4 {
+      longest = longest.flatMap { text in bytes.map { text + [$0] } }
+      texts += longest
+    }
+    for text in texts {
+      let forward = stride(from: min(3, text.count), through: 1, by: -1).lazy
+        .compactMap { rule.lineBreak(startingAt: text.count - $0, in: text) }
+        .first { $0.range.upperBound == text.count }
+      #expect(rule.lineBreak(atEndOf: text) == forward, "\(text)")
+    }
+  }
+
   @Test func paragraphBreaksInUTF16AreTheirFirstCodeUnits() {
     let breaks = "\n\r\u{85}\u{2028}\u{2029}".utf16
 

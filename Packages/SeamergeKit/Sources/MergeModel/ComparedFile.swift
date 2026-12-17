@@ -78,11 +78,13 @@ struct ComparedFile: Sendable {
     text.contentByteRange(ofLine: line)
   }
 
-  /// The number of UTF-16 code units of a line without its line ending.
-  func contentUTF16Length(ofLine line: Int) -> Int {
-    let end = lineStarts[line + 1]
-    return lineIndex.utf16Range(ofLine: line).count
-      - text.lineEndingLength(before: end, notBefore: lineStarts[line])
+  /// The bytes of a line without its line ending, as ``contentByteRange(ofLine:)`` gives them,
+  /// and the number of UTF-16 code units they take.
+  func content(ofLine line: Int) -> (bytes: Range<Int>, utf16Length: Int) {
+    let bytes = contentByteRange(ofLine: line)
+    // Line endings are ASCII, so their length is the same in bytes and in UTF-16.
+    let lineEndingLength = lineStarts[line + 1] - bytes.upperBound
+    return (bytes, lineIndex.utf16Range(ofLine: line).count - lineEndingLength)
   }
 
   /// The line that contains the byte at `offset`.

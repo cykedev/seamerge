@@ -6,7 +6,8 @@
 /// well.
 ///
 /// The rules read UTF-8, where every line break is one to three bytes, and find each line break
-/// at its first byte. A CRLF is always one line break, which ends after its LF.
+/// at its first byte, or, where they look for the one that ends a line, at its last. A CRLF is
+/// always one line break, which ends after its LF.
 ///
 /// The rules are inlinable, so that a loop in another module that scans with them is as fast as
 /// one written out there. Without `@usableFromInline` on these package types, another module
@@ -57,16 +58,41 @@ package enum LineBreakRule: Sendable, Hashable {
   package func lineBreak<Bytes: RandomAccessCollection<UInt8>>(
     atEndOf utf8: Bytes
   ) -> LineBreak? where Bytes.Index == Int {
-    let end = utf8.endIndex
-    // The longest first, so that a CRLF is found as one line break rather than as its LF.
-    for length in stride(from: 3, through: 1, by: -1) where end - length >= utf8.startIndex {
-      if let lineBreak = lineBreak(startingAt: end - length, in: utf8),
-        lineBreak.range.upperBound == end
-      {
-        return lineBreak
+    lineBreak(endingAt: utf8.endIndex, notBefore: utf8.startIndex, in: utf8)
+  }
+
+  /// The line break that ends at offset `end` of the UTF-8 text `utf8` and starts no earlier
+  /// than `start`, or `nil` if a line goes on there.
+  ///
+  /// A CR right before `end` counts as a CR that no LF follows. The rule reads the bytes before
+  /// `end` from the back, at most three of them, and needs no slice of the text, so that asking
+  /// it for the end of every line of a large file takes little time.
+  ///
+  /// - Precondition: `start...end` lies within the indices of `utf8` and its end index.
+  @inlinable
+  package func lineBreak<Bytes: RandomAccessCollection<UInt8>>(
+    endingAt end: Int, notBefore start: Int, in utf8: Bytes
+  ) -> LineBreak? where Bytes.Index == Int {
+    guard end > start else { return nil }
+    switch utf8[end - 1] {
+    case ASCII.lineFeed:
+      if end - 2 >= start, utf8[end - 2] == ASCII.carriageReturn {
+        return LineBreak(range: end - 2..<end, lineEnding: .crlf)
       }
+      return LineBreak(range: end - 1..<end, lineEnding: .lf)
+    case ASCII.carriageReturn:
+      return breaksAtLoneCR ? LineBreak(range: end - 1..<end, lineEnding: .cr) : nil
+    case 0x85 where self == .paragraphs:
+      // NEL, U+0085
+      guard end - 2 >= start, utf8[end - 2] == 0xC2 else { return nil }
+      return LineBreak(range: end - 2..<end, lineEnding: nil)
+    case 0xA8 where self == .paragraphs, 0xA9 where self == .paragraphs:
+      // LS and PS, U+2028 and U+2029
+      guard end - 3 >= start, utf8[end - 2] == 0x80, utf8[end - 3] == 0xE2 else { return nil }
+      return LineBreak(range: end - 3..<end, lineEnding: nil)
+    default:
+      return nil
     }
-    return nil
   }
 
   /// The line breaks of the UTF-8 text `utf8`, in order.
