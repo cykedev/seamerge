@@ -51,6 +51,11 @@ final class SessionFooterView: NSView {
     /// The state of each toggle of the footer, and whether it can act now.
     var toggles: [FooterToggle: Toggle]
 
+    /// Whether the footer shows any control of images.
+    var showsAnyImageControl: Bool {
+      imageZoom != nil || imageTolerance != nil || imageSpotlight != nil || imageAlignment != nil
+    }
+
     /// The choice of the language in effect.
     var syntaxChoice: SyntaxChoice
 
@@ -85,16 +90,12 @@ final class SessionFooterView: NSView {
   ]
 
   private let comparisonButton = NSPopUpButton(frame: .zero, pullsDown: false)
-  private let toleranceSlider = NSSlider(
-    value: 0, minValue: 0, maxValue: Double(SessionWindowController.largestImageTolerance),
-    target: nil, action: #selector(SessionWindowController.chooseImageTolerance(_:)))
-  private let toleranceLabel = NSTextField(labelWithString: "")
-  private let toleranceNameLabel = NSTextField(
-    labelWithString: SessionCommand.imageToleranceLabel)
-  private let zoomLabel = NSTextField(labelWithString: "")
-  private let zoomButtons: [NSButton]
-  private let spotlightButton = SessionFooterView.spotlightToggle()
-  private let alignmentControl = SessionFooterView.alignmentChoice()
+
+  /// The controls of images, once the footer has made them.
+  ///
+  /// The footer makes them the first time it shows images or is asked for one of them: most
+  /// windows show only text, and making the controls would hold up each of them as it opens.
+  private var madeImageControls: ImageControls?
   private let syntaxButton = NSPopUpButton(frame: .zero, pullsDown: false)
 
   /// The width of the pop-up button of the language: room for the longest name of a language,
@@ -127,7 +128,6 @@ final class SessionFooterView: NSView {
   /// Creates a footer with `toggles`, in their order.
   init(toggles: [FooterToggle]) {
     toggleButtons = toggles.map { ($0, Self.button(for: $0)) }
-    zoomButtons = Self.zoomCommands.map(Self.zoomButton)
     super.init(frame: CGRect(x: 0, y: 0, width: 400, height: WindowMetrics.footerHeight))
     comparisonButton.controlSize = .small
     comparisonButton.font = .systemFont(ofSize: NSFont.systemFontSize(for: .small))
@@ -140,17 +140,6 @@ final class SessionFooterView: NSView {
       comparisonButton.menu?.addItem(item)
     }
     addSubview(comparisonButton)
-    setUpToleranceSlider()
-    addSubview(toleranceNameLabel)
-    addSubview(toleranceSlider)
-    addSubview(toleranceLabel)
-    addSubview(spotlightButton)
-    addSubview(alignmentControl)
-    setUpZoomLabel()
-    addSubview(zoomLabel)
-    for button in zoomButtons {
-      addSubview(button)
-    }
     setUpSyntaxButton()
     addSubview(syntaxButton)
     for (_, button) in toggleButtons {
@@ -165,6 +154,55 @@ final class SessionFooterView: NSView {
         localized: "Footer", bundle: .module,
         comment: "VoiceOver: the footer with the comparison mode and the view toggles."))
   }
+
+  /// The controls of images: the toggle of the spotlight, the slider of the tolerance with its
+  /// name and value, the choice of the alignment, and the zoom with its value and buttons; all
+  /// hidden until the footer shows them.
+  @MainActor
+  private struct ImageControls {
+    let toleranceSlider = NSSlider(
+      value: 0, minValue: 0, maxValue: Double(SessionWindowController.largestImageTolerance),
+      target: nil, action: #selector(SessionWindowController.chooseImageTolerance(_:)))
+    let toleranceLabel = NSTextField(labelWithString: "")
+    let toleranceNameLabel = NSTextField(labelWithString: SessionCommand.imageToleranceLabel)
+    let zoomLabel = NSTextField(labelWithString: "")
+    let zoomButtons = SessionFooterView.zoomCommands.map { SessionFooterView.zoomButton($0) }
+    let spotlightButton = SessionFooterView.spotlightToggle()
+    let alignmentControl = SessionFooterView.alignmentChoice()
+
+    /// The controls in the order in which they follow the comparison mode among the views of the
+    /// footer.
+    var views: [NSView] {
+      [toleranceNameLabel, toleranceSlider, toleranceLabel, spotlightButton, alignmentControl]
+        + [zoomLabel] + zoomButtons
+    }
+  }
+
+  /// The controls of images, which the footer makes now unless it has made them before.
+  private var imageControls: ImageControls {
+    if let madeImageControls {
+      return madeImageControls
+    }
+    let controls = ImageControls()
+    madeImageControls = controls
+    setUpToleranceSlider()
+    setUpZoomLabel()
+    var previous: NSView = comparisonButton
+    for view in controls.views {
+      addSubview(view, positioned: .above, relativeTo: previous)
+      previous = view
+    }
+    return controls
+  }
+
+  // The controls of images by name, made on first use.
+  private var toleranceSlider: NSSlider { imageControls.toleranceSlider }
+  private var toleranceLabel: NSTextField { imageControls.toleranceLabel }
+  private var toleranceNameLabel: NSTextField { imageControls.toleranceNameLabel }
+  private var zoomLabel: NSTextField { imageControls.zoomLabel }
+  private var zoomButtons: [NSButton] { imageControls.zoomButtons }
+  private var spotlightButton: FooterToggleButton { imageControls.spotlightButton }
+  private var alignmentControl: NSSegmentedControl { imageControls.alignmentControl }
 
   /// Makes the value of the zoom of images, how large they show.
   private func setUpZoomLabel() {
@@ -276,8 +314,8 @@ final class SessionFooterView: NSView {
 
   /// The width of the buttons of the zoom side by side.
   private var zoomButtonsWidth: CGFloat {
-    CGFloat(zoomButtons.count) * Self.zoomButtonWidth
-      + CGFloat(zoomButtons.count - 1) * WindowMetrics.footerToggleSpacing
+    CGFloat(Self.zoomCommands.count) * Self.zoomButtonWidth
+      + CGFloat(Self.zoomCommands.count - 1) * WindowMetrics.footerToggleSpacing
   }
 
   /// The width of the choice of the alignment with the room before the zoom, if the footer shows
@@ -289,7 +327,7 @@ final class SessionFooterView: NSView {
 
   /// Whether the footer shows the controls of images.
   private var showsImageControls: Bool {
-    !zoomLabel.isHidden
+    madeImageControls.map { !$0.zoomLabel.isHidden } ?? false
   }
 
   /// Makes the slider of the tolerance, which sends its value as it moves, and its value.
@@ -442,17 +480,6 @@ final class SessionFooterView: NSView {
     for (_, button) in toggleButtons {
       button.isHidden = showsImages
     }
-    toleranceNameLabel.isHidden = state.imageTolerance == nil
-    toleranceSlider.isHidden = state.imageTolerance == nil
-    toleranceLabel.isHidden = state.imageTolerance == nil
-    if let tolerance = state.imageTolerance {
-      if abs(toleranceSlider.doubleValue - Double(tolerance)) > 0.0001 {
-        toleranceSlider.doubleValue = Double(tolerance)
-      }
-      let text = SessionWindowController.toleranceText(tolerance)
-      toleranceLabel.stringValue = text
-      toleranceSlider.setAccessibilityValueDescription(text)
-    }
     for item in syntaxButton.itemArray {
       guard let choice = SyntaxChoice(item: item) else { continue }
       item.state = choice == state.syntaxChoice ? .on : .off
@@ -478,6 +505,27 @@ final class SessionFooterView: NSView {
         ? toggle.help(in: toggleState.state)
         : toggle.disabledHelp(showsSingleColumn: state.showsSingleColumn)
       button.setAccessibilityValueDescription(toggle.accessibilityValue(in: toggleState.state))
+    }
+    // Controls of images that the footer has not made yet need no hiding.
+    if state.showsAnyImageControl || madeImageControls != nil {
+      showImageControls(state)
+    }
+    showHiddenLines(state.hiddenLineCount)
+    needsLayout = true
+  }
+
+  /// Shows the controls of images as `state` says, and hides those it has no value for.
+  private func showImageControls(_ state: State) {
+    toleranceNameLabel.isHidden = state.imageTolerance == nil
+    toleranceSlider.isHidden = state.imageTolerance == nil
+    toleranceLabel.isHidden = state.imageTolerance == nil
+    if let tolerance = state.imageTolerance {
+      if abs(toleranceSlider.doubleValue - Double(tolerance)) > 0.0001 {
+        toleranceSlider.doubleValue = Double(tolerance)
+      }
+      let text = SessionWindowController.toleranceText(tolerance)
+      toleranceLabel.stringValue = text
+      toleranceSlider.setAccessibilityValueDescription(text)
     }
     spotlightButton.isHidden = state.imageSpotlight == nil
     if let isOn = state.imageSpotlight {
@@ -507,8 +555,6 @@ final class SessionFooterView: NSView {
         localized: "\(zoom) %", bundle: .module,
         comment: "Footer: how large images show, in percent of their actual size, such as 200 %.")
     }
-    showHiddenLines(state.hiddenLineCount)
-    needsLayout = true
   }
 
   /// Shows that `count` lines are collapsed, and nothing while none is.
