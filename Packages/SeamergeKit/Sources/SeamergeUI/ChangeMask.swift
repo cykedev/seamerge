@@ -58,10 +58,38 @@ struct OverlayOpacity: Hashable, Sendable {
 
   /// The opacity of the overlay as it shows by default: a fifth over a slight difference, so that
   /// the pixel below shows through, and three fifths over a real edit.
-  static let standard = OverlayOpacity(weakest: 0.2, strongest: 0.6)
+  static let standard = OverlayOpacity(strongest: 0.6)
 
-  /// The opacity of the overlay with increased contrast: stronger over every difference.
-  static let increased = OverlayOpacity(weakest: 0.35, strongest: 0.75)
+  /// The standard opacity of the overlay with increased contrast.
+  static let increased = standard.withIncreasedContrast
+
+  /// The opacity that lays `strongest` over a real edit and a third of it over the least
+  /// difference, so that a stronger or fainter overlay keeps telling slight from strong.
+  init(strongest: Float) {
+    self.init(weakest: strongest / 3, strongest: strongest)
+  }
+
+  private init(weakest: Float, strongest: Float) {
+    self.weakest = weakest
+    self.strongest = strongest
+  }
+
+  /// This opacity with increased contrast: stronger by the same step over every difference, so
+  /// that the faintest overlay gains as much as the strongest, but never beyond
+  /// ``mostWithIncreasedContrast``.
+  var withIncreasedContrast: OverlayOpacity {
+    func increased(_ opacity: Float) -> Float {
+      max(opacity, min(opacity + Self.contrastStep, Self.mostWithIncreasedContrast))
+    }
+    return OverlayOpacity(weakest: increased(weakest), strongest: increased(strongest))
+  }
+
+  /// How much more opaque the overlay lies with increased contrast.
+  private static let contrastStep: Float = 0.15
+
+  /// The most opaque the overlay lies with increased contrast, so that the changed pixel still
+  /// shows through; as opaque as the strongest setting without it.
+  static let mostWithIncreasedContrast: Float = 0.9
 
   /// The code of ``PixelDifferences`` from which on the overlay is at its strongest: a channel
   /// that moved by half its range, as a real edit does.

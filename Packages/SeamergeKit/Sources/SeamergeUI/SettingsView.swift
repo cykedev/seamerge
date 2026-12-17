@@ -48,9 +48,7 @@ struct SettingsView: View {
             comment: "View menu command, and the setting of whether a new merge shows the base.")
         }
       } header: {
-        Text(
-          "New Windows", bundle: .module,
-          comment: "Settings: heading of the group of how a new window starts.")
+        Text(Self.newWindowsHeading)
       } footer: {
         Text(
           "Each window starts like this. The switches in a window’s toolbar and footer change only that window.",
@@ -129,10 +127,22 @@ struct SettingsView: View {
     } header: {
       Text("Text", bundle: .module, comment: "Settings: heading of the group of the code font.")
     } footer: {
-      Text(
-        "Every window shows the change at once.", bundle: .module,
-        comment: "Settings: note below the group of the code font.")
+      Text(Self.appliesAtOnceNote)
     }
+  }
+
+  /// The heading of a group of how a new window starts.
+  static var newWindowsHeading: String {
+    String(
+      localized: "New Windows", bundle: .module,
+      comment: "Settings: heading of the group of how a new window starts.")
+  }
+
+  /// The note below a group whose changes every open window shows at once.
+  static var appliesAtOnceNote: String {
+    String(
+      localized: "Every window shows the change at once.", bundle: .module,
+      comment: "Settings: note below a group whose changes every open window shows at once.")
   }
 
   /// The sizes of the code to choose from, in whole points.

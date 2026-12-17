@@ -90,13 +90,15 @@ enum SampleImages {
   /// The controller of a window that compares the images `old` and `new`, as `git difftool`
   /// opens it, laid out at its standard size without a screen, with `options` and `settings`,
   /// in `window`, showing them in `view`: Side by Side unless a test asks for another, so that
-  /// both panes show; the window itself opens in Swipe.
+  /// both panes show, or for `nil` the view that `settings` choose.
+  ///
+  /// Unless a test passes its own settings, the window compares the pixels exactly.
   @MainActor
   static func controller(
     old: URL, new: URL, label: String = "Images/logo.png",
     options: DisplayOptions = DisplayOptions(reducesMotion: true),
-    settings: UserSettings = .private(), workspace: WorkspaceRecorder = WorkspaceRecorder(),
-    window: SessionWindow = SessionWindow(), view: ImageView = .sideBySide
+    settings: UserSettings = .exactImages(), workspace: WorkspaceRecorder = WorkspaceRecorder(),
+    window: SessionWindow = SessionWindow(), view: ImageView? = .sideBySide
   ) async throws -> SessionWindowController {
     WindowAnimations.turnOff()
     TransparentWindows.turnOn()
@@ -129,7 +131,8 @@ enum SampleImages {
       try SampleCollections.file(
         "notes.txt", old: "one\n", new: "two\n", number: 2, count: 2, in: try folder()),
     ])
-    let controller = try await Windows.controller(for: collection, options: options)
+    let controller = try await Windows.controller(
+      for: collection, options: options, settings: .exactImages())
     await controller.fileLoad?.value
     controller.showFile(at: 0)
     await controller.fileLoad?.value

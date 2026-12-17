@@ -93,7 +93,7 @@ extension SessionWindowEnvironment {
     prompts: PromptRecorder = PromptRecorder(), doneStyle: SessionToolbar.DoneStyle = .standard,
     syntaxChoices: SyntaxChoices = SyntaxChoices(), window: SessionWindow = SessionWindow(),
     now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
-    imageView: ImageView = .swipe
+    imageView: ImageView? = nil
   ) -> SessionWindowEnvironment {
     var environment = SessionWindowEnvironment(
       accessibility: .fixed(options), pasteboard: .withUniqueName(), workspace: workspace,
@@ -109,6 +109,14 @@ extension UserSettings {
   /// sees.
   static func `private`() -> UserSettings {
     UserSettings(defaults: .privateSuite())
+  }
+
+  /// Settings of their own whose new windows compare the pixels of images exactly, as the tests
+  /// of how images differ expect; others set the tolerance they test.
+  static func exactImages() -> UserSettings {
+    let settings = UserSettings.private()
+    settings.imageTolerance = 0
+    return settings
   }
 }
 

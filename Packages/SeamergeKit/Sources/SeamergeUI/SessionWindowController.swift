@@ -375,7 +375,9 @@ public final class SessionWindowController: NSWindowController {
     pasteboard = environment.pasteboard
     workspace = environment.workspace
     prompts = environment.prompts
-    imageDisplay.view = environment.imageView
+    imageDisplay.view = environment.imageView ?? settings.imageView
+    imageDisplay.showsSpotlight = settings.showsImageSpotlight
+    imageDisplay.tolerance = settings.imageTolerance
     toolbar = SessionToolbar(
       kind: session.kind, doneStyle: environment.doneStyle, hasSidebar: collection != nil)
     self.collectionNavigator = collectionNavigator
@@ -426,10 +428,11 @@ public final class SessionWindowController: NSWindowController {
         .none
       }
     let isCoupled = presentation.scrollSync.isEnabled
+    let imageColors = ImageColors(settings: settings, options: displayOptions)
     let images = imageSides.map {
       ImagePanes(
-        sides: $0, colors: ImageColors(displayOptions), isCoupled: isCoupled,
-        shownInColumn: arrangement.trailingRole)
+        sides: $0, colors: imageColors, isCoupled: isCoupled,
+        shownInColumn: arrangement.trailingRole, tolerance: settings.imageTolerance)
     }
     phase =
       if let images {
@@ -512,6 +515,7 @@ public final class SessionWindowController: NSWindowController {
     observeFooterVisibility()
     observeTextSettings()
     observeIgnoreRules()
+    observeImageLook()
     if case .system = environment.accessibility {
       observeDisplayOptions()
     }
@@ -632,7 +636,7 @@ public final class SessionWindowController: NSWindowController {
     presentation.apply(theme)
     content.footer.theme = theme
     content.footer.quietTextColor = CompareFilesColors(displayOptions).quietText
-    phase.images?.take(ImageColors(displayOptions))
+    phase.images?.take(imageColors)
   }
 
   /// Titles the window after the session it shows now.

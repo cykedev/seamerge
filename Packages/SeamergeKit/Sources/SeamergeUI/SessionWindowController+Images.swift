@@ -22,7 +22,7 @@ extension SessionWindowController {
   /// before, tells already how they differ; the tolerance of the window applies to either.
   func showImages(_ sides: ImageSides, compared comparison: ImageComparison? = nil) {
     let images = ImagePanes(
-      sides: sides, colors: ImageColors(displayOptions),
+      sides: sides, colors: imageColors,
       isCoupled: presentation.scrollSync.isEnabled,
       shownInColumn: presentation.arrangement.trailingRole,
       tolerance: imageDisplay.tolerance, alignment: imageDisplay.alignment,

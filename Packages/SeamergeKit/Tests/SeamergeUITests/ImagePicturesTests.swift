@@ -45,15 +45,17 @@ import Testing
     )
   }
 
-  /// Draws the window of the icons in `look` with `options` at `size`, or its least size for
-  /// `nil`, once the images are compared, after `prepare`, once they are decoded.
+  /// Draws the window of the icons in `look` with `options` and `settings` at `size`, or its
+  /// least size for `nil`, once the images are compared, after `prepare`, once they are decoded.
   private static func picture(
-    look: Look, options: DisplayOptions, size: CGSize? = CGSize(width: 1000, height: 640),
-    named name: String, prepare: (SessionWindowController) -> Void = { _ in }
+    look: Look, options: DisplayOptions, settings: UserSettings = .exactImages(),
+    size: CGSize? = CGSize(width: 1000, height: 640), named name: String,
+    prepare: (SessionWindowController) -> Void = { _ in }
   ) async throws {
     let (old, new) = try icons()
     let controller = try await SampleImages.controller(
-      old: old, new: new, label: "Assets/AppIcon.png", options: options, view: .swipe)
+      old: old, new: new, label: "Assets/AppIcon.png", options: options, settings: settings,
+      view: .swipe)
     let window = try #require(controller.window)
     defer { window.close() }
     Rendering.prepare(window, size: size ?? window.contentMinSize, appearance: look.appearance)
@@ -80,6 +82,26 @@ import Testing
     try await Self.picture(
       look: look, options: DisplayOptions(increasesContrast: look.increasesContrast),
       named: "images-\(look.name)")
+  }
+
+  /// The spotlight and the highlight at the ends of what Settings offer: dimming 10 % and 60 %,
+  /// and the magenta at 30 % and 90 % over a real edit.
+  @Test(arguments: Look.all, [false, true])
+  func imagesArePicturedWithTheLookOfSettings(look: Look, isStrong: Bool) async throws {
+    let settings = UserSettings.exactImages()
+    settings.imageDimming = isStrong ? 0.6 : 0.1
+    settings.imageHighlightOpacity = isStrong ? 0.9 : 0.3
+    let strength = isStrong ? "strongest" : "faintest"
+    let options = DisplayOptions(increasesContrast: look.increasesContrast)
+    try await Self.picture(
+      look: look, options: options, settings: settings,
+      named: "images-settings-spotlight-\(strength)-\(look.name)")
+    try await Self.picture(
+      look: look, options: options, settings: settings,
+      named: "images-settings-highlight-\(strength)-\(look.name)"
+    ) { controller in
+      controller.showHighlight(nil)
+    }
   }
 
   @Test(arguments: [Look.light, .dark])

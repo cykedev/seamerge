@@ -86,7 +86,7 @@ enum ImageMerges {
   @MainActor
   static func controller(
     _ files: Files, options: DisplayOptions = DisplayOptions(reducesMotion: true),
-    prompts: PromptRecorder = PromptRecorder(), settings: UserSettings = .private(),
+    prompts: PromptRecorder = PromptRecorder(), settings: UserSettings = .exactImages(),
     undoManager: UndoManager = UndoManager(), window: SessionWindow = SessionWindow()
   ) async throws -> SessionWindowController {
     WindowAnimations.turnOff()

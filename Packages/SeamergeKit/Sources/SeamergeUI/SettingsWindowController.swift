@@ -9,8 +9,9 @@ public protocol AutomaticUpdateSetting: AnyObject, Observable {
   var checksAutomatically: Bool { get set }
 }
 
-/// The window Settings, which the app menu opens, with two pages in its toolbar: General, the
-/// form of how the code is drawn and how windows start, and Ignored Text, the ignore rules.
+/// The window Settings, which the app menu opens, with three pages in its toolbar: General, the
+/// form of how the code is drawn and how windows start, Ignored Text, the ignore rules, and
+/// Images, the form of how the changes of images are drawn and how windows of images start.
 @MainActor
 public final class SettingsWindowController: NSWindowController {
   /// The settings the window shows and changes.
@@ -55,9 +56,15 @@ public final class SettingsWindowController: NSWindowController {
       localized: "General", bundle: .module,
       comment: "Settings: the page of the font, new windows, merging and updates.")
     ignoredText = IgnoredTextViewController(settings: settings, displayOptions: displayOptions)
+    let images = NSHostingController(rootView: ImageSettingsView(settings: settings))
+    images.sizingOptions = [.preferredContentSize]
+    images.title = String(
+      localized: "Images", bundle: .module,
+      comment:
+        "Settings: the page of how the changes of images show and new windows of images start.")
     // The window takes the size of the page in view; with Reduce Motion, the pages cut.
     tabs = SettingsTabViewController(reducesMotion: displayOptions.reducesMotion)
-    for (page, symbol) in [(general, "gearshape"), (ignoredText, "eye.slash")]
+    for (page, symbol) in [(general, "gearshape"), (ignoredText, "eye.slash"), (images, "photo")]
       as [(NSViewController, String)]
     {
       let item = NSTabViewItem(viewController: page)

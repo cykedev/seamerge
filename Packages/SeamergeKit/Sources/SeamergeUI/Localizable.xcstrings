@@ -157,7 +157,7 @@
       "comment" : "VoiceOver after a decision that went on to the next open conflict, such as Chosen: B. 2 Conflicts Left. Conflict 2 of 3, open, Line 14."
     },
     "%lld %%" : {
-      "comment" : "Footer and VoiceOver: the tolerance of images in percent, such as 2 %.\nFooter: how large images show, in percent of their actual size, such as 200 %."
+      "comment" : "Footer and VoiceOver: the tolerance of images in percent, such as 2 %.\nFooter: how large images show, in percent of their actual size, such as 200 %.\nSettings: a share in percent after a slider, such as 25 %."
     },
     "%lld additions" : {
       "comment" : "Subtitle: the blocks of lines a comparison adds, such as 4 additions.",
@@ -703,7 +703,7 @@
       "comment" : "The name suggested for the patch of the files of a run of Git, before .patch."
     },
     "Changes" : {
-      "comment" : "Toolbar items: the current change and the buttons that go through the changes."
+      "comment" : "Settings: heading of the group of how the changes of images are drawn.\nToolbar items: the current change and the buttons that go through the changes."
     },
     "Changing the files discards %lld decisions." : {
       "comment" : "Sheet before showing other files in a window, such as discards 3 decisions.",
@@ -1121,6 +1121,9 @@
     "Duplicate this rule to change it" : {
       "comment" : "Help tag of the name and pattern of an ignore rule that comes with the app."
     },
+    "Each window starts like this; its footer changes only that window." : {
+      "comment" : "Settings: note below the group of how a new window of images starts."
+    },
     "Each window starts like this. The switches in a window’s toolbar and footer change only that window." : {
       "comment" : "Settings: note below the group of how a new window starts."
     },
@@ -1214,7 +1217,7 @@
       "comment" : "VoiceOver: the footer toggle of collapsed lines while no run is collapsed."
     },
     "Every window shows the change at once." : {
-      "comment" : "Settings: note below the group of the code font."
+      "comment" : "Settings: note below a group whose changes every open window shows at once."
     },
     "Exact" : {
       "comment" : "Compare menu: compare every byte.\nFooter and VoiceOver: the tolerance of images is zero."
@@ -1438,6 +1441,9 @@
     "Highlight" : {
       "comment" : "View menu and toolbar: the changed pixels of two images under a color."
     },
+    "Highlight Opacity" : {
+      "comment" : "Settings: how opaque the magenta of the view Highlight lies over changed pixels."
+    },
     "Highlight Syntax" : {
       "comment" : "View menu command."
     },
@@ -1476,6 +1482,9 @@
     },
     "Image View" : {
       "comment" : "Toolbar: the choice of how images show, Side by Side, Highlight, Swipe or Toggle."
+    },
+    "Images" : {
+      "comment" : "Settings: the page of how the changes of images show and new windows of images start."
     },
     "Images can be merged only from git mergetool." : {
       "comment" : "Alert: three images chosen to merge in the welcome window."
@@ -2100,6 +2109,9 @@
     },
     "Spotlight Changes" : {
       "comment" : "View menu and footer: the changed areas of images bright, the rest dimmed."
+    },
+    "Spotlight Dimming" : {
+      "comment" : "Settings: how strongly Spotlight Changes dims the images around their changes."
     },
     "Standard" : {
       "comment" : "Settings: lines at standard spacing."

@@ -21,10 +21,10 @@ struct IgnoredTextPageTests {
     return (controller, controller.ignoredText)
   }
 
-  @Test func windowHasThePagesGeneralAndIgnoredTextWithASizeAndNameEach() throws {
+  @Test func windowHasThePagesGeneralIgnoredTextAndImagesWithASizeAndNameEach() throws {
     let (controller, page) = try page(for: .private())
     let window = try #require(controller.window)
-    #expect(controller.tabs.tabViewItems.map(\.label) == ["General", "Ignored Text"])
+    #expect(controller.tabs.tabViewItems.map(\.label) == ["General", "Ignored Text", "Images"])
     #expect(window.title == "Ignored Text")
     let general = try #require(controller.tabs.tabViewItems.first?.viewController)
     // The tab view controller gives the window the size the page in view prefers.
@@ -35,6 +35,13 @@ struct IgnoredTextPageTests {
     controller.tabs.selectedTabViewItemIndex = 0
 
     #expect(window.title == "General")
+
+    controller.tabs.selectedTabViewItemIndex = 2
+
+    #expect(window.title == "Images")
+    let images = try #require(controller.tabs.tabViewItems.last?.viewController)
+    #expect(images.preferredContentSize.width == general.preferredContentSize.width)
+    #expect(images.preferredContentSize.height < general.preferredContentSize.height)
   }
 
   @Test func rulesOutlastClosingAndOpeningSettings() throws {

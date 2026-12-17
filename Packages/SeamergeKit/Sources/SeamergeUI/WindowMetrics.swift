@@ -229,6 +229,12 @@ enum WindowMetrics {
   /// The width of the window Settings.
   static let settingsWidth: CGFloat = 480
 
+  /// The distance between a slider of Settings and its value after it.
+  static let settingsValueSpacing: CGFloat = 8
+
+  /// The width of the value after a slider of Settings, wide enough for 100 % and Exact.
+  static let settingsValueWidth: CGFloat = 44
+
   /// The distance between the edges of a page of Settings that AppKit lays out and its content,
   /// as far as the grouped form of the page General keeps its groups from the edges.
   static let settingsInset: CGFloat = 20

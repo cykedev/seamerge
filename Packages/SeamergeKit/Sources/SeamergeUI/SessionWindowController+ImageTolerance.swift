@@ -68,6 +68,24 @@ extension SessionWindowController {
     presentation.announce(Self.toleranceText(tolerance))
   }
 
+  /// The colors of the images with the display options of the window and the dimming and the
+  /// opacity of the highlight that Settings have.
+  var imageColors: ImageColors {
+    ImageColors(settings: settings, options: displayOptions)
+  }
+
+  /// Draws the images anew whenever Settings change the dimming of the spotlight or the opacity
+  /// of the highlight.
+  func observeImageLook() {
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(imageLookDidChange(_:)),
+      name: UserSettings.imageLookDidChangeNotification, object: settings)
+  }
+
+  @objc private func imageLookDidChange(_ notification: Notification) {
+    phase.images?.take(imageColors)
+  }
+
   /// `tolerance` as the footer and VoiceOver say it: Exact, or a share in percent, such as 2 %.
   static func toleranceText(_ tolerance: Float) -> String {
     let percent = Int((tolerance * 100).rounded())

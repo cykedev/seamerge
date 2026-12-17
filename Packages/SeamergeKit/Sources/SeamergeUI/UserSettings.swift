@@ -5,11 +5,12 @@ import Observation
 /// The settings of the app and what its windows remember, kept in the user defaults; the only
 /// place that reads or writes them for the windows.
 ///
-/// The settings say how the code is drawn, how each new window starts, and which text the
-/// comparisons of two files leave out. The text settings and the ignore rules take effect at once
-/// in every open window; the others are where a new window starts, and the controls of a window
-/// change only that window. What a window remembers for every window, its footer, sidebar, size
-/// and split, is kept here as well, without a place in Settings.
+/// The settings say how the code and the changes of images are drawn, how each new window
+/// starts, and which text the comparisons of two files leave out. The text settings, the look of
+/// the changes of images and the ignore rules take effect at once in every open window; the
+/// others are where a new window starts, and the controls of a window change only that window.
+/// What a window remembers for every window, its footer, sidebar, size and split, is kept here
+/// as well, without a place in Settings.
 ///
 /// Values that the user defaults hold out of range, or that name what no longer exists, read as
 /// the standard.
@@ -30,6 +31,11 @@ public final class UserSettings {
   /// changed, or switched on or off.
   static let ignoreRulesDidChangeNotification = Notification.Name(
     "app.eiden.seamerge.UserSettingsIgnoreRulesDidChange")
+
+  /// Posted, with the settings as the object, after the dimming of the spotlight or the opacity
+  /// of the highlight of images changed.
+  static let imageLookDidChangeNotification = Notification.Name(
+    "app.eiden.seamerge.UserSettingsImageLookDidChange")
 
   /// Posted, with the settings as the object, after the footer was hidden or shown.
   static let footerVisibilityDidChangeNotification = Notification.Name(
@@ -141,6 +147,64 @@ public final class UserSettings {
     didSet { defaults.set(!goesToNextChange, forKey: Key.staysOnDecidedConflict) }
   }
 
+  /// The view in which a new window shows images; a merge, which offers only Side by Side and
+  /// Highlight, shows them side by side unless this is Highlight.
+  var imageView: ImageView {
+    didSet { defaults.set(imageView.storedName, forKey: Key.imageView) }
+  }
+
+  /// Whether a new window shows images with the spotlight on their changes.
+  public var showsImageSpotlight: Bool {
+    didSet { defaults.set(!showsImageSpotlight, forKey: Key.hidesImageSpotlight) }
+  }
+
+  /// How strongly the spotlight dims images around their changes, as the opacity of its shade.
+  ///
+  /// A value beyond ``imageDimmings`` becomes the nearest within, in whole percent. Every open
+  /// window draws a new value at once; increased contrast dims a step more.
+  public var imageDimming: CGFloat {
+    get { storedImageDimming }
+    set {
+      let dimming = Self.wholePercent(Self.nearest(to: newValue, in: Self.imageDimmings))
+      guard dimming != storedImageDimming else { return }
+      storedImageDimming = dimming
+      defaults.set(Double(dimming), forKey: Key.imageDimming)
+      imageLookDidChange()
+    }
+  }
+
+  /// How opaque the magenta of Highlight lies over a pixel that changed by a real edit.
+  ///
+  /// Over a slight difference it lies a third as opaque. A value beyond
+  /// ``imageHighlightOpacities`` becomes the nearest within, in whole percent. Every open window
+  /// draws a new value at once; increased contrast lays the magenta a step more opaque.
+  public var imageHighlightOpacity: CGFloat {
+    get { storedImageHighlightOpacity }
+    set {
+      let opacity = Self.wholePercent(Self.nearest(to: newValue, in: Self.imageHighlightOpacities))
+      guard opacity != storedImageHighlightOpacity else { return }
+      storedImageHighlightOpacity = opacity
+      defaults.set(Double(opacity), forKey: Key.imageHighlightOpacity)
+      imageLookDidChange()
+    }
+  }
+
+  /// How far the channels of a pixel may move before it counts as changed in a new window, in
+  /// whole percent from 0 to 25 %; a value beyond ``imageTolerances`` becomes the nearest within.
+  public var imageTolerance: Float {
+    get { storedImageTolerance }
+    set {
+      let tolerance = Self.wholePercent(min(max(newValue, 0), Self.imageTolerances.upperBound))
+      guard tolerance != storedImageTolerance else { return }
+      storedImageTolerance = tolerance
+      defaults.set(Double(tolerance), forKey: Key.imageTolerance)
+    }
+  }
+
+  private var storedImageDimming: CGFloat
+  private var storedImageHighlightOpacity: CGFloat
+  private var storedImageTolerance: Float
+
   /// The rules that come with the app and are switched on.
   public var enabledBuiltInIgnoreRules: Set<BuiltInIgnoreRule> {
     didSet {
@@ -244,6 +308,19 @@ public final class UserSettings {
     toolbarsWithArrangement = Set(defaults.stringArray(forKey: Key.toolbarsWithArrangement) ?? [])
     toolbarsWithImageViews = Set(defaults.stringArray(forKey: Key.toolbarsWithImageViews) ?? [])
     showsInvisibles = defaults.bool(forKey: Key.showsInvisibles)
+    imageView =
+      defaults.string(forKey: Key.imageView).flatMap(ImageView.init(storedName:)) ?? .swipe
+    showsImageSpotlight = !defaults.bool(forKey: Key.hidesImageSpotlight)
+    storedImageDimming = Self.value(
+      of: Key.imageDimming, in: defaults, within: Self.imageDimmings,
+      standard: Self.standardImageDimming)
+    storedImageHighlightOpacity = Self.value(
+      of: Key.imageHighlightOpacity, in: defaults, within: Self.imageHighlightOpacities,
+      standard: Self.standardImageHighlightOpacity)
+    storedImageTolerance = Self.wholePercent(
+      Self.value(
+        of: Key.imageTolerance, in: defaults, within: Self.imageTolerances,
+        standard: Self.standardImageTolerance))
     goesToNextChange = !defaults.bool(forKey: Key.staysOnDecidedConflict)
     showsFooter = !defaults.bool(forKey: Key.hidesFooter)
     showsFileList = !defaults.bool(forKey: Key.hidesFileList)
@@ -285,6 +362,27 @@ public final class UserSettings {
   /// The widths a tab can have, in characters.
   public static let tabWidths: ClosedRange<Int> = 2...8
 
+  /// How strongly the spotlight may dim images: never so little that the changes do not stand
+  /// out, never so much that the rest of the image is hard to read.
+  public static let imageDimmings: ClosedRange<CGFloat> = 0.1...0.6
+
+  /// How opaque the magenta of Highlight may lie over a real edit: never so faint that a slight
+  /// difference, at a third of it, disappears, never so strong that the pixel below is gone.
+  public static let imageHighlightOpacities: ClosedRange<CGFloat> = 0.3...0.9
+
+  /// The tolerances a new window can start with, as in the footer: from exact to 25 %.
+  public static let imageTolerances: ClosedRange<Float> = 0...0.25
+
+  /// The dimming of the spotlight unless the user chooses another.
+  nonisolated static let standardImageDimming: CGFloat = 0.25
+
+  /// The opacity of Highlight over a real edit unless the user chooses another.
+  nonisolated static let standardImageHighlightOpacity: CGFloat = 0.6
+
+  /// The tolerance of a new window unless the user chooses another: 3 %, which leaves out the
+  /// noise that saving an image again leaves, but not an edit one can see.
+  static let standardImageTolerance: Float = 0.03
+
   /// The size of the code unless the user chooses another.
   static let standardFontSize: CGFloat = 13
 
@@ -298,6 +396,38 @@ public final class UserSettings {
 
   /// The weight of a regular font in the scale of the font manager.
   private static let regularWeight = 5
+
+  /// `value` kept within `range`.
+  private static func nearest(to value: CGFloat, in range: ClosedRange<CGFloat>) -> CGFloat {
+    min(max(value, range.lowerBound), range.upperBound)
+  }
+
+  /// `share`, from 0 to 1, rounded to whole percent, as the sliders show it.
+  private static func wholePercent<Share: BinaryFloatingPoint>(_ share: Share) -> Share {
+    (share * 100).rounded() / 100
+  }
+
+  /// The share that `defaults` hold for `key`, or `standard` if they hold none, no number, or one
+  /// beyond `range`.
+  private static func value<Share: BinaryFloatingPoint>(
+    of key: String, in defaults: UserDefaults, within range: ClosedRange<Share>, standard: Share
+  ) -> Share {
+    // A number, or text of one as `defaults write` stores it without a type; other text and
+    // other types, which `double(forKey:)` reads as 0, are none.
+    let stored: Double? =
+      switch defaults.object(forKey: key) {
+      case let number as NSNumber: number.doubleValue
+      case let text as String: Double(text)
+      default: nil
+      }
+    guard let stored else { return standard }
+    let value = Share(stored)
+    return range.contains(value) ? value : standard
+  }
+
+  private func imageLookDidChange() {
+    NotificationCenter.default.post(name: Self.imageLookDidChangeNotification, object: self)
+  }
 
   private func ignoreRulesDidChange() {
     NotificationCenter.default.post(name: Self.ignoreRulesDidChangeNotification, object: self)
@@ -326,6 +456,11 @@ public final class UserSettings {
     static let toolbarsWithImageViews = "ToolbarsWithImageViews"
     static let showsInvisibles = "ShowsInvisibles"
     static let staysOnDecidedConflict = "StaysOnDecidedConflict"
+    static let imageView = "ImageView"
+    static let hidesImageSpotlight = "HidesImageSpotlight"
+    static let imageDimming = "ImageDimming"
+    static let imageHighlightOpacity = "ImageHighlightOpacity"
+    static let imageTolerance = "ImageTolerance"
     static let hidesFooter = "HidesFooter"
     static let hidesFileList = "HidesFileList"
     static let showsIdenticalFiles = "ShowsIdenticalFiles"
@@ -396,6 +531,24 @@ public enum LineSpacing: Sendable, CaseIterable {
       return nil
     }
     self = spacing
+  }
+}
+
+extension ImageView {
+  fileprivate var storedName: String {
+    switch self {
+    case .sideBySide: "sideBySide"
+    case .highlight: "highlight"
+    case .swipe: "swipe"
+    case .toggle: "toggle"
+    }
+  }
+
+  fileprivate init?(storedName: String) {
+    guard let view = Self.allCases.first(where: { $0.storedName == storedName }) else {
+      return nil
+    }
+    self = view
   }
 }
 

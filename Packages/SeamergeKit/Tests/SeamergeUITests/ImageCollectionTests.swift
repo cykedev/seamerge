@@ -104,7 +104,8 @@ import Testing
         difftool: DifftoolContext(path: name, filePosition: FilePosition(number: number, count: 2)))
     }
     let controller = try await Windows.controller(
-      for: FileCollection(files: [try file("a.png", number: 1), try file("b.png", number: 2)]))
+      for: FileCollection(files: [try file("a.png", number: 1), try file("b.png", number: 2)]),
+      settings: .exactImages())
     defer { controller.window?.close() }
     await controller.fileLoad?.value
     let edit = [PixelRect(x: 48, y: 40, width: 16, height: 16)]
