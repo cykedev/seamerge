@@ -42,6 +42,10 @@ final class SessionToolbar: NSObject {
     /// are.
     case changes(current: Int?, total: Int)
 
+    /// No changes of images above `tolerance`, from 0 to 1, which leaves out every pixel that
+    /// differs.
+    case changesWithinTolerance(Float)
+
     /// Nothing, for a comparison whose files cannot be compared.
     case nothing
 
@@ -139,7 +143,7 @@ final class SessionToolbar: NSObject {
     case .conflicts(let open, _): items[.conflictNavigation]?.isHidden = open == 0
     case .wholeFile: items[.conflictNavigation]?.isHidden = true
     case .changes(_, let total): items[.changeNavigation]?.isHidden = total == 0
-    case .nothing: items[.changeNavigation]?.isHidden = true
+    case .changesWithinTolerance, .nothing: items[.changeNavigation]?.isHidden = true
     case .waiting: break
     }
     for item in [items[.conflictNavigation], items[.changeNavigation]] {
@@ -184,6 +188,13 @@ final class SessionToolbar: NSObject {
       countText(openConflictCount: open, hasConflicts: hadAny)
     case .changes(let current, let total):
       countText(currentChange: current, changeCount: total)
+    case .changesWithinTolerance(let tolerance):
+      String(
+        localized: "No Changes Above \(SessionWindowController.toleranceText(tolerance))",
+        bundle: .module,
+        comment:
+          "Toolbar: the pixels of two images differ, but none by more than the tolerance, such as No Changes Above 3 %."
+      )
     case .nothing, .waiting:
       ""
     }

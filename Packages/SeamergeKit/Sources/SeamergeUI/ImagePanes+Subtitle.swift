@@ -31,6 +31,8 @@ extension ImagePanes {
       String(
         localized: "No visible changes", bundle: .module,
         comment: "Subtitle: two images have the same pixels, but their files differ.")
+    case .changesWithinTolerance(let tolerance):
+      Self.noChanges(above: tolerance)
     case .sizeChanged:
       String(
         localized: "Size changed", bundle: .module,
@@ -54,12 +56,19 @@ extension ImagePanes {
   {
     func changeCount(_ comparison: ImageComparison) -> Int? {
       switch comparison {
-      case .identical, .noVisibleChanges: 0
+      case .identical, .noVisibleChanges, .changesWithinTolerance: 0
       case .changed(let pixels): pixels.areas.count
       case .sizeChanged, .tooLarge: nil
       }
     }
     if let countOfA = changeCount(a), let countOfB = changeCount(b) {
+      // Neither side changed the base beyond the tolerance; where it leaves out a change, the
+      // subtitle says so rather than that nothing changed.
+      if countOfA == 0, countOfB == 0,
+        let tolerance = [a, b].lazy.compactMap(\.leftOutTolerance).first
+      {
+        return noChanges(above: tolerance)
+      }
       return SessionSummary.changeCounts(a: countOfA, b: countOfB)
     }
     let parts = [(Role.a, a), (Role.b, b)].map { role, comparison in
@@ -74,7 +83,7 @@ extension ImagePanes {
         String(
           localized: "Too large to compare pixels", bundle: .module,
           comment: "Subtitle: two images are too large for their pixels to be compared.")
-      case .identical, .noVisibleChanges, .changed:
+      case .identical, .noVisibleChanges, .changesWithinTolerance, .changed:
         String(
           localized: "\(changeCount(comparison) ?? 0) changes from \(role.letter)",
           bundle: .module,
@@ -84,5 +93,24 @@ extension ImagePanes {
       }
     }
     return parts[0] == parts[1] ? parts[0] : parts.joined(separator: SessionSummary.separator)
+  }
+
+  /// That no pixel moved by more than `tolerance`, such as “No changes above 3 % tolerance”, as the
+  /// subtitle says it where the tolerance leaves out every pixel that differs.
+  private static func noChanges(above tolerance: Float) -> String {
+    String(
+      localized: "No changes above \(SessionWindowController.toleranceText(tolerance)) tolerance",
+      bundle: .module,
+      comment:
+        "Subtitle: the pixels of two images differ, but none by more than the tolerance, such as No changes above 3 % tolerance."
+    )
+  }
+}
+
+extension ImageComparison {
+  /// The tolerance that leaves out every pixel that differs, or `nil` unless it does.
+  fileprivate var leftOutTolerance: Float? {
+    guard case .changesWithinTolerance(let tolerance) = self else { return nil }
+    return tolerance
   }
 }

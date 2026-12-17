@@ -46,12 +46,14 @@ extension SessionWindowController {
   }
 
   /// What the toolbar counts while the window shows `images`: their changed areas and the current
-  /// one, no changes where the pixels are the same, and nothing where they are not compared.
+  /// one, no changes where the pixels are the same, none above the tolerance where it leaves out
+  /// every change, and nothing where they are not compared.
   static func count(of images: ImagePanes) -> SessionToolbar.Count {
     switch images.outcome {
     case .comparing: .waiting
     case .notCompared, .compared(.sizeChanged), .compared(.tooLarge): .nothing
     case .compared(.identical), .compared(.noVisibleChanges): .changes(current: nil, total: 0)
+    case .compared(.changesWithinTolerance(let tolerance)): .changesWithinTolerance(tolerance)
     case .compared(.changed(let pixels)):
       .changes(current: images.changes?.current, total: pixels.areas.count)
     }

@@ -1642,6 +1642,12 @@
     "No Changes" : {
       "comment" : "Toolbar: the two files are equal under the comparison mode."
     },
+    "No Changes Above %@" : {
+      "comment" : "Toolbar: the pixels of two images differ, but none by more than the tolerance, such as No Changes Above 3 %."
+    },
+    "No changes above %@ tolerance" : {
+      "comment" : "Subtitle: the pixels of two images differ, but none by more than the tolerance, such as No changes above 3 % tolerance."
+    },
     "No Conflicts" : {
       "comment" : "Toolbar: the merge had no conflict."
     },

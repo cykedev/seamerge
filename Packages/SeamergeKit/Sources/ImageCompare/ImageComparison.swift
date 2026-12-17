@@ -9,6 +9,9 @@ package enum ImageComparison: Sendable, Hashable {
   /// metadata or compression.
   case noVisibleChanges
 
+  /// The pixels differ, but none by more than the tolerance, from 0 to 1, that leaves them out.
+  case changesWithinTolerance(Float)
+
   /// The shown images differ in width or height, so their pixels are not compared.
   case sizeChanged
 

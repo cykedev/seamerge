@@ -77,9 +77,9 @@ import Testing
     #expect(controller.validateUserInterfaceItem(item) && item.state == .on)
   }
 
-  /// Images that differ only by what the tolerance leaves out have no visible changes, which the
-  /// subtitle and the toolbar say.
-  @Test func aToleranceAboveEveryDifferenceLeavesNoVisibleChanges() async throws {
+  /// Images that differ only by what the tolerance leaves out have no changes above it, which the
+  /// subtitle, the toolbar and VoiceOver say, rather than that nothing changed.
+  @Test func aToleranceAboveEveryDifferenceSaysThatItLeavesTheChangesOut() async throws {
     let folder = try SampleImages.folder()
     let old = try SampleImages.write(width: 64, height: 48, named: "old.png", in: folder) {
       $0.setFillColor(CGColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1))
@@ -98,9 +98,17 @@ import Testing
     }
     await images.waitForTolerance()
     controller.stateDidChange()
-    #expect(images.outcome == .compared(.noVisibleChanges))
-    #expect(SessionToolbar.countText(controller.toolbarCount) == "No Changes")
+    #expect(images.outcome == .compared(.changesWithinTolerance(0.03)))
+    #expect(SessionToolbar.countText(controller.toolbarCount) == "No Changes Above 3 %")
+    #expect(images.subtitle == "No changes above 3 % tolerance")
+    #expect(controller.window?.subtitle.hasPrefix("No changes above 3 % tolerance ·") == true)
     #expect(images.panes[.b]?.highlight.pixels == nil)
+    #expect(!controller.canPerform(.nextChange))
+
+    // Exact again, the pixels that differ count.
+    controller.compareExactPixels(nil)
+    await images.waitForTolerance()
+    #expect(images.subtitle == "1 change")
   }
 
   /// The tolerance governs the count, the spotlight and the overlay in every view, so the slider

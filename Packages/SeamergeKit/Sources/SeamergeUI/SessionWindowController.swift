@@ -642,7 +642,7 @@ public final class SessionWindowController: NSWindowController {
     // The subtitle counts the changes only where the toolbar counts lines.
     let countsChanges =
       switch toolbarCount {
-      case .conflicts, .wholeFile, .changes: true
+      case .conflicts, .wholeFile, .changes, .changesWithinTolerance: true
       case .nothing, .waiting: false
       }
     showImageInfoInHeaders()

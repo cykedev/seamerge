@@ -151,7 +151,8 @@ final class ImagePanes {
         from.info.pixelSize == to.info.pixelSize
       else { return false }
       return switch outcome {
-      case .comparing, .compared(.identical), .compared(.noVisibleChanges), .compared(.changed):
+      case .comparing, .compared(.identical), .compared(.noVisibleChanges),
+        .compared(.changesWithinTolerance), .compared(.changed):
         true
       case .compared(.sizeChanged), .compared(.tooLarge), .notCompared: false
       }
@@ -521,7 +522,7 @@ final class ImagePanes {
       switch comparison {
       case .sizeChanged: false
       case .tooLarge: true
-      case .identical, .noVisibleChanges, .changed: nil
+      case .identical, .noVisibleChanges, .changesWithinTolerance, .changed: nil
       }
     if let subsampled,
       let role = await Self.undecodableRole(
@@ -560,11 +561,12 @@ final class ImagePanes {
     }
   }
 
-  /// Waits for the comparisons of the pixels to end.
+  /// Waits for the comparisons of the pixels to end and to show with the tolerance in effect.
   func waitForComparison() async {
     for task in comparing {
       await task.value
     }
+    await waitForTolerance()
   }
 
   /// Stops comparing and decoding, as the panes go away.

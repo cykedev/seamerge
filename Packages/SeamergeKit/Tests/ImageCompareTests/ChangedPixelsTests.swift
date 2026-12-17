@@ -227,6 +227,20 @@ struct ChangedPixelsTests {
     #expect(edit.rects.allSatisfy { $0.y + $0.height <= 128 })
   }
 
+  /// A tolerance above every difference leaves no change, and says that it left them out rather
+  /// than that the pixels are the same; exact again, they count.
+  @Test func toleranceAboveEveryDifferenceSaysThatItLeavesThemOut() async throws {
+    let old = try TestImages.image(width: 32, height: 24) { _, _ in [128, 128, 128, 255] }
+    let new = try TestImages.image(width: 32, height: 24) { _, _ in [130, 128, 128, 255] }
+    let pixels = try await changedPixels(old, new)
+
+    #expect(pixels.differences.changes(tolerance: 0.03) == .changesWithinTolerance(0.03))
+    guard case .changed = pixels.differences.changes(tolerance: 0) else {
+      Issue.record("Exact, the pixels that differ count")
+      return
+    }
+  }
+
   /// The changed pixels of `old` and `new`, which must differ.
   private func changedPixels(_ old: CGImage, _ new: CGImage) async throws -> ChangedPixels {
     let comparison = try await ImageComparison.compare(

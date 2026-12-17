@@ -116,11 +116,15 @@ package struct PixelDifferences: Sendable, Hashable {
   }
 
   /// How the images differ where a pixel counts as changed only if a channel moves by more than
-  /// `tolerance`, from 0 to 1: no visible changes, or the changed pixels in at most 50 areas.
+  /// `tolerance`, from 0 to 1: no visible changes, changes that the tolerance leaves out, or the
+  /// changed pixels in at most 50 areas.
   package func changes(tolerance: Float) -> ImageComparison {
     let mask = PixelMask(self, above: Self.threshold(tolerance))
     let changedCells = mask.cells
-    guard !changedCells.isEmpty else { return .noVisibleChanges }
+    guard !changedCells.isEmpty else {
+      return cells.isEmpty || tolerance <= 0
+        ? .noVisibleChanges : .changesWithinTolerance(tolerance)
+    }
     let rects = ChangedAreas.rectangles(of: changedCells, in: size)
     return .changed(ChangedPixels(areas: rects.map(mask.area), differences: self))
   }
