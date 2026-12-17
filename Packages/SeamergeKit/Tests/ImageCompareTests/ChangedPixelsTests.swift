@@ -7,7 +7,10 @@ import UniformTypeIdentifiers
 
 /// The changed pixels that a comparison finds: exactly the pixels that differ, each in one of the
 /// areas the comparison steps through, and drawn coarser so that each stays visible.
-@Suite(.timeLimit(.minutes(1)))
+///
+/// The limit catches a comparison that never ends. It leaves room for the thread sanitizer, under
+/// which comparing images of a few megapixels takes about a minute.
+@Suite(.timeLimit(.minutes(3)))
 struct ChangedPixelsTests {
   /// Pixels spread by a fixed rule over an image wider than one tile and taller than one strip,
   /// some side by side, some alone, some at the edges.
