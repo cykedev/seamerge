@@ -241,6 +241,57 @@ struct SessionCoordinatorTests {
     #expect(try sandbox.keptWorkFiles.count == 1)
   }
 
+  /// A comparison from the command line while another one waits for its window, of images or
+  /// of SVG text, opens a window of its own and waits for it in turn; neither ends the other.
+  @Test func comparisonWhileAnotherWaitsOpensAWindowOfItsOwn() async throws {
+    let sandbox = try AppSandbox()
+    let recorder = WindowRecorder()
+    let coordinator = try sandbox.startCoordinator(recorder: recorder)
+    func png(_ name: String, gray: CGFloat) throws -> URL {
+      let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+      let context = try #require(
+        CGContext(
+          data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+      context.setFillColor(CGColor(gray: gray, alpha: 1))
+      context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+      let image = try #require(context.makeImage())
+      let data = try #require(
+        NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+      let url = sandbox.folder.appending(path: name)
+      try data.write(to: url)
+      return url
+    }
+    let images = perform(
+      .diff(
+        SessionRequest.Diff(
+          left: try png("before.png", gray: 0.2), right: try png("after.png", gray: 0.8))),
+      at: sandbox.socketURL)
+    let first = await recorder.nextOpened()
+
+    let svg = { (fill: String) in
+      "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\"><rect width=\"20\" height=\"20\" fill=\"\(fill)\"/></svg>\n"
+    }
+    let drawings = perform(
+      .diff(
+        SessionRequest.Diff(
+          left: try sandbox.file("before.svg", svg("#1a66d9")),
+          right: try sandbox.file("after.svg", svg("#e24b4a")))),
+      at: sandbox.socketURL)
+    let second = await recorder.nextOpened()
+
+    #expect(second !== first)
+    #expect(try #require(second.window).isVisible && first.window?.isVisible == true)
+    #expect(second.window?.title == "before.svg ↔ after.svg")
+    #expect(coordinator.windowControllers.count == 2)
+    second.window?.close()
+    #expect(try await drawings.value == .closed(.saved))
+    #expect(first.window?.isVisible == true)
+    first.window?.close()
+    #expect(try await images.value == .closed(.saved))
+    await coordinator.finish()
+  }
+
   @Test func comparisonFromGitOpensAWindowAndClosingItReportsSaved() async throws {
     let sandbox = try AppSandbox()
     let recorder = WindowRecorder()
