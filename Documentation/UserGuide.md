@@ -90,7 +90,7 @@ The welcome window appears when Seamerge starts without a task, and when you cli
 - **Compare Folders…** shows the same sheet and asks for the left folder first.
 - **Merge Files…** shows a sheet with three fields, A, Base and B. Images are merged only from `git mergetool`, which names the file to save the chosen image to; three images chosen here say so, and two of them can be compared instead.
 - Drop a file on a field, or click **Choose…** in it. **Swap Sides** exchanges the outer fields. **Compare** or **Merge** opens the files in the roles shown.
-- Two files or two folders dropped on the window open at once. Three files fill the sheet Merge Files. One file fills the left field of the sheet Compare Files.
+- Two files or two folders dropped on the window open at once. Three files fill the sheet Merge Files. One file fills the left field of the sheet Compare Files; a file with conflict markers opens as a merge instead (see [A file with conflict markers](#a-file-with-conflict-markers)).
 - The list shows the recent comparisons under **Today** and **Earlier**, each with its kind, its folder, and the time or the day. A double click or Return opens one. A comparison whose files are gone is left out.
 - The line at the bottom says whether Git uses Seamerge, with **Set Up Git Integration…** when it does not.
 
@@ -215,6 +215,30 @@ The seam between two panes shows a button for each change that can be copied tow
 7. **Undo a mistake** with `⌘Z`, and redo with `⇧⌘Z`. Undo names the step, such as Use A. **Reset This Change** (`⌥⌘⌫`) and **Reset All Decisions** (`⌥⇧⌘⌫`) bring blocks back to how the merge loaded them. Reset All Decisions asks first if hand-typed text would be lost.
 8. **Finish with Done.** The toolbar's **Done** button, and **Save and Close** (`⌘↩`) in the File menu, save the result and close the window. Git then takes the file as resolved and continues. **Save** (`⌘S`) saves and keeps the window open.
 9. **Close without saving** with **Leave Unresolved** (`⌘.`). The window reports the merge as not done, and Git keeps the file as a conflict. `git mergetool` then reports the file as unresolved.
+
+## A file with conflict markers
+
+When Git cannot merge a file, it writes both versions into the file between conflict markers. Seamerge opens such a file as a merge of the versions between the markers, also without `git mergetool`: after a merge, rebase, cherry-pick or `git stash pop` in Terminal, from a Git program that has no merge tool, or for a file that someone else sent you.
+
+**Opening the file.**
+
+- Choose **File ▸ Resolve Conflicts in File…** and choose the file.
+- Drop the file on the welcome window or on the Seamerge icon in the Dock, choose **Open With ▸ Seamerge** in Finder or in your Git program, or choose **Compare with Seamerge** with this one file selected. If the file holds a whole conflict, the merge opens at once; any other file goes into the sheet Compare Files, as before. Two files stay a comparison, even if both hold conflict markers, and so does a file you add to a sheet that is already open.
+- In Terminal, run `seamerge resolve <file>`. The command waits until the window is closed; see [The seamerge command](#the-seamerge-command).
+
+**The sides.** A, on the left, holds the lines after `=======`: the incoming version, which Git calls theirs. B, on the right, holds the lines after `<<<<<<<`: your own version. The text outside the conflicts is the same in both. The headers name the sides by the names after the markers, together with what the repository says, such as the branch and the commit being rebased. If the developer tools that bring `git` are not installed, or the repository does not answer within two seconds, the names after the markers alone name the sides. Seamerge only reads the repository: it runs none of the filters, external diff or text conversion programs, file system monitor or pager that the repository's configuration names, and it fetches nothing, not even objects that a partial clone lacks.
+
+By default, Git writes no base into the markers. Then the window merges two sides without a base, every conflict is a block, and nothing is resolved for you, since without the base no one can tell which side changed. With `git config --global merge.conflictStyle zdiff3`, Git writes the base as well (after `|||||||`), and Seamerge shows it as in any merge.
+
+**Saving.** **Save** and **Done** write the result into the same file. Conflicts that are still open stay in the file as conflict markers, with a base if the file had one, so that the file opens with the same conflicts the next time. Seamerge does not stage the file; run `git add` yourself, or mark it resolved in your Git program. **Leave Unresolved** (`⌘.`) closes the window and leaves the file as it is; your work in the window is kept (see [Picking up an unfinished merge](#picking-up-an-unfinished-merge)).
+
+If the resolved text holds lines that look like conflict markers, such as an example in a text about Git, those lines would count as markers the next time the file opens. The sheet before saving with open conflicts then says so, before anything is written.
+
+If a line of an open conflict is itself a conflict marker, such as `=======` under a heading, Seamerge writes the markers around that conflict one character longer, so that the file reads back as the same versions. `git diff --check` finds only markers of seven characters and does not report these; search the file for `<<<<<<<<` before you stage it.
+
+**Later.** The file joins the recent comparisons in the welcome window and in **File ▸ Open Recent**, so that a file with many conflicts can be resolved over several days. If the file has no conflict markers any more, or its markers are broken, a sheet says so and, for broken markers, names the line.
+
+If another app changes the file while the window is open, Seamerge asks whether to reload it; reloading reads the markers anew and keeps your decisions where the blocks are the same.
 
 ## Moved blocks
 
@@ -386,7 +410,7 @@ The command takes the forms and options below. The text is the output of `seamer
 
 Select files or folders in Finder and choose **Compare with Seamerge** from the Services menu:
 
-- One file opens in the sheet Compare Files, on the left.
+- One file opens in the sheet Compare Files, on the left; a file with conflict markers opens as a merge.
 - Two files open at once in a comparison, with the older file on the left.
 - Two folders open in the folder comparison.
 - Three files fill the sheet Merge Files.
@@ -396,7 +420,7 @@ The service is available once Seamerge is in the Applications folder or in `~/Ap
 
 ### Dock
 
-Files and folders dropped on the Seamerge icon in the Dock fill the sheet Compare Files, or Merge Files for three files. Nothing is compared until you choose the comparison. Seamerge accepts files and folders in the Dock but is never the default app for them.
+Files and folders dropped on the Seamerge icon in the Dock fill the sheet Compare Files, or Merge Files for three files. Nothing is compared until you choose the comparison, except a single file with conflict markers, which opens as a merge, and **Open With ▸ Seamerge** does the same. Seamerge accepts files and folders in the Dock but is never the default app for them.
 
 ## Other Git programs
 
