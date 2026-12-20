@@ -1118,14 +1118,17 @@
     "Drop to Merge" : {
       "comment" : "Welcome window: the place to drop files while a drop would merge them."
     },
+    "Drop to Open" : {
+      "comment" : "Welcome window: the place to drop files while one file or folder is dragged, which opens as a merge or in the sheet Compare Files."
+    },
     "Drop to Swap" : {
       "comment" : "Compare Files: below two fields while one is dragged onto the other."
     },
     "Drop to Use as %@" : {
       "comment" : "Compare Files: below a field that a drop would fill, such as Drop to Use as A."
     },
-    "Drop two files or folders" : {
-      "comment" : "Welcome window: the place that invites files dropped on the window."
+    "Drop two files or folders,\nor a file with conflicts" : {
+      "comment" : "Welcome window: the place that invites files dropped on the window, on two lines; a single file with conflict markers opens as a merge."
     },
     "Duplicate" : {
       "comment" : "Settings: button and context menu item that copy an ignore rule."
@@ -2151,7 +2154,7 @@
     "Single Column" : {
       "comment" : "View menu, toolbar and Settings: both files of a comparison in one column."
     },
-    "Single keys work wherever you are not typing in the result." : {
+    "Single keys work while a pane has the focus, but not while you type in the result." : {
       "comment" : "Keyboard Shortcuts: when the keys without Command work in a merge."
     },
     "Single keys work while a pane has the focus." : {

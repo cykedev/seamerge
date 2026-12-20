@@ -141,9 +141,9 @@ final class WelcomeSidebar: NSView {
   override var mouseDownCanMoveWindow: Bool { true }
 }
 
-/// The place at the bottom of the welcome window that invites two files or folders to be
-/// dropped anywhere on the window: quiet until a drag over the window would be taken, then
-/// outlined and filled, with words that say what the drop does.
+/// The place at the bottom of the welcome window that invites two files or folders, or a file
+/// with conflicts, to be dropped anywhere on the window: quiet until a drag over the window would
+/// be taken, then outlined and filled, with words that say what the drop does.
 final class WelcomeDropArea: NSView {
   /// The colors the place draws with.
   var colors: WelcomeColors {
@@ -188,11 +188,14 @@ final class WelcomeDropArea: NSView {
     nil
   }
 
-  /// The words of the place while nothing is dragged.
+  /// The words of the place while nothing is dragged, on two lines: a file with conflicts
+  /// dropped alone opens as a merge, which the place says before anyone tries.
   static var invitation: String {
     String(
-      localized: "Drop two files or folders", bundle: .module,
-      comment: "Welcome window: the place that invites files dropped on the window.")
+      localized: "Drop two files or folders,\nor a file with conflicts", bundle: .module,
+      comment:
+        "Welcome window: the place that invites files dropped on the window, on two lines; a single file with conflict markers opens as a merge."
+    )
   }
 
   private func applyColors() {
@@ -223,7 +226,11 @@ final class WelcomeDropArea: NSView {
 
   override func accessibilityRole() -> NSAccessibility.Role? { .staticText }
 
-  override func accessibilityLabel() -> String? { label.stringValue }
+  /// The words of the place as one line, since VoiceOver reads the break of the second line as
+  /// a pause, not as a sentence.
+  override func accessibilityLabel() -> String? {
+    label.stringValue.replacing("\n", with: " ")
+  }
 
   override func accessibilityChildren() -> [Any]? { nil }
 }

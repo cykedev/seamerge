@@ -33,6 +33,16 @@ import Testing
     try picture(fixture, look: look, named: "welcome-drop-target-\(look.name)")
   }
 
+  /// One file dragged alone, which opens as a merge or in the sheet Compare Files.
+  @Test(arguments: [Look.light, .dark])
+  func dragOfOneFileIsPicturedWithItsWords(look: Look) async throws {
+    let files = try SampleFiles()
+    let fixture = try await fixture(look: look, options: DisplayOptions())
+    let drag = DragInTest(files: [try files.file("old.swift")])
+    #expect(fixture.controller.operation(forDrag: drag, onto: nil) == .copy)
+    try picture(fixture, look: look, named: "welcome-drop-one-file-\(look.name)")
+  }
+
   /// A selected line, as the list in the key window draws it: its quiet text turns to the text
   /// color of a selection, as its names do.
   @Test(arguments: [Look.light, .dark])

@@ -151,6 +151,11 @@ import Testing
     let file = try files.file("a.txt")
     for urls in [[file], [folder], [folder, file], [folder, folder]] {
       let fixture = try WelcomeFixture()
+      // One file or folder alone is not compared: it opens a merge or the sheet, unread.
+      #expect(fixture.controller.operation(forDrag: DragInTest(files: urls), onto: nil) == .copy)
+      #expect(
+        fixture.controller.sidebar.dropArea.dropAction
+          == (urls.count == 1 ? "Drop to Open" : "Drop to Compare"))
 
       #expect(fixture.controller.acceptDrop(DragInTest(files: urls), onto: nil))
       await fixture.controller.conflictCheck?.value
@@ -236,7 +241,10 @@ import Testing
 
     #expect(texts.contains("Seamerge"))
     #expect(texts.contains("Version 0.6.0"))
-    #expect(fixture.controller.sidebar.dropArea.accessibilityLabel() == "Drop two files or folders")
+    #expect(texts.contains("Drop two files or folders,\nor a file with conflicts"))
+    #expect(
+      fixture.controller.sidebar.dropArea.accessibilityLabel()
+        == "Drop two files or folders, or a file with conflicts")
     #expect(fixture.controller.sidebar.dropArea.accessibilityRole() == .staticText)
   }
 

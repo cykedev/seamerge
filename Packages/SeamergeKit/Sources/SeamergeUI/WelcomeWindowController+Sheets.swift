@@ -303,7 +303,7 @@ extension WelcomeWindowController: FileDropDelegate {
       sidebar.dropArea.dropAction = nil
       return []
     }
-    sidebar.dropArea.dropAction = Self.action(of: drop)
+    sidebar.dropArea.dropAction = Self.action(of: drop, count: entries.count)
     return .copy
   }
 
@@ -328,9 +328,21 @@ extension WelcomeWindowController: FileDropDelegate {
     sidebar.dropArea.dropAction = nil
   }
 
-  /// The words of the place to drop files while `drop` would be taken.
-  private static func action(of drop: Drop) -> String {
-    switch drop {
+  /// The words of the place to drop files while `drop` of `count` files or folders would be
+  /// taken.
+  ///
+  /// A single file or folder is never compared alone: it opens as a merge if it holds conflict
+  /// markers, which only reading it tells, and otherwise opens the sheet Compare Files. The words
+  /// say what is true of both, without reading the file while it is dragged.
+  static func action(of drop: Drop, count: Int) -> String {
+    if count == 1 {
+      return String(
+        localized: "Drop to Open", bundle: .module,
+        comment:
+          "Welcome window: the place to drop files while one file or folder is dragged, which opens as a merge or in the sheet Compare Files."
+      )
+    }
+    return switch drop {
     case .open, .fill(.compare), .fill(.change):
       String(
         localized: "Drop to Compare", bundle: .module,

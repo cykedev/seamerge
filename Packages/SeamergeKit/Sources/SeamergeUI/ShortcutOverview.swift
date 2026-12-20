@@ -92,13 +92,15 @@ struct ShortcutOverview {
     }
   }
 
-  /// When the single keys work in a window of `kind`: in a merge, wherever one is not typing
-  /// in the result; in a comparison, which has none, wherever a pane has the focus.
+  /// When the single keys work in a window of `kind`: while a pane has the focus, and in a merge
+  /// not while one types in the result.
   static func singleKeyNote(for kind: Session.Kind) -> String {
     switch kind {
     case .merge:
       String(
-        localized: "Single keys work wherever you are not typing in the result.", bundle: .module,
+        localized:
+          "Single keys work while a pane has the focus, but not while you type in the result.",
+        bundle: .module,
         comment: "Keyboard Shortcuts: when the keys without Command work in a merge.")
     case .diff:
       String(
