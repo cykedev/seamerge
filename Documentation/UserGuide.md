@@ -64,6 +64,7 @@ The decision column between the panes holds one decision bar for each block. The
 - **Use A** (`⌘1`), **Use Base** (`⌘2`) and **Use B** (`⌘3`) take one source. **Use None** (`⌘6`) takes nothing, which deletes the block's text and resolves a conflict.
 - Switching off the last toggle of a conflict reopens it.
 - The option keys `⌥⌘1`, `⌥⌘2` and `⌥⌘3` switch the toggles A, Base and B on or off without the other toggles.
+- A toggle whose lines the block takes only in part is half filled. Its help tag and VoiceOver say how many, such as 2 of 5 lines. Clicking it takes all its lines.
 
 Open conflicts show their preview of A and B until you decide. You cannot type in a conflict's preview.
 
@@ -210,11 +211,12 @@ The seam between two panes shows a button for each change that can be copied tow
 2. **Read A and B** in their panes. The base shows what both sides changed from.
 3. **Choose a source in the pill.** Use A (`⌘1`), Use Base (`⌘2`), Use B (`⌘3`) or Use None (`⌘6`). The block is resolved.
 4. **Take both sides** with Use A Then B (`⌘4`) or Use B Then A (`⌘5`). The text comes in the order given. Click the pill's toggles to add or remove a source later.
-5. **Type by hand.** Press Return in a pane above the result, or choose **Resolve Manually** in the Merge menu. The block's preview becomes text you can edit in the result, and the block is now edited. A later choice from the pill, such as Use B, replaces what you typed with that source's text, so take care before you choose. Switching off the last toggle reopens the conflict.
-6. **Resolve many at once.** The Merge menu has **Resolve All Open Conflicts with A** and **Resolve All Open Conflicts with B**. They resolve every open conflict with that side and leave edited blocks alone. Use **Reopen All Conflicts** to turn resolved conflicts back into open ones.
-7. **Undo a mistake** with `⌘Z`, and redo with `⇧⌘Z`. Undo names the step, such as Use A. **Reset This Change** (`⌥⌘⌫`) and **Reset All Decisions** (`⌥⇧⌘⌫`) bring blocks back to how the merge loaded them. Reset All Decisions asks first if hand-typed text would be lost.
-8. **Finish with Done.** The toolbar's **Done** button, and **Save and Close** (`⌘↩`) in the File menu, save the result and close the window. Git then takes the file as resolved and continues. **Save** (`⌘S`) saves and keeps the window open.
-9. **Close without saving** with **Leave Unresolved** (`⌘.`). The window reports the merge as not done, and Git keeps the file as a conflict. `git mergetool` then reports the file as unresolved.
+5. **Take only some lines of a side.** Select the lines in the pane of A, Base or B, with the mouse or with Shift and the arrow keys while VoiceOver runs, and choose **Use Selected Lines** (`⌘7`) in the Merge menu or at the top of the pane's context menu. Each line the selection touches counts whole, in every changed block it reaches. The lines of a side keep their order, and sides follow each other in the order you first took them; a line you take later goes to its place among the lines of its side. The block counts as chosen, not edited, and each line takes the color of its side. The selection stays where it is, so that you can take lines of the other side next. Once every selected line is taken, the command is called **Remove Selected Lines** and takes them out again; taking out the last lines of a conflict opens it again. In a block you typed in, both replace what you typed, in one step that Undo takes back. A toggle takes all lines of its side, and Use A to Use None replace any lines taken.
+6. **Type by hand.** Press Return in a pane above the result, or choose **Resolve Manually** in the Merge menu. The block's preview becomes text you can edit in the result, and the block is now edited. A later choice from the pill, such as Use B, replaces what you typed with that source's text, so take care before you choose. Switching off the last toggle reopens the conflict.
+7. **Resolve many at once.** The Merge menu has **Resolve All Open Conflicts with A** and **Resolve All Open Conflicts with B**. They resolve every open conflict with that side and leave edited blocks alone. Use **Reopen All Conflicts** to turn resolved conflicts back into open ones.
+8. **Undo a mistake** with `⌘Z`, and redo with `⇧⌘Z`. Undo names the step, such as Use A. **Reset This Change** (`⌥⌘⌫`) and **Reset All Decisions** (`⌥⇧⌘⌫`) bring blocks back to how the merge loaded them. Reset All Decisions asks first if hand-typed text would be lost.
+9. **Finish with Done.** The toolbar's **Done** button, and **Save and Close** (`⌘↩`) in the File menu, save the result and close the window. Git then takes the file as resolved and continues. **Save** (`⌘S`) saves and keeps the window open.
+10. **Close without saving** with **Leave Unresolved** (`⌘.`). The window reports the merge as not done, and Git keeps the file as a conflict. `git mergetool` then reports the file as unresolved.
 
 ## A file with conflict markers
 
@@ -714,6 +716,7 @@ Commands with a Command or Option key work in any window. The keys without them,
 | Use A, Use Base, Use B | `⌘1`, `⌘2`, `⌘3`; in a pane above the result `1`, `2`, `3` |
 | Use A Then B, Use B Then A | `⌘4`, `⌘5`; in a pane above the result `4`, `5` |
 | Use None | `⌘6`; in a pane above the result `6` |
+| Use Selected Lines, Remove Selected Lines | `⌘7` |
 | Copy to Right, Copy to Left (comparison) | `⌥⌘→`, `⌥⌘←`; in a pane above the result `→`, `←` |
 | Toggle source A, Base, B of the current block | `⌥⌘1`, `⌥⌘2`, `⌥⌘3` |
 | Resolve Manually | `Return` in a pane above the result |
