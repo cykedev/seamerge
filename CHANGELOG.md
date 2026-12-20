@@ -2,6 +2,12 @@
 
 All notable changes to Seamerge are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Scrolling through a file with very long lines takes less work: a line that reaches beyond the window draws only the part in view.
+
 ## [1.1.0] - 2026-12-17
 
 ### Added
