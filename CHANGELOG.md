@@ -6,10 +6,12 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 
 ### Added
 
+- `seamerge resolve <file>` opens a file with conflict markers, as Git leaves it after a merge, rebase, cherry-pick or stash, as a merge of the sides between the markers, and waits until its window is closed. The headers and the subtitle name the sides as for `git mergetool`. Saving writes the result into the same file; conflicts left open stay in it as conflict markers, with a base section if the file had one, so that the next `seamerge resolve` finds them again. Leave Unresolved (⌘.) closes the window and leaves the file as it is. The command ends with 0 once the file is saved and when it has no conflict markers, with 1 when it is not saved, and with 2, naming the line, when its markers are broken. When another app changes the file meanwhile, Reload reads its markers anew.
 - When the `seamerge` command reaches a Seamerge other than the app it belongs to, such as an earlier version that is still open or a copy in another folder, it says so in one line on standard error, with the version, build and folder of its own Seamerge and of the running one, which Seamerge tells from this version on; the window opens there as before.
 
 ### Changed
 
+- A merge without a base, such as of a file that both branches added, writes its open conflicts without the empty base section (`|||||||`) that it wrote before, as Git writes such a conflict in its default style; Seamerge reads such a file back as a merge without a base. Where a line of an open conflict is itself a conflict marker, such as `=======` under a heading, the markers around that conflict are one character longer, so that the file reads back as the same sides; every other conflict keeps markers of seven characters.
 - When the `seamerge` command compares two folders, `--label-left` and `--label-right` name the sides in place of the folder names, in the headers of each file that is on both sides, as they do for two files; the title still names the folders. Mercurial's `hg seamerge` passes its names this way.
 - Scrolling through a file with very long lines takes less work: a line that reaches beyond the window draws only the part in view.
 
