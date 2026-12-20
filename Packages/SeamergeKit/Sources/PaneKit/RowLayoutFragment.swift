@@ -298,7 +298,9 @@ final class RowLayoutFragment: NSTextLayoutFragment {
         context.fill(rect.offsetBy(dx: point.x, dy: point.y))
       }
     }
-    super.draw(at: CGPoint(x: point.x, y: point.y - extent.textLift), in: context)
+    drawText(
+      at: CGPoint(x: point.x, y: point.y - extent.textLift), across: rowsBounds(extent),
+      in: context)
     for removal in painting.removals {
       guard let mark = markRect(for: removal, painting)?.offsetBy(dx: point.x, dy: point.y) else {
         continue
@@ -310,6 +312,28 @@ final class RowLayoutFragment: NSTextLayoutFragment {
     }
     if let invisibles = painting.invisibles {
       drawInvisibles(invisibles, at: point, in: context, carets: carets)
+    }
+  }
+
+  /// Draws the glyphs of the fragment's lines at `point` as TextKit does, of a line that reaches
+  /// far beyond `span`, relative to the fragment's origin, only the part across it.
+  private func drawText(at point: CGPoint, across span: CGRect, in context: CGContext) {
+    let lines = textLineFragments
+    let parts = lines.map { line in
+      let left = line.typographicBounds.minX
+      return LinePart(of: line, across: span.minX - left..<span.maxX - left)
+    }
+    guard parts.contains(where: { $0 != nil }) else {
+      return super.draw(at: point, in: context)
+    }
+    for (line, part) in zip(lines, parts) {
+      let origin = CGPoint(
+        x: point.x + line.typographicBounds.minX, y: point.y + line.typographicBounds.minY)
+      if let part {
+        part.draw(of: line, at: origin, in: context)
+      } else {
+        line.draw(at: origin, in: context)
+      }
     }
   }
 
