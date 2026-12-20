@@ -114,7 +114,8 @@ struct SheetKeyTests {
     #expect(
       !mentionsGit(
         try await texts {
-          await $0.confirmSavingWithOpenConflicts(2, gitTakesItAsResolved: false, in: $1)
+          await $0.confirmSavingWithOpenConflicts(
+            2, gitTakesItAsResolved: false, readsBackAsWritten: true, in: $1)
         }))
 
     #expect(
@@ -125,7 +126,8 @@ struct SheetKeyTests {
     #expect(
       mentionsGit(
         try await texts {
-          await $0.confirmSavingWithOpenConflicts(2, gitTakesItAsResolved: true, in: $1)
+          await $0.confirmSavingWithOpenConflicts(
+            2, gitTakesItAsResolved: true, readsBackAsWritten: true, in: $1)
         }))
   }
 
@@ -172,7 +174,8 @@ struct SheetKeyTests {
     async throws
   {
     let ask: @MainActor (SessionSheets, NSWindow) async -> OpenConflictsChoice = {
-      await $0.confirmSavingWithOpenConflicts(2, gitTakesItAsResolved: true, in: $1)
+      await $0.confirmSavingWithOpenConflicts(
+        2, gitTakesItAsResolved: true, readsBackAsWritten: true, in: $1)
     }
     #expect(try await answer(pressing: .carriageReturn, to: ask) == .goToNextConflict)
     #expect(try await answer(pressing: .escape, to: ask) == .cancel)

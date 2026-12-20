@@ -32,9 +32,10 @@ enum UnsavedChangesChoice {
 @MainActor
 protocol SessionPrompts: AnyObject {
   /// Asks whether to save although `count` conflicts are open; `gitTakesItAsResolved` says
-  /// that Git waits for the file and takes it as resolved once it is saved.
+  /// that Git waits for the file and takes it as resolved once it is saved, and
+  /// `readsBackAsWritten` whether the file, read again, holds these conflicts and no others.
   func confirmSavingWithOpenConflicts(
-    _ count: Int, gitTakesItAsResolved: Bool, in window: NSWindow
+    _ count: Int, gitTakesItAsResolved: Bool, readsBackAsWritten: Bool, in window: NSWindow
   ) async -> OpenConflictsChoice
 
   /// Asks whether to save the changes of the result of `name` before the window closes; a merge
@@ -146,9 +147,10 @@ final class SessionSheets: SessionPrompts {
   }
 
   func confirmSavingWithOpenConflicts(
-    _ count: Int, gitTakesItAsResolved: Bool, in window: NSWindow
+    _ count: Int, gitTakesItAsResolved: Bool, readsBackAsWritten: Bool, in window: NSWindow
   ) async -> OpenConflictsChoice {
-    let alert = Self.openConflictsAlert(count, gitTakesItAsResolved: gitTakesItAsResolved)
+    let alert = Self.openConflictsAlert(
+      count, gitTakesItAsResolved: gitTakesItAsResolved, readsBackAsWritten: readsBackAsWritten)
     return switch await Self.present(alert, in: window) {
     case .alertFirstButtonReturn: .goToNextConflict
     case .alertSecondButtonReturn: .saveWithMarkers
@@ -157,12 +159,15 @@ final class SessionSheets: SessionPrompts {
   }
 
   /// The sheet before saving with `count` open conflicts, as
-  /// ``confirmSavingWithOpenConflicts(_:gitTakesItAsResolved:in:)`` shows it: Go to Next
-  /// Conflict, Save with Markers and Cancel.
-  static func openConflictsAlert(_ count: Int, gitTakesItAsResolved: Bool) -> NSAlert {
+  /// ``confirmSavingWithOpenConflicts(_:gitTakesItAsResolved:readsBackAsWritten:in:)`` shows
+  /// it: Go to Next Conflict, Save with Markers and Cancel; unless the file reads back as
+  /// written, it says so before anything is written.
+  static func openConflictsAlert(
+    _ count: Int, gitTakesItAsResolved: Bool, readsBackAsWritten: Bool = true
+  ) -> NSAlert {
     let alert = NSAlert()
     alert.messageText = SessionToolbar.countText(openConflictCount: count, hasConflicts: true)
-    alert.informativeText =
+    let consequence =
       gitTakesItAsResolved
       ? String(
         localized:
@@ -171,6 +176,17 @@ final class SessionSheets: SessionPrompts {
       : String(
         localized: "Open conflicts are written as conflict markers.", bundle: .module,
         comment: "Sheet before saving with open conflicts outside Git.")
+    alert.informativeText =
+      readsBackAsWritten
+      ? consequence
+      : consequence + " "
+        + String(
+          localized:
+            "Some resolved text looks like conflict markers, so the file won’t open again with the same conflicts.",
+          bundle: .module,
+          comment:
+            "Sheet before saving with open conflicts, when lines outside them look like conflict markers."
+        )
     for title in [
       String(
         localized: "Go to Next Conflict", bundle: .module,

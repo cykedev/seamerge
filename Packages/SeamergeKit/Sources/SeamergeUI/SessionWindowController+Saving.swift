@@ -174,9 +174,11 @@ extension SessionWindowController {
     resultUndo.endTypingRun()
     let openCount = shown.document.openConflictCount
     if openCount > 0 {
+      let readsBack = await Self.readsBack(
+        shown.document, text: shown.text, labels: conflictLabels, as: openCount)
       switch await prompts.confirmSavingWithOpenConflicts(
         openCount, gitTakesItAsResolved: context.waitingCaller == .git && !choosingPlace,
-        in: window)
+        readsBackAsWritten: readsBack, in: window)
       {
       case .goToNextConflict:
         let navigation = presentation.navigation
@@ -263,6 +265,24 @@ extension SessionWindowController {
     of document: ResultDocument, text: String, labels: ConflictLabels
   ) async -> String {
     document.exportText(of: text, labels: labels)
+  }
+
+  /// Whether the text that `document` writes for `text`, with `count` open conflicts as conflict
+  /// markers labelled `labels`, reads back as just those conflicts, worked out away from the main
+  /// actor.
+  ///
+  /// A line of the resolved text that looks like a conflict marker, as in a text about Git, turns
+  /// into a conflict of its own when the file is read again, or breaks the markers.
+  @concurrent
+  private static func readsBack(
+    _ document: ResultDocument, text: String, labels: ConflictLabels, as count: Int
+  ) async -> Bool {
+    do {
+      return try ConflictMarkup(text: document.exportText(of: text, labels: labels)).conflicts
+        .count == count
+    } catch {
+      return false
+    }
   }
 
   /// Writes `text` to the file at `url` as `format` says, away from the main actor, and returns

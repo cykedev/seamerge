@@ -1,4 +1,5 @@
 import AppKit
+import GitSupport
 import MergeModel
 import SessionStorage
 import Testing
@@ -112,6 +113,60 @@ struct ConflictFileWindowTests {
       fixture.file, cache: fixture.cache, waitingCaller: .commandLine, prompts: PromptRecorder())
     #expect(reopened.presentation.result?.document.openConflictCount == 25)
     reopened.cancel()
+  }
+
+  /// Resolved text that looks like conflict markers, as an example in a text about Git, would
+  /// read back as a conflict of its own: the sheet says so before anything is written.
+  @Test func sheetBeforeSavingSaysWhenResolvedTextLooksLikeConflictMarkers() async throws {
+    let example = "<<<<<<< HEAD\na\n=======\nb\n>>>>>>> f\n"
+    let fixture = try await Fixture(
+      "<<<<<<<< mine\ndoc\n========\n\(example)>>>>>>>> theirs\nmiddle\n"
+        + "<<<<<<< mine\nx\n=======\ny\n>>>>>>> theirs\n")
+    try #require(fixture.openConflictCount == 2)
+    fixture.chooseA(inConflicts: 0..<1)
+    fixture.prompts.openConflictsChoice = .cancel
+
+    #expect(await !fixture.controller.save())
+
+    #expect(fixture.prompts.questions == ["save with 1 open conflicts, reads back otherwise"])
+    #expect(try fixture.text.hasPrefix("<<<<<<<< mine\n"))
+
+    fixture.prompts.openConflictsChoice = .saveWithMarkers
+    #expect(await fixture.controller.save())
+    #expect(try ConflictFile(contentsOf: fixture.file).conflictCount == 2)
+    fixture.controller.cancel()
+  }
+
+  /// Resolved text with a lone line that opens a conflict breaks the markers of the file: the
+  /// sheet says so as well.
+  @Test func sheetBeforeSavingSaysWhenResolvedTextBreaksTheMarkers() async throws {
+    let fixture = try await Fixture(
+      "<<<<<<<< mine\ndoc\n========\n<<<<<<< x\n>>>>>>>> theirs\nmiddle\n"
+        + "<<<<<<< mine\nx\n=======\ny\n>>>>>>> theirs\n")
+    try #require(fixture.openConflictCount == 2)
+    fixture.chooseA(inConflicts: 0..<1)
+    fixture.prompts.openConflictsChoice = .cancel
+
+    #expect(await !fixture.controller.save())
+
+    #expect(fixture.prompts.questions == ["save with 1 open conflicts, reads back otherwise"])
+    fixture.controller.cancel()
+  }
+
+  /// The warning names no Git and stands after what saving with markers does.
+  @Test func warningOfMarkersThatReadBackOtherwiseFollowsTheConsequence() {
+    let plain = SessionSheets.openConflictsAlert(1, gitTakesItAsResolved: false)
+    let warned = SessionSheets.openConflictsAlert(
+      1, gitTakesItAsResolved: false, readsBackAsWritten: false)
+    let git = SessionSheets.openConflictsAlert(
+      1, gitTakesItAsResolved: true, readsBackAsWritten: false)
+
+    #expect(warned.messageText == plain.messageText)
+    #expect(warned.informativeText.hasPrefix(plain.informativeText + " "))
+    #expect(warned.informativeText.contains("looks like conflict markers"))
+    #expect(!warned.informativeText.contains("Git"))
+    #expect(git.informativeText.contains("Git then treats the file as resolved. Some"))
+    #expect(warned.buttons.map(\.title) == plain.buttons.map(\.title))
   }
 
   @Test func resolvedFileIsSavedIntoTheFileTheMarkersCameFrom() async throws {
@@ -232,11 +287,45 @@ struct ConflictFileWindowTests {
     fixture.controller.cancel()
   }
 
+  /// A file in the default style of Git has no base: the window merges two sides, every conflict
+  /// a block, with the names of the markers in the headers and no word about the missing base.
+  @Test(arguments: Look.all)
+  func mergeOfAFileWithoutABaseIsPictured(look: Look) async throws {
+    let fixture = try await Fixture(Self.conflicts(3), waitingCaller: nil)
+    fixture.controller.cancel()
+    let copy = try await fixture.cache.keep(sidesOf: fixture.file)
+    let side = { (url: URL) in SessionFile(url: url, label: fixture.file.lastPathComponent) }
+    let session = try await Session.loadMerge(
+      base: nil, a: side(copy.a), b: side(copy.b), mode: .windowDefault)
+    let git = GitContext(
+      remote: MergeSide(name: .reference("feature")), local: MergeSide(name: .reference("main")),
+      hasCommonAncestor: false)
+    let controller = try Windows.controller(
+      for: session,
+      context: SessionContext(resultURL: fixture.file, git: git, conflicts: copy),
+      options: DisplayOptions(increasesContrast: look.increasesContrast, reducesMotion: true))
+    let window = try #require(controller.window)
+    Rendering.prepare(window, size: WindowMetrics.defaultContentSize, appearance: look.appearance)
+    controller.layout.placeDividers()
+    controller.stateDidChange()
+    window.contentView?.layoutSubtreeIfNeeded()
+
+    try Rendering.write(
+      try Rendering.bitmap(of: window), named: "conflict-file-window-\(look.name)")
+    #expect(!window.subtitle.contains("Git"))
+    #expect(!window.subtitle.localizedCaseInsensitiveContains("base"))
+    controller.cancel()
+  }
+
   /// The sheets of a file with conflict markers name no Git, since no Git waits for it.
   @Test(arguments: [Look.light, .dark])
   func sheetsOfAFileWithConflictMarkersArePictured(look: Look) throws {
     let alerts: [(String, NSAlert)] = [
       ("open-conflicts", SessionSheets.openConflictsAlert(2, gitTakesItAsResolved: false)),
+      (
+        "open-conflicts-reading-back-otherwise",
+        SessionSheets.openConflictsAlert(2, gitTakesItAsResolved: false, readsBackAsWritten: false)
+      ),
       (
         "closing",
         SessionSheets.closingAlert("Login.swift", openConflictCount: 2, caller: .commandLine)

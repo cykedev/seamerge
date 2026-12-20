@@ -262,9 +262,11 @@ final class PromptRecorder: SessionPrompts {
   var whileAskingToSaveWithOpenConflicts: @MainActor () async -> Void = {}
 
   func confirmSavingWithOpenConflicts(
-    _ count: Int, gitTakesItAsResolved: Bool, in window: NSWindow
+    _ count: Int, gitTakesItAsResolved: Bool, readsBackAsWritten: Bool, in window: NSWindow
   ) async -> OpenConflictsChoice {
-    questions.append("save with \(count) open conflicts\(gitTakesItAsResolved ? ", Git" : "")")
+    questions.append(
+      "save with \(count) open conflicts\(gitTakesItAsResolved ? ", Git" : "")"
+        + (readsBackAsWritten ? "" : ", reads back otherwise"))
     await whileAskingToSaveWithOpenConflicts()
     return openConflictsChoice
   }
