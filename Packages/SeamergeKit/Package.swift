@@ -22,9 +22,9 @@ let modules: [(name: String, dependencies: [Target.Dependency])] = [
     "MergeModel",
     [.product(name: "MergeEngine", package: "MergeEngine"), "TextBasics", "TextIO"]
   ),
-  ("GitSupport", []),
+  ("GitSupport", ["TextBasics"]),
   ("SessionIPC", []),
-  ("SeamergeCLI", ["SessionIPC", "GitSupport", "TextIO"]),
+  ("SeamergeCLI", ["SessionIPC", "GitSupport", "TextBasics", "TextIO"]),
   ("SyntaxKit", []),
   ("PaneKit", ["TextBasics"]),
   ("FolderCompare", ["MergeModel", "GitSupport"]),

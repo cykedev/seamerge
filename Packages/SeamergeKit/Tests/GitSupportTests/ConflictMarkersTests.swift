@@ -89,4 +89,32 @@ struct ConflictMarkersTests {
     #expect(ConflictMarkers.labels(in: "") == nil)
     #expect(ConflictMarkers.labels(in: "=======\n>>>>>>> feature\n") == nil)
   }
+
+  /// Git takes `=======` with anything after a space as the separator, as it does a marker of
+  /// another kind.
+  @Test func separatorFollowedByASpaceSeparates() {
+    for separator in ["======= ", "======= x"] {
+      let text = "<<<<<<< HEAD\nours\n\(separator)\ntheirs\n>>>>>>> feature\n"
+      #expect(ConflictMarkers.labels(in: text)?.remote == "feature", "\(separator)")
+    }
+  }
+
+  /// Markers longer than seven characters, as Git writes them with `conflict-marker-size`, give
+  /// their labels when every marker of the conflict has the same length.
+  @Test func markersOfAGreaterConflictMarkerSizeGiveTheirLabels() {
+    let text = "<<<<<<<< ours\na\n========\nb\n>>>>>>>> theirs\n"
+
+    #expect(
+      ConflictMarkers.labels(in: text)
+        == ConflictMarkerLabels(local: "ours", base: nil, remote: "theirs"))
+  }
+
+  /// Git splits lines at line feeds only; a line separator, a next line, a vertical tab or a form
+  /// feed is part of a line, and so is a marker after it.
+  @Test(arguments: ["\u{2028}", "\u{85}", "\u{0B}", "\u{0C}"])
+  func breaksOtherThanLineEndingsDoNotStartAMarker(separator: String) {
+    let text = "x\(separator)<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> feature\n"
+
+    #expect(ConflictMarkers.labels(in: text) == nil)
+  }
 }
