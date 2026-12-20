@@ -2,7 +2,8 @@ import AppKit
 import SeamergeUI
 
 /// File > Open Recent: the comparisons last opened from the welcome window, up to ten, those of
-/// folders with a folder symbol, and Clear Menu, which forgets them here and in the window.
+/// folders with a folder symbol and files with conflict markers with the symbol of a merge, and
+/// Clear Menu, which forgets them here and in the window.
 @MainActor
 final class RecentComparisonsMenu: NSObject {
   /// The submenu of File > Open Recent.
@@ -42,6 +43,9 @@ extension RecentComparisonsMenu: NSMenuDelegate {
       if comparison.comparesFolders {
         item.image = NSImage(
           systemSymbolName: "folder", accessibilityDescription: MainMenu.Titles.folderComparison)
+      } else if comparison.conflictFile != nil {
+        item.image = NSImage(
+          systemSymbolName: comparison.symbolName, accessibilityDescription: comparison.kindName)
       }
       item.target = self
       item.representedObject = comparison

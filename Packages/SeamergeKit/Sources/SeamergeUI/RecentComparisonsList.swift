@@ -308,8 +308,8 @@ final class RecentComparisonCell: NSTableCellView {
 
 extension FileComparison {
   /// The name of the symbol of the kind of the comparison, as its button in the welcome window
-  /// shows it.
-  var symbolName: String {
+  /// shows it; a file with conflict markers has that of a merge.
+  public var symbolName: String {
     if comparesFolders {
       WelcomeSidebar.foldersSymbol
     } else if kind == .merge {
@@ -320,11 +320,17 @@ extension FileComparison {
   }
 
   /// The kind of the comparison as a line of the recent comparisons names it.
-  var kindName: String {
+  public var kindName: String {
     if comparesFolders {
       String(
         localized: "Folder Comparison", bundle: .module,
         comment: "Welcome window: the kind of a recent comparison of two folders.")
+    } else if conflictFile != nil {
+      String(
+        localized: "Conflicts in File", bundle: .module,
+        comment:
+          "Welcome window and File > Open Recent: the kind of a recent file with conflict markers, resolved in place."
+      )
     } else if kind == .merge {
       String(
         localized: "Merge", bundle: .module,
