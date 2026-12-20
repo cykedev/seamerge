@@ -11,7 +11,7 @@ let delegate = AppDelegate(
     launchedWith: UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)),
   clientRequirement: HelperRequirement.text(forHelperIn: Bundle.main.bundleURL),
   workStore: MergeWorkStore(folder: MergeWorkStore.standardFolder), pasteboard: .general,
-  pastedTextCache: .standard, patchCache: .standard,
+  pastedTextCache: .standard, patchCache: .standard, conflictCache: .standard,
   presenter: ApplicationPresenter(),
   integrationStore: SystemIntegrationStore(
     bundle: Bundle.main.bundleURL, home: FileManager.default.homeDirectoryForCurrentUser),

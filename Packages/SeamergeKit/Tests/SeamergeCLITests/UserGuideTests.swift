@@ -88,10 +88,11 @@ private struct GuideCommand {
 
     """
 
-  /// The form of the command: `merge`, `diff` or `patch`.
+  /// The form of the command: `merge`, `resolve`, `diff` or `patch`.
   var form: String {
     switch words.first {
     case "merge": "merge"
+    case "resolve": "resolve"
     case "patch", nil: "patch"
     default: "diff"
     }
@@ -141,6 +142,9 @@ private struct GuideCommand {
     case .patch(let patch):
       #expect(patch.waitsForWindow == words.contains("--wait"), "\(place)")
       #expect(form == "patch", "\(place)")
+    case .resolve(let resolve):
+      #expect(resolve.file.lastPathComponent == words.last.map(Self.fileName(of:)), "\(place)")
+      #expect(form == "resolve", "\(place)")
     case .folders:
       Issue.record("\(place) compares two folders")
     }

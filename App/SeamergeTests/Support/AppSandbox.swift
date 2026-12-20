@@ -120,6 +120,21 @@ final class AppSandbox {
     }
   }
 
+  /// Where the app in the test keeps the copies of the sides of files with conflict markers.
+  var conflictCache: ConflictCache {
+    ConflictCache(folder: folder.appending(path: "Conflicts", directoryHint: .isDirectory))
+  }
+
+  /// The copies of the sides of files with conflict markers that the app in the test keeps, each
+  /// in a folder of its own.
+  var keptConflictCopies: [String] {
+    get throws {
+      let url = folder.appending(path: "Conflicts", directoryHint: .isDirectory)
+      guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+      return try FileManager.default.contentsOfDirectory(atPath: url.path)
+    }
+  }
+
   /// Where the app in the test listens for the helper.
   var socketURL: URL { folder.appending(path: "s.sock") }
 
@@ -135,8 +150,8 @@ final class AppSandbox {
   ) throws -> SessionCoordinator {
     let coordinator = SessionCoordinator(
       socketURL: socketURL, clientRequirement: clientRequirement, cache: collectionCache,
-      patchCache: patchCache, settings: settings, workStore: workStore, app: app,
-      presentError: presentError)
+      patchCache: patchCache, conflictCache: conflictCache, settings: settings,
+      workStore: workStore, app: app, presentError: presentError)
     coordinator.delegate = recorder
     try coordinator.start()
     return coordinator

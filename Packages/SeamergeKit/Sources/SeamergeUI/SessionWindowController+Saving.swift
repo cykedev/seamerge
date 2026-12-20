@@ -59,7 +59,9 @@ extension SessionWindowController {
     return true
   }
 
-  /// Closes a merge that Git waits for without saving, so that Git keeps the file unresolved.
+  /// Closes a merge that Git waits for without saving, so that Git keeps the file unresolved; a
+  /// merge of a file with conflict markers closes so whether anyone waits for it or not, and the
+  /// file keeps its markers.
   ///
   /// A merge of text asks nothing: the window keeps its work until the merge is finished, and
   /// opening the same merge again puts it back. A merge of images keeps no work, so once a side

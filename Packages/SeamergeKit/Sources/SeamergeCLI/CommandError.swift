@@ -1,5 +1,6 @@
 import Foundation
 import SessionIPC
+import TextBasics
 import TextIO
 
 /// Why the command ends without a session outcome.
@@ -63,6 +64,12 @@ enum CommandError: Error {
   /// The app read the patch but could not open its window; it shows why.
   case patchWindowNotOpened
 
+  /// No file with conflict markers is named.
+  case missingConflictFile
+
+  /// The conflict markers of the file do not set apart whole conflicts.
+  case malformedConflictMarkers(ConflictMarkupError, path: String)
+
   /// The app could not be started; the associated value is the reason the system gives.
   case appNotOpened(reason: String)
 
@@ -110,7 +117,7 @@ enum CommandError: Error {
       .unexpectedArgument, .missingFiles, .emptyFileName, .fileNotFound, .folderInsteadOfFile,
       .fileNotReadable, .notARegularFile, .outputFolderNotFound, .standardInputNotReadable,
       .patchTooLarge,
-      .unreadablePatch, .patchRefused:
+      .unreadablePatch, .patchRefused, .missingConflictFile, .malformedConflictMarkers:
       2
     case .appNotOpened, .appNotAnswering, .appStillQuitting, .appRefusedRequest,
       .appRefusedCommand, .appBusy, .requestNotReceivedInTime, .patchWindowNotOpened,
@@ -155,6 +162,10 @@ enum CommandError: Error {
       "Seamerge cannot read the patch. Make one with 'git diff' or 'diff -u'."
     case .patchWindowNotOpened:
       "Seamerge cannot open a window for the patch; it says why. Try again."
+    case .missingConflictFile: "Name a file with conflict markers. \(seeHelp)"
+    case .malformedConflictMarkers(let error, let path):
+      "Cannot read the conflict markers in '\(path)': \(error.reason) "
+        + "Fix the markers in an editor, then try again."
     case .appNotOpened(let reason):
       "Cannot open Seamerge (\(reason.trimmingTrailingPeriod)). "
         + "Open it once from the Finder, then try again."
@@ -194,7 +205,7 @@ enum CommandError: Error {
       self = .appNotAnswering
     case .rejected(.unsupportedRequest):
       switch request {
-      case .merge: self = .windowNotAvailable(isComparison: false)
+      case .merge, .resolve: self = .windowNotAvailable(isComparison: false)
       case .diff, .folders: self = .windowNotAvailable(isComparison: true)
       case .patch: self = .appRefusedRequest
       }
@@ -254,6 +265,27 @@ extension PatchReadingError {
       "the hunk at line \(line) holds other lines than its header says. Check the patch."
     case .malformedFileName(let line):
       "the file name in line \(line) is not quoted as Git quotes names. Check the patch."
+    }
+  }
+}
+
+extension ConflictMarkupError {
+  /// What is wrong with the markers, as a sentence in the middle of a line on standard error.
+  fileprivate var reason: String {
+    switch problem {
+    case .unclosedConflict:
+      "the conflict at line \(line) has no line >>>>>>> after it."
+    case .missingSeparator:
+      "line \(line) closes a conflict that has no line =======."
+    case .nestedConflict:
+      "line \(line) opens a conflict within a conflict."
+    case .misplacedBase:
+      "line \(line) is a line ||||||| after ======= or a second one in a conflict."
+    case .repeatedSeparator:
+      "line \(line) is a second line ======= in a conflict."
+    case .baseInSomeConflicts:
+      "the conflict at line \(line) has a base section (|||||||) where the first has none, "
+        + "or none where it has one."
     }
   }
 }

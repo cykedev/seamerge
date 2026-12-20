@@ -28,6 +28,11 @@ protocol SessionCoordinatorDelegate: AnyObject {
 /// answers `opened` once it shows, and the outcome once it closes only where the helper waits for
 /// it.
 ///
+/// A file with conflict markers gets a merge of the sides the markers set apart, of which the
+/// coordinator keeps a copy until the window closes; the window saves into the file, and the
+/// coordinator answers as for a merge. A file without markers opens nothing and ends the session
+/// as saved, since there is nothing to resolve.
+///
 /// A comparison that comes with its origin joins the window of the other comparisons of that
 /// origin while their collection receives files, or starts a collection with a window of its own.
 /// The coordinator keeps a copy of each of its files and answers `accepted` at once, so that Git
@@ -50,6 +55,7 @@ final class SessionCoordinator {
   private let app: SeamergeCopy?
   private let cache: CollectionCache
   private let patchCache: PatchCache
+  private let conflictCache: ConflictCache
   private let settings: UserSettings
   private let workStore: MergeWorkStore
   private let presentError: (any Error) -> Void
@@ -66,15 +72,15 @@ final class SessionCoordinator {
 
   /// Creates a coordinator that listens for the helper at `socketURL` once it starts and serves
   /// only programs whose code meets `clientRequirement`, keeps the copies of the files of
-  /// collections in `cache` and those of patches in `patchCache`, opens windows as `settings`
-  /// say, keeps the work of merges in `workStore`, and shows what keeps a session from opening
-  /// with `presentError`.
+  /// collections in `cache`, those of patches in `patchCache` and those of the sides of files
+  /// with conflict markers in `conflictCache`, opens windows as `settings` say, keeps the work of
+  /// merges in `workStore`, and shows what keeps a session from opening with `presentError`.
   ///
   /// Every answer to the helper names `app`, the copy of Seamerge that runs.
   init(
     socketURL: URL, clientRequirement: String, cache: CollectionCache = .standard,
-    patchCache: PatchCache, settings: UserSettings, workStore: MergeWorkStore,
-    app: SeamergeCopy? = SeamergeCopy(appIn: .main),
+    patchCache: PatchCache, conflictCache: ConflictCache, settings: UserSettings,
+    workStore: MergeWorkStore, app: SeamergeCopy? = SeamergeCopy(appIn: .main),
     presentError: @escaping (any Error) -> Void
   ) {
     self.socketURL = socketURL
@@ -82,6 +88,7 @@ final class SessionCoordinator {
     self.clientRequirement = clientRequirement
     self.cache = cache
     self.patchCache = patchCache
+    self.conflictCache = conflictCache
     self.settings = settings
     self.workStore = workStore
     self.presentError = presentError
@@ -264,6 +271,9 @@ final class SessionCoordinator {
       return
     case .patch(let patch):
       await servePatch(patch, on: connection)
+      return
+    case .resolve(let resolve):
+      await serveResolve(resolve, on: connection)
       return
     case .merge, .diff:
       break
@@ -452,6 +462,54 @@ final class SessionCoordinator {
     ) { _ in .saved }
   }
 
+  /// Keeps a copy of the sides of the file with conflict markers that `resolve` names and merges
+  /// them in a window that saves into the file, as the merge of a request does, and answers as
+  /// for a merge.
+  ///
+  /// The helper has read the markers already; should the file have changed since, a file
+  /// without conflicts opens nothing and ends the session as saved, and one whose markers cannot
+  /// be read shows why and ends it as not saved.
+  private func serveResolve(_ resolve: SessionRequest.Resolve, on connection: SessionConnection)
+    async
+  {
+    guard !isFinishing else {
+      await send(.rejected(.quitting), on: connection)
+      return
+    }
+    let copy: ConflictCopy
+    do {
+      copy = try await conflictCache.keep(sidesOf: resolve.file)
+    } catch .unreadable(.noConflictMarkers) {
+      Self.logger.notice("The file has no conflict markers by now; nothing to resolve")
+      await send(.closed(.saved), on: connection)
+      return
+    } catch {
+      Self.logger.error("Cannot keep the sides of a file: \(error, privacy: .public)")
+      presentError(SessionLoadingError(error, file: resolve.file))
+      await send(.closed(.cancelled), on: connection)
+      return
+    }
+    let merge = SessionRequest.Merge(
+      base: copy.base, local: copy.b, remote: copy.a, output: resolve.file,
+      context: resolve.context)
+    let controller: SessionWindowController
+    do {
+      controller = try await Self.makeWindow(
+        for: .merge(merge), conflicts: copy, settings: settings, workStore: workStore)
+    } catch {
+      copy.remove()
+      presentError(error)
+      await send(.closed(.cancelled), on: connection)
+      return
+    }
+    guard !isFinishing else {
+      controller.cancel()
+      await send(.rejected(.quitting), on: connection)
+      return
+    }
+    await serveWindow(controller, kind: .merge, on: connection) { SessionIPC.SessionOutcome($0) }
+  }
+
   /// Keeps a copy of `patch` and shows it in a window, and answers `opened` once it shows; where
   /// the helper waits for the window, answers once it closes as a comparison does.
   ///
@@ -541,7 +599,8 @@ final class SessionCoordinator {
   }
 
   /// Reads the files of `request` and opens a window for their merge or comparison, drawn and
-  /// started as `settings` say; a merge keeps its work in `workStore`.
+  /// started as `settings` say; a merge keeps its work in `workStore`, and with `conflicts`, the
+  /// copy of the sides of the file it saves into, removes the copy as the window closes.
   ///
   /// A merge knows who waits for it: Git where the command line says so, else the command line.
   /// Every side of a merge shows the name of the file it is merged into, since Git hands over
@@ -554,7 +613,8 @@ final class SessionCoordinator {
   ///
   /// - Throws: Why the files of a merge cannot be opened.
   private static func makeWindow(
-    for request: SessionRequest, settings: UserSettings, workStore: MergeWorkStore
+    for request: SessionRequest, conflicts: ConflictCopy? = nil, settings: UserSettings,
+    workStore: MergeWorkStore
   ) async throws(SessionLoadingError) -> SessionWindowController {
     switch request {
     case .merge(let merge):
@@ -565,7 +625,7 @@ final class SessionCoordinator {
       let context = SessionContext(
         resultURL: merge.output,
         git: GitContext(merge.context, hasCommonAncestor: merge.base != nil),
-        waitingCaller: merge.isRunByGit ? .git : .commandLine)
+        waitingCaller: merge.isRunByGit ? .git : .commandLine, conflicts: conflicts)
       let base = merge.base.map { SessionFile(url: $0, label: label) }
       do {
         return try await SessionWindowController.openMerge(
@@ -597,6 +657,8 @@ final class SessionCoordinator {
       preconditionFailure("The folders of a directory diff are served as a collection")
     case .patch:
       preconditionFailure("A patch is served from its copy")
+    case .resolve:
+      preconditionFailure("A file with conflict markers is served from the copy of its sides")
     }
   }
 }
@@ -605,7 +667,7 @@ extension SessionRequest {
   /// Whether the request asks for a merge or a comparison.
   fileprivate var kind: Session.Kind {
     switch self {
-    case .merge: .merge
+    case .merge, .resolve: .merge
     case .diff, .folders, .patch: .diff
     }
   }

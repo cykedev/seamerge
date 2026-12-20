@@ -431,6 +431,7 @@ struct AppDelegateTests {
       workStore: sandbox.workStore,
       pasteboard: sandbox.pasteboard,
       pastedTextCache: sandbox.pastedTextCache, patchCache: sandbox.patchCache,
+      conflictCache: sandbox.conflictCache,
       presenter: sandbox.presenter,
       integrationStore: sandbox.integrationStore,
       commandLineTool: sandbox.commandLineTool,

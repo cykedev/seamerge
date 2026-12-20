@@ -111,7 +111,7 @@ struct ClipboardComparisonTests {
       clientRequirement: sandbox.clientRequirement, collectionCache: sandbox.collectionCache,
       workStore: sandbox.workStore,
       pasteboard: sandbox.pasteboard, pastedTextCache: sandbox.pastedTextCache,
-      patchCache: sandbox.patchCache,
+      patchCache: sandbox.patchCache, conflictCache: sandbox.conflictCache,
       presenter: sandbox.presenter, integrationStore: sandbox.integrationStore,
       commandLineTool: sandbox.commandLineTool,
       makeSoftwareUpdater: { _ in SoftwareUpdaterDouble() }, bundle: sandbox.bundle,

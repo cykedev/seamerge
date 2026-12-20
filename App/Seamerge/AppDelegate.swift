@@ -86,6 +86,10 @@ final class AppDelegate: NSObject {
   /// The folder that keeps the copies of patches that windows show.
   private let patchCache: PatchCache
 
+  /// The folder that keeps the copies of the sides of files with conflict markers that windows
+  /// merge.
+  private let conflictCache: ConflictCache
+
   /// The seamerge command in Terminal, whose sheet the welcome window shows.
   private let commandLineTool: CommandLineTool
 
@@ -95,7 +99,8 @@ final class AppDelegate: NSObject {
   /// recent comparisons in `defaults`, listens at `socketURL` for the helper, which must meet
   /// `clientRequirement`, keeps the copies of collected files in `collectionCache`, the work of
   /// unfinished merges in `workStore`, the copies of text pasted from `pasteboard` in
-  /// `pastedTextCache` and those of patches in `patchCache`, shows alerts, hides and comes to the
+  /// `pastedTextCache`, those of patches in `patchCache` and those of the sides of files with
+  /// conflict markers in `conflictCache`, shows alerts, hides and comes to the
   /// front with `presenter`, sets up Git and Tower in `integrationStore`, installs the seamerge
   /// command with `commandLineTool`, updates itself with the updater that `makeSoftwareUpdater`
   /// makes, if it makes one, and registers its service with `updateServices` when `bundle` is in
@@ -104,7 +109,7 @@ final class AppDelegate: NSObject {
     arguments: [String], defaults: UserDefaults, socketURL: URL, clientRequirement: String,
     collectionCache: CollectionCache = .standard, workStore: MergeWorkStore,
     pasteboard: NSPasteboard, pastedTextCache: PastedTextCache, patchCache: PatchCache,
-    presenter: any AppPresenter,
+    conflictCache: ConflictCache, presenter: any AppPresenter,
     integrationStore: SystemIntegrationStore, commandLineTool: CommandLineTool,
     makeSoftwareUpdater: @MainActor (Updater) -> (any SoftwareUpdater)? = Updater.sparkle,
     bundle: URL, updateServices: @escaping @MainActor () -> Void
@@ -119,6 +124,7 @@ final class AppDelegate: NSObject {
     self.pasteboard = pasteboard
     self.pastedTextCache = pastedTextCache
     self.patchCache = patchCache
+    self.conflictCache = conflictCache
     settings = UserSettings(defaults: defaults)
     recentComparisons = RecentComparisons(defaults: defaults)
     recentComparisonsMenu = RecentComparisonsMenu(recentComparisons: recentComparisons)
@@ -127,7 +133,8 @@ final class AppDelegate: NSObject {
       userGuide: UserGuide { NSWorkspace.shared.open($0) })
     coordinator = SessionCoordinator(
       socketURL: socketURL, clientRequirement: clientRequirement, cache: collectionCache,
-      patchCache: patchCache, settings: settings, workStore: workStore
+      patchCache: patchCache, conflictCache: conflictCache, settings: settings,
+      workStore: workStore
     ) {
       [weak presenter] error in
       presenter?.present(error)
@@ -289,15 +296,16 @@ extension AppDelegate: NSApplicationDelegate {
   ///
   /// The service hands over its selection only once the run loop turns after the launch, so the
   /// window waits that long, and does not stand empty behind what the service opens. Only the
-  /// copy of the app that listens owns the copies of pasted text and of patches, as it owns those
-  /// of collections.
+  /// copy of the app that listens owns the copies of pasted text, of patches and of the sides of
+  /// files with conflict markers, as it owns those of collections.
   func applicationDidFinishLaunching(_ notification: Notification) {
     do {
       try coordinator.start()
       let launch = Date.now
-      clearingCopies = Task(priority: .utility) { [pastedTextCache, patchCache] in
+      clearingCopies = Task(priority: .utility) { [pastedTextCache, patchCache, conflictCache] in
         await pastedTextCache.removeLeftovers(madeBefore: launch)
         await patchCache.removeLeftovers(madeBefore: launch)
+        await conflictCache.removeLeftovers(madeBefore: launch)
       }
     } catch {
       Self.logger.error("Cannot listen for the helper: \(String(describing: error))")

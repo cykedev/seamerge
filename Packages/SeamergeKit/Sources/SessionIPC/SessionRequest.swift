@@ -1,6 +1,7 @@
 public import Foundation
 
-/// A request from the command-line tool to the app to open a merge, a comparison or a patch.
+/// A request from the command-line tool to the app to open a merge, a comparison, a patch or a
+/// file with conflict markers.
 ///
 /// The tool finds out what Git is doing and sends it along, so that the app shows it without
 /// asking Git itself. File URLs in a request are absolute; a request with a relative path cannot
@@ -17,6 +18,13 @@ public enum SessionRequest: Sendable, Hashable {
 
   /// A unified diff, shown in a window that nothing can change.
   case patch(Patch)
+
+  /// A file with conflict markers, merged from the sides the markers set apart and saved in
+  /// place.
+  ///
+  /// An app that does not know this kind finds none it knows in the request and refuses it as
+  /// one it cannot read.
+  case resolve(Resolve)
 
   /// The files of a merge and what Git is doing while it asks for the merge.
   public struct Merge: Sendable, Hashable {
@@ -106,7 +114,7 @@ public enum SessionRequest: Sendable, Hashable {
 
 extension SessionRequest: Codable {
   private enum CodingKeys: String, CodingKey {
-    case version, merge, diff, folders, patch
+    case version, merge, diff, folders, patch, resolve
   }
 
   /// Decodes a request, refusing one of another protocol version before reading anything else.
@@ -116,17 +124,19 @@ extension SessionRequest: Codable {
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     try MessageCoding.checkVersion(in: container, forKey: .version)
-    let kinds = [CodingKeys.merge, .diff, .folders, .patch].filter(container.contains)
+    let kinds = [CodingKeys.merge, .diff, .folders, .patch, .resolve].filter(container.contains)
     switch kinds.count == 1 ? kinds[0] : nil {
     case .merge: self = .merge(try container.decode(Merge.self, forKey: .merge))
     case .diff: self = .diff(try container.decode(Diff.self, forKey: .diff))
     case .folders: self = .folders(try container.decode(Folders.self, forKey: .folders))
     case .patch: self = .patch(try container.decode(Patch.self, forKey: .patch))
+    case .resolve: self = .resolve(try container.decode(Resolve.self, forKey: .resolve))
     default:
       throw DecodingError.dataCorrupted(
         .init(
           codingPath: container.codingPath,
-          debugDescription: "A request names exactly one of merge, diff, folders and patch."))
+          debugDescription:
+            "A request names exactly one of merge, diff, folders, patch and resolve."))
     }
   }
 
@@ -139,6 +149,7 @@ extension SessionRequest: Codable {
     case .diff(let diff): try container.encode(diff, forKey: .diff)
     case .folders(let folders): try container.encode(folders, forKey: .folders)
     case .patch(let patch): try container.encode(patch, forKey: .patch)
+    case .resolve(let resolve): try container.encode(resolve, forKey: .resolve)
     }
   }
 }

@@ -150,11 +150,12 @@ extension SessionCommand {
     /// comparison with copied changes that are not saved.
     case changes
 
-    /// Leaving a merge unresolved needs someone who waits for it.
+    /// Leaving a merge unresolved needs someone who waits for it, or a file with conflict
+    /// markers that the merge came from, which keeps its markers.
     case waitingCaller
 
     /// Choosing other files needs a session that the user put together, not one that Git
-    /// started, whose files the window shows.
+    /// started or that a file with conflict markers holds, whose files the window shows.
     case ownFiles
 
     /// Copying needs a comparison in which the side `direction` points to may be written and

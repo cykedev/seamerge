@@ -82,8 +82,8 @@ public struct UnavailableComparison: Sendable {
           localized:
             "The image “\(name(of: url))” can’t be decoded in full. It may be damaged or incomplete.",
           bundle: .module, comment: "Comparison window: the pixels of an image cannot be decoded.")
-      case .imageMergeWithoutResult:
-        // A comparison never meets it; a merge says it in its alert.
+      case .imageMergeWithoutResult, .noConflictMarkers, .malformedConflictMarkers:
+        // A comparison never meets them; a merge says them in its alert.
         self.reason.errorDescription ?? ""
       }
     guard context.difftool.map(\.hasFilesAfterThisOne) == true else { return reason }

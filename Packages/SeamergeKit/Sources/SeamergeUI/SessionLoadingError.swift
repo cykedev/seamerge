@@ -1,6 +1,7 @@
 public import Foundation
 import MergeModel
 public import SessionStorage
+public import TextBasics
 
 /// Why the files of a session cannot be opened in a window.
 public enum SessionLoadingError: LocalizedError, Equatable {
@@ -31,6 +32,13 @@ public enum SessionLoadingError: LocalizedError, Equatable {
   /// one from the welcome window; only `git mergetool` names one.
   case imageMergeWithoutResult
 
+  /// The file holds no conflict markers, so there is nothing in it to resolve.
+  case noConflictMarkers(URL)
+
+  /// The conflict markers of the file do not set apart whole conflicts, as the error says with
+  /// its line and problem.
+  case malformedConflictMarkers(URL, ConflictMarkupError)
+
   /// Why the comparison of `files` failed, if the files are known.
   init(_ error: MergeModelError, files: Session.Inputs<SessionFile>?) {
     self =
@@ -39,6 +47,18 @@ public enum SessionLoadingError: LocalizedError, Equatable {
       case .inputTooLarge, .outOfMemory: .filesTooLarge
       case .comparisonFailed, .unrepresentableText, .writingFailed: .comparisonFailed
       case .unreadablePatch: .unreadablePatch
+      }
+  }
+
+  /// Why a window cannot merge the sides of `file`, a file with conflict markers, that the cache
+  /// could not keep, as `error` says.
+  public init(_ error: ConflictCacheError, file: URL) {
+    self =
+      switch error {
+      case .unreadable(.unreadableFile): .unreadableFile(file)
+      case .unreadable(.noConflictMarkers): .noConflictMarkers(file)
+      case .unreadable(.malformedMarkers(let markup)): .malformedConflictMarkers(file, markup)
+      case .writingFailed: .comparisonFailed
       }
   }
 
@@ -86,6 +106,15 @@ public enum SessionLoadingError: LocalizedError, Equatable {
       String(
         localized: "Images can be merged only from git mergetool.",
         bundle: .module, comment: "Alert: three images chosen to merge in the welcome window.")
+    case .noConflictMarkers(let url):
+      String(
+        localized: "“\(url.lastPathComponent)” has no conflict markers.", bundle: .module,
+        comment: "Alert: a file to resolve holds no conflict markers.")
+    case .malformedConflictMarkers(let url, _):
+      String(
+        localized: "The conflict markers in “\(url.lastPathComponent)” are broken.",
+        bundle: .module,
+        comment: "Alert: a file with conflict markers whose markers set apart no whole conflict.")
     }
   }
 
@@ -126,6 +155,48 @@ public enum SessionLoadingError: LocalizedError, Equatable {
           "Git names the file to save the chosen image to. To see how two images differ, compare them.",
         bundle: .module,
         comment: "Alert: what to do with images chosen to merge in the welcome window.")
+    case .noConflictMarkers:
+      String(
+        localized: "Its conflicts are resolved already, or it never had any.", bundle: .module,
+        comment: "Alert: why a file to resolve holds no conflict markers.")
+    case .malformedConflictMarkers(_, let error):
+      Self.reason(error) + " "
+        + String(
+          localized: "Fix the markers in a text editor.", bundle: .module,
+          comment: "Alert: what to do about broken conflict markers.")
+    }
+  }
+
+  /// What is wrong with conflict markers, with the line where it shows.
+  private static func reason(_ error: ConflictMarkupError) -> String {
+    let line = error.line
+    return switch error.problem {
+    case .unclosedConflict:
+      String(
+        localized: "The conflict at line \(line) has no line >>>>>>> after it.", bundle: .module,
+        comment: "Alert: broken conflict markers, a conflict that never closes.")
+    case .missingSeparator:
+      String(
+        localized: "Line \(line) closes a conflict that has no line =======.", bundle: .module,
+        comment: "Alert: broken conflict markers, a conflict without its separator.")
+    case .nestedConflict:
+      String(
+        localized: "Line \(line) opens a conflict within a conflict.", bundle: .module,
+        comment: "Alert: broken conflict markers, a conflict opened twice.")
+    case .misplacedBase:
+      String(
+        localized: "Line \(line) is a line ||||||| after ======= or a second one in a conflict.",
+        bundle: .module, comment: "Alert: broken conflict markers, a base marker out of place.")
+    case .repeatedSeparator:
+      String(
+        localized: "Line \(line) is a second line ======= in a conflict.", bundle: .module,
+        comment: "Alert: broken conflict markers, a separator twice in one conflict.")
+    case .baseInSomeConflicts:
+      String(
+        localized:
+          "The conflict at line \(line) has a base section where the first has none, or none where it has one.",
+        bundle: .module,
+        comment: "Alert: broken conflict markers, base sections in only some conflicts.")
     }
   }
 }

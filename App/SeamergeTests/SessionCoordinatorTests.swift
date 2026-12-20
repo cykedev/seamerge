@@ -408,7 +408,8 @@ struct SessionCoordinatorTests {
     let recorder = WindowRecorder()
     let coordinator = SessionCoordinator(
       socketURL: sandbox.socketURL, clientRequirement: sandbox.clientRequirement,
-      patchCache: sandbox.patchCache, settings: sandbox.settings, workStore: sandbox.workStore,
+      patchCache: sandbox.patchCache, conflictCache: sandbox.conflictCache,
+      settings: sandbox.settings, workStore: sandbox.workStore,
       presentError: sandbox.presentError)
     coordinator.delegate = recorder
     let merge = FileComparison(
@@ -430,7 +431,8 @@ struct SessionCoordinatorTests {
     let recorder = WindowRecorder()
     let coordinator = SessionCoordinator(
       socketURL: sandbox.socketURL, clientRequirement: sandbox.clientRequirement,
-      patchCache: sandbox.patchCache, settings: sandbox.settings, workStore: sandbox.workStore,
+      patchCache: sandbox.patchCache, conflictCache: sandbox.conflictCache,
+      settings: sandbox.settings, workStore: sandbox.workStore,
       presentError: sandbox.presentError)
     coordinator.delegate = recorder
     let comparison = FileComparison(
@@ -452,7 +454,8 @@ struct SessionCoordinatorTests {
     let recorder = WindowRecorder()
     let coordinator = SessionCoordinator(
       socketURL: sandbox.socketURL, clientRequirement: sandbox.clientRequirement,
-      patchCache: sandbox.patchCache, settings: sandbox.settings, workStore: sandbox.workStore,
+      patchCache: sandbox.patchCache, conflictCache: sandbox.conflictCache,
+      settings: sandbox.settings, workStore: sandbox.workStore,
       presentError: sandbox.presentError)
     coordinator.delegate = recorder
 
@@ -470,7 +473,8 @@ struct SessionCoordinatorTests {
     let sandbox = try AppSandbox()
     let coordinator = SessionCoordinator(
       socketURL: sandbox.socketURL, clientRequirement: sandbox.clientRequirement,
-      patchCache: sandbox.patchCache, settings: sandbox.settings, workStore: sandbox.workStore,
+      patchCache: sandbox.patchCache, conflictCache: sandbox.conflictCache,
+      settings: sandbox.settings, workStore: sandbox.workStore,
       presentError: sandbox.presentError)
     let binary = try sandbox.file("image.png", "\u{0}\u{1}PNG\u{0}")
     let merge = FileComparison(
