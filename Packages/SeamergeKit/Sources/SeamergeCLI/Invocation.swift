@@ -3,6 +3,9 @@ enum Invocation {
   /// A three-way merge: `seamerge merge …`.
   case merge(MergeArguments)
 
+  /// A file with conflict markers to resolve in place: `seamerge resolve …`.
+  case resolve(ResolveArguments)
+
   /// A comparison: `seamerge diff …`, or the short form `seamerge <old> <new>`.
   case diff(DiffArguments)
 
@@ -43,6 +46,8 @@ enum Invocation {
           arguments.dropFirst(), options: Option.diff, flags: Flag.diff, filesFollow: true)
       case "patch":
         Self.scan(arguments.dropFirst(), options: [], flags: Flag.patch, filesFollow: true)
+      case "resolve":
+        Self.scan(arguments.dropFirst(), options: [], flags: [], filesFollow: true)
       default:
         Self.scan(arguments[...], options: Option.diff, flags: Flag.diff, filesFollow: true)
       }
@@ -56,6 +61,8 @@ enum Invocation {
       self = .merge(try MergeArguments(scanned))
     } else if first == "patch" {
       self = .patch(try PatchArguments(scanned))
+    } else if first == "resolve" {
+      self = .resolve(try ResolveArguments(scanned))
     } else {
       self = .diff(try DiffArguments(scanned))
     }
@@ -265,5 +272,17 @@ struct PatchArguments {
     if scanned.operands.count > 1 { throw .unexpectedArgument(scanned.operands[1]) }
     let file = scanned.operands.first
     self.init(file: file == "-" ? nil : file, waitsForWindow: scanned.flags.contains(.wait))
+  }
+}
+
+/// The arguments of `seamerge resolve`, as they were given.
+struct ResolveArguments {
+  /// The path of the file with conflict markers.
+  var file: String
+
+  fileprivate init(_ scanned: ScannedArguments) throws(CommandError) {
+    guard let file = scanned.operands.first else { throw .missingConflictFile }
+    if scanned.operands.count > 1 { throw .unexpectedArgument(scanned.operands[1]) }
+    self.file = file
   }
 }

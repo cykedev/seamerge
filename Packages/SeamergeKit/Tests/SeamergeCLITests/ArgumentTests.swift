@@ -39,6 +39,7 @@ struct ArgumentTests {
             seamerge merge [--base <file>] --local <file> --remote <file> --output <file>
                            [--label-base <name>] [--label-local <name>]
                            [--label-remote <name>] [--from-git]
+            seamerge resolve [--] <file>
             seamerge diff [--path <path>] [--label-left <name>] [--label-right <name>]
                           [--collect] [--] <old> <new>
             seamerge [--] <old> <new>
@@ -324,7 +325,7 @@ struct ArgumentTests {
 
   /// The short form takes a first file named like a command after `--`, as the help shows with
   /// `seamerge -- merge other`.
-  @Test(arguments: ["merge", "diff", "patch"])
+  @Test(arguments: ["merge", "resolve", "diff", "patch"])
   func fileNamedLikeACommandIsComparedAfterTheEndOfTheOptions(name: String) async throws {
     try await withSandbox { sandbox in
       var app = try ScriptedApp(at: sandbox.socketURL, ending: .close(.saved))
@@ -508,5 +509,11 @@ extension SessionRequest {
   var patch: Patch? {
     guard case .patch(let patch) = self else { return nil }
     return patch
+  }
+
+  /// The file with conflict markers, if this is one.
+  var resolve: Resolve? {
+    guard case .resolve(let resolve) = self else { return nil }
+    return resolve
   }
 }

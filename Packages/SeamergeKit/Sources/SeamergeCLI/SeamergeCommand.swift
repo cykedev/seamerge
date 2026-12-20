@@ -1,17 +1,20 @@
 public import Foundation
 import GitSupport
 public import SessionIPC
+import TextBasics
 import TextIO
 import os
 
-/// The `seamerge` command: hands a merge, a comparison or a patch to the app and ends with its
-/// outcome.
+/// The `seamerge` command: hands a merge, a comparison, a patch or a file with conflict markers
+/// to the app and ends with its outcome.
 ///
 /// Git runs the command as its mergetool and difftool. The command checks the files, finds out
 /// what Git is doing, opens the app, sends the session and waits until the user closes the window;
 /// a comparison that may join the other files of its run in one window waits only until the app
 /// has taken the files over. A patch is read and checked in full before the app opens, and the
-/// command ends once its window shows unless told to wait for it.
+/// command ends once its window shows unless told to wait for it. The markers of a file to resolve
+/// are read in full before the app opens, so that a file without conflicts or with broken
+/// markers ends without a window.
 public struct SeamergeCommand: Sendable {
   /// The version `--version` prints.
   public var version: String
@@ -98,6 +101,19 @@ public struct SeamergeCommand: Sendable {
       case .merge(let merge):
         request = .merge(
           try self.request(for: merge, in: workingDirectory, environment: environment))
+      case .resolve(let arguments):
+        let file = try FileCheck.fileForTheApp(arguments.file, option: nil, in: workingDirectory)
+        guard try Self.hasConflicts(in: file) else {
+          let path = file.path(percentEncoded: false)
+          return CommandResult(
+            exitStatus: 0,
+            errorOutput: "seamerge: '\(path)' has no conflict markers. Nothing to resolve.\n")
+        }
+        let detected = GitContext.detect(
+          workingDirectory: workingDirectory, mergedFile: file,
+          git: Git(environment: environment, timeout: gitTimeout))
+        request = .resolve(
+          SessionRequest.Resolve(file: file, context: SessionRequest.MergeContext(detected)))
       case .diff(let diff):
         request = try self.request(for: diff, in: workingDirectory, environment: environment)
       case .patch(let arguments):
@@ -248,6 +264,35 @@ public struct SeamergeCommand: Sendable {
     guard !patch.files.isEmpty else { return nil }
     return SessionRequest.Patch(
       text: text, fileName: fileName, waitsForWindow: arguments.waitsForWindow)
+  }
+
+  /// Whether the file at `url` holds conflicts whose markers the app can read, which it reads in
+  /// one pass; a file that is not text has none.
+  ///
+  /// - Throws: ``CommandError/fileNotReadable(path:)`` if the file cannot be read,
+  ///   ``CommandError/malformedConflictMarkers(_:path:)`` if its markers do not set apart whole
+  ///   conflicts.
+  private static func hasConflicts(in url: URL) throws(CommandError) -> Bool {
+    let path = url.path(percentEncoded: false)
+    let loaded: LoadedFile
+    do {
+      loaded = try LoadedFile(contentsOf: url)
+    } catch {
+      throw .fileNotReadable(path: path)
+    }
+    guard case .text(let text) = loaded.content else { return false }
+    let markup = text.utf8.withUnsafeBytes { raw -> Result<ConflictMarkup, ConflictMarkupError> in
+      do throws(ConflictMarkupError) {
+        return .success(try ConflictMarkup(utf8: raw.bindMemory(to: UInt8.self)))
+      } catch {
+        return .failure(error)
+      }
+    }
+    do {
+      return try !markup.get().conflicts.isEmpty
+    } catch {
+      throw .malformedConflictMarkers(error, path: path)
+    }
   }
 
   private func request(

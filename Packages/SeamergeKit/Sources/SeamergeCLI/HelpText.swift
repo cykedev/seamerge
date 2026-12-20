@@ -5,6 +5,7 @@ enum HelpText {
       seamerge merge [--base <file>] --local <file> --remote <file> --output <file>
                      [--label-base <name>] [--label-local <name>]
                      [--label-remote <name>] [--from-git]
+      seamerge resolve [--] <file>
       seamerge diff [--path <path>] [--label-left <name>] [--label-right <name>]
                     [--collect] [--] <old> <new>
       seamerge [--] <old> <new>
@@ -13,6 +14,8 @@ enum HelpText {
       seamerge --version | --help
 
     Opens a merge or a comparison in Seamerge and waits until its window is closed.
+    With resolve, a file with conflict markers, as Git leaves it, opens as a merge
+    of the sides between the markers, and the result is saved into the same file.
     A collected comparison of several files only waits until Seamerge has them.
     A patch, a unified diff such as git diff writes, opens in a window that shows
     its changes; without a file or with -, it is read from standard input.
@@ -43,10 +46,11 @@ enum HelpText {
 
     Exit status:
       0  The merge was saved, the comparison or the patch was closed, Seamerge
-         took over the files of a collected comparison, or it shows the patch.
+         took over the files of a collected comparison, or it shows the patch;
+         for resolve, also when the file has no conflict markers.
       1  The merge was not saved, or the connection to Seamerge was lost.
-      2  The arguments are invalid, a file cannot be read, or the patch is not
-         a unified diff.
+      2  The arguments are invalid, a file cannot be read, the patch is not
+         a unified diff, or the conflict markers of the file are broken.
       3  Seamerge cannot be opened or does not answer, or cannot open the window
          of a patch.
 
