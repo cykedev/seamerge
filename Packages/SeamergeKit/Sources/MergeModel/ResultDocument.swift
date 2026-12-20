@@ -227,7 +227,7 @@ public struct ResultDocument: Sendable {
   ///   - replacements: The replacement of each segment; a segment that has one so far gets its
   ///     whole text from it.
   ///   - starts: Where each segment starts before the plan.
-  private func endTextsWithoutLineEnding(
+  func endTextsWithoutLineEnding(
     in after: inout [Segment], replacements: inout [Int: TextReplacement], starts: [Int]
   ) {
     let lineEnding = texts.lineEnding

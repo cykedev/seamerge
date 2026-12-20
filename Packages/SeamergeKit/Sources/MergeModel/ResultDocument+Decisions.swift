@@ -72,9 +72,10 @@ extension ResultDocument {
   /// Turns a block's segment into text to edit by hand, with the cursor at its start.
   ///
   /// The preview of an open conflict becomes text, A then B; a removal note gives way to the
-  /// nothing it stands for. An empty segment gets an empty line, which belongs to the block.
-  /// Either way the segment becomes edited. Any other segment is already text to edit and stays
-  /// as it is; only the cursor moves.
+  /// nothing it stands for. An empty segment gets an empty line, which belongs to the block;
+  /// text from an input before it that holds the last line of a file without a line ending gets
+  /// one, as before any text that follows it. Either way the segment becomes edited. Any other
+  /// segment is already text to edit and stays as it is; only the cursor moves.
   ///
   /// - Precondition: `block` belongs to the session.
   public func planResolvingByHand(_ block: Block) -> ManualResolution {
@@ -97,11 +98,25 @@ extension ResultDocument {
       return ManualResolution(plan: .empty, cursorPosition: start)
     }
     after.state = .edited
+    // Text before the block that holds the last line of a file without a line ending gets one,
+    // as before any other text that follows it, so that the block starts on a line of its own.
+    var afterSegments = segments
+    afterSegments[index] = after
+    var replacementsByIndex: [Int: TextReplacement] = [:]
+    replacementsByIndex[index] = replacements.first
+    let starts = segmentStarts()
+    endTextsWithoutLineEnding(
+      in: &afterSegments, replacements: &replacementsByIndex, starts: starts)
+    let indices = replacementsByIndex.keys.sorted()
+    let changed = Set(indices).union([index]).sorted()
     let plan = EditPlan(
-      replacements: replacements,
-      tableChanges: [.segment(index: index, before: segments[index], after: after)],
+      replacements: indices.reversed().compactMap { replacementsByIndex[$0] },
+      tableChanges: changed.map {
+        .segment(index: $0, before: segments[$0], after: afterSegments[$0])
+      },
       isTyping: false)
-    return ManualResolution(plan: plan, cursorPosition: start)
+    let cursor = afterSegments[..<index].reduce(0) { $0 + $1.length }
+    return ManualResolution(plan: plan, cursorPosition: cursor)
   }
 
   /// The segment that takes the texts of `roles`, in that order.

@@ -246,6 +246,27 @@ struct ToggleTests {
     #expect(buffer.text(of: conflict) == "A3\n+B3\n")
   }
 
+  @Test func emptyLineOfABlockResolvedByHandStartsAfterALastLineWithoutLineEnding() async throws {
+    // A's last line has no line ending; B adds a line after it.
+    var buffer = ResultBuffer(
+      try await merge(
+        base: "u\nx\nm\n", a: "u\nX\nm", b: "u\nx\nm\nadd\n", mode: .ignoreLineEndings))
+    try #require(buffer.blocks.map(\.kind) == [.unchanged, .changedInA, .unchanged, .changedInB])
+    buffer.perform(buffer.document.planChoosing([.a], in: buffer.blocks[2]))
+    buffer.perform(buffer.document.planChoosing([], in: buffer.blocks[3]))
+    #expect(buffer.text == "u\nX\nm")
+
+    let resolution = buffer.document.planResolvingByHand(buffer.blocks[3])
+    buffer.perform(resolution.plan)
+
+    #expect(buffer.text == "u\nX\nm\n\n")
+    #expect(buffer.segmentTexts == ["u\n", "X\n", "m\n", "\n"])
+    #expect(resolution.cursorPosition == 6)
+    buffer.checkInvariants()
+    buffer.undo()
+    #expect(buffer.text == "u\nX\nm")
+  }
+
   @Test func resolvingAnEmptyBlockByHandGivesItAnEmptyLine() async throws {
     var buffer = try await ResultBuffer(MergeFixture.nineBlocks())
     let block = buffer.blocks[5]
