@@ -262,6 +262,8 @@ After the switches, the footer shows **N Lines Hidden**: the number of lines tha
 - **Find and Replace…** (`⌥⌘F`) is available in a merge. It opens the bar with a field for the replacement, and the bar replaces in the result only; A, the base and B are never changed. The checkbox **Replace** on the bar switches between replacing in the result and searching all panes. In a comparison, the command is not available.
 - **Replace All** in the Edit menu, under Find, replaces every match in the result as one undo step. It has no shortcut. It is available while the bar searches the result and the last search found matches.
 
+The magnifying glass in the search field opens the options of the search: **Ignore Case**, and whether a match **Contains** the search text, **Starts With** it at the start of a word, or is a **Full Word**. After the last match, Find Next starts again at the first.
+
 When you change the text of a pane, the marks of the search go away until the search text changes or you press `⌘F` again.
 
 ## Ignore rules
@@ -319,7 +321,7 @@ Exit status: 0 when the window shows the patch, or when it was closed with `--wa
 
 **Seamerge ▸ Install Command Line Tool…** puts a `seamerge` command into `/usr/local/bin`. The sheet names the change and shows the commands with **Show Command**; the change needs an administrator password. If the folder `/usr/local/bin` does not exist, the commands begin with `sudo mkdir -p /usr/local/bin`. **Remove Command Line Tool…** removes the command again. A link that Homebrew made is recognized; when there is a link of Seamerge and one of Homebrew, the link of Seamerge is used. A file of someone else at that place is never replaced or removed.
 
-Examples: `seamerge old.txt new.txt` compares two files; `seamerge <old folder> <new folder>` compares two folders in the folder window.
+Examples: `seamerge old.txt new.txt` compares two files; `seamerge <old folder> <new folder>` compares two folders in the folder window. With two folders, `--label-left` and `--label-right` name the sides in place of the folder names, in the headers of each file that is on both sides; an added or deleted file is named as before. The title keeps the folder names.
 
 The command takes the forms and options below. The text is the output of `seamerge --help`:
 
@@ -351,8 +353,8 @@ The command takes the forms and options below. The text is the output of `seamer
 
     Diff options:
       --path <path>          Path shown for both files
-      --label-left <name>    Name shown above the old file
-      --label-right <name>   Name shown above the new file
+      --label-left <name>    Name shown above the old file or folder
+      --label-right <name>   Name shown above the new file or folder
       --collect              Show the files of one Git run in one window, and end
                              as soon as Seamerge has them
 
@@ -470,7 +472,7 @@ seamerge =
 - Mercurial writes the names of the sides as `working copy`, `merge rev` and `common ancestor`. For the detailed names, set `seamerge.mergemarkers = detailed` under `[merge-tools]`.
 - After a save, the file is resolved (`R`). After Leave Unresolved, or closing without saving, Mercurial reports `merging … failed!`, the file stays unresolved (`U`) and keeps your own version, and a `.orig` file lies beside it.
 - After a save with conflict markers, the file stays unresolved, because `check = conflicts` finds the markers, and `hg merge` ends with 1. Continue with `hg resolve <file>`, which opens the file again, or with `hg resolve -m`.
-- `hg seamerge` with one file shows two files, named `<file>@1` and `<file>`. With several files it shows two folders, and the header and the title show the folder names. Mercurial waits, and ends with 1 when there are differences, whatever status the helper returns.
+- `hg seamerge` with one file shows two files, named `<file>@1` and `<file>`. With several files it shows two folders: the headers show the names Mercurial gives the two sides, and the title shows the folder names. Mercurial waits, and ends with 1 when there are differences, whatever status the helper returns.
 - The title of the window is the name of the file in the working directory.
 
 ### Jujutsu

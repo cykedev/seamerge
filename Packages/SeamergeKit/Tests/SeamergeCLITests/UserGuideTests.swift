@@ -35,6 +35,24 @@ struct UserGuideTests {
     }
   }
 
+  /// The guide quotes the help of the command word for word, as an indented block after the
+  /// sentence that says so.
+  @Test func guideQuotesTheHelpOfTheCommand() async throws {
+    let guide = try String(
+      contentsOf: fileInRepository("Documentation/UserGuide.md"), encoding: .utf8)
+    let lines = guide.split(separator: "\n", omittingEmptySubsequences: false)
+    let start = try #require(
+      lines.firstIndex { $0.contains("The text is the output of `seamerge --help`:") })
+    let block = lines[(start + 2)...].prefix { $0.isEmpty || $0.hasPrefix("    ") }
+      .map { $0.dropFirst(4) }.joined(separator: "\n")
+    try await withSandbox { sandbox in
+      let result = await sandbox.run(["--help"])
+      #expect(
+        block.trimmingCharacters(in: .newlines)
+          == result.output.trimmingCharacters(in: .newlines))
+    }
+  }
+
   /// Standard input from a pipe that holds `text` and then ends.
   private static func pipe(_ text: String) throws -> StandardInput {
     let pipe = Pipe()

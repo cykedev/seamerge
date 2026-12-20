@@ -29,8 +29,8 @@ enum HelpText {
 
     Diff options:
       --path <path>          Path shown for both files
-      --label-left <name>    Name shown above the old file
-      --label-right <name>   Name shown above the new file
+      --label-left <name>    Name shown above the old file or folder
+      --label-right <name>   Name shown above the new file or folder
       --collect              Show the files of one Git run in one window, and end
                              as soon as Seamerge has them
 
