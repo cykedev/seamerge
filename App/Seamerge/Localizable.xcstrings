@@ -106,6 +106,9 @@
     "Remove Command Line Tool…" : {
       "comment" : "App menu: take the seamerge command out of Terminal's PATH."
     },
+    "Resolve Conflicts in File…" : {
+      "comment" : "File menu: show the welcome window with the open panel for a file with conflict markers, whose sides are then merged."
+    },
     "Seamerge" : {
       "comment" : "Menu bar: the app menu."
     },

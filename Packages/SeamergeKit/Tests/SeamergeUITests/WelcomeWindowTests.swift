@@ -145,7 +145,7 @@ import Testing
     #expect(fixture.opener.opened.isEmpty)
   }
 
-  @Test func oneEntryOrTwoThatDoNotGoTogetherFillTheSheetCompareFiles() throws {
+  @Test func oneEntryOrTwoThatDoNotGoTogetherFillTheSheetCompareFiles() async throws {
     let files = try SampleFiles()
     let folder = try files.subfolder("folder")
     let file = try files.file("a.txt")
@@ -153,6 +153,7 @@ import Testing
       let fixture = try WelcomeFixture()
 
       #expect(fixture.controller.acceptDrop(DragInTest(files: urls), onto: nil))
+      await fixture.controller.conflictCheck?.value
 
       #expect(try fixture.sheet().purpose == .compare)
       #expect(try fixture.files().compactMap(\.self) == urls)
@@ -194,13 +195,14 @@ import Testing
     #expect(fixture.window.isVisible)
   }
 
-  @Test func filesFromTheDockAddToTheSheetThatIsShown() throws {
+  @Test func filesFromTheDockAddToTheSheetThatIsShown() async throws {
     let files = try SampleFiles()
     let fixture = try WelcomeFixture()
     let (a, b) = (try files.file("a.txt"), try files.file("b.txt"))
 
     #expect(fixture.controller.fill(with: [a]))
     #expect(fixture.controller.fill(with: [b]))
+    await fixture.controller.conflictCheck?.value
 
     #expect(try fixture.files() == [a, b])
     #expect(fixture.opener.opened.isEmpty)
@@ -214,7 +216,7 @@ import Testing
     let integration = try #require(fixture.controller.integrationSheet)
     let file = try files.file("a.txt")
 
-    fixture.controller.compare(with: file)
+    await fixture.controller.compare(with: file)
     #expect(fixture.controller.filesSheet == nil)
 
     integration.cancelOperation(nil)

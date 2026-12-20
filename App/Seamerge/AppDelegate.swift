@@ -12,9 +12,10 @@ import os
 /// The welcome window appears when the app starts without a task and when the Dock icon is
 /// clicked while no window is open; with File > Compare Files…, Compare Folders… and Merge
 /// Files…, and with files or folders dropped on the Dock icon, it appears with the sheet of
-/// files. It does not appear when the helper starts the app, nor after the helper's last window;
-/// then the app hides, so that the terminal is in front again. The service Compare with Seamerge
-/// shows it only for what it does not open at once.
+/// files, and with File > Resolve Conflicts in File… with the open panel. It does not appear
+/// when the helper starts the app, nor after the helper's last window; then the app hides, so
+/// that the terminal is in front again. The service Compare with Seamerge and the Dock show it
+/// only for what they do not open at once.
 @MainActor
 final class AppDelegate: NSObject {
   /// Opens a window for each session.
@@ -167,6 +168,12 @@ final class AppDelegate: NSObject {
   /// Shows the welcome window in front with the sheet Merge Files.
   @objc func showMergeFiles(_ sender: Any?) {
     welcome().showMergeFiles(sender)
+  }
+
+  /// Shows the welcome window in front with the open panel for a file with conflict markers,
+  /// whose sides then open as a merge that saves into the file.
+  @objc func showResolveConflicts(_ sender: Any?) {
+    welcome().showResolveConflicts(sender)
   }
 
   /// Shows the window Settings in front, made the first time it is needed, with the setting of
@@ -367,13 +374,14 @@ extension AppDelegate: NSApplicationDelegate {
 
 extension AppDelegate: NSMenuItemValidation {
   /// Set Up Git Integration… works while Git is not known to be missing and its sheet is not
-  /// shown, Install Command Line Tool… while no sheet hangs on the welcome window, and is
-  /// called Remove Command Line Tool… once the command of this copy is installed; Check for
-  /// Updates… works while no check runs, and never in a development build; the other commands of
-  /// the app always work.
+  /// shown, Resolve Conflicts in File… while the welcome window can show its panel, Install
+  /// Command Line Tool… while no sheet hangs on the welcome window, and is called Remove
+  /// Command Line Tool… once the command of this copy is installed; Check for Updates… works
+  /// while no check runs, and never in a development build; the other commands of the app always
+  /// work.
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     switch menuItem.action {
-    case #selector(showGitIntegration(_:)):
+    case #selector(showGitIntegration(_:)), #selector(showResolveConflicts(_:)):
       welcomeWindowController?.validateUserInterfaceItem(menuItem) ?? true
     case #selector(showCommandLineTool(_:)):
       validateCommandLineTool(menuItem)

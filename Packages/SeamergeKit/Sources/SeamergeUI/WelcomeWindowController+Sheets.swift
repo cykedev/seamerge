@@ -1,9 +1,16 @@
 public import AppKit
 import MergeModel
+import os
 
 /// The sheets Compare Files and Merge Files on the welcome window, and what the window does with
 /// files from the Dock, the service Compare with Seamerge and a drop.
+///
+/// A single file with a whole conflict, however it comes, opens at once as the merge of the
+/// sides its markers set apart, unless a sheet of files is shown; any other single file goes
+/// into the sheet as before.
 extension WelcomeWindowController {
+  private static let logger = Logger(category: "SeamergeUI")
+
   /// Shows the window and on it the sheet Compare Files.
   @objc public func showCompareFiles(_ sender: Any?) {
     showFilesSheet(.compare)
@@ -25,23 +32,32 @@ extension WelcomeWindowController {
   /// Puts `urls` in the fields of a sheet, as if they were dropped on it, and shows the window
   /// with it: up to two files or folders in Compare Files, three files in Merge Files; tells
   /// whether the window takes them.
+  ///
+  /// A single file with a whole conflict opens as a merge instead.
   @discardableResult
   public func fill(with urls: [URL]) -> Bool {
     let entries = Self.entries(urls)
     guard let purpose = Self.purpose(for: entries) else { return false }
-    showFilesSheet(purpose) { sheet in sheet.fill(with: entries) }
+    takeSingleFile(of: entries) { [weak self] in
+      self?.showFilesSheet(purpose) { sheet in sheet.fill(with: entries) }
+    }
     return true
   }
 
   /// Shows the window with the sheet Compare Files and `entry`, a file or a folder, in Left in
   /// place of what was there, with the focus on Right, for the user to choose what to compare it
-  /// with.
-  public func compare(with entry: URL) {
-    showFilesSheet(.compare) { sheet in
-      sheet.selection = FileSelection(kind: .diff)
-      sheet.fill(with: [entry])
-      sheet.window?.makeFirstResponder(sheet.fields[.right])
+  /// with; a file with a whole conflict opens as a merge instead.
+  ///
+  /// Returns once the file has gone its way, after the files handed over before it.
+  public func compare(with entry: URL) async {
+    takeSingleFile(of: [entry]) { [weak self] in
+      self?.showFilesSheet(.compare) { sheet in
+        sheet.selection = FileSelection(kind: .diff)
+        sheet.fill(with: [entry])
+        sheet.window?.makeFirstResponder(sheet.fields[.right])
+      }
     }
+    await conflictCheck?.value
   }
 
   /// Shows the window with `urls` in the fields of a sheet in place of what was there, as
@@ -150,6 +166,76 @@ extension WelcomeWindowController {
     sheet.focusFirstEmptyField()
   }
 
+  /// Opens the merge of the sides of the file `entries` hold, as
+  /// ``resolveConflicts(inSingleFileOf:)`` does, in a task that ``conflictCheck`` keeps while it
+  /// lasts; does `otherwise`, the way any other entries go, if it does not.
+  ///
+  /// Entries that come while a file is looked at wait for it, so that they land in the order
+  /// they came; others go their way at once.
+  private func takeSingleFile(of entries: [URL], otherwise: @escaping () -> Void) {
+    let previous = conflictCheck
+    guard previous != nil || Self.singleFile(of: entries) != nil && hasNoSheet else {
+      otherwise()
+      return
+    }
+    let check = Task {
+      await previous?.value
+      if await !resolveConflicts(inSingleFileOf: entries) {
+        otherwise()
+      }
+    }
+    conflictCheck = check
+    Task {
+      await check.value
+      if conflictCheck == check {
+        conflictCheck = nil
+      }
+    }
+  }
+
+  /// Whether no sheet hangs on the window and none waits to.
+  private var hasNoSheet: Bool {
+    window?.attachedSheet == nil && filesSheet == nil && pendingFilesSheet == nil
+  }
+
+  /// The file of `entries` if they are a single file, which may hold conflict markers.
+  private static func singleFile(of entries: [URL]) -> URL? {
+    guard entries.count == 1, let file = entries.first, !file.hasDirectoryPath else { return nil }
+    return file
+  }
+
+  /// Opens the merge of the sides of the file `entries` hold if they hold a single file with a
+  /// whole conflict, remembers it once its window shows, and tells whether it did; not while a
+  /// sheet hangs on the window, such as one of files, where a file adds to the files the user
+  /// puts together, nor if the merge cannot be opened, such as for markers that break after the
+  /// first conflict.
+  ///
+  /// The file is looked at away from the main actor; meanwhile, the window opens nothing else.
+  ///
+  /// What the user does meanwhile counts: a sheet shown while the file is looked at takes the
+  /// file instead, and one shown while the merge opens stays, with the window behind it.
+  func resolveConflicts(inSingleFileOf entries: [URL]) async -> Bool {
+    guard let file = Self.singleFile(of: entries), hasNoSheet, !isOpening, let delegate
+    else { return false }
+    isOpening = true
+    defer { isOpening = false }
+    guard let comparison = await FileComparison.resolvingConflicts(inFileAt: file), hasNoSheet
+    else { return false }
+    do {
+      try await delegate.welcomeWindowController(self, open: comparison)
+    } catch {
+      Self.logger.notice(
+        "Taking a file with conflict markers as any file: \(error, privacy: .public)")
+      return false
+    }
+    if hasNoSheet {
+      didOpen(comparison)
+    } else {
+      recentComparisons.add(comparison)
+    }
+    return true
+  }
+
   /// Opens `comparison` from the sheet of files; once its window shows, remembers it and closes
   /// the sheet and the window.
   ///
@@ -192,6 +278,9 @@ extension WelcomeWindowController: FileDropDelegate {
   /// service Compare with Seamerge opens them, and two different folders in the order dropped;
   /// one file or folder, or two that do not go together, fill the sheet Compare Files, and three
   /// files the sheet Merge Files; `nil` for anything else.
+  ///
+  /// One file with a whole conflict, which only reading it tells, opens as a merge instead of
+  /// filling the sheet.
   static func drop(of entries: [URL]) -> Drop? {
     guard let purpose = purpose(for: entries) else { return nil }
     if entries.count == 2 {
@@ -228,7 +317,9 @@ extension WelcomeWindowController: FileDropDelegate {
     case .open(let comparison):
       open(comparison)
     case .fill(let purpose):
-      showFilesSheet(purpose) { sheet in sheet.fill(with: entries) }
+      takeSingleFile(of: entries) { [weak self] in
+        self?.showFilesSheet(purpose) { sheet in sheet.fill(with: entries) }
+      }
     }
     return true
   }

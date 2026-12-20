@@ -33,6 +33,11 @@ extension MainMenu {
     static let mergeFiles = String(
       localized: "Merge Files…",
       comment: "File menu: show the welcome window with the sheet Merge Files.")
+    static let resolveConflicts = String(
+      localized: "Resolve Conflicts in File…",
+      comment:
+        "File menu: show the welcome window with the open panel for a file with conflict markers, whose sides are then merged."
+    )
     static let openRecent = String(localized: "Open Recent", comment: "File menu.")
     static let folderComparison = String(
       localized: "Folders", comment: "VoiceOver: the symbol of a recent comparison of two folders.")

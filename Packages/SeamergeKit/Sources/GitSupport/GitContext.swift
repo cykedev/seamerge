@@ -71,16 +71,22 @@ public struct GitContext: Sendable, Hashable {
   ///
   /// Each query has the time limit of `git`. A query that fails or takes too long leaves out only
   /// the fact it was asked for, so this never fails; outside a repository, only the labels of the
-  /// conflict markers remain. The repository counts only if `mergedFile` lies in its working
-  /// tree: a merge of other files, started from a directory of a repository, is none of its
-  /// business.
+  /// conflict markers remain, as they do without `git`. The repository counts only if
+  /// `mergedFile` lies in its working tree: a merge of other files, started from a directory of a
+  /// repository, is none of its business.
+  ///
+  /// The queries only read: none refreshes the index, which would run the filters of the
+  /// repository, none shows a diff, which would run an external diff or a text conversion, and
+  /// none runs the file system monitor, a pager or the transport of a remote, which fetching an
+  /// object that a partial clone lacks would start. So a repository from elsewhere can be looked
+  /// at without running the programs its configuration names for these.
   ///
   /// - Parameters:
   ///   - workingDirectory: A directory in the working tree, usually the one Git starts the tool in.
   ///   - mergedFile: The file with the conflict markers, which Git passes as `MERGED`.
-  ///   - git: Runs `git`.
+  ///   - git: Runs `git`, or `nil` where there is none, which leaves only the labels.
   public static func detect(
-    workingDirectory: URL, mergedFile: URL, git: Git = Git()
+    workingDirectory: URL, mergedFile: URL, git: Git? = Git()
   ) -> GitContext {
     var labels: ConflictMarkerLabels?
     do {
@@ -88,7 +94,7 @@ public struct GitContext: Sendable, Hashable {
     } catch {
       logger.error("Cannot read the conflict markers: \(String(describing: error))")
     }
-    var repository = Repository(git: git, workingDirectory: workingDirectory)
+    var repository = git.flatMap { Repository(git: $0, workingDirectory: workingDirectory) }
     if let found = repository, Detection.path(of: mergedFile, in: found) == nil {
       // The tool runs outside `git mergetool`, from a repository that the files are not part of.
       logger.info("The merged file lies outside the repository; leaving out its state")

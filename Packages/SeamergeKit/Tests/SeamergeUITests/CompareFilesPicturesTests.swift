@@ -72,10 +72,10 @@ import Testing
   /// What the service Compare with Seamerge leaves in the sheet: one file to compare with the
   /// next, or the sentence about a selection it does not compare.
   @Test(arguments: Look.all)
-  func selectionsOfTheServiceArePictured(look: Look) throws {
+  func selectionsOfTheServiceArePictured(look: Look) async throws {
     let fixture = try WelcomeFixture(
       displayOptions: DisplayOptions(increasesContrast: look.increasesContrast))
-    fixture.controller.compare(with: Filling.compareFilled.files[0])
+    await fixture.controller.compare(with: Filling.compareFilled.files[0])
     try picture(fixture, look: look, named: "sheet-service-one-\(look.name)")
 
     fixture.controller.showUnsupportedSelection()

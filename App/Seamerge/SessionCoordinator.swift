@@ -58,6 +58,8 @@ final class SessionCoordinator {
   private let conflictCache: ConflictCache
   private let settings: UserSettings
   private let workStore: MergeWorkStore
+  private let findGit: @Sendable () -> Git?
+  private let contextTimeLimit: Duration
   private let presentError: (any Error) -> Void
   private var collections: [OpenCollection] = []
   private var kinds: [ObjectIdentifier: Session.Kind] = [:]
@@ -76,12 +78,16 @@ final class SessionCoordinator {
   /// with conflict markers in `conflictCache`, opens windows as `settings` say, keeps the work of
   /// merges in `workStore`, and shows what keeps a session from opening with `presentError`.
   ///
-  /// Every answer to the helper names `app`, the copy of Seamerge that runs.
+  /// Every answer to the helper names `app`, the copy of Seamerge that runs. For a file with
+  /// conflict markers that no helper hands over, the app asks the `git` that `findGit` finds,
+  /// away from the main actor, about the repository the file lies in, for `contextTimeLimit` at
+  /// most.
   init(
     socketURL: URL, clientRequirement: String, cache: CollectionCache = .standard,
     patchCache: PatchCache, conflictCache: ConflictCache, settings: UserSettings,
     workStore: MergeWorkStore, app: SeamergeCopy? = SeamergeCopy(appIn: .main),
-    presentError: @escaping (any Error) -> Void
+    findGit: @escaping @Sendable () -> Git? = { Git.installed() },
+    contextTimeLimit: Duration = .seconds(2), presentError: @escaping (any Error) -> Void
   ) {
     self.socketURL = socketURL
     self.app = app
@@ -91,6 +97,8 @@ final class SessionCoordinator {
     self.conflictCache = conflictCache
     self.settings = settings
     self.workStore = workStore
+    self.findGit = findGit
+    self.contextTimeLimit = contextTimeLimit
     self.presentError = presentError
   }
 
@@ -186,17 +194,22 @@ final class SessionCoordinator {
   }
 
   /// Opens a window for the files of `comparison` in their roles and returns once it shows: a
-  /// merge with a base, a comparison without one, or the files of two folders.
+  /// merge with a base, a comparison without one, the files of two folders, or the merge of the
+  /// sides of a file with conflict markers.
   ///
-  /// Such a session has no file to save to and no Git behind it. A side of text pasted from the
-  /// clipboard is named Clipboard, and its window removes the copy as it closes. A comparison
-  /// that takes a moment shows the headers of its files until it is ready. While the app quits,
-  /// nothing opens.
+  /// Such a session has no Git behind it, and but for a file with conflict markers, no file to
+  /// save to. A side of text pasted from the clipboard is named Clipboard, and its window removes
+  /// the copy as it closes. A comparison that takes a moment shows the headers of its files until
+  /// it is ready. While the app quits, nothing opens.
   ///
   /// - Throws: Why the files cannot be opened.
   func open(_ comparison: FileComparison) async throws(SessionLoadingError) {
     if let folders = comparison.folders {
       try await open(folders)
+      return
+    }
+    if let file = comparison.conflictFile {
+      try await openConflicts(in: file)
       return
     }
     let file = comparison.sessionFile(at:)
@@ -242,6 +255,49 @@ final class SessionCoordinator {
     }
     show(controller, kind: .diff) { _ in end() }
     collection.startComparing()
+  }
+
+  /// Keeps a copy of the sides of the file with conflict markers at `file` and merges them in a
+  /// window that saves into the file, as `seamerge resolve` does, but with no one waiting for it;
+  /// returns once the window shows, and the copy goes as it closes.
+  ///
+  /// The sides are named as the helper names them: by the labels of the markers, completed by
+  /// the state of the repository the file lies in, which `git` tells away from the main actor
+  /// within the time limit of the context; without `git`, by the labels alone.
+  ///
+  /// - Throws: Why the file gives no sides: it cannot be read, has no conflict markers, or its
+  ///   markers are broken; ``SessionLoadingError/comparisonFailed`` while the app quits, so that
+  ///   the file is not remembered as opened.
+  private func openConflicts(in file: URL) async throws(SessionLoadingError) {
+    guard !isFinishing else { throw .comparisonFailed }
+    async let detected = GitContext.detect(
+      forConflictsIn: file, findGit: findGit, within: contextTimeLimit)
+    let copy: ConflictCopy
+    do {
+      copy = try await conflictCache.keep(sidesOf: file)
+    } catch {
+      throw SessionLoadingError(error, file: file)
+    }
+    var git = await detected
+    git.hasCommonAncestor = copy.base != nil
+    let label = file.lastPathComponent
+    let controller: SessionWindowController
+    do {
+      controller = try await SessionWindowController.openMerge(
+        base: copy.base.map { SessionFile(url: $0, label: label) },
+        a: SessionFile(url: copy.a, label: label), b: SessionFile(url: copy.b, label: label),
+        mode: settings.comparisonMode,
+        context: SessionContext(resultURL: file, git: git, conflicts: copy),
+        undoManager: UndoManager(), settings: settings, workStore: workStore)
+    } catch {
+      copy.remove()
+      throw error
+    }
+    guard !isFinishing else {
+      controller.cancel()
+      throw .comparisonFailed
+    }
+    show(controller, kind: .merge) { _ in }
   }
 
   /// Serves the request of one helper until its window closes or the helper goes away.

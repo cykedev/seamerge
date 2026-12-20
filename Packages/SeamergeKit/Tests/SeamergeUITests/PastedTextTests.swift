@@ -303,13 +303,14 @@ import Testing
     #expect(sheet.window?.firstResponder === sheet.fields[.right])
   }
 
-  @Test func filesPastedInTheWelcomeWindowFillTheSheetAsFromTheDock() throws {
+  @Test func filesPastedInTheWelcomeWindowFillTheSheetAsFromTheDock() async throws {
     let files = try SampleFiles()
     let fixture = try WelcomeFixture()
     let urls = [try files.file("a.txt"), try files.file("o.txt"), try files.file("b.txt")]
 
     fixture.clipboard.copy(files: Array(urls.prefix(1)))
     try paste(in: fixture.window)
+    await fixture.controller.conflictCheck?.value
     #expect(try fixture.sheet().purpose == .compare)
     #expect(try fixture.files() == [urls[0], nil])
     try fixture.sheet().cancelOperation(nil)

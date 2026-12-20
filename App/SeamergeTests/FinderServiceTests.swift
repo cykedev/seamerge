@@ -73,6 +73,7 @@ struct FinderServiceTests {
     delegate.application(.shared, open: [file])
     delegate.applicationDidFinishLaunching(launch)
     await delegate.startWindowTask?.value
+    await delegate.welcomeWindowController?.conflictCheck?.value
 
     let window = try #require(delegate.welcomeWindowController?.window)
     defer { window.close() }
@@ -155,6 +156,34 @@ struct FinderServiceTests {
     #expect(fileFields(in: window).map(\.value) == [fileFieldValue(of: file), "empty"])
     let sheet = try #require(window.attachedSheet)
     #expect((sheet.firstResponder as? NSView)?.accessibilityLabel() == "Right")
+  }
+
+  /// One file with conflict markers, from the service or from the Dock and Open With, opens as
+  /// the merge of its sides at once, which saves into the file, and joins the recent
+  /// comparisons; the welcome window does not stay behind it.
+  @Test func oneFileWithConflictMarkersOpensAsAMergeAtOnce() async throws {
+    let sandbox = try AppSandbox()
+    let delegate = makeDelegate(in: sandbox)
+    let recorder = WindowRecorder()
+    delegate.coordinator.delegate = recorder
+    let text = "one\n<<<<<<< main\nmine\n=======\ntheirs\n>>>>>>> feature\n"
+    let served = try sandbox.file("served.txt", text)
+    let dropped = try sandbox.file("dropped.txt", text)
+
+    await delegate.compare(.one(served))
+    let fromService = await recorder.nextOpened()
+    delegate.application(.shared, open: [dropped])
+    await delegate.welcomeWindowController?.conflictCheck?.value
+    let fromDock = await recorder.nextOpened()
+
+    #expect(fromService.window?.representedURL == served)
+    #expect(fromDock.window?.representedURL == dropped)
+    #expect(fromDock.context.conflicts != nil)
+    #expect(delegate.welcomeWindowController?.window?.isVisible != true)
+    #expect(
+      delegate.recentComparisons.comparisons.map(\.conflictFile) == [dropped, served])
+    fromService.close()
+    fromDock.close()
   }
 
   @Test func threeFilesFillEveryFieldToShowTheirRolesBeforeTheMerge() async throws {

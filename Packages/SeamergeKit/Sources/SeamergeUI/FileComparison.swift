@@ -3,7 +3,8 @@ public import Foundation
 public import MergeModel
 
 /// Files that the user put together in the welcome window, each in its role: two to compare, three
-/// to merge, or two folders to compare file by file.
+/// to merge, or two folders to compare file by file; or a file with conflict markers, whose
+/// conflicts are resolved in place.
 public struct FileComparison: Sendable, Hashable {
   /// The file on the left: the older one of a comparison, A of a merge.
   public var left: URL
@@ -16,6 +17,10 @@ public struct FileComparison: Sendable, Hashable {
 
   /// Whether `left` and `right` are folders, whose files are compared with each other.
   public let comparesFolders: Bool
+
+  /// Whether `left` and `right` are the same file with conflict markers, whose sides are merged
+  /// and saved into it.
+  private let resolvesConflicts: Bool
 
   /// The sides that hold text pasted from the clipboard, by the location of its copy.
   public let pastedTexts: [URL: PastedText]
@@ -32,6 +37,7 @@ public struct FileComparison: Sendable, Hashable {
     self.base = base
     self.right = right
     comparesFolders = false
+    resolvesConflicts = false
     self.pastedTexts = pastedTexts.filter { url, _ in [left, base, right].contains(url) }
   }
 
@@ -65,7 +71,24 @@ public struct FileComparison: Sendable, Hashable {
     base = nil
     right = folder(folders.right)
     comparesFolders = true
+    resolvesConflicts = false
     pastedTexts = [:]
+  }
+
+  /// Puts the file with conflict markers at `file` in place, to merge the sides its markers set
+  /// apart and to save the result into it.
+  public init(resolvingConflictsIn file: URL) {
+    left = file
+    base = nil
+    right = file
+    comparesFolders = false
+    resolvesConflicts = true
+    pastedTexts = [:]
+  }
+
+  /// The file with conflict markers whose conflicts are resolved, if that is what this is.
+  public var conflictFile: URL? {
+    resolvesConflicts ? left : nil
   }
 
   /// The folders compared, if the comparison is one of two folders.
@@ -73,11 +96,14 @@ public struct FileComparison: Sendable, Hashable {
     comparesFolders ? FolderPair(left: left, right: right) : nil
   }
 
-  /// Whether the files are merged or compared.
-  public var kind: Session.Kind { base == nil ? .diff : .merge }
+  /// Whether the files are merged or compared; the sides of a file with conflict markers are
+  /// merged.
+  public var kind: Session.Kind { base == nil && !resolvesConflicts ? .diff : .merge }
 
-  /// The files from left to right, as the panes show them.
-  public var files: [URL] { [left, base, right].compactMap(\.self) }
+  /// The files from left to right, as the panes show them; a file with conflict markers once.
+  public var files: [URL] {
+    resolvesConflicts ? [left] : [left, base, right].compactMap(\.self)
+  }
 
   /// The file at `url`, one of ``files``, as a session reads it: named Clipboard if it holds
   /// pasted text, with the time it was pasted if another side holds pasted text as well, and
@@ -88,9 +114,13 @@ public struct FileComparison: Sendable, Hashable {
     return SessionFile(url: url, label: label)
   }
 
-  /// The names of the files from left to right, as a line of a list or a menu shows them.
+  /// The names of the files from left to right, as a line of a list or a menu shows them; the
+  /// name of a file with conflict markers alone.
   public var title: String {
     let names = files.map(\.lastPathComponent)
+    if resolvesConflicts {
+      return names[0]
+    }
     return names.count == 3
       ? String(
         localized: "\(names[0]) ↔ \(names[1]) ↔ \(names[2])", bundle: .module,
@@ -118,6 +148,11 @@ public struct FileComparison: Sendable, Hashable {
       return String(
         localized: "Compare the folder \(names[0]) with \(names[1])", bundle: .module,
         comment: "VoiceOver: a recent comparison of two folders, with their names.")
+    }
+    if resolvesConflicts {
+      return String(
+        localized: "Resolve the conflicts in \(names[0])", bundle: .module,
+        comment: "VoiceOver: a recent file with conflict markers, with its name.")
     }
     return names.count == 3
       ? String(

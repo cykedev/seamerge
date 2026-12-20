@@ -59,8 +59,14 @@ public final class WelcomeWindowController: NSWindowController {
   /// Where the sheet Compare Files keeps text pasted from the clipboard.
   let pastedTextCache: PastedTextCache
 
-  /// Whether a comparison is being opened from the list or from a drop.
-  private(set) var isOpening = false
+  /// Whether a comparison is being opened from the list, from a drop or from File > Resolve
+  /// Conflicts in File….
+  var isOpening = false
+
+  /// The look at a single file from a drop, the Dock or Paste for conflict markers, which opens
+  /// its merge or else puts it in a sheet, while it lasts; whoever handed over the file can wait
+  /// for it.
+  public internal(set) var conflictCheck: Task<Void, Never>?
 
   /// Reads and writes the settings of Git and Tower, or `nil` for a window without the line
   /// about Git.
@@ -218,8 +224,10 @@ public final class WelcomeWindowController: NSWindowController {
     }
   }
 
-  /// Opens `comparison` from the list or from a drop; once its window shows, remembers it and
-  /// closes, and otherwise shows it in its sheet with why it cannot be opened.
+  /// Opens `comparison` from the list, from a drop or from File > Resolve Conflicts in File…;
+  /// once its window shows, remembers it and closes, and otherwise shows it in its sheet with why
+  /// it cannot be opened, or for a file with conflict markers, which has no sheet of files, why
+  /// in a sheet on the window.
   func open(_ comparison: FileComparison) {
     guard !isOpening, let delegate else { return }
     isOpening = true
@@ -228,7 +236,11 @@ public final class WelcomeWindowController: NSWindowController {
       do {
         try await delegate.welcomeWindowController(self, open: comparison)
       } catch {
-        showFailure(error, opening: comparison)
+        if comparison.conflictFile != nil {
+          await showFailure(error)
+        } else {
+          showFailure(error, opening: comparison)
+        }
         return
       }
       didOpen(comparison)
@@ -283,14 +295,17 @@ extension WelcomeWindowController: NSWindowDelegate {
 }
 
 extension WelcomeWindowController: NSUserInterfaceValidations {
-  /// Set Up Git Integration… needs Git and no sheet on the window, and Paste text or files on
-  /// the clipboard that a sheet of files takes; the other commands of the window always work.
+  /// Set Up Git Integration… needs Git and no sheet on the window, Paste text or files on the
+  /// clipboard that a sheet of files takes, and Resolve Conflicts in File… no sheet but one of
+  /// files, nor a comparison being opened; the other commands of the window always work.
   public func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
     switch item.action {
     case #selector(showGitIntegration(_:)):
       canSetUpGitIntegration && integrationSheet == nil && window?.attachedSheet == nil
     case #selector(paste(_:)):
       canPaste
+    case #selector(showResolveConflicts(_:)):
+      canResolveConflicts
     default: true
     }
   }

@@ -10,13 +10,13 @@ import Testing
 /// does not compare.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1))) struct CompareFilesServiceTests {
-  @Test func oneFileGoesLeftInPlaceOfWhatWasThereWithTheFocusOnRight() throws {
+  @Test func oneFileGoesLeftInPlaceOfWhatWasThereWithTheFocusOnRight() async throws {
     let files = try SampleFiles()
     let fixture = try WelcomeFixture()
     let file = try files.file("a.txt")
     #expect(fixture.controller.fill(with: [try files.file("x.txt"), try files.file("y.txt")]))
 
-    fixture.controller.compare(with: file)
+    await fixture.controller.compare(with: file)
 
     let sheet = try fixture.sheet()
     #expect(sheet.purpose == .compare)
@@ -27,12 +27,12 @@ import Testing
     #expect(fixture.announcements.last == "a.txt added as Left")
   }
 
-  @Test func oneFolderGoesLeftAndNamesBothFieldsForFolders() throws {
+  @Test func oneFolderGoesLeftAndNamesBothFieldsForFolders() async throws {
     let files = try SampleFiles()
     let fixture = try WelcomeFixture()
     let folder = try files.subfolder("folder")
 
-    fixture.controller.compare(with: URL(filePath: folder.path(percentEncoded: false)))
+    await fixture.controller.compare(with: URL(filePath: folder.path(percentEncoded: false)))
 
     #expect(try fixture.files() == [folder, nil])
     #expect(try fixture.captions() == ["Left Folder", "Right Folder"])

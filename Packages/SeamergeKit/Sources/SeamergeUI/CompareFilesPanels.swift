@@ -13,12 +13,16 @@ enum FileChoice: Equatable {
 }
 
 /// The panels and sheets of a sheet of files: the open panel of a field, and the sheet that says
-/// why files could not be opened.
+/// why files could not be opened; and the open panel of File > Resolve Conflicts in File….
 @MainActor
 protocol CompareFilesPanels {
   /// Lets the user choose what `choice` allows for the field `role` of `window`, and returns it,
   /// a folder as a directory path, or `nil` if the user cancelled.
   func chooseFile(_ choice: FileChoice, for role: String, in window: NSWindow) async -> URL?
+
+  /// Lets the user choose a file with conflict markers on `window`, and returns it, or `nil` if
+  /// the user cancelled.
+  func chooseFileToResolve(in window: NSWindow) async -> URL?
 
   /// Shows on `window` why its files could not be opened, until the user dismisses it.
   func showFailure(_ error: any Error, in window: NSWindow) async
@@ -54,6 +58,22 @@ struct SystemPanels: CompareFilesPanels {
       localized: "Choose", bundle: .module, comment: "The button of the open panel of a field.")
     guard await panel.beginSheetModal(for: window) == .OK else { return nil }
     return panel.url.flatMap(FileDrop.entry(at:))
+  }
+
+  func chooseFileToResolve(in window: NSWindow) async -> URL? {
+    let panel = NSOpenPanel()
+    panel.canChooseFiles = true
+    panel.canChooseDirectories = false
+    panel.treatsFilePackagesAsDirectories = false
+    panel.allowsMultipleSelection = false
+    panel.message = String(
+      localized: "Choose a file with conflict markers.", bundle: .module,
+      comment: "Open panel of File > Resolve Conflicts in File….")
+    panel.prompt = String(
+      localized: "Resolve", bundle: .module,
+      comment: "The button of the open panel of File > Resolve Conflicts in File….")
+    guard await panel.beginSheetModal(for: window) == .OK else { return nil }
+    return panel.url
   }
 
   func showFailure(_ error: any Error, in window: NSWindow) async {

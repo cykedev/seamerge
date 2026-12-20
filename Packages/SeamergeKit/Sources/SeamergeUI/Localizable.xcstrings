@@ -752,6 +752,9 @@
     "Choose a file or folder, drop one here, or paste text" : {
       "comment" : "VoiceOver hint of a field of Compare Files, which takes folders and text as well."
     },
+    "Choose a file with conflict markers." : {
+      "comment" : "Open panel of File > Resolve Conflicts in File…."
+    },
     "Choose a file, or drop one here" : {
       "comment" : "VoiceOver hint of a field of Compare Files."
     },
@@ -938,6 +941,9 @@
     },
     "Conflicts" : {
       "comment" : "Toolbar items: the count of the open conflicts and the buttons that go through them."
+    },
+    "Conflicts in File" : {
+      "comment" : "Welcome window and File > Open Recent: the kind of a recent file with conflict markers, resolved in place."
     },
     "Connected Sides" : {
       "comment" : "View menu, toolbar and Settings: the files side by side with bands between changes."
@@ -1873,6 +1879,9 @@
     "Reset This Change" : {
       "comment" : "Merge menu command."
     },
+    "Resolve" : {
+      "comment" : "The button of the open panel of File > Resolve Conflicts in File…."
+    },
     "Resolve All Open Conflicts with A" : {
       "comment" : "Merge menu command."
     },
@@ -1881,6 +1890,9 @@
     },
     "Resolve Manually" : {
       "comment" : "Merge menu command."
+    },
+    "Resolve the conflicts in %@" : {
+      "comment" : "VoiceOver: a recent file with conflict markers, with its name."
     },
     "Resolved conflict, line %lld" : {
       "comment" : "VoiceOver: the mark of a decided conflict in the overview bar."
@@ -2133,6 +2145,9 @@
     },
     "Some of its characters don’t exist in %@. UTF-8 holds them all." : {
       "comment" : "Sheet: the result holds characters the encoding lacks."
+    },
+    "Some resolved text looks like conflict markers, so the file won’t open again with the same conflicts." : {
+      "comment" : "Sheet before saving with open conflicts, when lines outside them look like conflict markers."
     },
     "Space" : {
       "comment" : "Keyboard Shortcuts: the space bar, a single key of a command."

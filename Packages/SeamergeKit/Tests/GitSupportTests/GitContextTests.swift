@@ -275,6 +275,25 @@ struct GitContextTests {
     }
   }
 
+  /// Without `git`, even in a repository, the labels of the markers name the sides, as outside
+  /// a repository.
+  @Test func withoutGitOnlyTheMarkerLabelsRemain() throws {
+    try withSandbox { sandbox in
+      let repository = try sandbox.makeRepository("merge")
+
+      let context = GitContext.detect(
+        workingDirectory: repository, mergedFile: repository.appending(path: "story.txt"),
+        git: nil)
+
+      #expect(context.operation == nil)
+      #expect(context.local == MergeSide(name: .reference("HEAD")))
+      #expect(context.remote == MergeSide(name: .reference("feature")))
+      #expect(context.rebaseProgress == nil)
+      #expect(context.remainingConflictedFileCount == nil)
+      #expect(context.hasCommonAncestor)
+    }
+  }
+
   @Test func mergedFileOutsideTheRepositoryOfTheWorkingDirectoryLeavesItOut() throws {
     try withSandbox { sandbox in
       let repository = try sandbox.makeRepository("merge")

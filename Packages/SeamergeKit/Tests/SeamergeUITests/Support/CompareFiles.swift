@@ -231,6 +231,17 @@ final class PanelRecorder: CompareFilesPanels {
     return files.isEmpty ? nil : files.removeFirst()
   }
 
+  /// Answers with the next of its files, as the panel of File > Resolve Conflicts in File…, whose
+  /// role is noted as a file to resolve.
+  func chooseFileToResolve(in window: NSWindow) async -> URL? {
+    roles.append(Self.fileToResolve)
+    defer { choiceSink.yield() }
+    return files.isEmpty ? nil : files.removeFirst()
+  }
+
+  /// The role noted for the panel of File > Resolve Conflicts in File….
+  static let fileToResolve = "file to resolve"
+
   func showFailure(_ error: any Error, in window: NSWindow) async {
     failures.append(error.localizedDescription)
     failureSink.yield()
