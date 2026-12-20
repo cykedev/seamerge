@@ -19,6 +19,10 @@ extension SessionWindowController {
   /// version leaves it to be saved over the file, so the window counts as unsaved; reloading
   /// takes the file's text as the result, as a step of undo.
   private func reloadChangedResult() async {
+    guard context.conflicts == nil else {
+      await reloadChangedConflictFile()
+      return
+    }
     guard var saving, let url = saving.url, let window,
       let bytes = FileManager.default.contents(atPath: url.path(percentEncoded: false)),
       bytes != saving.diskBytes
@@ -140,7 +144,7 @@ extension SessionWindowController {
   /// The comparison of `files` in the kind and with the options and ignore rules of `session`,
   /// or `nil` if they cannot be compared, such as after one became binary; the window then keeps
   /// what it shows.
-  private func compare(
+  func compare(
     _ files: Session.Inputs<SourceFile>, as session: Session
   ) async -> Session? {
     do {
@@ -164,7 +168,7 @@ extension SessionWindowController {
   ///
   /// If decisions would be lost, `ask` asks first with their number.
   @discardableResult
-  private func replaceSession(
+  func replaceSession(
     with session: Session, askingWith ask: (Int, NSWindow) async -> Bool
   ) async -> Bool {
     guard let window else { return false }

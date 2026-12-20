@@ -73,6 +73,13 @@ protocol SessionPrompts: AnyObject {
   /// not saved, and asks whether to reload it rather than keep the window's version.
   func confirmReloadingChangedFile(_ name: String, in window: NSWindow) async -> Bool
 
+  /// Tells that the file with conflict markers `name`, which another app changed, has no
+  /// conflicts any more, and asks whether to close the window, which tells whether to.
+  func confirmClosingWithoutConflicts(_ name: String, in window: NSWindow) async -> Bool
+
+  /// Tells why the window cannot read a file it was asked to reload, as `error` says.
+  func reportFailedReading(_ error: SessionLoadingError, in window: NSWindow) async
+
   /// Asks whether to save the copied changes of the files `names` before they are lost, as by
   /// closing the window.
   func confirmSavingChanges(to names: [String], in window: NSWindow) async -> UnsavedChangesChoice
@@ -141,6 +148,18 @@ final class SessionSheets: SessionPrompts {
   func confirmSavingWithOpenConflicts(
     _ count: Int, gitTakesItAsResolved: Bool, in window: NSWindow
   ) async -> OpenConflictsChoice {
+    let alert = Self.openConflictsAlert(count, gitTakesItAsResolved: gitTakesItAsResolved)
+    return switch await Self.present(alert, in: window) {
+    case .alertFirstButtonReturn: .goToNextConflict
+    case .alertSecondButtonReturn: .saveWithMarkers
+    default: .cancel
+    }
+  }
+
+  /// The sheet before saving with `count` open conflicts, as
+  /// ``confirmSavingWithOpenConflicts(_:gitTakesItAsResolved:in:)`` shows it: Go to Next
+  /// Conflict, Save with Markers and Cancel.
+  static func openConflictsAlert(_ count: Int, gitTakesItAsResolved: Bool) -> NSAlert {
     let alert = NSAlert()
     alert.messageText = SessionToolbar.countText(openConflictCount: count, hasConflicts: true)
     alert.informativeText =
@@ -163,11 +182,7 @@ final class SessionSheets: SessionPrompts {
     ] {
       alert.addButton(withTitle: title)
     }
-    return switch await Self.present(alert, in: window) {
-    case .alertFirstButtonReturn: .goToNextConflict
-    case .alertSecondButtonReturn: .saveWithMarkers
-    default: .cancel
-    }
+    return alert
   }
 
   func confirmClosing(
@@ -422,12 +437,52 @@ final class SessionSheets: SessionPrompts {
       localized:
         "Keep your version to save over it later, or reload the file as it is now. You can undo reloading.",
       bundle: .module, comment: "Sheet: another app changed the result file; the choices.")
-    alert.addButton(
-      withTitle: String(
-        localized: "Keep My Version", bundle: .module,
-        comment: "Button: keep the result of the window and ignore the change on disk."))
+    alert.addButton(withTitle: Self.keepMyVersionTitle)
     alert.addButton(withTitle: Self.reloadTitle)
     return await Self.present(alert, in: window) == .alertSecondButtonReturn
+  }
+
+  func confirmClosingWithoutConflicts(_ name: String, in window: NSWindow) async -> Bool {
+    await Self.present(Self.withoutConflictsAlert(name), in: window) == .alertFirstButtonReturn
+  }
+
+  /// The sheet that tells that the file with conflict markers `name` has no conflicts any more,
+  /// as ``confirmClosingWithoutConflicts(_:in:)`` shows it: Close, and Keep My Version.
+  static func withoutConflictsAlert(_ name: String) -> NSAlert {
+    let alert = NSAlert()
+    alert.messageText = String(
+      localized: "“\(name)” has no conflict markers anymore.", bundle: .module,
+      comment: "Sheet: another app resolved the conflicts of the file that the window merges.")
+    alert.informativeText = String(
+      localized:
+        "Its conflicts were resolved elsewhere. Close the window, or keep your version to save it over the file later.",
+      bundle: .module,
+      comment: "Sheet: the file of the window has no conflicts any more; the choices.")
+    alert.addButton(
+      withTitle: String(
+        localized: "Close", bundle: .module,
+        comment: "Button: close the window of a file whose conflicts were resolved elsewhere."))
+    alert.addButton(withTitle: Self.keepMyVersionTitle)
+    return alert
+  }
+
+  func reportFailedReading(_ error: SessionLoadingError, in window: NSWindow) async {
+    _ = await Self.present(Self.failedReadingAlert(error), in: window)
+  }
+
+  /// The sheet that tells why a file cannot be read anew, as
+  /// ``reportFailedReading(_:in:)`` shows it.
+  static func failedReadingAlert(_ error: SessionLoadingError) -> NSAlert {
+    let alert = NSAlert()
+    alert.messageText = error.errorDescription ?? ""
+    alert.informativeText = [
+      error.recoverySuggestion,
+      String(
+        localized: "The window keeps what it shows, and reads the file again when it changes.",
+        bundle: .module,
+        comment: "Sheet after a changed file could not be read anew: what happens next."),
+    ].compactMap { $0 }.joined(separator: " ")
+    return alert
   }
 
   func confirmReloading(_ name: String?, discarding count: Int, in window: NSWindow) async -> Bool {
@@ -535,6 +590,12 @@ final class SessionSheets: SessionPrompts {
 
   private static var cancelTitle: String {
     String(localized: "Cancel", bundle: .module, comment: "Button: close the sheet and do nothing.")
+  }
+
+  private static var keepMyVersionTitle: String {
+    String(
+      localized: "Keep My Version", bundle: .module,
+      comment: "Button: keep the result of the window and ignore the change on disk.")
   }
 
   private static var reloadTitle: String {

@@ -12,6 +12,12 @@
         }
       }
     },
+    "“%@” has no conflict markers anymore." : {
+      "comment" : "Sheet: another app resolved the conflicts of the file that the window merges."
+    },
+    "“%@” has no conflict markers." : {
+      "comment" : "Alert: a file to resolve holds no conflict markers."
+    },
     "“%@” is a binary file." : {
       "comment" : "Merge of a file that is not text, such as “logo.png” is a binary file."
     },
@@ -826,6 +832,9 @@
         }
       }
     },
+    "Close" : {
+      "comment" : "Button: close the window of a file whose conflicts were resolved elsewhere."
+    },
     "Close and compare no more files of this run" : {
       "comment" : "Help tag of File > Skip Remaining Files."
     },
@@ -1348,6 +1357,9 @@
     "Fit the images in their panes" : {
       "comment" : "Help tag of View > Zoom to Fit."
     },
+    "Fix the markers in a text editor." : {
+      "comment" : "Alert: what to do about broken conflict markers."
+    },
     "Folder Comparison" : {
       "comment" : "Welcome window: the kind of a recent comparison of two folders."
     },
@@ -1510,6 +1522,12 @@
     "ISO 8859-1" : {
       "comment" : "Encoding: ISO Latin 1."
     },
+    "Its conflicts are resolved already, or it never had any." : {
+      "comment" : "Alert: why a file to resolve holds no conflict markers."
+    },
+    "Its conflicts were resolved elsewhere. Close the window, or keep your version to save it over the file later." : {
+      "comment" : "Sheet: the file of the window has no conflicts any more; the choices."
+    },
     "Keep My Version" : {
       "comment" : "Button: keep the result of the window and ignore the change on disk."
     },
@@ -1557,6 +1575,18 @@
     },
     "LF" : {
       "comment" : "Line endings: line feed."
+    },
+    "Line %lld closes a conflict that has no line =======." : {
+      "comment" : "Alert: broken conflict markers, a conflict without its separator."
+    },
+    "Line %lld is a line ||||||| after ======= or a second one in a conflict." : {
+      "comment" : "Alert: broken conflict markers, a base marker out of place."
+    },
+    "Line %lld is a second line ======= in a conflict." : {
+      "comment" : "Alert: broken conflict markers, a separator twice in one conflict."
+    },
+    "Line %lld opens a conflict within a conflict." : {
+      "comment" : "Alert: broken conflict markers, a conflict opened twice."
     },
     "Line Endings" : {
       "comment" : "Line endings: the label in the details of a side, LF, CRLF or CR, and the submenu of the File menu that chooses those of the result."
@@ -2167,6 +2197,15 @@
     "The comparison failed. Try again, or use another tool for this file." : {
       "comment" : "Comparison window: the comparison failed for another reason."
     },
+    "The conflict at line %lld has a base section where the first has none, or none where it has one." : {
+      "comment" : "Alert: broken conflict markers, base sections in only some conflicts."
+    },
+    "The conflict at line %lld has no line >>>>>>> after it." : {
+      "comment" : "Alert: broken conflict markers, a conflict that never closes."
+    },
+    "The conflict markers in “%@” are broken." : {
+      "comment" : "Alert: a file with conflict markers whose markers set apart no whole conflict."
+    },
     "The file may be damaged or incomplete. Open it in the app that made it." : {
       "comment" : "Alert: what to do about an image that cannot be decoded."
     },
@@ -2248,6 +2287,9 @@
           }
         }
       }
+    },
+    "The window keeps what it shows, and reads the file again when it changes." : {
+      "comment" : "Sheet after a changed file could not be read anew: what happens next."
     },
     "The window still shows the previous comparison." : {
       "comment" : "Sheet after switching the comparison failed: what happens next."
