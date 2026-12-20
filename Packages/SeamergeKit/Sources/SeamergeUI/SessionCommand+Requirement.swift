@@ -128,6 +128,11 @@ extension SessionCommand {
     /// toggle that may switch.
     case toggle(Role)
 
+    /// Using the selected lines needs lines selected in a pane of an input of a merge, in a
+    /// changed block that they change: lines that it does not take yet, or, once it takes every
+    /// one, lines that it may give up.
+    case selectedLines
+
     /// Resolving by hand needs a current block in a merge whose result is in view.
     case currentResultBlock
 
@@ -226,6 +231,7 @@ extension SessionCommand {
     case .toggleSourceA: .toggle(.a)
     case .toggleSourceBase: .toggle(.base)
     case .toggleSourceB: .toggle(.b)
+    case .useSelectedLines: .selectedLines
     case .resolveManually: .currentResultBlock
     case .resetChange: .resettableBlock
     case .reopenAllConflicts: .resettableConflicts

@@ -886,6 +886,7 @@ extension SessionWindowController: NSUserInterfaceValidations {
     case .toggleSyntaxHighlighting: highlightsSyntax
     case .toggleLineWrapping: presentation.wrapsLines
     case .toggleIdenticalFiles: collectionNavigator?.filter.showsIdenticalFiles ?? false
+    case .useSelectedLines: selectedLines?.removes ?? false
     case .showSideBySide, .showHighlight, .showSwipe, .showToggle:
       ImageView(command: command) == shownImageView
     case .toggleChangeSpotlight: imageDisplay.showsSpotlight
@@ -997,6 +998,8 @@ extension SessionWindowController: NSUserInterfaceValidations {
       decisionPlan(choosing: roles).map { !$0.isEmpty } ?? false
     case .toggle(let role):
       decisionPlan(toggling: role).map { !$0.isEmpty } ?? false
+    case .selectedLines:
+      selectedLines?.hasEffect ?? false
     case .currentResultBlock:
       currentResultBlock != nil && layout.resultPane?.isShown == true
     case .resettableBlock:

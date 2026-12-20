@@ -256,6 +256,10 @@ public enum SessionCommand: CaseIterable, Sendable {
   /// Takes nothing for the current block, which leaves it empty.
   case useNone
 
+  /// Takes the lines selected in a pane of A, the base or B into their blocks, or takes them out
+  /// again once every one of them is taken.
+  case useSelectedLines
+
   /// Adds A's text to the current block after the texts already taken, or takes it out.
   case toggleSourceA
 
@@ -498,6 +502,10 @@ public enum SessionCommand: CaseIterable, Sendable {
     case .useBThenA:
       String(localized: "Use B Then A", bundle: .module, comment: "Merge menu command.")
     case .useNone: String(localized: "Use None", bundle: .module, comment: "Merge menu command.")
+    case .useSelectedLines:
+      String(
+        localized: "Use Selected Lines", bundle: .module,
+        comment: "Merge menu command: take the lines selected in a side into their blocks.")
     case .toggleSourceA: Role.a.letter
     case .toggleSourceBase: Role.base.letter
     case .toggleSourceB: Role.b.letter
@@ -655,6 +663,11 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(
         localized: "Show as Text", bundle: .module,
         comment: "View menu command: shows the text of an SVG file, which shows as an image.")
+    case .useSelectedLines:
+      String(
+        localized: "Remove Selected Lines", bundle: .module,
+        comment:
+          "Merge menu command, while every selected line is taken: take them out of their blocks.")
     default:
       nil
     }
@@ -911,6 +924,7 @@ public enum SessionCommand: CaseIterable, Sendable {
     case .useAThenB: #selector(SessionWindowController.useAThenB(_:))
     case .useBThenA: #selector(SessionWindowController.useBThenA(_:))
     case .useNone: #selector(SessionWindowController.useNone(_:))
+    case .useSelectedLines: #selector(SessionWindowController.useSelectedLines(_:))
     case .toggleSourceA: #selector(SessionWindowController.toggleSourceA(_:))
     case .toggleSourceBase: #selector(SessionWindowController.toggleSourceBase(_:))
     case .toggleSourceB: #selector(SessionWindowController.toggleSourceB(_:))

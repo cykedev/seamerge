@@ -369,6 +369,7 @@ import Testing
       Use A Then B ⌘4
       Use B Then A ⌘5
       Use None ⌘6
+      Use Selected Lines ⌘7
       Toggle Source ▸
         A ⌥⌘1
         Base ⌥⌘2

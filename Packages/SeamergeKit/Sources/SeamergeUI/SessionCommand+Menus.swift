@@ -73,8 +73,8 @@ extension SessionCommand {
     case .merge:
       [
         [
-          .useA, .useBase, .useB, .useAThenB, .useBThenA, .useNone, .toggleSourceA,
-          .toggleSourceBase, .toggleSourceB, .resolveManually,
+          .useA, .useBase, .useB, .useAThenB, .useBThenA, .useNone, .useSelectedLines,
+          .toggleSourceA, .toggleSourceBase, .toggleSourceB, .resolveManually,
         ],
         [.resetChange, .reopenAllConflicts, .resetAllDecisions],
         [.resolveAllWithA, .resolveAllWithB],

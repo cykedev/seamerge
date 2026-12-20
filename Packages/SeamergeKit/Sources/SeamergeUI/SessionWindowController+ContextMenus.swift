@@ -23,7 +23,9 @@ extension SessionWindowController {
       } else {
         // The single column offers the copies as well, without decisions of its own.
         let role = layout.sourcePanes.first { $0.pane === pane }?.role
-        groups.append((role.map(sourceDecisionItems(for:)) ?? []) + copyItems())
+        groups.append(
+          selectedLinesItems(in: pane, at: hit) + (role.map(sourceDecisionItems(for:)) ?? [])
+            + copyItems())
       }
     }
     // On a changed block, resetting it comes first; on unchanged text, the jump to the next
@@ -42,6 +44,25 @@ extension SessionWindowController {
       }
     }
     return menu
+  }
+
+  /// Use Selected Lines for the selection of `pane`, named as it acts there, if it has an effect
+  /// and the click at `hit` is on one of the selected lines of a changed block.
+  ///
+  /// A secondary click leaves the selection as it is; elsewhere, the menu is about the block
+  /// under the pointer alone, as without a selection.
+  private func selectedLinesItems(in pane: PaneView, at hit: PaneHit) -> [NSMenuItem] {
+    guard imageMerge == nil, let block = hit.block,
+      pane.content.lineNumbers.indices.contains(hit.row),
+      pane.selectedLinesByBlock[block]?.contains(Int(pane.content.lineNumbers[hit.row])) == true,
+      let selected = selectedLines(in: pane), selected.hasEffect
+    else { return [] }
+    let command = SessionCommand.useSelectedLines
+    let lines = item(
+      selected.removes ? command.alternateTitle ?? command.title : command.title,
+      action: command.action, target: self)
+    lines.representedObject = pane
+    return [lines]
   }
 
   /// The decisions that the pane of `role` offers for the current block: taking its version,

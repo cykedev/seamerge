@@ -1837,6 +1837,9 @@
     "Remove Rule" : {
       "comment" : "Settings: the − below the ignore rules for VoiceOver, the context menu and Undo."
     },
+    "Remove Selected Lines" : {
+      "comment" : "Merge menu command, while every selected line is taken: take them out of their blocks."
+    },
     "Remove the selected rule" : {
       "comment" : "Help tag of the − below the ignore rules."
     },
@@ -1851,6 +1854,29 @@
     },
     "Remove this file from the field" : {
       "comment" : "Help tag of the button that empties a field of Compare Files."
+    },
+    "Removed %lld lines of %@" : {
+      "comment" : "VoiceOver after Remove Selected Lines, such as Removed 2 lines of B.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Removed %lld line of %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Removed %lld lines of %@"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "Removes these lines from %@." : {
       "comment" : "VoiceOver hint of the bin at the seam, where the other side has no lines, such as from main.swift."
@@ -2194,6 +2220,9 @@
     "Tab Width" : {
       "comment" : "Settings: the width of a tab."
     },
+    "Take all lines of %@: %lld of %lld taken" : {
+      "comment" : "Help tag of a toggle of which a block takes some lines, such as Take all lines of feature/login: 2 of 5 taken."
+    },
     "Take the version of %@." : {
       "comment" : "Help tag of a toggle, such as Take the version of feature/login."
     },
@@ -2422,11 +2451,37 @@
     "Use None" : {
       "comment" : "Merge menu command."
     },
+    "Use Selected Lines" : {
+      "comment" : "Merge menu command: take the lines selected in a side into their blocks."
+    },
     "Use Selection for Find" : {
       "comment" : "Edit > Find."
     },
     "Use Version of %@" : {
       "comment" : "Context menu of a changed block of a side, such as Use Version of main."
+    },
+    "Used %lld lines of %@" : {
+      "comment" : "VoiceOver after Use Selected Lines, such as Used 2 lines of B.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Used %lld line of %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Used %lld lines of %@"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "Using %@" : {
       "comment" : "The image of a side that a merge of images takes as a whole, such as Using A."

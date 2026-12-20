@@ -74,6 +74,7 @@ extension SessionCommand {
     case .useAThenB: return ("4", [.command])
     case .useBThenA: return ("5", [.command])
     case .useNone: return ("6", [.command])
+    case .useSelectedLines: return ("7", [.command])
     // The sources of a block exist only in a merge; a comparison has the views of images there.
     case .toggleSourceA: return kind == .merge ? ("1", [.option, .command]) : nil
     case .toggleSourceBase: return kind == .merge ? ("2", [.option, .command]) : nil
