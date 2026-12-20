@@ -7,11 +7,12 @@ import os
 ///
 /// Work lasts 30 days after its file was last written, and the folder keeps at most the 100
 /// newest; the store removes the rest after each write and whenever asked, the oldest first. A
-/// file named `<key>.json` holds work of format version 1, the only one this store reads and
-/// writes; another format version would have a name of its own. The store never touches a file
-/// of another name: other files and files of other format versions stay where they are and do
-/// not count. Every file operation runs on the store's own executor, off the main actor and one
-/// after another.
+/// file named `<key>.json` holds work of format version 1, or of version 2 where the work takes
+/// some lines of a version, which only version 2 holds. Earlier versions of the app pass over a
+/// file of version 2 and leave it, until they keep work of the same merge themselves, which
+/// replaces it. The store never touches a file of another name: other files stay where they are
+/// and do not count. Every file operation runs on the store's own executor, off the main actor
+/// and one after another.
 public actor MergeWorkStore {
   /// How long work is kept after its file was last written.
   static let lifetime: TimeInterval = 30 * 24 * 60 * 60
@@ -120,7 +121,7 @@ public actor MergeWorkStore {
   /// Removes work whose file was last written longer than ``lifetime`` ago, and all but the
   /// ``capacity`` newest, the oldest first.
   ///
-  /// Only files named like work of this format version count; every other file stays.
+  /// Only files named like the work of a merge count; every other file stays.
   public func removeExpired() {
     let urls: [URL]
     do {
@@ -135,7 +136,7 @@ public actor MergeWorkStore {
     }
 
     var files: [(url: URL, writtenAt: Date)] = []
-    for url in urls where Self.holdsWorkOfThisVersion(url) {
+    for url in urls where Self.isNamedLikeWork(url) {
       do {
         guard
           let writtenAt = try url.resourceValues(forKeys: [.contentModificationDateKey])
@@ -164,8 +165,8 @@ public actor MergeWorkStore {
     folder.appending(path: "\(key.rawValue).json", directoryHint: .notDirectory)
   }
 
-  /// Whether the file at `url` is named like the work of a merge in this format version.
-  private static func holdsWorkOfThisVersion(_ url: URL) -> Bool {
+  /// Whether the file at `url` is named like the work of a merge.
+  private static func isNamedLikeWork(_ url: URL) -> Bool {
     url.pathExtension == "json"
       && MergeKey(rawValue: url.deletingPathExtension().lastPathComponent) != nil
   }
@@ -177,7 +178,7 @@ public actor MergeWorkStore {
   ) -> MergeWorkStoreError {
     do {
       let version = try JSONDecoder().decode(FormatVersion.self, from: data).formatVersion
-      return version == MergeWork.formatVersion
+      return MergeWork.readableFormatVersions.contains(version)
         ? .unreadable(reason: error.localizedDescription) : .unknownFormatVersion(version)
     } catch {
       return .unreadable(reason: error.localizedDescription)

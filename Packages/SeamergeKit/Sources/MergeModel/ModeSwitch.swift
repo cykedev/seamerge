@@ -18,8 +18,10 @@ extension ResultDocument {
   /// The switch to `session`, a new comparison of the same files, keeping each decision whose
   /// block has the same lines in every input there.
   ///
-  /// A kept decision keeps its sources, or its text if it was edited by hand; if its sources are
-  /// those the new block is loaded with, the block is untouched or automatic. Every other block
+  /// A kept decision keeps its sources and the lines it takes of them, or its text if it was
+  /// edited by hand; if its sources are those the new block is loaded with, the block is
+  /// untouched or automatic. A decision that takes some lines of an input moves only if the input
+  /// has as many lines in the new block, so that each line keeps its place. Every other block
   /// starts as after loading.
   ///
   /// - Parameters:
@@ -45,7 +47,7 @@ extension ResultDocument {
   /// shifted by the lines added or removed before them, and that has exactly the same text in
   /// each. Text typed by hand moves with its block. A block with the same text elsewhere does not
   /// count: every decision that cannot move to its own place is discarded and counted, so that
-  /// the window can ask first.
+  /// the window can ask first. The lines a decision takes move with it.
   ///
   /// - Parameters:
   ///   - session: A merge of the files of this document's session after they changed, in the
@@ -81,6 +83,10 @@ extension ResultDocument {
   ///   - matches: The index of a decided block of this document for each block of `session`
   ///     that takes over its decision.
   ///   - decidedCount: How many blocks of this document have a decision.
+  ///
+  /// A decision that takes some lines of an input whose block in `session` has another number of
+  /// lines of it does not move, because its lines would not be the same: every mode but the exact
+  /// one ends a line at a CR that no LF follows, so the same bytes can hold more lines.
   private func plan(
     carrying matches: [Int: Int], decidedCount: Int, to session: Session, text: String
   ) -> ModeSwitch {
@@ -88,12 +94,17 @@ extension ResultDocument {
     var decisions: [Int: CarriedDecision] = [:]
     for (id, index) in matches {
       let segment = segments[index]
+      let old = self.session.blocks[index]
+      let new = session.blocks[id]
+      guard
+        segment.takenLines.keys.allSatisfy({ old.lines(in: $0).count == new.lines(in: $0).count })
+      else { continue }
       decisions[id] = CarriedDecision(
         segment: segment, editedText: segment.state == .edited ? String(oldTexts[index]) : nil)
     }
     return ModeSwitch(
       plan: planCarrying(decisions, to: session),
-      discardedDecisionCount: decidedCount - matches.count)
+      discardedDecisionCount: decidedCount - decisions.count)
   }
 
   /// The plan that replaces the result with that of `session`, in which each block that

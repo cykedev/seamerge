@@ -1,3 +1,5 @@
+import Foundation
+
 /// How work kept from an earlier session goes into a result as loaded.
 public struct WorkRestoration: Sendable {
   /// The plan that puts the work into the result, as a single undo step; empty if no block takes
@@ -21,9 +23,10 @@ extension ResultDocument {
   /// the same text, decisions and text typed by hand, except that open conflicts show the previews
   /// of this document. Otherwise, as after another version of the engine or another merge
   /// strategy, each decision moves to the block with the same lines in base, A and B, as when
-  /// switching the comparison mode, together with its text typed by hand; every other block
-  /// starts as loaded and is counted in ``WorkRestoration/restartedBlockCount``. Nothing of the
-  /// work is dropped without being counted.
+  /// switching the comparison mode, together with its text typed by hand and the lines it takes
+  /// in part; every other block starts as loaded and is counted in
+  /// ``WorkRestoration/restartedBlockCount``. Nothing of the work is dropped without being
+  /// counted.
   ///
   /// The work sets neither the comparison mode nor the format of the result; the caller compares
   /// the files in ``MergeWork/mode`` before and applies ``MergeWork/format`` itself.
@@ -53,8 +56,8 @@ extension ResultDocument {
     for (index, saved) in work.segments.enumerated() {
       let block = session.blocks[index]
       if let decision = saved.decision {
-        guard takesPart(decision) else { return nil }
-        restored[index] = Segment(state: decision.state, sources: decision.sources)
+        guard takesPart(decision, in: block) else { return nil }
+        restored[index] = Self.segment(of: decision)
       }
       let segmentText: String
       if restored[index].state == .open {
@@ -107,9 +110,9 @@ extension ResultDocument {
       guard let decision = saved.decision else { continue }
       decidedCount += 1
       guard let target = blocksByPlace[decision.byteRanges], decisions[target] == nil,
-        takesPart(decision)
+        takesPart(decision, in: session.blocks[target])
       else { continue }
-      let segment = Segment(state: decision.state, sources: decision.sources)
+      let segment = Self.segment(of: decision)
       if decision.state == .edited {
         guard let segmentText else { continue }
         decisions[target] = CarriedDecision(segment: segment, editedText: segmentText)
@@ -124,10 +127,28 @@ extension ResultDocument {
       currentBlock: current.map { session.blocks[$0] })
   }
 
-  /// Whether `decision` can go into a block of this document: it is no open conflict, which only
-  /// a conflict as loaded is, and its sources take part in the merge.
-  private func takesPart(_ decision: MergeWork.Decision) -> Bool {
+  /// Whether `decision` can go into `block`: it is no open conflict, which only a conflict as
+  /// loaded is, its sources take part in the merge, and the lines it takes in part are lines of
+  /// toggles it switches on in the block.
+  private func takesPart(_ decision: MergeWork.Decision, in block: Block) -> Bool {
     let roles = session.files.roles
     return decision.state != .open && decision.sources.allSatisfy(roles.contains)
+      && fits(decision.takenLines, sources: decision.sources, in: block)
+  }
+
+  /// Whether `takenLines` fit `sources` in `block`: each entry belongs to the first input of a
+  /// toggle that the sources switch on, and holds some, but not all, of its lines.
+  private func fits(_ takenLines: [Role: IndexSet], sources: [Role], in block: Block) -> Bool {
+    let switchedOn = SegmentTexts.toggles(switchedOnBy: sources, among: texts.toggles(in: block))
+    return takenLines.allSatisfy { role, lines in
+      let lineCount = block.lines(in: role).count
+      return switchedOn.contains { $0.roles.first == role } && !lines.isEmpty
+        && lines.count < lineCount && lines.last.map { $0 < lineCount } == true
+    }
+  }
+
+  /// The segment that `decision` gives a block, without its length.
+  private static func segment(of decision: MergeWork.Decision) -> Segment {
+    Segment(state: decision.state, sources: decision.sources, takenLines: decision.takenLines)
   }
 }

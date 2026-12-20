@@ -169,7 +169,7 @@ struct MergeWorkStoreTests {
       try Self.writeFile(
         "{\"formatVersion\": 1, \"key\":", named: "\(damaged.key.rawValue).json", in: folder)
       try Self.writeFile(
-        "{\"formatVersion\": 2}", named: "\(newer.key.rawValue).json", in: folder)
+        "{\"formatVersion\": 3}", named: "\(newer.key.rawValue).json", in: folder)
       let other = try await Self.work(4)
       try await store.write(other)
       try FileManager.default.moveItem(
@@ -181,7 +181,7 @@ struct MergeWorkStoreTests {
       } throws: {
         if case .unreadable = $0 as? MergeWorkStoreError { true } else { false }
       }
-      await #expect(throws: MergeWorkStoreError.unknownFormatVersion(2)) {
+      await #expect(throws: MergeWorkStoreError.unknownFormatVersion(3)) {
         try await store.read(newer.key)
       }
       await #expect {

@@ -1,6 +1,7 @@
 import Foundation
-import MergeModel
 import Testing
+
+@testable import MergeModel
 
 /// The text of a merge result as the result pane holds it: it carries out the plans of its
 /// document and keeps the undo and redo stacks.
@@ -98,8 +99,10 @@ struct ResultBuffer {
   }
 
   /// Records an issue for each invariant of the result that does not hold, and returns whether
-  /// all of them hold: the segments cover the text, every block has a segment, and an open
-  /// conflict holds exactly its preview.
+  /// all of them hold: the segments cover the text, every block has a segment, an open
+  /// conflict holds exactly its preview, the lines a segment takes in part are some, but not
+  /// all, lines of an input it takes, keyed by the first input of its toggle, and a segment
+  /// that is not edited holds the text that its sources and lines give.
   @discardableResult
   func checkInvariants(
     _ comment: @autoclosure () -> Comment? = nil, sourceLocation: SourceLocation = #_sourceLocation
@@ -113,8 +116,49 @@ struct ResultBuffer {
         document.segment(for: block).state != .open
           || text(of: block) == document.previewText(for: block)
       }
+    holds =
+      holds
+      && blocks.allSatisfy { block in
+        let segment = document.segment(for: block)
+        return document.session.inputs.roles.allSatisfy { role in
+          guard let lines = document.takenLines(of: role, in: block) else { return true }
+          return segment.sources.contains(role) && !lines.isEmpty
+            && lines.count < block.lines(in: role).count
+            && lines.last.map { $0 < block.lines(in: role).count } == true
+        }
+          && segment.takenLines.keys.allSatisfy { key in
+            document.toggles(in: block).contains { $0.roles.first == key }
+          }
+      }
+    holds = holds && holdsTheTextsOfItsDecisions
     #expect(holds, comment(), sourceLocation: sourceLocation)
     return holds
+  }
+}
+
+extension ResultBuffer {
+  /// Whether every segment that is neither edited nor open holds the text that its sources and
+  /// the lines it takes give, joined as the engine joins texts.
+  ///
+  /// Typing may remove the text after a segment that holds the last line of a file without a
+  /// line ending, which then keeps the line ending it got while text followed; only there does
+  /// that one line ending not count.
+  fileprivate var holdsTheTextsOfItsDecisions: Bool {
+    let segments = document.segments
+    let actual = segmentTexts
+    var edited: [Int: String] = [:]
+    for index in segments.indices where segments[index].state == .edited {
+      edited[index] = actual[index]
+    }
+    let expected = document.texts.texts(of: segments, in: blocks, editedTexts: edited)
+    let lineEnding = document.texts.lineEnding
+    let endingWithoutLineEnding = Set(document.texts.blocksEndingWithoutLineEnding)
+    return segments.indices.allSatisfy { index in
+      segments[index].state == .open || expected[index] == actual[index]
+        || endingWithoutLineEnding.contains(index)
+          && !SegmentTexts.endsWithLineEnding(expected[index])
+          && expected[index] + lineEnding == actual[index]
+    }
   }
 }
 

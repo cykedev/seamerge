@@ -1,8 +1,10 @@
+import Foundation
 import MergeModel
 import RandomTestSupport
 import Testing
 
-/// Random sequences of edits, decisions, resets, mode switches, undo and redo.
+/// Random sequences of edits, decisions, lines taken in part, resets, mode switches, undo and
+/// redo.
 struct ResultFuzzTests {
   /// One action on a result, as a user may take it.
   enum Action: CustomStringConvertible {
@@ -12,6 +14,8 @@ struct ResultFuzzTests {
     case choose([Role], block: Int)
     case resolveOpenConflicts([Role])
     case resolveByHand(block: Int)
+    case useLines(IndexSet, Role, block: Int)
+    case removeLines(IndexSet, Role, block: Int)
     case reset(block: Int)
     case resetConflicts
     case resetAll
@@ -27,6 +31,10 @@ struct ResultFuzzTests {
       case .choose(let roles, let block): "choose \(roles) in \(block)"
       case .resolveOpenConflicts(let roles): "resolve open conflicts with \(roles)"
       case .resolveByHand(let block): "resolve \(block) by hand"
+      case .useLines(let lines, let role, let block):
+        "use lines \(Array(lines)) of \(role) in \(block)"
+      case .removeLines(let lines, let role, let block):
+        "remove lines \(Array(lines)) of \(role) in \(block)"
       case .reset(let block): "reset \(block)"
       case .resetConflicts: "reset conflicts"
       case .resetAll: "reset all"
@@ -101,7 +109,10 @@ struct ResultFuzzTests {
       }
     }
     guard !buffer.blocks.isEmpty else { return .type("x", 0..<0) }
-    switch Int.random(in: 0..<20, using: &generator) {
+    func someLines() -> IndexSet {
+      IndexSet((0..<6).filter { _ in Bool.random(using: &generator) })
+    }
+    switch Int.random(in: 0..<22, using: &generator) {
     case 0..<7:
       let length = buffer.text.utf16.count
       let text = ["", "x", "\n", "ä", "yz\n", "\r\n"].randomElement(using: &generator) ?? ""
@@ -122,7 +133,11 @@ struct ResultFuzzTests {
     case 16: return .resetAll
     case 17: return .switchMode
     case 18: return .undo
-    default: return .redo
+    case 19: return .redo
+    case 20:
+      return .useLines(someLines(), roles.randomElement(using: &generator) ?? .a, block: block)
+    default:
+      return .removeLines(someLines(), roles.randomElement(using: &generator) ?? .a, block: block)
     }
   }
 }
@@ -146,6 +161,12 @@ extension ResultBuffer {
     case .choose(let roles, let index): perform(document.planChoosing(roles, in: block(index)))
     case .resolveOpenConflicts(let roles): perform(document.planResolvingOpenConflicts(with: roles))
     case .resolveByHand(let index): perform(document.planResolvingByHand(block(index)).plan)
+    case .useLines(let lines, let role, let index):
+      perform(document.planUsingLines([block(index): lines], of: role))
+    case .removeLines(let lines, let role, let index):
+      let plan = document.planRemovingLines([block(index): lines], of: role)
+      #expect(document.canRemoveLines([block(index): lines], of: role) == !plan.isEmpty)
+      perform(plan)
     case .reset(let index): perform(document.planResetting(block(index)))
     case .resetConflicts: perform(document.planResettingConflicts())
     case .resetAll: perform(document.planResettingAll())

@@ -187,7 +187,10 @@ struct MergeWorkTests {
     let work = try #require(try buffer.capturedWork())
 
     #expect(throws: DecodingError.self) {
-      try Self.decoding(work) { $0["formatVersion"] = 2 }
+      try Self.decoding(work) { $0["formatVersion"] = 3 }
+    }
+    #expect(throws: DecodingError.self) {
+      try Self.decoding(work) { $0["formatVersion"] = 0 }
     }
   }
 

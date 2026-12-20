@@ -22,6 +22,7 @@ extension MergeWork: Codable {
     case length
     case state
     case sources
+    case lines
     case bytes
   }
 
@@ -30,13 +31,15 @@ extension MergeWork: Codable {
     case bytes
   }
 
-  /// Encodes the work together with ``formatVersion``.
+  /// Encodes the work together with the version of its format: 1, the format that earlier
+  /// versions of the app read, unless a block takes some lines of a version, which only
+  /// version 2 holds.
   ///
   /// The time is written as seconds since the reference date of `Date`, which decodes to the same
   /// time exactly.
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(Self.formatVersion, forKey: .formatVersion)
+    try container.encode(encodedFormatVersion, forKey: .formatVersion)
     try container.encode(key.rawValue, forKey: .key)
     try container.encode(savedAt.timeIntervalSinceReferenceDate, forKey: .savedAt)
     try container.encode(mode.codingName, forKey: .mode)
@@ -57,23 +60,32 @@ extension MergeWork: Codable {
       if let decision = segment.decision {
         try saved.encode(decision.state.codingName, forKey: .state)
         try saved.encode(decision.sources.map(\.codingName), forKey: .sources)
+        if !decision.takenLines.isEmpty {
+          try saved.encode(
+            Dictionary(
+              uniqueKeysWithValues: decision.takenLines.map { role, lines in
+                (role.codingName, lines.rangeView.map(\.bounds))
+              }),
+            forKey: .lines)
+        }
         try saved.encode(decision.byteRanges.map(\.bounds), forKey: .bytes)
       }
     }
   }
 
-  /// Decodes work of the current ``formatVersion``.
+  /// Decodes work of one of the ``readableFormatVersions``.
   ///
-  /// - Throws: `DecodingError` if the data is no work of this format version, or if a value is
+  /// - Throws: `DecodingError` if the data is no work of these format versions, or if a value is
   ///   out of place: an unknown name, a negative length or offset, segments whose lengths do not
-  ///   add up to the text, or a decision that only a conflict as loaded can have.
+  ///   add up to the text, a decision that only a conflict as loaded can have, or lines taken in
+  ///   part in version 1, which has none.
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     let version = try container.decode(Int.self, forKey: .formatVersion)
-    guard version == Self.formatVersion else {
+    guard Self.readableFormatVersions.contains(version) else {
       throw DecodingError.dataCorruptedError(
         forKey: .formatVersion, in: container,
-        debugDescription: "Format version \(version) is not \(Self.formatVersion)")
+        debugDescription: "Format version \(version) is not one of \(Self.readableFormatVersions)")
     }
     let rawKey = try container.decode(String.self, forKey: .key)
     guard let key = MergeKey(rawValue: rawKey) else {
@@ -106,7 +118,8 @@ extension MergeWork: Codable {
     var keptLength = 0
     while !segmentsContainer.isAtEnd {
       let segment = try Self.decodeSegment(
-        from: segmentsContainer.nestedContainer(keyedBy: SegmentKeys.self))
+        from: segmentsContainer.nestedContainer(keyedBy: SegmentKeys.self),
+        takesLines: version >= 2)
       // Comparing each length with what is left of the text, rather than adding first, keeps
       // the sum from overflowing, whatever lengths a damaged file holds.
       let length = segment.length ?? 0
@@ -134,8 +147,10 @@ extension MergeWork: Codable {
 
   /// The segment that `container` holds: a length, unless it is an open conflict, and a
   /// decision, unless it is as loaded.
+  ///
+  /// - Parameter takesLines: Whether the format version holds lines taken in part.
   private static func decodeSegment(
-    from container: KeyedDecodingContainer<SegmentKeys>
+    from container: KeyedDecodingContainer<SegmentKeys>, takesLines: Bool
   ) throws -> SavedSegment {
     var segment = SavedSegment(
       length: container.contains(.length) ? try container.decodeCount(forKey: .length) : nil)
@@ -153,9 +168,48 @@ extension MergeWork: Codable {
       }
       return role
     }
+    var takenLines: [Role: IndexSet] = [:]
+    if container.contains(.lines) {
+      guard takesLines else {
+        throw DecodingError.dataCorruptedError(
+          forKey: .lines, in: container, debugDescription: "Format version 1 takes no lines")
+      }
+      takenLines = try decodeTakenLines(from: container)
+    }
     segment.decision = Decision(
-      state: state, sources: sources, byteRanges: try container.decodeByteRanges(forKey: .bytes))
+      state: state, sources: sources, takenLines: takenLines,
+      byteRanges: try container.decodeByteRanges(forKey: .bytes))
     return segment
+  }
+
+  /// The lines a segment takes in part, by input, each a list of ranges of lines in ascending
+  /// order that neither touch nor overlap.
+  private static func decodeTakenLines(
+    from container: KeyedDecodingContainer<SegmentKeys>
+  ) throws -> [Role: IndexSet] {
+    var takenLines: [Role: IndexSet] = [:]
+    for (name, bounds) in try container.decode([String: [[Int]]].self, forKey: .lines) {
+      guard let role = Role(codingName: name) else {
+        throw DecodingError.dataCorruptedError(
+          forKey: .lines, in: container, debugDescription: "\(name) is no input")
+      }
+      var lines = IndexSet()
+      for range in bounds {
+        guard range.count == 2, lines.last.map({ $0 + 1 < range[0] }) ?? (range[0] >= 0),
+          range[0] < range[1]
+        else {
+          throw DecodingError.dataCorruptedError(
+            forKey: .lines, in: container, debugDescription: "\(bounds) are no ranges of lines")
+        }
+        lines.insert(integersIn: range[0]..<range[1])
+      }
+      guard !lines.isEmpty else {
+        throw DecodingError.dataCorruptedError(
+          forKey: .lines, in: container, debugDescription: "\(name) takes no lines")
+      }
+      takenLines[role] = lines
+    }
+    return takenLines
   }
 }
 

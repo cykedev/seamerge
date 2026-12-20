@@ -13,9 +13,20 @@ public import Foundation
 /// belong off the main actor; the main actor only takes the document and the text, which are
 /// values.
 public struct MergeWork: Sendable, Hashable {
-  /// The version of the format that ``MergeWork`` encodes; a file with another version is none
+  /// The newest version of the format that ``MergeWork`` encodes.
+  ///
+  /// Version 2 adds the lines a block takes of a version in part. Work without such lines is
+  /// encoded in version 1, so that earlier versions of the app keep reading it.
+  public static let formatVersion = 2
+
+  /// The versions of the format that ``MergeWork`` decodes; a file with another version is none
   /// that this version of the app can read.
-  public static let formatVersion = 1
+  public static let readableFormatVersions = 1...formatVersion
+
+  /// The version of the format that the work is encoded in: the oldest that holds all of it.
+  var encodedFormatVersion: Int {
+    segments.contains { $0.decision?.takenLines.isEmpty == false } ? 2 : 1
+  }
 
   /// The merge the work belongs to.
   public let key: MergeKey
@@ -60,6 +71,10 @@ public struct MergeWork: Sendable, Hashable {
 
     /// The sources of the segment.
     var sources: [Role]
+
+    /// The lines the segment takes of the toggles it takes only in part, as
+    /// ``Segment/takenLines`` has them.
+    var takenLines: [Role: IndexSet]
 
     /// The bytes the block covers in base, A and B, by which a block of another comparison of the
     /// same files is the same block.
@@ -117,7 +132,7 @@ public struct MergeWork: Sendable, Hashable {
       }
       if document.differsFromInitial(index) {
         saved.decision = Decision(
-          state: segment.state, sources: segment.sources,
+          state: segment.state, sources: segment.sources, takenLines: segment.takenLines,
           byteRanges: session.byteRanges(of: session.blocks[index]))
       }
       segments.append(saved)
