@@ -127,8 +127,39 @@ public struct SeamergeCommand: Sendable {
       }
       return CommandResult(exitStatus: try await perform(request))
     } catch {
+      let reported = Self.pointingToResolve(error, in: workingDirectory)
       return CommandResult(
-        exitStatus: error.exitStatus, errorOutput: "seamerge: \(error.message)\n")
+        exitStatus: reported.exitStatus, errorOutput: "seamerge: \(reported.message)\n")
+    }
+  }
+
+  /// The largest file that a comparison of one file alone looks at for conflict markers, in
+  /// bytes; a larger file gets the message without the hint.
+  static let largestFileLookedAtForConflicts = 64 << 20
+
+  /// `error`, or for a comparison of one file alone that holds whole conflicts, the error that
+  /// names `seamerge resolve` for it, with the same exit status.
+  ///
+  /// Someone whom Git left with a conflict may well name the file alone; the command still only
+  /// says what to do, and does not open the file as a merge in place of the comparison asked for.
+  /// A name with a character that acts on the terminal gets no hint, since the hint would write
+  /// the name as it is.
+  private static func pointingToResolve(
+    _ error: CommandError, in directory: URL
+  ) -> CommandError {
+    guard case .missingSecondFile(let first) = error,
+      !first.unicodeScalars.contains(where: \.actsOnTheTerminal)
+    else { return error }
+    do {
+      let file = try FileCheck.fileForTheApp(first, option: nil, in: directory)
+      let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? .max
+      guard size <= largestFileLookedAtForConflicts, try hasConflicts(in: file) else {
+        return error
+      }
+      return .missingSecondFileBesideConflicts(first: first)
+    } catch {
+      // A file that cannot be read, or whose markers are broken, gets the message as before.
+      return .missingSecondFile(first: first)
     }
   }
 

@@ -94,6 +94,77 @@ struct ResolveCommandTests {
     }
   }
 
+  /// Someone whom Git left with a conflict names the file alone: the comparison still lacks a
+  /// file and ends with 2 without opening the app, but the line names the command that resolves
+  /// it, in a form that runs as it stands.
+  @Test(arguments: [
+    ("src/Login.swift", ["src/Login.swift"], "src/Login.swift"),
+    ("Login.swift", ["--", "Login.swift"], "Login.swift"),
+    ("My Notes.md", ["My Notes.md"], "'My Notes.md'"),
+    ("it's.txt", ["it's.txt"], #"'it'\''s.txt'"#),
+    ("-merged.txt", ["--", "-merged.txt"], "-- -merged.txt"),
+  ])
+  func fileWithConflictsNamedAloneIsPointedToResolve(
+    path: String, arguments: [String], word: String
+  ) async throws {
+    try await withSandbox { sandbox in
+      try sandbox.makeFile(path, text: Self.conflicted)
+      let launcher = CountingLauncher()
+
+      let result = await sandbox.run(arguments, command: sandbox.command(launcher: launcher))
+
+      #expect(
+        result
+          == CommandResult(
+            exitStatus: 2,
+            errorOutput:
+              "seamerge: Name a second file to compare. '\(path)' has conflict markers; "
+              + "to resolve them, run: seamerge resolve \(word)\n"))
+      #expect(launcher.count == 0)
+    }
+  }
+
+  /// A file named alone that holds no whole conflict, or that the command cannot read, gets the
+  /// line it always got.
+  @Test(arguments: [
+    "Title\n=======\n", "u\n<<<<<<< ours\nb\n>>>>>>> theirs\n", "\u{0}\u{1}<<<<<<< x\n",
+  ])
+  func fileWithoutWholeConflictsNamedAloneOnlyLacksASecondFile(text: String) async throws {
+    try await withSandbox { sandbox in
+      try sandbox.makeFile("notes.txt", text: text)
+
+      #expect(
+        await sandbox.run(["notes.txt"])
+          == CommandResult(
+            exitStatus: 2,
+            errorOutput: "seamerge: Name a second file to compare. See 'seamerge --help'.\n"))
+      #expect(
+        await sandbox.run(["missing.txt"])
+          == CommandResult(
+            exitStatus: 2,
+            errorOutput: "seamerge: Name a second file to compare. See 'seamerge --help'.\n"))
+    }
+  }
+
+  /// A name with a character that acts on the terminal, such as an escape sequence, a bell, a
+  /// mark of the direction of text or a break of the line, gets no hint, which would write the
+  /// name as it is; the line stays the one it always was.
+  @Test(arguments: [
+    "a\u{1B}[31mred.txt", "bell\u{07}.txt", "abc\u{202E}txt.exe", "line\u{2028}break.txt",
+    "two\nlines.txt",
+  ])
+  func fileWithConflictsWhoseNameActsOnTheTerminalGetsNoHint(name: String) async throws {
+    try await withSandbox { sandbox in
+      try sandbox.makeFile(name, text: Self.conflicted)
+
+      #expect(
+        await sandbox.run([name])
+          == CommandResult(
+            exitStatus: 2,
+            errorOutput: "seamerge: Name a second file to compare. See 'seamerge --help'.\n"))
+    }
+  }
+
   @Test func brokenMarkersEndWithTwoAndTheirLineWithoutOpeningTheApp() async throws {
     try await withSandbox { sandbox in
       let file = try sandbox.makeFile("broken.txt", text: "u\n<<<<<<< ours\nb\n>>>>>>> theirs\n")

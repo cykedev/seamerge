@@ -241,8 +241,8 @@ struct DiffArguments {
 
   fileprivate init(_ scanned: ScannedArguments) throws(CommandError) {
     switch scanned.operands.count {
-    case 0: throw .missingFiles(count: 2)
-    case 1: throw .missingFiles(count: 1)
+    case 0: throw .missingFiles
+    case 1: throw .missingSecondFile(first: scanned.operands[0])
     case 2: break
     default: throw .unexpectedArgument(scanned.operands[2])
     }

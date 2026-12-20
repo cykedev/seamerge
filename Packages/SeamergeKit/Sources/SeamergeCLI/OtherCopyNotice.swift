@@ -34,12 +34,7 @@ enum OtherCopyNotice {
   private static func shown(_ path: String) -> String {
     let printable = String(
       String.UnicodeScalarView(
-        path.unicodeScalars.map { scalar in
-          switch scalar.properties.generalCategory {
-          case .control, .format, .lineSeparator, .paragraphSeparator: "?"
-          default: scalar
-          }
-        }))
+        path.unicodeScalars.map { $0.actsOnTheTerminal ? "?" : $0 }))
     guard printable.count > maximumShownPathLength else { return printable }
     let end = printable.suffix(maximumShownPathLength - 1)
     return "…" + (end.firstIndex(of: "/").map { end[$0...] } ?? end)

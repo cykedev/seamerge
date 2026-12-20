@@ -1,4 +1,5 @@
 import Foundation
+import GitSupport
 import SessionIPC
 import TextBasics
 import TextIO
@@ -26,8 +27,15 @@ enum CommandError: Error {
   /// The argument is left over after all files are named.
   case unexpectedArgument(String)
 
-  /// The comparison lacks this many of its two files.
-  case missingFiles(count: Int)
+  /// The comparison names neither of its two files.
+  case missingFiles
+
+  /// The comparison names one file only, the one at the path given.
+  case missingSecondFile(first: String)
+
+  /// The comparison names one file only, the one at the path given, and that file holds whole
+  /// conflicts, which `seamerge resolve` opens.
+  case missingSecondFileBesideConflicts(first: String)
 
   /// A file is named by an empty argument; the associated value is its option, if it has one.
   case emptyFileName(option: String?)
@@ -114,7 +122,8 @@ enum CommandError: Error {
     case .connectionLost, .windowNotAvailable:
       1
     case .unknownOption, .unknownOptionOrFile, .missingValue, .repeatedOption, .missingOption,
-      .unexpectedArgument, .missingFiles, .emptyFileName, .fileNotFound, .folderInsteadOfFile,
+      .unexpectedArgument, .missingFiles, .missingSecondFile, .missingSecondFileBesideConflicts,
+      .emptyFileName, .fileNotFound, .folderInsteadOfFile,
       .fileNotReadable, .notARegularFile, .outputFolderNotFound, .standardInputNotReadable,
       .patchTooLarge,
       .unreadablePatch, .patchRefused, .missingConflictFile, .malformedConflictMarkers:
@@ -139,8 +148,11 @@ enum CommandError: Error {
     case .repeatedOption(let option): "Give \(option) only once."
     case .missingOption(let option): "Add \(option) <file> to the merge. \(seeHelp)"
     case .unexpectedArgument(let argument): "Unexpected argument '\(argument)'. \(seeHelp)"
-    case .missingFiles(count: 1): "Name a second file to compare. \(seeHelp)"
     case .missingFiles: "Name two files to compare. \(seeHelp)"
+    case .missingSecondFile: "Name a second file to compare. \(seeHelp)"
+    case .missingSecondFileBesideConflicts(let first):
+      "Name a second file to compare. '\(first)' has conflict markers; to resolve them, run: "
+        + "seamerge resolve \(Self.commandWord(forFile: first))"
     case .emptyFileName(let option?): "The file name after \(option) is empty. Name a file."
     case .emptyFileName(nil): "A file name is empty. Name a file."
     case .fileNotFound(let path): "Cannot find '\(path)'. Check the path."
@@ -196,6 +208,13 @@ enum CommandError: Error {
     case .connectionLost:
       "Lost the connection to Seamerge before the window was closed. Run the command again."
     }
+  }
+
+  /// `path` as it is typed after `seamerge resolve`: one word for a POSIX shell, after `--` if
+  /// it starts with a dash, so that the line can be run as it stands.
+  private static func commandWord(forFile path: String) -> String {
+    let word = GitConfiguration.shellQuoted(path)
+    return path.hasPrefix("-") ? "-- \(word)" : word
   }
 
   /// The error a failed session of `request` ends the command with.
