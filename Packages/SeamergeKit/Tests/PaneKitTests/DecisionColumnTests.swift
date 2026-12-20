@@ -275,6 +275,26 @@ import Testing
     #expect(window.firstResponder is ResetBlockButton, "stays at the end")
   }
 
+  @Test func toggleOfWhichSomeLinesAreTakenIsHalfFilledAndSaysHowMany() throws {
+    let (_, column, window, _) = Self.resultPane()
+    defer { window.close() }
+    let block = SampleResult.Block.chosenA.rawValue
+    var decision = try #require(column.decisions[block])
+    decision.toggles[0] = DecisionToggle(
+      roles: [.a], isOn: true, takenLines: TakenLineCount(taken: 2, of: 5),
+      help: "Take all lines of feature/login: 2 of 5 taken")
+    column.decisions[block] = decision
+
+    let toggles = Self.cells(of: Self.row(.chosenA, in: column))
+    #expect(toggles[0].face == .chosenInPart)
+    #expect(toggles[0].accessibilityLabel() == "A")
+    #expect(toggles[0].accessibilityValue() as? NSNumber == 2)
+    #expect(toggles[0].accessibilityValueDescription() == "2 of 5 lines")
+    #expect(toggles[0].toolTip == "Take all lines of feature/login: 2 of 5 taken")
+    #expect(toggles[2].face == .off)
+    #expect(toggles[2].accessibilityValueDescription() == nil)
+  }
+
   @Test func togglesSpeakAsToggleButtonsOnOrOff() throws {
     let (_, column, window, _) = Self.resultPane()
     defer { window.close() }

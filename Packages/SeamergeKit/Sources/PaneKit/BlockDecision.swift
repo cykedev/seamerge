@@ -114,6 +114,10 @@ package struct DecisionToggle: Sendable, Hashable {
   /// segments show a trash can in place of their letters.
   package var isDeletion: Bool
 
+  /// How many of its lines the block takes, if it takes only some of them; its segments then
+  /// show half filled.
+  package var takenLines: TakenLineCount?
+
   /// What switching the toggle does, in a whole sentence with the real names, such as "Take the
   /// version of feature/login."; shown as its help tag and read by VoiceOver.
   package var help: String
@@ -122,13 +126,44 @@ package struct DecisionToggle: Sendable, Hashable {
   ///
   /// - Precondition: `roles` names at least one of A, base and B, and not the conflict; a toggle
   ///   that follows a deletion does not include the base, whose lines a deletion removes.
-  package init(roles: [ColorRole], isOn: Bool, isDeletion: Bool = false, help: String) {
+  ///   Lines taken in part belong to a toggle that is on.
+  package init(
+    roles: [ColorRole], isOn: Bool, isDeletion: Bool = false, takenLines: TakenLineCount? = nil,
+    help: String
+  ) {
     precondition(
       !roles.isEmpty && !roles.contains(.conflict), "A toggle stands for one or more inputs")
     precondition(!(isDeletion && roles.contains(.base)), "The base never follows a deletion")
+    precondition(takenLines == nil || isOn, "Only a toggle that is on takes lines")
     self.roles = roles
     self.isOn = isOn
     self.isDeletion = isDeletion
+    self.takenLines = takenLines
     self.help = help
+  }
+}
+
+/// How many of the lines of a toggle a block takes, when it takes only some of them.
+package struct TakenLineCount: Sendable, Hashable {
+  /// The number of lines taken.
+  package var taken: Int
+
+  /// The number of lines the inputs of the toggle have in the block.
+  package var total: Int
+
+  /// Creates the count of `taken` of `total` lines.
+  ///
+  /// - Precondition: Some, but not all, of the lines are taken.
+  package init(taken: Int, of total: Int) {
+    precondition(0 < taken && taken < total, "Some, but not all, lines are taken")
+    self.taken = taken
+    self.total = total
+  }
+
+  /// The count as VoiceOver says it, such as "2 of 5 lines".
+  package var spokenName: String {
+    String(
+      localized: "\(taken) of \(total) lines", bundle: .module,
+      comment: "VoiceOver: how many lines of a side a block takes, such as 2 of 5 lines.")
   }
 }

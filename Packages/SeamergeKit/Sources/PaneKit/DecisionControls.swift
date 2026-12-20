@@ -133,6 +133,9 @@ final class DecisionToggleButton: DecisionControl {
     case automatic
     /// The user chose the input: filled in the color of its side.
     case chosen
+    /// The user chose some lines of the input: its sign in the color of its side, and a band in
+    /// that color below the sign.
+    case chosenInPart
   }
 
   /// The input that the segment stands for.
@@ -243,8 +246,14 @@ final class DecisionToggleButton: DecisionControl {
     .toggle
   }
 
+  /// On, off, or mixed while the block takes only some of the lines.
   override func accessibilityValue() -> Any? {
-    NSNumber(value: toggle.isOn)
+    NSNumber(value: toggle.takenLines != nil ? 2 : toggle.isOn ? 1 : 0)
+  }
+
+  /// How many lines the block takes while it takes only some, such as "2 of 5 lines".
+  override func accessibilityValueDescription() -> String? {
+    toggle.takenLines?.spokenName
   }
 
   /// The names of the toggle's inputs in the order their segments stand, such as "A and Base",

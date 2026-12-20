@@ -326,6 +326,23 @@ import Testing
         Pair(
           description: "sign of toggle \(role) that the merge took",
           foreground: Contrast.over(resolve(color), tint), surface: tint, minimum: Self.sign))
+      // A toggle of which some lines are chosen keeps its sign whole on the column and fills a
+      // band below it, edged by a line in the color of the sign: the edge tells it from a
+      // toggle that is off, against the column and against the rows of its side.
+      let edge = Contrast.over(resolve(color), ground)
+      pairs.append(
+        Pair(
+          description: "sign and edge of the band of toggle \(role) chosen in part on the column",
+          foreground: edge, surface: ground, minimum: Self.sign))
+      for isCurrent in [false, true] {
+        let row = Contrast.over(
+          resolve(theme.rowFill(for: style, isFiller: false, isCurrent: isCurrent)), ground)
+        pairs.append(
+          Pair(
+            description:
+              "edge of the band of toggle \(role) on \(isCurrent ? "current " : "")row",
+            foreground: Contrast.over(resolve(color), row), surface: row, minimum: Self.sign))
+      }
     }
     let symbols: [(String, NSColor)] = [
       ("reset arrow", Theme.secondaryMarkColor),

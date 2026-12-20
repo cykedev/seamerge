@@ -265,6 +265,14 @@ package struct Theme {
   /// as large as the capitals beside it.
   static let baseSymbolSizeReduction: CGFloat = 2
 
+  /// The width of the line along the upper edge of the band of a toggle of which some lines are
+  /// chosen, which sets the band off where its color is light.
+  static let partialFillEdgeWidth: CGFloat = 1
+
+  /// The room between the baseline of the letters of the bar and the band of a toggle of which
+  /// some lines are chosen, so that the band never touches the sign.
+  static let partialBandGap: CGFloat = 1
+
   /// The width of the red outline of the bar of an open conflict.
   static let openConflictOutlineWidth: CGFloat = 1.5
 

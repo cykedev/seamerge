@@ -46,8 +46,8 @@ struct ResultPaneContent {
           row: blockRows.lowerBound, in: rows)
       }
       decisions[changedIndex] = Self.decision(
-        for: segment, toggles: document.toggles(in: block), canReset: document.canReset(block),
-        headers: headers)
+        for: segment, of: block, toggles: document.toggles(in: block),
+        canReset: document.canReset(block), headers: headers)
       changedIndex += 1
     }
     // Each line of a block with lines from several places in the tint of its own: gray where it
@@ -128,10 +128,11 @@ struct ResultPaneContent {
     return previews
   }
 
-  /// What the decision column shows for a block whose segment is `segment`, with the arrow that
+  /// What the decision column shows for `block`, whose segment is `segment`, with the arrow that
   /// resets it if `canReset`.
   private static func decision(
-    for segment: Segment, toggles: [Toggle], canReset: Bool, headers: [Role: SideHeader]
+    for segment: Segment, of block: Block, toggles: [Toggle], canReset: Bool,
+    headers: [Role: SideHeader]
   ) -> BlockDecision {
     let state: BlockDecision.State =
       switch segment.state {
@@ -145,17 +146,23 @@ struct ResultPaneContent {
     return BlockDecision(
       state: state,
       toggles: toggles.map { toggle in
-        DecisionToggle(
-          roles: toggle.roles.map(\.colorRole),
-          isOn: segment.state != .open && sources.isSuperset(of: toggle.roles),
-          isDeletion: toggle.kind == .deletion,
-          help: help(for: toggle, headers: headers))
+        let isOn = segment.state != .open && sources.isSuperset(of: toggle.roles)
+        let takenLines = segment.takenLines[toggle.roles[0]].flatMap { lines in
+          isOn
+            ? TakenLineCount(taken: lines.count, of: block.lines(in: toggle.roles[0]).count) : nil
+        }
+        return DecisionToggle(
+          roles: toggle.roles.map(\.colorRole), isOn: isOn, isDeletion: toggle.kind == .deletion,
+          takenLines: takenLines, help: help(for: toggle, takenLines: takenLines, headers: headers))
       },
       canReset: canReset)
   }
 
-  /// What switching `toggle` on does, with the real names of its inputs.
-  private static func help(for toggle: Toggle, headers: [Role: SideHeader]) -> String {
+  /// What switching `toggle` on does, with the real names of its inputs; for a toggle of which
+  /// the block takes only `takenLines`, what taking the rest does.
+  private static func help(
+    for toggle: Toggle, takenLines: TakenLineCount?, headers: [Role: SideHeader]
+  ) -> String {
     let sides = toggle.roles.filter { $0 != .base }.compactMap { headers[$0]?.distinctName }
     let names: String =
       switch sides.count {
@@ -169,6 +176,14 @@ struct ResultPaneContent {
           localized: "\(sides[0]) and \(sides[1])", bundle: .module,
           comment: "Two sides that share a toggle, such as feature/login and main.")
       }
+    if let takenLines {
+      return String(
+        localized: "Take all lines of \(names): \(takenLines.taken) of \(takenLines.total) taken",
+        bundle: .module,
+        comment:
+          "Help tag of a toggle of which a block takes some lines, such as Take all lines of feature/login: 2 of 5 taken."
+      )
+    }
     switch toggle.kind {
     case .version:
       return String(

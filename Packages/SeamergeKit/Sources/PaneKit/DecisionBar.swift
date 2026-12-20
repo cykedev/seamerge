@@ -5,9 +5,12 @@ import AppKit
 ///
 /// A segment whose input is not taken shows its sign alone, quiet; one that the merge took is
 /// lightly tinted in the color of its side, with its sign in that color; one that the user chose
-/// is filled in that color. The sign is the letter of A or B, a ring for the base, and a trash
-/// can for a side that removed the lines. While the block is an open conflict, the whole bar is
-/// tinted red and outlined in red, the outline dashed where marks must differ in shape too.
+/// is filled in that color. Where the user chose only some of its lines, the sign stays whole in
+/// the color of its side, and a band in that color fills the segment below the sign only, edged
+/// by a line in the color of the sign. The sign is the letter of A or B, a ring for the base,
+/// and a trash can for a side that removed the lines. While the block is an open conflict, the
+/// whole bar is tinted red and outlined in red, the outline dashed where marks must differ in
+/// shape too.
 @MainActor
 struct DecisionBar {
   /// One segment of the bar.
@@ -52,7 +55,14 @@ struct DecisionBar {
     for segment in segments {
       guard let fill = fill(for: segment) else { continue }
       fill.setFill()
-      segmentRect(of: segment.slot).fill()
+      let filled = filledRect(of: segment, at: scale)
+      filled.fill()
+      if segment.face == .chosenInPart {
+        // On whole pixels, so that the line is as sharp as the hairlines between the segments.
+        let width = max((Theme.partialFillEdgeWidth * scale).rounded(), 1) / scale
+        theme.symbolColor(for: segment.role).setFill()
+        CGRect(x: filled.minX, y: filled.minY, width: filled.width, height: width).fill()
+      }
     }
     NSGraphicsContext.restoreGraphicsState()
     let hairline = 1 / scale
@@ -63,7 +73,7 @@ struct DecisionBar {
     }
     drawOutline(of: bar, at: scale)
     for segment in segments {
-      drawSign(of: segment, at: scale)
+      drawSign(of: segment, color: signColor(of: segment), at: scale)
     }
   }
 
@@ -74,6 +84,17 @@ struct DecisionBar {
     return CGRect(x: frame.minX, y: bar.minY, width: frame.width, height: bar.height)
   }
 
+  /// The part of its segment that `segment` fills: all of it, or where only some of its lines
+  /// are chosen, the band below its sign, which starts a little below the baseline of the
+  /// letters, on a whole pixel at `scale`, so that it never touches the sign.
+  private func filledRect(of segment: Segment, at scale: CGFloat) -> CGRect {
+    let rect = segmentRect(of: segment.slot)
+    guard segment.face == .chosenInPart else { return rect }
+    let baseline = rect.midY + Self.font(of: layout).capHeight / 2
+    let top = ((baseline + Theme.partialBandGap) * scale).rounded(.up) / scale
+    return CGRect(x: rect.minX, y: top, width: rect.width, height: max(rect.maxY - top, 0))
+  }
+
   /// The fill of `segment`: the color of its side where chosen, the tint of the rows of its side
   /// where the merge took it, none where it is off.
   private func fill(for segment: Segment) -> NSColor? {
@@ -81,15 +102,16 @@ struct DecisionBar {
     case .off: nil
     case .automatic:
       theme.rowFill(for: Self.style(of: segment.role), isFiller: false, isCurrent: true)
-    case .chosen: theme.chosenFill(for: segment.role)
+    case .chosen, .chosenInPart: theme.chosenFill(for: segment.role)
     }
   }
 
-  /// The color of the sign of `segment` on its fill.
+  /// The color of the sign of `segment` on its fill; where only some lines are chosen, on the
+  /// part of the segment above the band, which is not filled.
   private func signColor(of segment: Segment) -> NSColor {
     switch segment.face {
     case .off: theme.offToggleLabelColor
-    case .automatic: theme.symbolColor(for: segment.role)
+    case .automatic, .chosenInPart: theme.symbolColor(for: segment.role)
     case .chosen: theme.chosenSignColor(for: segment.role)
     }
   }
@@ -123,11 +145,10 @@ struct DecisionBar {
       color: theme.symbolColor(for: .conflict), dashed: isDashed)
   }
 
-  /// Draws the sign of `segment` in the middle of its part of the bar: the trash can where its
-  /// side removed the lines, a ring for the base, or else the letter.
-  private func drawSign(of segment: Segment, at scale: CGFloat) {
+  /// Draws the sign of `segment` in `color` in the middle of its part of the bar: the trash can
+  /// where its side removed the lines, a ring for the base, or else the letter.
+  private func drawSign(of segment: Segment, color: NSColor, at scale: CGFloat) {
     let rect = segmentRect(of: segment.slot)
-    let color = signColor(of: segment)
     let font = Self.font(of: layout)
     let symbol: NSImage? =
       if segment.removesLines {

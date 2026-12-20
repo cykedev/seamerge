@@ -76,6 +76,9 @@
         }
       }
     },
+    "%lld of %lld lines" : {
+      "comment" : "VoiceOver: how many lines of a side a block takes, such as 2 of 5 lines."
+    },
     "%lld Unchanged Lines" : {
       "comment" : "The bar that stands for unchanged lines that are hidden.",
       "localizations" : {
