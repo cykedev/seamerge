@@ -192,8 +192,11 @@ import Testing
     let b = try #require(controller.layout.sourcePane(.b))
     try Self.select(rows: 1..<3, ofBlock: conflict, in: b, of: controller)
     let result = try controller.mergeResult
-    // The focus goes elsewhere; the menu acts on the pane it opens on.
+    // The focus goes elsewhere; the menu acts on the pane it opens on. The gutter of that pane
+    // marks nothing meanwhile, since the menu bar and the keys would take no lines of it; the
+    // menu stands at the selection it takes.
     try #require(result.documentView.window).makeFirstResponder(result.documentView)
+    #expect(Self.markedRows(in: b).isEmpty)
 
     let menu = controller.contextMenu(
       for: PaneHit(row: b.content.blocks[conflict].rows.lowerBound + 1, block: conflict), in: b)
@@ -240,6 +243,49 @@ import Testing
     #expect(!menu.items.contains { $0.action == SessionCommand.useSelectedLines.action })
     #expect(menu.items.first?.title == "Use Version of a.txt")
     #expect(a.documentView.selectedRange() == selection)
+  }
+
+  /// With lines selected in A and in B, only the pane whose selection the command takes marks.
+  ///
+  /// That is the pane with the focus, or that had it last. The marks follow the focus, and with
+  /// the focus in the result, where the command takes nothing, none remain.
+  @Test func gutterMarksOnlyTheLinesThatTheCommandTakesNow() async throws {
+    let (controller, _) = try await Self.imports()
+    let conflict = try Self.conflict(in: controller)
+    let a = try #require(controller.layout.sourcePane(.a))
+    let b = try #require(controller.layout.sourcePane(.b))
+    let result = try #require(controller.layout.resultPane)
+    let window = try #require(controller.window)
+    let firstOfA = a.content.blocks[conflict].rows.lowerBound
+    let firstOfB = b.content.blocks[conflict].rows.lowerBound
+    try Self.select(rows: 0..<1, ofBlock: conflict, in: a, of: controller)
+    try Self.select(rows: 1..<3, ofBlock: conflict, in: b, of: controller)
+
+    #expect(controller.selectedLines?.role == .b)
+    #expect(Self.markedRows(in: b) == IndexSet(integersIn: firstOfB + 1..<firstOfB + 3))
+    #expect(Self.markedRows(in: a).isEmpty)
+
+    window.makeFirstResponder(a.documentView)
+    #expect(controller.selectedLines?.role == .a)
+    #expect(Self.markedRows(in: a) == IndexSet(integer: firstOfA))
+    #expect(Self.markedRows(in: b).isEmpty)
+
+    window.makeFirstResponder(result.documentView)
+    #expect(controller.selectedLines == nil)
+    #expect(Self.markedRows(in: a).isEmpty)
+    #expect(Self.markedRows(in: b).isEmpty)
+
+    // Away from the panes, the command takes the lines of the pane that had the focus last.
+    window.makeFirstResponder(a.documentView)
+    window.makeFirstResponder(nil)
+    #expect(controller.selectedLines?.role == .a)
+    #expect(Self.markedRows(in: a) == IndexSet(integer: firstOfA))
+    #expect(Self.markedRows(in: b).isEmpty)
+  }
+
+  /// The rows of `pane` whose line numbers the gutter marks.
+  private static func markedRows(in pane: PaneView) -> IndexSet {
+    pane.selectedLineRows(within: 0...pane.content.lineNumbers.count - 1)
   }
 
   /// The index of the only conflict among the changed blocks of the window.

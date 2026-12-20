@@ -275,7 +275,7 @@ import Testing
     #expect(window.firstResponder is ResetBlockButton, "stays at the end")
   }
 
-  @Test func toggleOfWhichSomeLinesAreTakenIsHalfFilledAndSaysHowMany() throws {
+  @Test func toggleOfWhichSomeLinesAreTakenIsFilledInABandAndSaysHowMany() throws {
     let (_, column, window, _) = Self.resultPane()
     defer { window.close() }
     let block = SampleResult.Block.chosenA.rawValue

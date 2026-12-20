@@ -38,6 +38,16 @@ extension SessionWindowController {
           comment: "VoiceOver after Use Selected Lines, such as Used 2 lines of B."))
   }
 
+  /// Lets the gutter mark the selected lines only in the pane whose selection Use Selected Lines
+  /// takes now, as the focus decides it, so that a selection in another pane, such as one kept
+  /// after its lines were taken, promises nothing the command does not do.
+  func markLinesThatUseSelectedLinesTakes() {
+    let taking = focusedPane
+    for (_, pane) in layout.sourcePanes {
+      pane.marksSelectedLines = pane === taking
+    }
+  }
+
   /// The lines selected in the pane of an input with the focus, or that had it last, and what
   /// Use Selected Lines does with them; `nil` if no such pane is in view or no line of a changed
   /// block is selected there.

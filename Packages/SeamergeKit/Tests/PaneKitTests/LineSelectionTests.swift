@@ -165,6 +165,7 @@ import Testing
     let (pane, window) = try Self.pane()
     defer { window.close() }
     pane.documentView.setSelectedRange(pane.textRange(ofRows: 8..<20))
+    pane.marksSelectedLines = true
     #expect(pane.selectedLineRows(within: 0...39).isEmpty)
 
     pane.takesLinesOfBlock = { _ in true }
@@ -175,11 +176,25 @@ import Testing
     #expect(pane.selectedLineRows(within: 0...39).isEmpty)
   }
 
+  @Test func gutterMarksNoLineWhileTheCommandPassesOverTheSelectionOfThePane() throws {
+    let (pane, window) = try Self.pane()
+    defer { window.close() }
+    pane.documentView.setSelectedRange(pane.textRange(ofRows: 8..<20))
+    pane.takesLinesOfBlock = { _ in true }
+    #expect(pane.selectedLineRows(within: 0...39).isEmpty)
+
+    pane.marksSelectedLines = true
+    #expect(pane.selectedLineRows(within: 0...39) == IndexSet(integersIn: 10..<18))
+    pane.marksSelectedLines = false
+    #expect(pane.selectedLineRows(within: 0...39).isEmpty)
+  }
+
   @Test(arguments: Look.all)
   func markOfASelectedLineShowsInTheCellsOfTheCurrentBlock(look: Look) throws {
     let (pane, window) = try Self.pane(look: look)
     defer { window.close() }
     pane.takesLinesOfBlock = { _ in true }
+    pane.marksSelectedLines = true
     pane.selectLine(.down)
     let bitmap = try Rendering.bitmap(of: pane)
     // Just inside the top of the mark, above the digits, against the cell of the next row.
@@ -194,6 +209,7 @@ import Testing
     let (pane, window) = try Self.pane(block: block, fillers: 0, firstLine: firstLine)
     defer { window.close() }
     pane.takesLinesOfBlock = { _ in true }
+    pane.marksSelectedLines = true
     pane.selectLine(.down)
     let row = block.lowerBound
     let bitmap = try Rendering.bitmap(of: pane)

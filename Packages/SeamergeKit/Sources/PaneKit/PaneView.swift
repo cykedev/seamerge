@@ -155,10 +155,23 @@ package final class PaneView: NSView {
 
   /// Tells whether Use Selected Lines takes the selected lines of a block, by its index.
   ///
-  /// The gutter marks the selected lines of those blocks. Without it, as in a comparison or in
-  /// the result, the gutter marks none.
+  /// The gutter marks the selected lines of those blocks while ``marksSelectedLines`` is on.
+  /// Without it, as in a comparison or in the result, the gutter marks none.
   package var takesLinesOfBlock: ((Int) -> Bool)? {
     didSet { gutterView.needsDisplay = true }
+  }
+
+  /// Whether Use Selected Lines takes the lines selected in this pane now, so that the gutter
+  /// marks them; off by default.
+  ///
+  /// The command takes the selection of one pane only, such as the one with the focus. A pane
+  /// whose selection it passes over marks none, so that no mark promises lines it does not take.
+  package var marksSelectedLines = false {
+    didSet {
+      if marksSelectedLines != oldValue {
+        gutterView.needsDisplay = true
+      }
+    }
   }
 
   /// Learns about clicks and supplies the context menu; the pane does not retain it.

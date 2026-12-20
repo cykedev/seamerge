@@ -114,8 +114,8 @@ package struct DecisionToggle: Sendable, Hashable {
   /// segments show a trash can in place of their letters.
   package var isDeletion: Bool
 
-  /// How many of its lines the block takes, if it takes only some of them; its segments then
-  /// show half filled.
+  /// How many of its lines the block takes, if it takes only some of them; its segments are then
+  /// filled only in a band under their letters.
   package var takenLines: TakenLineCount?
 
   /// What switching the toggle does, in a whole sentence with the real names, such as "Take the

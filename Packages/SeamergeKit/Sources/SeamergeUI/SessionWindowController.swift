@@ -597,6 +597,7 @@ public final class SessionWindowController: NSWindowController {
       lastSourcePane = focused
     }
     presentation.updateResultExpandedRuns()
+    markLinesThatUseSelectedLinesTakes()
     showFocus()
   }
 

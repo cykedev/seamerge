@@ -21,9 +21,9 @@ extension PaneView {
 
   /// The rows within `rows` whose lines Use Selected Lines would take: the rows of lines that
   /// the selection touches, as ``selectedLinesByBlock`` counts them, in the blocks that
-  /// ``takesLinesOfBlock`` accepts; none without it.
-  func selectedLineRows(within rows: ClosedRange<Int>) -> IndexSet {
-    guard let takesLinesOfBlock else { return [] }
+  /// ``takesLinesOfBlock`` accepts; none without it, or while ``marksSelectedLines`` is off.
+  package func selectedLineRows(within rows: ClosedRange<Int>) -> IndexSet {
+    guard marksSelectedLines, let takesLinesOfBlock else { return [] }
     var marked = IndexSet()
     forEachSelectedLineRow(within: rows) { block, row in
       if takesLinesOfBlock(block) {

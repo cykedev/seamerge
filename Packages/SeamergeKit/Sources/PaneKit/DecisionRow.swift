@@ -135,8 +135,8 @@ final class DecisionRow: NSView {
   }
 
   /// How a segment of `toggle` looks for a block in `state`: tinted where the merge took its
-  /// inputs, filled where the user chose them or edited the block since, half filled where the
-  /// user chose only some of their lines.
+  /// inputs, filled where the user chose them or edited the block since, filled only in a band
+  /// under the letter where the user chose only some of their lines.
   private static func face(
     of toggle: DecisionToggle, in state: BlockDecision.State
   ) -> DecisionToggleButton.Face {
