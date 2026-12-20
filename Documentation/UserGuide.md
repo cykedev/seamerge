@@ -10,6 +10,8 @@ This guide is for people who use Seamerge to compare files and to resolve Git me
 - [Comparing text from the clipboard](#comparing-text-from-the-clipboard)
 - [Copying changes between the sides](#copying-changes-between-the-sides)
 - [Resolving a conflict](#resolving-a-conflict)
+- [Taking some lines of a side](#taking-some-lines-of-a-side)
+- [A file with conflict markers](#a-file-with-conflict-markers)
 - [Moved blocks](#moved-blocks)
 - [Collapsing unchanged lines](#collapsing-unchanged-lines)
 - [Line arrangements](#line-arrangements)
@@ -64,7 +66,7 @@ The decision column between the panes holds one decision bar for each block. The
 - **Use A** (`⌘1`), **Use Base** (`⌘2`) and **Use B** (`⌘3`) take one source. **Use None** (`⌘6`) takes nothing, which deletes the block's text and resolves a conflict.
 - Switching off the last toggle of a conflict reopens it.
 - The option keys `⌥⌘1`, `⌥⌘2` and `⌥⌘3` switch the toggles A, Base and B on or off without the other toggles.
-- A toggle whose lines the block takes only in part is half filled. Its help tag and VoiceOver say how many, such as 2 of 5 lines. Clicking it takes all its lines.
+- A toggle whose lines the block takes only in part is filled only in a band under its letter. Its help tag and VoiceOver say how many, such as 2 of 5 lines. Clicking it takes all its lines; see [Taking some lines of a side](#taking-some-lines-of-a-side).
 
 Open conflicts show their preview of A and B until you decide. You cannot type in a conflict's preview.
 
@@ -211,12 +213,30 @@ The seam between two panes shows a button for each change that can be copied tow
 2. **Read A and B** in their panes. The base shows what both sides changed from.
 3. **Choose a source in the pill.** Use A (`⌘1`), Use Base (`⌘2`), Use B (`⌘3`) or Use None (`⌘6`). The block is resolved.
 4. **Take both sides** with Use A Then B (`⌘4`) or Use B Then A (`⌘5`). The text comes in the order given. Click the pill's toggles to add or remove a source later.
-5. **Take only some lines of a side.** Select the lines in the pane of A, Base or B, with the mouse or from the keyboard, and choose **Use Selected Lines** (`⌘7`, or `7` in a pane above the result) in the Merge menu or at the top of the pane's context menu. From the keyboard, move the focus into the pane with `Tab` and press `⇧↓`: it selects the first line of the current change, and each further `⇧↓` one more line, never past the change; `⇧↑` takes a line back off. Started with `⇧↑`, the selection grows upward from the last line of the change instead, and a selection you made within the change grows or shrinks at its end, in whole lines. Moving on to another change lets go of lines selected with the keys. While VoiceOver runs, Shift and the arrow keys select in the text as in any text. The numbers of the lines that the command would take stand on a small capsule in the gutter. Each line the selection touches counts whole, in every changed block it reaches. The lines of a side keep their order, and sides follow each other in the order you first took them; a line you take later goes to its place among the lines of its side. The block counts as chosen, not edited, and each line takes the color of its side. The selection stays where it is, so that you can take lines of the other side next. Once every selected line is taken, the command is called **Remove Selected Lines** and takes them out again; taking out the last lines of a conflict opens it again. In a block you typed in, both replace what you typed, in one step that Undo takes back. A toggle takes all lines of its side, and Use A to Use None replace any lines taken.
+5. **Take only some lines of a side.** Select them in the pane of A, Base or B and choose **Use Selected Lines** (`⌘7`); see [Taking some lines of a side](#taking-some-lines-of-a-side).
 6. **Type by hand.** Press Return in a pane above the result, or choose **Resolve Manually** in the Merge menu. The block's preview becomes text you can edit in the result, and the block is now edited. A later choice from the pill, such as Use B, replaces what you typed with that source's text, so take care before you choose. Switching off the last toggle reopens the conflict.
 7. **Resolve many at once.** The Merge menu has **Resolve All Open Conflicts with A** and **Resolve All Open Conflicts with B**. They resolve every open conflict with that side and leave edited blocks alone. Use **Reopen All Conflicts** to turn resolved conflicts back into open ones.
 8. **Undo a mistake** with `⌘Z`, and redo with `⇧⌘Z`. Undo names the step, such as Use A. **Reset This Change** (`⌥⌘⌫`) and **Reset All Decisions** (`⌥⇧⌘⌫`) bring blocks back to how the merge loaded them. Reset All Decisions asks first if hand-typed text would be lost.
 9. **Finish with Done.** The toolbar's **Done** button, and **Save and Close** (`⌘↩`) in the File menu, save the result and close the window. Git then takes the file as resolved and continues. **Save** (`⌘S`) saves and keeps the window open.
 10. **Close without saving** with **Leave Unresolved** (`⌘.`). The window reports the merge as not done, and Git keeps the file as a conflict. `git mergetool` then reports the file as unresolved.
+
+## Taking some lines of a side
+
+A conflict often needs a few lines of each side, such as one new import from A and two from B. **Use Selected Lines** (`⌘7`) in the Merge menu takes the lines selected in the pane of A, Base or B into their block, without typing.
+
+**With the mouse.** Select the lines in the pane of a side, then choose **Use Selected Lines**, or right-click the selection and choose it at the top of the menu. Each line the selection touches counts whole, in every changed block it reaches.
+
+**From the keyboard.** Move the focus into the pane of a side, such as with `Tab`, and press `⇧↓`: it selects the first line of the current change, and each further `⇧↓` one more line, never past the change; `⇧↑` takes a line back off. Started with `⇧↑`, the selection grows upward from the last line of the change, and a selection you made within the change grows or shrinks at its end, in whole lines. Then press `7`. Moving on to another change lets go of lines selected with the keys. While VoiceOver runs, Shift and the arrow keys select in the text as in any text.
+
+**Which lines.** The command takes the lines selected in the pane with the focus or, while the focus is outside the panes, in the pane of a side that had it last; with the focus in the result, also in its decision column, it takes none. The numbers of those lines stand on a small capsule in the gutter of that pane; a selection in another pane has none, since the command passes over it.
+
+**The rules.**
+
+- The lines of a side keep their order, and sides follow each other in the order you first took them; a line you take later goes to its place among the lines of its side.
+- The block counts as chosen, not edited, and each line takes the color of its side. In the pill, the toggle of a side taken in part is filled only in a band under its letter.
+- The selection stays where it is, so that you can take lines of the other side next.
+- Once every selected line is taken, the command is called **Remove Selected Lines** and takes them out again; taking out the last lines of a conflict opens it again.
+- In a block you typed in, both replace what you typed, in one step that Undo takes back. A toggle takes all lines of its side, and Use A to Use None replace any lines taken.
 
 ## A file with conflict markers
 
@@ -232,7 +252,7 @@ When Git cannot merge a file, it writes both versions into the file between conf
 
 By default, Git writes no base into the markers. Then the window merges two sides without a base, every conflict is a block, and nothing is resolved for you, since without the base no one can tell which side changed. With `git config --global merge.conflictStyle zdiff3`, Git writes the base as well (after `|||||||`), and Seamerge shows it as in any merge.
 
-**Saving.** **Save** and **Done** write the result into the same file. Conflicts that are still open stay in the file as conflict markers, with a base if the file had one, so that the file opens with the same conflicts the next time. Seamerge does not stage the file; run `git add` yourself, or mark it resolved in your Git program. **Leave Unresolved** (`⌘.`) closes the window and leaves the file as it is; your work in the window is kept (see [Picking up an unfinished merge](#picking-up-an-unfinished-merge)).
+**Saving.** **Save** and **Done** write the result into the same file. Conflicts that are still open stay in the file as conflict markers, with a base if the file had one, so that the file opens with the same conflicts the next time. Seamerge does not stage the file; run `git add` yourself, or mark it resolved in your Git program. `seamerge resolve` ends with 0 also when you save with open conflicts, with **Save with Markers** in the sheet that asks first, as `seamerge merge` does, so `seamerge resolve <file> && git add <file>` stages a file that still holds conflict markers; look at the count of open conflicts before you stage it. **Leave Unresolved** (`⌘.`) closes the window and leaves the file as it is; your work in the window is kept (see [Picking up an unfinished merge](#picking-up-an-unfinished-merge)).
 
 If the resolved text holds lines that look like conflict markers, such as an example in a text about Git, those lines would count as markers the next time the file opens. The sheet before saving with open conflicts then says so, before anything is written.
 
@@ -347,7 +367,7 @@ Exit status: 0 when the window shows the patch, or when it was closed with `--wa
 
 **Seamerge ▸ Install Command Line Tool…** puts a `seamerge` command into `/usr/local/bin`. The sheet names the change and shows the commands with **Show Command**; the change needs an administrator password. If the folder `/usr/local/bin` does not exist, the commands begin with `sudo mkdir -p /usr/local/bin`. **Remove Command Line Tool…** removes the command again. A link that Homebrew made is recognized; when there is a link of Seamerge and one of Homebrew, the link of Seamerge is used. A file of someone else at that place is never replaced or removed.
 
-Examples: `seamerge old.txt new.txt` compares two files; `seamerge <old folder> <new folder>` compares two folders in the folder window. With two folders, `--label-left` and `--label-right` name the sides in place of the folder names, in the headers of each file that is on both sides; an added or deleted file is named as before. The title keeps the folder names.
+Examples: `seamerge old.txt new.txt` compares two files; `seamerge <old folder> <new folder>` compares two folders in the folder window. With two folders, `--label-left` and `--label-right` name the sides in place of the folder names, in the headers of each file that is on both sides; an added or deleted file is named as before. The title keeps the folder names. A single file names no comparison and ends with status 2; if the file holds conflict markers, such as `seamerge Login.swift` after Git stopped with a conflict, the line on standard error names `seamerge resolve` for it.
 
 The command takes the forms and options below. The text is the output of `seamerge --help`:
 
@@ -703,7 +723,7 @@ The kept work is a file in `~/Library/Application Support/Seamerge/Merges/`. It 
 
 ## Keyboard shortcuts
 
-Commands with a Command or Option key work in any window. The keys without them, such as `↓`, `N` and `1`, work in a pane above the result, which is where the focus stays while you read.
+Commands with a Command or Option key work in any window. Single keys, without Command or Option, such as `↓`, `N` and `1`, work while a pane has the focus, but not while you type in the result: in a pane above the result, which is where the focus stays while you read, and in the decision column. They do nothing while you type in a field, such as the search field.
 
 | Action | Shortcut |
 |---|---|
@@ -762,6 +782,9 @@ Yes. The commands in `Examples/make-git-conflict.sh` pass their settings for one
 
 **Does Seamerge work with Git-Tower?**
 Yes. Set up the integration in Seamerge with **Set Up Git Integration…**, and tick **Add Seamerge to Tower** in the sheet. Restart Git-Tower. In Git-Tower's settings, under Git Config, choose Seamerge as the diff tool and as the merge tool. Git-Tower then opens its diffs and merges in Seamerge, and with **Perform directory diff** turned on, it compares folders.
+
+**Git stopped with conflicts, and no merge tool is set up?**
+Open each file with conflicts in Seamerge: run `seamerge resolve <file>`, choose **File ▸ Resolve Conflicts in File…**, or drop the file on the welcome window. Save, then run `git add <file>` and go on, such as with `git rebase --continue`. To let `git mergetool` open Seamerge next time, choose **Set Up Git Integration…**; see [A file with conflict markers](#a-file-with-conflict-markers).
 
 **Does Seamerge connect to the internet?**
 Only to check for updates and to download an update that you install. The check starts only with your consent; see [Updates](#updates).
