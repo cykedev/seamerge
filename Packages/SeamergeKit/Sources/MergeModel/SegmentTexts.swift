@@ -131,8 +131,26 @@ struct SegmentTexts: Sendable {
       preconditionFailure("Only the result holds the text of an edited segment")
     case .untouched, .auto, .chosen:
       let toggles = Self.toggles(switchedOnBy: segment.sources, among: toggles(in: block))
-      return joined(toggles.map(\.text), followedByText: followedByText)
+      return joined(
+        toggles.map { text(of: $0, taking: segment.takenLines[$0.roles[0]], in: block) },
+        followedByText: followedByText)
     }
+  }
+
+  /// The text that a segment takes of `toggle`: its whole text, or only `lines`, in their order.
+  ///
+  /// - Parameter lines: The lines taken, counted from the first line of the toggle in the
+  ///   block, or `nil` for all of them.
+  func text(of toggle: Toggle, taking lines: IndexSet?, in block: Block) -> String {
+    guard let lines, let role = toggle.roles.first, let file = files[role] else {
+      return toggle.text
+    }
+    let start = block.lines(in: role).lowerBound
+    var text = ""
+    for range in lines.rangeView {
+      text += file.originalText(ofLines: start + range.lowerBound..<start + range.upperBound)
+    }
+    return text
   }
 
   /// The text of each of `segments`, which belong to `blocks`.

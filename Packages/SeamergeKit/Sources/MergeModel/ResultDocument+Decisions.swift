@@ -1,3 +1,5 @@
+import Foundation
+
 extension ResultDocument {
   /// The plan that switches the toggle of `role` in a block on or off.
   ///
@@ -10,6 +12,9 @@ extension ResultDocument {
   /// Switching off the last toggle reopens a conflict. In any other block the last toggle stays
   /// on; if the segment was edited, its sources replace the edited text.
   ///
+  /// A toggle whose lines the segment takes only in part takes all of them; it stays where it
+  /// is among the toggles that are on. The other toggles keep the lines they take.
+  ///
   /// - Precondition: `block` belongs to the session, and `role` takes part in it.
   public func planToggling(_ role: Role, in block: Block) -> EditPlan {
     let index = index(of: block)
@@ -17,8 +22,11 @@ extension ResultDocument {
     let toggles = toggles(in: block)
     let toggle = SegmentTexts.toggle(for: role, among: toggles)
     var switchedOn = SegmentTexts.toggles(switchedOnBy: segment.sources, among: toggles)
+    var takenLines = segment.takenLines
     if let position = switchedOn.firstIndex(of: toggle) {
-      switchedOn.remove(at: position)
+      if takenLines.removeValue(forKey: toggle.roles[0]) == nil {
+        switchedOn.remove(at: position)
+      }
       if switchedOn.isEmpty {
         if block.kind == .conflict {
           return planRewriting([index: Segment(state: .open)])
@@ -29,7 +37,7 @@ extension ResultDocument {
     } else {
       switchedOn = Self.switchingOn(toggle, after: switchedOn)
     }
-    return planRewriting([index: Segment(state: .chosen, sources: switchedOn.flatMap(\.roles))])
+    return planRewriting([index: Self.chosenSegment(switchedOn, takenLines: takenLines)])
   }
 
   /// The plan that takes the texts of `roles` in a block, in that order, as if their toggles were
@@ -131,8 +139,16 @@ extension ResultDocument {
     return Segment(state: .chosen, sources: switchedOn.flatMap(\.roles))
   }
 
+  /// The chosen segment that takes the texts of `switchedOn`, in that order, and of those the
+  /// lines in `takenLines` that belong to them.
+  static func chosenSegment(_ switchedOn: [Toggle], takenLines: [Role: IndexSet]) -> Segment {
+    Segment(
+      state: .chosen, sources: switchedOn.flatMap(\.roles),
+      takenLines: takenLines.filter { role, _ in switchedOn.contains { $0.roles[0] == role } })
+  }
+
   /// The toggles that are on after switching on `toggle`, which is off, after `switchedOn`.
-  private static func switchingOn(_ toggle: Toggle, after switchedOn: [Toggle]) -> [Toggle] {
+  static func switchingOn(_ toggle: Toggle, after switchedOn: [Toggle]) -> [Toggle] {
     toggle.isExclusive ? [toggle] : switchedOn.filter { !$0.isExclusive } + [toggle]
   }
 }

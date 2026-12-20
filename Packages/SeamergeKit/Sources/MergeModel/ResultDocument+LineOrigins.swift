@@ -17,11 +17,12 @@ extension ResultDocument {
   /// several toggles, such as A then B.
   ///
   /// A line comes from the toggle whose text has it where it stands, compared line by line with
-  /// the texts of the segment's toggles in their order; a line that they do not have was typed
-  /// by hand. The origins follow from the text alone, so a line typed back word for word as its
-  /// source has it comes from the source again. An edited conflict without sources is compared
-  /// with A's lines then B's, where resolving it by hand starts; any other segment with the texts
-  /// of its sources, which have no lines if it takes nothing.
+  /// the texts of the segment's toggles in their order, of each only the lines the segment
+  /// takes; a line that they do not have was typed by hand. The origins follow from the text
+  /// alone, so a line typed back word for word as its source has it comes from the source
+  /// again. An edited conflict without sources is compared with A's lines then B's, where
+  /// resolving it by hand starts; any other segment with the texts of its sources, which have no
+  /// lines if it takes nothing.
   ///
   /// - Parameter text: The result text, as long as the segments together.
   /// - Returns: The origins in the order of the lines; segments with lines from a single place
@@ -34,7 +35,10 @@ extension ResultDocument {
       let toggles = sourceToggles(ofSegment: index)
       guard segments[index].state == .edited || toggles.count > 1 else { continue }
       let reference = toggles.flatMap { toggle in
-        Self.lines(of: toggle.text[...]).map { (text: $0.text, roles: toggle.roles) }
+        let text = texts.text(
+          of: toggle, taking: segments[index].takenLines[toggle.roles[0]],
+          in: session.blocks[index])
+        return Self.lines(of: text[...]).map { (text: $0.text, roles: toggle.roles) }
       }
       for (line, roles) in Self.origins(of: Self.lines(of: segmentText), in: reference) {
         origins.append(

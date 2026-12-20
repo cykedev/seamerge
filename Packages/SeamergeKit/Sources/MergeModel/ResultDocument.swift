@@ -195,7 +195,8 @@ public struct ResultDocument: Sendable {
       guard !segments[index].hasSameDecision(as: decision) else { continue }
       let text = texts.text(of: decision, in: session.blocks[index], followedByText: false)
       after[index] = Segment(
-        length: text.utf16.count, state: decision.state, sources: decision.sources)
+        length: text.utf16.count, state: decision.state, sources: decision.sources,
+        takenLines: decision.takenLines)
       replacements[index] = TextReplacement(range: starts[index]..<starts[index + 1], text: text)
     }
     endTextsWithoutLineEnding(in: &after, replacements: &replacements, starts: starts)
@@ -215,7 +216,7 @@ public struct ResultDocument: Sendable {
   /// automatic.
   static func decision(_ decision: Segment, comparedWith initial: Segment) -> Segment {
     decision.state == .chosen && initial.state != .open && decision.sources == initial.sources
-      ? initial : decision
+      && decision.takenLines.isEmpty ? initial : decision
   }
 
   /// Adds a line ending after each text from the inputs that ends without one, because it holds

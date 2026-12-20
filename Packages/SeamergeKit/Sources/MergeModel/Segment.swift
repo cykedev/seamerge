@@ -1,3 +1,5 @@
+public import Foundation
+
 /// The part of the result that belongs to one block.
 ///
 /// The segments of a result lie back to back in the order of the blocks; where each one starts
@@ -35,19 +37,32 @@ public struct Segment: Sendable, Hashable {
   /// it had before, so that its toggles still show them.
   public internal(set) var sources: [Role]
 
+  /// The lines the segment takes of the toggles it takes only in part, by the first input of
+  /// each such toggle.
+  ///
+  /// The lines count from the first line the toggle's inputs have in the block. A toggle that
+  /// the sources switch on and that has no entry takes all its lines; an entry is never empty
+  /// and never holds every line. Like the sources, the lines stay when the segment is edited,
+  /// so that its toggles still show them.
+  public internal(set) var takenLines: [Role: IndexSet]
+
   /// Creates a segment.
-  init(length: Int = 0, state: State, sources: [Role] = []) {
+  init(
+    length: Int = 0, state: State, sources: [Role] = [], takenLines: [Role: IndexSet] = [:]
+  ) {
     self.length = length
     self.state = state
     self.sources = sources
+    self.takenLines = takenLines
   }
 
   /// Whether the segment takes its text from the same decision as `other`: neither is edited,
-  /// and both have the same state and sources.
+  /// and both have the same state, sources and taken lines.
   ///
   /// Two such segments may still differ in length by a line ending that separates their text
   /// from the text that follows.
   func hasSameDecision(as other: Segment) -> Bool {
     state != .edited && other.state != .edited && state == other.state && sources == other.sources
+      && takenLines == other.takenLines
   }
 }
