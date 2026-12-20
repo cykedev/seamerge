@@ -163,7 +163,8 @@ import Testing
     #expect(SessionCommand(blockModeKey: Keystroke("j"), in: .merge) == nil)
     #expect(SessionCommand(blockModeKey: Keystroke("1"), in: .merge) == .useA)
     #expect(SessionCommand(blockModeKey: Keystroke("1", .option), in: .merge) == .toggleSourceA)
-    #expect(SessionCommand(blockModeKey: Keystroke("7"), in: .merge) == nil)
+    #expect(SessionCommand(blockModeKey: Keystroke("7"), in: .merge) == .useSelectedLines)
+    #expect(SessionCommand(blockModeKey: Keystroke("8"), in: .merge) == nil)
     for kind in [Session.Kind.merge, .diff] {
       let keys = SessionCommand.allCases.flatMap { $0.blockModeKeys(in: kind) }
       for (index, key) in keys.enumerated() {
@@ -209,7 +210,7 @@ import Testing
     a.documentView.setSelectedRange(NSRange(location: 2, length: 3))
     let current = controller.presentation.currentBlock
     let text = a.documentView.string
-    for key in ["\u{7F}", "\u{F728}", "j", "k", "J", "x", " ", "7", "\u{1B}"] {
+    for key in ["\u{7F}", "\u{F728}", "j", "k", "J", "x", " ", "8", "\u{1B}"] {
       #expect(controller.handleKeyDown(try event(key, in: window)), "key \(key)")
       #expect(controller.presentation.currentBlock == current)
       #expect(window.firstResponder === a.documentView)

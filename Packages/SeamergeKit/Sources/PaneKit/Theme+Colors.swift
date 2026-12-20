@@ -17,6 +17,34 @@ extension Theme {
     isEmphasized ? .alternateSelectedControlTextColor : .labelColor
   }
 
+  /// The colors of the mark of a selected line in the gutter: the mark takes the color of the
+  /// numbers around it and the number on it the color of the ground around it, so that the two
+  /// trade places.
+  ///
+  /// On the cells that the accent color fills, the mark is white with a rim and number in the
+  /// ink of the light look, whatever the accent: every color stands at least 4.5:1 apart from
+  /// white or from that ink.
+  ///
+  /// - Parameters:
+  ///   - isCurrent: Whether the line belongs to the current block, whose cells are filled.
+  ///   - isEmphasized: Whether the pane has the focus in the key window.
+  package func selectionMarkColors(isCurrent: Bool, isEmphasized: Bool) -> SelectionMarkColors {
+    switch (isCurrent, isEmphasized) {
+    case (true, true):
+      let ink = color { _, appearance in
+        NSColor.labelColor.resolved(in: NSAppearance(named: .aqua) ?? appearance)
+      }
+      return SelectionMarkColors(
+        mark: Self.currentCellContentColor(isEmphasized: true), rim: ink, number: ink)
+    case (true, false):
+      return SelectionMarkColors(
+        mark: Self.currentCellContentColor(isEmphasized: false), rim: nil,
+        number: Self.backgroundColor)
+    case (false, _):
+      return SelectionMarkColors(mark: lineNumberColor, rim: nil, number: Self.backgroundColor)
+    }
+  }
+
   /// The color of marks that say something without a role: the ring of an ignored difference
   /// and the mark of a resolved conflict.
   package static var secondaryMarkColor: NSColor { .secondaryLabelColor }

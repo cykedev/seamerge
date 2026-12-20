@@ -134,6 +134,10 @@ final class GutterView: NSView {
   /// the row below them take the quieter fill of padding.
   var textLines: (Int) -> Int = { _ in 1 }
 
+  /// Tells which of the rows in a range hold lines that Use Selected Lines would take, whose
+  /// numbers the gutter marks.
+  var selectedLineRows: (ClosedRange<Int>) -> IndexSet = { _ in [] }
+
   /// The rows that are visible beside the text, without those behind bars.
   var visibleRows: [Int] {
     rows(in: bounds)
@@ -464,16 +468,30 @@ final class GutterView: NSView {
     // draws on every step of scrolling; each drawing measures one number for each count of
     // digits and font, not every number.
     var numberWidths: [NumberWidth: CGFloat] = [:]
+    let selectedRows =
+      rows.first.flatMap { first in
+        rows.last.map { selectedLineRows(first...$0) }
+      } ?? []
     for row in rows {
       let rowRect = rect(ofRow: row)
       let isCurrent = isInCurrentBlock(row)
       drawGround(ofRow: row, in: rowRect, hasFocus: hasFocus)
+      var attributes = isCurrent ? currentNumberAttributes : numberAttributes
+      let markColors =
+        selectedRows.contains(row)
+        ? theme.selectionMarkColors(isCurrent: isCurrent, isEmphasized: hasFocus) : nil
+      if let markColors {
+        attributes[.foregroundColor] = markColors.number
+      }
       for (column, lineNumber) in shownLineNumbers(ofRow: row).enumerated() where lineNumber >= 0 {
         let text = String(Int(lineNumber) + 1) as NSString
-        let attributes = isCurrent ? currentNumberAttributes : numberAttributes
         let key = NumberWidth(digits: text.length, isCurrent: isCurrent)
         let width = numberWidths[key] ?? text.size(withAttributes: attributes).width
         numberWidths[key] = width
+        if let markColors {
+          drawSelectionMark(
+            aroundNumberOf: width, inColumn: column, of: rowRect, colors: markColors)
+        }
         drawLineNumber(text, width: width, inColumn: column, of: rowRect, attributes: attributes)
       }
       drawMarkers(ofRow: row, in: rowRect, color: isCurrent ? currentColor : nil)
@@ -481,6 +499,36 @@ final class GutterView: NSView {
     for mark in boundaryMarks where mark.slot.intersects(dirtyRect) {
       draw(mark.mark, in: mark.slot, color: nil)
     }
+  }
+
+  /// Draws the mark of a selected line behind its number, `width` wide, in the column of line
+  /// numbers `column` of the row at `rowRect`: a capsule that holds the digits with as much room
+  /// on either side, so that the number sits in its middle, and that ends where the numbers end.
+  ///
+  /// The selection of the text alone hardly shows on the strong tint of the current block; the
+  /// capsule tells the lines that Use Selected Lines takes by its shape, whatever the colors. A
+  /// short number gets a circle, centered on it.
+  private func drawSelectionMark(
+    aroundNumberOf width: CGFloat, inColumn column: Int, of rowRect: CGRect,
+    colors: SelectionMarkColors
+  ) {
+    let height = min(rowRect.height, theme.rowHeight) - 2 * Theme.selectionMarkInset
+    let markWidth = max(width + 2 * Theme.selectionMarkPadding, height)
+    let numberMiddle = columnEnd(of: column) - width / 2
+    let capsule = CGRect(
+      x: numberMiddle - markWidth / 2, y: rowRect.minY + Theme.selectionMarkInset,
+      width: markWidth, height: height)
+    let radius = height / 2
+    colors.mark.setFill()
+    NSBezierPath(roundedRect: capsule, xRadius: radius, yRadius: radius).fill()
+    guard let rim = colors.rim else { return }
+    let inset = Theme.selectionMarkRimWidth / 2
+    let path = NSBezierPath(
+      roundedRect: capsule.insetBy(dx: inset, dy: inset), xRadius: radius - inset,
+      yRadius: radius - inset)
+    path.lineWidth = Theme.selectionMarkRimWidth
+    rim.setStroke()
+    path.stroke()
   }
 
   /// Whether `row` belongs to the current block.
@@ -554,6 +602,13 @@ final class GutterView: NSView {
     [.font: theme.lineNumberFont, .foregroundColor: color]
   }
 
+  /// Where the numbers of the column of line numbers `column`, counted from the leading edge,
+  /// end.
+  private func columnEnd(of column: Int) -> CGFloat {
+    Theme.gutterLeadingInset + CGFloat(column + 1) * numberColumnWidth
+      + CGFloat(column) * Theme.gutterNumberColumnSpacing
+  }
+
   /// Draws the line number `text`, `width` wide, right-aligned in the column of line numbers
   /// `column`, counted from the leading edge.
   private func drawLineNumber(
@@ -561,12 +616,9 @@ final class GutterView: NSView {
     attributes: [NSAttributedString.Key: Any]
   ) {
     let font = attributes[.font] as? NSFont ?? theme.lineNumberFont
-    let columnEnd =
-      Theme.gutterLeadingInset + CGFloat(column + 1) * numberColumnWidth
-      + CGFloat(column) * Theme.gutterNumberColumnSpacing
     // Shares the baseline of the code beside it.
     let origin = CGPoint(
-      x: columnEnd - width,
+      x: columnEnd(of: column) - width,
       y: rowRect.minY + theme.baseline - font.ascender)
     text.draw(at: origin, withAttributes: attributes)
   }

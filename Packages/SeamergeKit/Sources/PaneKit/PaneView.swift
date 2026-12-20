@@ -108,6 +108,9 @@ package final class PaneView: NSView {
   package var currentBlock: Int? {
     get { textView.currentBlock }
     set {
+      if newValue != textView.currentBlock {
+        letGoOfLineSelection()
+      }
       textView.setCurrentBlock(newValue)
       gutterView.currentBlock = textView.currentBlock
       decisionColumn?.update()
@@ -145,6 +148,18 @@ package final class PaneView: NSView {
 
   /// A number that changes whenever the pane gets other content.
   private(set) var contentGeneration = 0
+
+  /// The lines of the current block that the keyboard selected last, which the next step grows
+  /// or shrinks while the selection is still the one it made.
+  var lineSelection: BlockLineSelection?
+
+  /// Tells whether Use Selected Lines takes the selected lines of a block, by its index.
+  ///
+  /// The gutter marks the selected lines of those blocks. Without it, as in a comparison or in
+  /// the result, the gutter marks none.
+  package var takesLinesOfBlock: ((Int) -> Bool)? {
+    didSet { gutterView.needsDisplay = true }
+  }
 
   /// Learns about clicks and supplies the context menu; the pane does not retain it.
   package weak var delegate: (any PaneViewDelegate)?
@@ -403,6 +418,9 @@ package final class PaneView: NSView {
       textView?.shading(atRow: row) ?? .plain
     }
     gutterView.textLines = { [weak textView] row in textView?.textLines(ofRow: row) ?? 1 }
+    gutterView.selectedLineRows = { [weak self] rows in
+      self?.selectedLineRows(within: rows) ?? []
+    }
     gutterView.hasFocus = { [weak self] in
       self.map { $0.window?.isKeyWindow == true && $0.holdsFocus } ?? false
     }

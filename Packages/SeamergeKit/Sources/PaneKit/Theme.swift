@@ -121,6 +121,16 @@ package struct Theme {
   /// The width of the bar at the leading edge of a pane beside the rows of a block.
   static let blockBarWidth: CGFloat = 3
 
+  /// The room between the digits of a selected line and the edges of its mark.
+  static let selectionMarkPadding: CGFloat = 4
+
+  /// How far the mark of a selected line stays inside its row at the top and the bottom, so
+  /// that the marks of neighboring lines stand apart.
+  static let selectionMarkInset: CGFloat = 2
+
+  /// The width of the rim of the mark of a selected line where it needs one.
+  static let selectionMarkRimWidth: CGFloat = 1
+
   /// The width of the slot that one gutter marker is centered in.
   static let markerSlotWidth: CGFloat = 16
 

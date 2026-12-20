@@ -11,13 +11,15 @@ extension SessionWindowController: SessionKeyHandling {
   ///
   /// In block mode, a key without Command or Control that is no command does nothing, so that it
   /// neither types nor beeps; only the page keys scroll as they do elsewhere, and beside images
-  /// the side arrows, whose copies have no effect on them. Under Keyboard Navigation, Tab moves
-  /// on from the last pane to the controls around the panes. While VoiceOver runs, the arrow keys
-  /// go to the view with the focus instead and move through the text, as they do in any text,
-  /// also beside the result, whose decision column passes them on, so that reading neither
-  /// jumps, chooses nor copies. Return resolves the current block by hand, which moves into text
-  /// mode, and moves into text mode where there is no block to resolve; Escape leaves text mode,
-  /// and beside zoomed images fits them.
+  /// the side arrows, whose copies have no effect on them. In the pane of an input of a merge,
+  /// Shift-Down Arrow and Shift-Up Arrow select whole lines of the current block, a line at a
+  /// time. Under Keyboard Navigation, Tab moves on from the last pane to the controls around the
+  /// panes. While VoiceOver runs, the arrow keys, also with Shift, go to the view with the focus
+  /// instead and move through the text, as they do in any text, also beside the result, whose
+  /// decision column passes them on, so that reading neither jumps, chooses nor copies. Return
+  /// resolves the current block by hand, which moves into text mode, and moves into text mode
+  /// where there is no block to resolve; Escape leaves text mode, and beside zoomed images fits
+  /// them.
   func handleKeyDown(_ event: NSEvent) -> Bool {
     let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
       .subtracting([.function, .numericPad, .capsLock])
@@ -57,6 +59,14 @@ extension SessionWindowController: SessionKeyHandling {
     guard isInBlockMode, modifiers.isDisjoint(with: [.command, .control]) else { return false }
     if displayOptions.runsVoiceOver, Self.arrowKeys.contains(key) {
       return false
+    }
+    if modifiers == .shift, let step = Self.lineSelectionSteps[key] {
+      // In a pane of an input of a merge, Shift with Up or Down Arrow selects lines of the current
+      // block for Use Selected Lines; elsewhere in block mode it does nothing.
+      if phase.images == nil, presentation.changes.session.kind == .merge {
+        focusedInputPane?.selectLine(step)
+      }
+      return true
     }
     if let command = SessionCommand(
       blockModeKey: Keystroke(key, modifiers), in: presentation.changes.session.kind)
@@ -132,6 +142,13 @@ extension SessionWindowController: SessionKeyHandling {
     let isBesideResult =
       layout.resultPane.map { $0.isShown && $0.holdsFocus } == true && !isInTextMode
     return isInSource || isBesideResult
+  }
+
+  /// The pane of an input in view whose text has the focus, if any.
+  private var focusedInputPane: PaneView? {
+    layout.sourcePanes.map(\.pane).first {
+      $0.isShown && window?.firstResponder === $0.documentView
+    }
   }
 
   /// Whether the focus is in the text of the result.
@@ -231,6 +248,11 @@ extension SessionWindowController: SessionKeyHandling {
     SessionCommand.rightArrow,
   ]
   private static let pageKeys: Set<String> = ["\u{F72C}", "\u{F72D}"]
+
+  /// The steps of the selection of lines, by the arrow key that takes them with Shift.
+  private static let lineSelectionSteps: [String: LineSelectionStep] = [
+    SessionCommand.downArrow: .down, SessionCommand.upArrow: .up,
+  ]
 }
 
 extension PaneContent {

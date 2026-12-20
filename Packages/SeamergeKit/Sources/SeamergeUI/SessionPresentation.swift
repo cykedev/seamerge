@@ -252,6 +252,17 @@ final class SessionPresentation {
     for pane in allPanes {
       pane.delegate = self
     }
+    if changes.session.kind == .merge {
+      // Use Selected Lines takes the lines of A, Base and B in every block but unchanged text.
+      for (_, pane) in layout.sourcePanes {
+        pane.takesLinesOfBlock = { [weak self] block in
+          guard let blocks = self?.changes.blocks, blocks.indices.contains(block) else {
+            return false
+          }
+          return blocks[block].kind != .unchanged
+        }
+      }
+    }
     // The single column couples with nothing.
     for pane in allPanes where pane !== layout.columnPane {
       scrollSync.add(pane)

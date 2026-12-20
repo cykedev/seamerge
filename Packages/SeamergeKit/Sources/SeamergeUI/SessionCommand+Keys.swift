@@ -117,6 +117,7 @@ extension SessionCommand {
     case .useAThenB: [Keystroke("4")]
     case .useBThenA: [Keystroke("5")]
     case .useNone: [Keystroke("6")]
+    case .useSelectedLines: [Keystroke("7")]
     case .toggleSourceA: [Keystroke("1", .option)]
     case .toggleSourceBase: [Keystroke("2", .option)]
     case .toggleSourceB: [Keystroke("3", .option)]

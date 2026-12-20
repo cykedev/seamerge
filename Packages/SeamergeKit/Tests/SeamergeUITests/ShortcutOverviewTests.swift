@@ -12,11 +12,11 @@ import Testing
     #expect(overview.groups.map(\.menu) == [.go, .merge, .compare, .view, .file])
     for group in overview.groups {
       for entry in group.entries {
-        let key = entry.command.keyEquivalent(in: .merge)
-        #expect((entry.shortcut != nil) == (key != nil), "\(entry.command)")
+        let key = entry.command?.keyEquivalent(in: .merge)
+        #expect((entry.shortcut != nil) == (key != nil), "\(entry.title)")
       }
     }
-    let listed = Set(overview.groups.flatMap(\.entries).map(\.command))
+    let listed = Set(overview.groups.flatMap(\.entries).compactMap(\.command))
     // The Edit menu holds the standard commands of finding, which the overview leaves out as it
     // leaves out Copy.
     let editCommands = Set(SessionCommand.groups(in: .edit).joined())
@@ -48,6 +48,17 @@ import Testing
     #expect(try #require(entry(.firstChange)).spokenDescription == "First Change, ↖")
   }
 
+  @Test func mergeListsTheSelectionOfLinesBeforeUseSelectedLinesWithItsKeys() throws {
+    let merge = try #require(ShortcutOverview(kind: .merge).groups.first { $0.menu == .merge })
+    let use = try #require(merge.entries.firstIndex { $0.command == .useSelectedLines })
+    let selection = try #require(use > 0 ? merge.entries[use - 1] : nil)
+    #expect(selection.subject == .lineSelection)
+    #expect(selection.spokenDescription == "Select Lines of the Change, ⇧↓ or ⇧↑")
+    #expect(merge.entries[use].spokenDescription == "Use Selected Lines, ⌘7, or 7")
+    let comparison = ShortcutOverview(kind: .diff).groups.flatMap(\.entries)
+    #expect(!comparison.contains { $0.subject == .lineSelection })
+  }
+
   @Test func noteOnSingleKeysSpeaksOfTheResultOnlyInAMerge() {
     #expect(ShortcutOverview.singleKeyNote(for: .merge).contains("result"))
     #expect(!ShortcutOverview.singleKeyNote(for: .diff).contains("result"))
@@ -56,7 +67,7 @@ import Testing
   @Test func comparisonLeavesOutConflictsAndDecisionsAndListsTheFiles() {
     let overview = ShortcutOverview(kind: .diff)
     #expect(!overview.groups.map(\.menu).contains(.merge))
-    let commands = Set(overview.groups.flatMap(\.entries).map(\.command))
+    let commands = Set(overview.groups.flatMap(\.entries).compactMap(\.command))
     for command in [
       SessionCommand.nextConflict, .previousConflict, .toggleBase, .toggleResultMaximized,
       .leaveUnresolved,
@@ -78,7 +89,8 @@ import Testing
     #expect(entry(.nextFile)?.shortcut == "⇧⌘]")
     #expect(entry(.previousFile)?.shortcut == "⇧⌘[")
     #expect(entry(.useA) == nil)
-    let merge = Set(ShortcutOverview(kind: .merge).groups.flatMap(\.entries).map(\.command))
+    let merge = Set(
+      ShortcutOverview(kind: .merge).groups.flatMap(\.entries).compactMap(\.command))
     #expect(merge.isDisjoint(with: [.copyToRight, .copyToLeft]))
   }
 
@@ -86,11 +98,11 @@ import Testing
     func view(_ kind: Session.Kind) -> [ShortcutOverview.Entry] {
       ShortcutOverview(kind: kind).groups.first { $0.menu == .view }?.entries ?? []
     }
-    let comparison = view(.diff).filter { $0.command.lineArrangement != nil }
+    let comparison = view(.diff).filter { $0.command?.lineArrangement != nil }
     #expect(comparison.map(\.title) == ["Aligned Lines", "Connected Sides", "Single Column"])
     #expect(comparison.map(\.shortcut) == ["⌥⌘A", "⌥⇧⌘A", "⌥⌘U"])
     // A merge has no single column.
-    let merge = view(.merge).filter { $0.command.lineArrangement != nil }
+    let merge = view(.merge).filter { $0.command?.lineArrangement != nil }
     #expect(merge.map(\.title) == ["Aligned Lines", "Connected Sides"])
   }
 

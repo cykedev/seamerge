@@ -4,10 +4,19 @@ import MergeModel
 /// The keyboard shortcuts of a kind of window, gathered by the menu that holds their commands:
 /// what the overview of the shortcuts lists.
 struct ShortcutOverview {
-  /// A command with its shortcut and the single key that does the same in block mode.
+  /// A command with its shortcut and the single key that does the same in block mode, or the
+  /// selection of lines, which has single keys but no menu item.
   struct Entry: Hashable, Identifiable {
-    /// The command.
-    let command: SessionCommand
+    /// What the entry names.
+    enum Subject: Hashable {
+      /// A command of a menu.
+      case command(SessionCommand)
+      /// The selection of lines of the current change with Shift and an arrow key.
+      case lineSelection
+    }
+
+    /// What the entry names.
+    let subject: Subject
 
     /// The shortcut as the menu shows it, such as “⌥⌘↓”, or `nil` for a command without one.
     let shortcut: String?
@@ -16,7 +25,13 @@ struct ShortcutOverview {
     /// “1 or ←”, or `nil` for a command without any.
     let singleKeys: String?
 
-    var id: SessionCommand { command }
+    var id: Subject { subject }
+
+    /// The command that the entry names, or `nil` for the selection of lines.
+    var command: SessionCommand? {
+      guard case .command(let command) = subject else { return nil }
+      return command
+    }
 
     /// What VoiceOver says for the entry: the title, the shortcut, and the single keys.
     var spokenDescription: String {
@@ -37,7 +52,15 @@ struct ShortcutOverview {
     /// The name of the command: as its menu item shows it while the window starts, and with
     /// the name of its submenu where the item alone would only name a side.
     var title: String {
-      command.submenuTitle == nil ? command.title : command.undoName ?? command.title
+      switch subject {
+      case .command(let command):
+        command.submenuTitle == nil ? command.title : command.undoName ?? command.title
+      case .lineSelection:
+        String(
+          localized: "Select Lines of the Change", bundle: .module,
+          comment:
+            "Keyboard Shortcuts: Shift with an arrow key selects lines for Use Selected Lines.")
+      }
     }
   }
 
@@ -58,8 +81,12 @@ struct ShortcutOverview {
   /// The shortcuts of a window of `kind`.
   init(kind: Session.Kind) {
     groups = Self.menuOrder.compactMap { menu in
-      let entries = SessionCommand.groups(in: menu).joined().compactMap { command in
+      var entries = SessionCommand.groups(in: menu).joined().compactMap { command in
         Self.entry(for: command, in: kind)
+      }
+      // The lines are selected before Use Selected Lines takes them.
+      if let use = entries.firstIndex(where: { $0.command == .useSelectedLines }) {
+        entries.insert(Self.lineSelectionEntry, at: use)
       }
       return entries.isEmpty ? nil : Group(menu: menu, entries: entries)
     }
@@ -100,8 +127,16 @@ struct ShortcutOverview {
     let shortcut = command.keyEquivalent(in: kind).map { symbols(for: $0.key, $0.modifiers) }
     let singleKeys = singleKeys(of: command, in: kind)
     guard shortcut != nil || singleKeys != nil else { return nil }
-    return Entry(command: command, shortcut: shortcut, singleKeys: singleKeys)
+    return Entry(subject: .command(command), shortcut: shortcut, singleKeys: singleKeys)
   }
+
+  /// Shift-Down Arrow and Shift-Up Arrow, which select lines of the current change in the pane
+  /// of an input.
+  private static let lineSelectionEntry = Entry(
+    subject: .lineSelection, shortcut: nil,
+    singleKeys: either(
+      symbols(for: SessionCommand.downArrow, .shift),
+      or: symbols(for: SessionCommand.upArrow, .shift)))
 
   /// The keys of block mode, each told only once: Shift-Tab arrives as two characters.
   private static func singleKeys(of command: SessionCommand, in kind: Session.Kind) -> String? {
@@ -117,10 +152,15 @@ struct ShortcutOverview {
     case 1: return spelled[0]
     default:
       precondition(spelled.count == 2, "A command has at most two single keys")
-      return String(
-        localized: "\(spelled[0]) or \(spelled[1])", bundle: .module,
-        comment: "Keyboard Shortcuts: two single keys that do the same, such as “1 or ←”.")
+      return either(spelled[0], or: spelled[1])
     }
+  }
+
+  /// Two single keys that do the same, such as “1 or ←”.
+  private static func either(_ key: String, or otherKey: String) -> String {
+    String(
+      localized: "\(key) or \(otherKey)", bundle: .module,
+      comment: "Keyboard Shortcuts: two single keys that do the same, such as “1 or ←”.")
   }
 
   /// A key with its modifiers in the symbols and order of the menus: ⌃⌥⇧⌘, then the key.

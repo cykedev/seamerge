@@ -113,7 +113,11 @@ import Testing
       let rows = Self.styles.map { style in
         let tint = Contrast.over(
           resolve(theme.rowFill(for: style, isFiller: false, isCurrent: false)), ground)
-        var entries = ["number \(ratio(theme.lineNumberColor, on: tint))"]
+        let markColor = theme.selectionMarkColors(isCurrent: false, isEmphasized: false).mark
+        var entries = [
+          "number \(ratio(theme.lineNumberColor, on: tint))",
+          "mark of a selected line \(ratio(markColor, on: tint))",
+        ]
         if case .tinted(let role) = style, role != .conflict {
           entries.append("marker \(ratio(theme.markerColor(for: style), on: tint))")
         }
@@ -134,7 +138,11 @@ import Testing
             return String(format: "%.2f", Contrast.ratio(cell, tint))
           }
           let number = ratio(Theme.currentCellContentColor(isEmphasized: isEmphasized), on: cell)
-          return "number \(number), apart \(beside[0]) (filler \(beside[1]))"
+          let colors = theme.selectionMarkColors(isCurrent: true, isEmphasized: isEmphasized)
+          let mark = Contrast.over(resolve(colors.mark), cell)
+          return "number \(number), apart \(beside[0]) (filler \(beside[1])), "
+            + "mark of a selected line \(ratio(colors.mark, on: cell)), "
+            + "number on it \(ratio(colors.number, on: mark))"
         }
         return "\(style): with focus \(distances[0]); without \(distances[1])"
       }
@@ -466,6 +474,9 @@ import Testing
           Pair(
             description: "sign that collapses a run in \(place)", foreground: content,
             surface: cell, minimum: Self.sign))
+        pairs += selectionMarkPairs(
+          theme.selectionMarkColors(isCurrent: true, isEmphasized: isEmphasized), on: cell,
+          in: place, resolve: resolve)
       }
       return pairs
     }
@@ -495,6 +506,9 @@ import Testing
       pair("sign that collapses a run", theme.lineNumberColor, minimum: Self.sign)
       if !isFiller {
         pair("line number", theme.lineNumberColor, minimum: Self.text)
+        pairs += selectionMarkPairs(
+          theme.selectionMarkColors(isCurrent: false, isEmphasized: false), on: tint, in: place,
+          resolve: resolve)
       }
       // The bar says the side at the left edge, between the tint of its row and whatever lies
       // left of the pane, which is at most as dark or light as the text background.
@@ -507,5 +521,51 @@ import Testing
       }
     }
     return pairs
+  }
+
+  /// The pairs of the mark of a selected line on `surface` at `place`: the mark against the
+  /// surface, which tells the line as a sign, and the number on the mark, which stays text.
+  ///
+  /// Where the mark has a rim, the rim tells it apart from the surface wherever its fill does
+  /// not; the more distinct of the two counts.
+  private func selectionMarkPairs(
+    _ colors: SelectionMarkColors, on surface: NSColor, in place: String,
+    resolve: (NSColor?) -> NSColor?
+  ) -> [Pair] {
+    let mark = Contrast.over(resolve(colors.mark), surface)
+    let edge = colors.rim.map { Contrast.over(resolve($0), surface) }
+    let outline =
+      edge.map { Contrast.ratio($0, surface) > Contrast.ratio(mark, surface) ? $0 : mark } ?? mark
+    return [
+      Pair(
+        description: "mark of a selected line in \(place)", foreground: outline,
+        surface: surface, minimum: Self.sign),
+      Pair(
+        description: "number on the mark of a selected line in \(place)",
+        foreground: Contrast.over(resolve(colors.number), mark), surface: mark,
+        minimum: Self.text),
+    ]
+  }
+
+  /// On a cell that the accent color fills, the mark stands apart whatever the accent: its white
+  /// fill or its rim of dark ink, and the number on it, which is that ink on white.
+  @Test(arguments: Look.all)
+  func markOfASelectedLineStandsApartOnEveryAccentColor(look: Look) throws {
+    let theme = Theme(increasesContrast: look.increasesContrast)
+    let resolve = { (color: NSColor?) in Contrast.resolve(color, in: look.appearance) }
+    let colors = theme.selectionMarkColors(isCurrent: true, isEmphasized: true)
+    let accents: [NSColor] = [
+      .systemBlue, .systemPurple, .systemPink, .systemRed, .systemOrange, .systemYellow,
+      .systemGreen, .systemGray, .selectedContentBackgroundColor,
+    ]
+    let ground = Contrast.over(resolve(.textBackgroundColor), .white)
+    for accent in accents {
+      let cell = Contrast.over(resolve(accent), ground)
+      let pairs = selectionMarkPairs(colors, on: cell, in: "\(accent)", resolve: resolve)
+      for pair in pairs {
+        let ratio = Contrast.ratio(pair.foreground, pair.surface)
+        #expect(ratio >= pair.minimum, "\(pair.description): \(String(format: "%.2f", ratio))")
+      }
+    }
   }
 }

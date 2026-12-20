@@ -2022,6 +2022,9 @@
     "Select All" : {
       "comment" : "Context menu: select the whole text."
     },
+    "Select Lines of the Change" : {
+      "comment" : "Keyboard Shortcuts: Shift with an arrow key selects lines for Use Selected Lines."
+    },
     "Set Up" : {
       "comment" : "Set Up Git Integration: the button that makes Git use the app."
     },
