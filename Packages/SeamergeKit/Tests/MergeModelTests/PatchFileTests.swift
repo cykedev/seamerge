@@ -253,22 +253,18 @@ struct PatchFileTests {
     }
   }
 
-  /// A patch of 60 000 lines is read in a fraction of the time a window may take to open; the
-  /// time of the fastest of three runs is printed with the test.
+  /// A patch of one large hunk is read in linear time.
+  ///
+  /// Four times the lines take well under eight times as long, where quadratic time would take
+  /// sixteen. A ratio of the processor times rather than a fixed limit holds under the
+  /// sanitizers and on a busy machine too; the times of the fastest of three runs are printed
+  /// with the test.
   @Test func largePatchIsReadInLinearTime() throws {
-    let old = (1...40_000).map { "line \($0) of a large file\n" }.joined()
-    let new = (1...40_000).map { $0 % 2 == 0 ? "changed \($0)\n" : "line \($0) of a large file\n" }
-      .joined()
-    let patch = try UnifiedDiff.data(of: [
-      UnifiedDiff.File(old: .file(SourceFile(old)), new: .file(SourceFile(new)), names: .path("f"))
-    ])
-    var files: [PatchFile] = []
+    let small = try Self.timeReading(lines: 20_000)
+    let large = try Self.timeReading(lines: 80_000)
 
-    let time = try Self.fastestOfThreeRuns { files = try PatchFile.files(in: patch) }
-
-    print("A patch of \(patch.count) bytes reads in \(time)")
-    #expect(files.first?.new.lineNumbers.count == 40_000)
-    #expect(time < .seconds(5))
+    print("20 000 lines read in \(small), 80 000 in \(large)")
+    #expect(large < small * 8)
   }
 
   /// The sides of a patch and its collapsed runs take linear time.
@@ -389,6 +385,22 @@ struct PatchFileTests {
     #expect(session.gapRows.count == hunks - 1)
     #expect(collapsed?.runs.count == hunks - 1)
     return (sides, runs)
+  }
+
+  /// The processor time of reading a patch that changes every second one of `lines` lines.
+  private static func timeReading(lines: Int) throws -> Duration {
+    let old = (1...lines).map { "line \($0) of a large file\n" }.joined()
+    let new = (1...lines).map { $0 % 2 == 0 ? "changed \($0)\n" : "line \($0) of a large file\n" }
+      .joined()
+    let patch = try UnifiedDiff.data(of: [
+      UnifiedDiff.File(old: .file(SourceFile(old)), new: .file(SourceFile(new)), names: .path("f"))
+    ])
+    var files: [PatchFile] = []
+
+    let time = try fastestOfThreeRuns { files = try PatchFile.files(in: patch) }
+
+    #expect(files.first?.new.lineNumbers.count == lines)
+    return time
   }
 
   /// The processor time of the fastest of three runs of `work` on this thread, which a busy

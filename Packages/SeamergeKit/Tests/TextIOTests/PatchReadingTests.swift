@@ -466,20 +466,30 @@ struct PatchReadingTests {
     #expect(patch.content(of: added) == Data("b\n".utf8))
   }
 
-  /// A patch of 60 000 lines is read in linear time; the time of the fastest of three runs is
-  /// printed with the test.
+  /// A patch of one large hunk is read in linear time.
+  ///
+  /// Four times the lines take well under eight times as long, where quadratic time would take
+  /// sixteen. A ratio of the processor times rather than a fixed limit holds under the
+  /// sanitizers and on a busy machine too; the times of the fastest of three runs are printed
+  /// with the test.
   @Test func largePatchIsReadInLinearTime() throws {
-    var text = "--- a/f\n+++ b/f\n@@ -1,40000 +1,40000 @@\n"
-    for line in 1...40_000 {
-      text += line % 2 == 0 ? "-line \(line)\n+changed \(line)\n" : " line \(line)\n"
+    func patch(lines: Int) -> String {
+      var text = "--- a/f\n+++ b/f\n@@ -1,\(lines) +1,\(lines) @@\n"
+      for line in 1...lines {
+        text += line % 2 == 0 ? "-line \(line)\n+changed \(line)\n" : " line \(line)\n"
+      }
+      return text
     }
-    var patch: Patch?
+    var times: [Duration] = []
+    for lines in [20_000, 80_000] {
+      let text = patch(lines: lines)
+      var read: Patch?
+      times.append(try fastestOfThreeRuns { read = try self.read(text) })
+      #expect(read?.files.first?.hunks.first?.lines.count == lines * 3 / 2)
+    }
 
-    let time = try fastestOfThreeRuns { patch = try read(text) }
-
-    print("A patch of \(text.utf8.count) bytes reads in \(time)")
-    #expect(patch?.files.first?.hunks.first?.lines.count == 60_000)
-    #expect(time < .seconds(5))
+    print("20 000 lines read in \(times[0]), 80 000 in \(times[1])")
+    #expect(times[1] < times[0] * 8)
   }
 
   /// A patch of 40 000 hunks, as `git diff -U0` writes for a large file changed here and
