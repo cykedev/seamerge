@@ -13,6 +13,10 @@
 #   revert       a revert that stops with a conflict
 #   stash        a stash pop that stops with a conflict
 #   add-add      a merge of a file that both branches added
+#   diff3        a merge that stops with a conflict, its markers written in the
+#                diff3 style of Git, with the lines of the base
+#   zdiff3       the same merge with its markers in the zdiff3 style, which
+#                leaves the line both branches changed alike out of them
 #   whitespace   a conflict between lines that differ only in whitespace
 #   crlf         a conflict in a file with CRLF line endings
 #   utf16        a conflict in a file stored as UTF-16 in the working tree
@@ -36,8 +40,8 @@
 
 set -euo pipefail
 
-scenarios=(merge rebase cherry-pick revert stash add-add whitespace crlf utf16 many big
-  merge-move merge-image diff diff-commits diff-new diff-many diff-move)
+scenarios=(merge rebase cherry-pick revert stash add-add diff3 zdiff3 whitespace crlf utf16 many
+  big merge-move merge-image diff diff-commits diff-new diff-many diff-move)
 
 usage() {
   echo "usage: Scripts/make-test-repo.sh <directory> <scenario>" >&2
@@ -299,6 +303,21 @@ case $scenario in
     git switch --quiet main
     printf 'Added on main\nwith other lines\n' > added.txt
     commit "Add a file on main"
+    expect_conflict git merge feature
+    ;;
+
+  diff3 | zdiff3)
+    git config merge.conflictStyle "$scenario"
+    write_lines story.txt 10
+    commit "Add story"
+    git switch --quiet --create feature
+    replace_line story.txt 4 "line 4, changed alike"
+    replace_line story.txt 5 "line 5 from feature"
+    commit "Change lines 4 and 5 on feature"
+    git switch --quiet main
+    replace_line story.txt 4 "line 4, changed alike"
+    replace_line story.txt 5 "line 5 from main"
+    commit "Change lines 4 and 5 on main"
     expect_conflict git merge feature
     ;;
 
