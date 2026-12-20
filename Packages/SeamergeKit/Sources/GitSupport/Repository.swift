@@ -102,10 +102,18 @@ struct Repository {
   }
 
   /// The paths of the files with conflicts, relative to the top of the working tree.
+  ///
+  /// They come from the unmerged entries of the index, which `git ls-files` lists without
+  /// looking at the working tree; `git diff` would refresh the index first and so run the
+  /// filters that the configuration of the repository names.
   var conflictedPaths: Set<String>? {
-    let arguments = ["diff", "--name-only", "--no-relative", "--diff-filter=U", "-z"]
+    let arguments = ["ls-files", "--unmerged", "--full-name", "-z", "--", ":(top)"]
     guard let output = query(arguments) else { return nil }
-    return Set(output.split(separator: "\0").map(String.init))
+    // Each entry reads `<mode> <hash> <stage>\t<path>`, one for each stage of a file.
+    return Set(
+      output.split(separator: "\0").compactMap { entry in
+        entry.firstIndex(of: "\t").map { String(entry[entry.index(after: $0)...]) }
+      })
   }
 
   /// The stages of the unmerged index entries of a file, or `nil` if it has none or Git cannot

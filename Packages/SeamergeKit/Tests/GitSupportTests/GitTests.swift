@@ -4,10 +4,14 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct GitTests {
-  @Test func argumentsReachTheProcessUnchangedAfterTheMonitorIsTurnedOff() throws {
+  /// The arguments follow those that turn off the file system monitor and every transport, and
+  /// fetching the objects a partial clone lacks is turned off as well.
+  @Test func argumentsReachTheProcessUnchangedAfterTheGuards() throws {
     try withSandbox { sandbox in
-      let bin = try sandbox.makeExecutable("git", script: #"printf '%s\n' "$@""#)
-        .deletingLastPathComponent()
+      let bin = try sandbox.makeExecutable(
+        "git", script: #"printf '%s\n' "$@" "lazy fetch $GIT_NO_LAZY_FETCH""#
+      )
+      .deletingLastPathComponent()
       let git = Git(
         environment: sandbox.environment.merging(["PATH": bin.path]) { $1 }, timeout: .seconds(10))
       let arguments = ["$HOME", "a b", "it's", #""quoted""#, "; exit 3", "`id`", "*"]
@@ -16,7 +20,8 @@ struct GitTests {
 
       #expect(
         String(decoding: output, as: UTF8.self)
-          == (["-c", "core.fsmonitor=false"] + arguments).joined(separator: "\n") + "\n")
+          == (["-c", "core.fsmonitor=false", "-c", "protocol.allow=never"] + arguments
+          + ["lazy fetch 1"]).joined(separator: "\n") + "\n")
     }
   }
 
