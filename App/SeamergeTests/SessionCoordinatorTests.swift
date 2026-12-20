@@ -28,6 +28,28 @@ struct SessionCoordinatorTests {
     await coordinator.finish()
   }
 
+  /// Every answer names the copy of Seamerge that runs, so that the helper of another copy can
+  /// say where its window went.
+  @Test func answerNamesTheCopyOfTheApp() async throws {
+    let sandbox = try AppSandbox()
+    let recorder = WindowRecorder()
+    let app = SeamergeCopy(
+      version: "1.2.0+dev", buildNumber: "16", app: URL(filePath: "/Users/me/Seamerge.app"))
+    let coordinator = try sandbox.startCoordinator(recorder: recorder, app: app)
+    let request = try sandbox.mergeRequest()
+    let answered = Task.detached { () async throws -> SeamergeCopy? in
+      var copy: SeamergeCopy?
+      _ = try await SessionClient(socketURL: sandbox.socketURL).perform(request) { copy = $0 }
+      return copy
+    }
+
+    let controller = await recorder.nextOpened()
+    try #require(controller.window).close()
+
+    #expect(try await answered.value == app)
+    await coordinator.finish()
+  }
+
   /// The file the helper got with `--remote` is A, on the left, and the one with `--local` is B,
   /// on the right, as the help says.
   @Test func mergeShowsTheRemoteFileOnTheLeftAndTheLocalFileOnTheRight() async throws {

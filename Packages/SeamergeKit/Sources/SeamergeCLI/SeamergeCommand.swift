@@ -26,6 +26,10 @@ public struct SeamergeCommand: Sendable {
   /// session goes without what the command would have told.
   public var gitTimeout: Duration
 
+  /// Writes a line on standard error while the command still runs, such as which other copy of
+  /// Seamerge answered, which must not wait until the window closes.
+  public var writeNotice: @Sendable (String) -> Void
+
   /// Creates the command.
   ///
   /// - Parameters:
@@ -33,14 +37,35 @@ public struct SeamergeCommand: Sendable {
   ///   - appLauncher: Opens the app before the session is sent.
   ///   - client: Sends the session to the app; by default, over the app's socket.
   ///   - gitTimeout: How long each command of Git may take that finds out what Git is doing.
+  ///   - writeNotice: Writes a line on standard error while the command runs; by default to the
+  ///     standard error of the process.
   public init(
     version: String, appLauncher: any AppLauncher, client: SessionClient = SessionClient(),
-    gitTimeout: Duration = .seconds(2)
+    gitTimeout: Duration = .seconds(2),
+    writeNotice: @escaping @Sendable (String) -> Void = Self.writeToStandardError
   ) {
     self.version = version
     self.appLauncher = appLauncher
     self.client = client
     self.gitTimeout = gitTimeout
+    self.writeNotice = writeNotice
+  }
+
+  /// The command of the helper inside the app at `app`, of version `version` and build
+  /// `buildNumber`, which opens the app with `appLauncher` and sends its sessions to the default
+  /// socket, naming itself as that copy of Seamerge.
+  public static func helper(
+    version: String, buildNumber: String, app: URL, appLauncher: any AppLauncher
+  ) -> SeamergeCommand {
+    SeamergeCommand(
+      version: version, appLauncher: appLauncher,
+      client: SessionClient(
+        tool: SeamergeCopy(version: version, buildNumber: buildNumber, app: app)))
+  }
+
+  /// Writes `text` to the standard error of the process.
+  public static func writeToStandardError(_ text: String) {
+    CommandResult(exitStatus: 0, errorOutput: text).write()
   }
 
   /// Runs the command with `arguments` and returns what it writes and its exit status.
@@ -101,8 +126,9 @@ public struct SeamergeCommand: Sendable {
       let number = diff.context.filePosition?.number, number > 1
     {
       do {
-        let reply = try await SessionClient(socketURL: client.socketURL, connectionTimeout: .zero)
-          .perform(request)
+        var joining = client
+        joining.connectionTimeout = .zero
+        let reply = try await joining.perform(request, whenAnswered: tellWhetherAnotherCopy)
         Logger.seamergeCLI.info("The session ended: \(String(describing: reply))")
         return reply.exitStatus
       } catch .serverUnreachable {
@@ -133,11 +159,10 @@ public struct SeamergeCommand: Sendable {
     let clock = ContinuousClock()
     var deadline = clock.now + client.connectionTimeout
     while true {
-      let attempt = SessionClient(
-        socketURL: client.socketURL,
-        connectionTimeout: min(Self.reopeningInterval, max(.zero, deadline - clock.now)))
+      var attempt = client
+      attempt.connectionTimeout = min(Self.reopeningInterval, max(.zero, deadline - clock.now))
       do {
-        return try await attempt.perform(request)
+        return try await attempt.perform(request, whenAnswered: tellWhetherAnotherCopy)
       } catch .serverUnreachable where clock.now < deadline {
         try await openApp()
       } catch .rejected(.quitting) {
@@ -150,6 +175,16 @@ public struct SeamergeCommand: Sendable {
         throw CommandError(error, request: request)
       }
     }
+  }
+
+  /// Says on standard error which copy of Seamerge answered if it is not the one the command
+  /// belongs to; says nothing for a command that names no copy of its own.
+  private func tellWhetherAnotherCopy(_ app: SeamergeCopy?) {
+    guard let tool = client.tool, let line = OtherCopyNotice.line(app: app, tool: tool) else {
+      return
+    }
+    Logger.seamergeCLI.notice("Another copy of Seamerge answered: \(line, privacy: .public)")
+    writeNotice(line)
   }
 
   /// How long the command tries to connect before it opens the app again.

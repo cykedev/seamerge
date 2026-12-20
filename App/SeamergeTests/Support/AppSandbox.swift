@@ -128,11 +128,15 @@ final class AppSandbox {
     { [presenter] error in presenter.present(error) }
   }
 
-  /// A coordinator that listens at the socket of the sandbox, with `recorder` as its delegate.
-  func startCoordinator(recorder: WindowRecorder) throws -> SessionCoordinator {
+  /// A coordinator that listens at the socket of the sandbox, with `recorder` as its delegate,
+  /// and names `app` as the copy of Seamerge that runs, by default that of the main bundle.
+  func startCoordinator(
+    recorder: WindowRecorder, app: SeamergeCopy? = SeamergeCopy(appIn: .main)
+  ) throws -> SessionCoordinator {
     let coordinator = SessionCoordinator(
       socketURL: socketURL, clientRequirement: clientRequirement, cache: collectionCache,
-      patchCache: patchCache, settings: settings, workStore: workStore, presentError: presentError)
+      patchCache: patchCache, settings: settings, workStore: workStore, app: app,
+      presentError: presentError)
     coordinator.delegate = recorder
     try coordinator.start()
     return coordinator

@@ -28,20 +28,25 @@ struct ScriptedApp {
   private let task: Task<Void, Never>
   private var requests: AsyncStream<SessionRequest>.Iterator
 
-  /// Creates a server at `url` that ends every session with `ending` and serves the programs
-  /// that meet `clientRequirement`, by default the test itself.
-  init(at url: URL, clientRequirement: String? = nil, ending: Ending) throws {
-    try self.init(at: url, clientRequirement: clientRequirement) { _ in ending }
+  /// Creates a server at `url` that ends every session with `ending`, serves the programs that
+  /// meet `clientRequirement`, by default the test itself, and names `app` as its copy of
+  /// Seamerge.
+  init(
+    at url: URL, clientRequirement: String? = nil, app: SeamergeCopy? = nil, ending: Ending
+  ) throws {
+    try self.init(at: url, clientRequirement: clientRequirement, app: app) { _ in ending }
   }
 
-  /// Creates a server at `url` that asks `ending` how to end each session and serves the
-  /// programs that meet `clientRequirement`, by default the test itself.
+  /// Creates a server at `url` that asks `ending` how to end each session, serves the programs
+  /// that meet `clientRequirement`, by default the test itself, and names `app` as its copy of
+  /// Seamerge.
   init(
-    at url: URL, clientRequirement: String? = nil,
+    at url: URL, clientRequirement: String? = nil, app: SeamergeCopy? = nil,
     ending: @escaping @Sendable (SessionRequest) -> Ending
   ) throws {
     let server = try SessionServer(
-      socketURL: url, clientRequirement: try clientRequirement ?? requirementOfTheTestProcess())
+      socketURL: url, clientRequirement: try clientRequirement ?? requirementOfTheTestProcess(),
+      app: app)
     let (requests, sink) = AsyncStream.makeStream(of: SessionRequest.self)
     task = Task {
       await server.run { connection in

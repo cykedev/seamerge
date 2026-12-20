@@ -16,6 +16,13 @@ public final class SessionServer: Sendable {
   private let clientRequirement: ClientRequirement
   private let requestTimeout: Duration
   private let waitingConnectionLimit: Int
+  private let app: SeamergeCopy?
+
+  /// A request that was read, the copy of Seamerge its tool names, and the rest of the
+  /// connection.
+  private typealias ReceivedRequest = (
+    request: SessionRequest, tool: SeamergeCopy?, reader: LineReader
+  )
 
   /// How many connections wait for their requests to be read.
   private let waitingConnectionCount = Mutex(0)
@@ -42,18 +49,22 @@ public final class SessionServer: Sendable {
   ///     is refused with ``SessionRejection/timedOut``.
   ///   - waitingConnectionLimit: How many connections may wait for their requests to be read at
   ///     the same time; any further one is refused with ``SessionRejection/busy``.
+  ///   - app: The copy of Seamerge the server belongs to, which every event names, rejections
+  ///     included, or `nil` to name none, as an earlier version did.
   /// - Throws: ``SessionError/invalidClientRequirement(_:)`` if `clientRequirement` is no code
   ///   requirement, ``SessionError/socketInUse(path:)`` if another server listens on the socket,
   ///   ``SessionError/socketPathOccupied(path:)`` if another kind of file is in its place, and
   ///   other ``SessionError`` cases if the socket cannot be set up.
   public init(
     socketURL: URL = SessionSocket.defaultURL, clientRequirement: String,
-    requestTimeout: Duration = .seconds(30), waitingConnectionLimit: Int = 64
+    requestTimeout: Duration = .seconds(30), waitingConnectionLimit: Int = 64,
+    app: SeamergeCopy? = nil
   ) throws(SessionError) {
     self.socketURL = socketURL
     self.clientRequirement = try ClientRequirement(clientRequirement)
     self.requestTimeout = requestTimeout
     self.waitingConnectionLimit = waitingConnectionLimit
+    self.app = app
     let (connections, accepted) = AsyncStream.makeStream(of: SocketDescriptor.self)
     self.listener = Mutex(try SocketListener(url: socketURL) { accepted.yield($0) })
     self.connections = connections
@@ -96,7 +107,7 @@ public final class SessionServer: Sendable {
         group.addTask {
           guard mayWait else {
             let connection = LineConnection(descriptor: descriptor)
-            await Self.reject(connection, because: .tooManyConnections)
+            await self.reject(connection, because: .tooManyConnections)
             connection.close()
             return
           }
@@ -116,18 +127,18 @@ public final class SessionServer: Sendable {
   ) async {
     let connection = LineConnection(descriptor: descriptor)
     defer { connection.close() }
-    let received: (request: SessionRequest, reader: LineReader)?
+    let received: ReceivedRequest?
     do {
       received = try await readRequest(from: connection, of: descriptor)
     } catch {
-      await Self.reject(connection, because: error)
+      await reject(connection, because: error)
       return
     }
     guard let received else {
       Logger.sessionIPC.notice("A session connection ended before its request")
       return
     }
-    let (request, reader) = received
+    let (request, tool, reader) = received
 
     let endOfInput = Task { [reader] in
       var reader = reader
@@ -141,7 +152,7 @@ public final class SessionServer: Sendable {
       connection.close()
     }
     let session = SessionConnection(
-      request: request, connection: connection, endOfInput: endOfInput)
+      request: request, tool: tool, app: app, connection: connection, endOfInput: endOfInput)
     await withTaskCancellationHandler {
       await handler(session)
     } onCancel: {
@@ -154,11 +165,12 @@ public final class SessionServer: Sendable {
   /// Checks the program at the other end of `connection`, then reads its request within the time
   /// it has.
   ///
-  /// Returns no request if the connection ended before one arrived. The connection counts as
-  /// waiting for its request until this returns.
+  /// Returns no request if the connection ended before one arrived, and with the request the copy
+  /// of Seamerge the tool names, if it names one. The connection counts as waiting for its
+  /// request until this returns.
   private func readRequest(
     from connection: LineConnection, of descriptor: SocketDescriptor
-  ) async throws(SessionError) -> (request: SessionRequest, reader: LineReader)? {
+  ) async throws(SessionError) -> ReceivedRequest? {
     defer { waitingConnectionCount.withLock { $0 -= 1 } }
     try clientRequirement.check(peerOf: descriptor)
     var reader = connection.makeLineReader()
@@ -178,10 +190,12 @@ public final class SessionServer: Sendable {
     }
     guard deadline.meet() else { throw .requestTimedOut }
     guard let line = try line.get() else { return nil }
-    return (try MessageCoding.decode(SessionRequest.self, from: line), reader)
+    let (request, tool) = try MessageCoding.decode(
+      SessionRequest.self, sentFrom: line, as: .tool)
+    return (request, tool, reader)
   }
 
-  private static func reject(_ connection: LineConnection, because error: SessionError) async {
+  private func reject(_ connection: LineConnection, because error: SessionError) async {
     Logger.sessionIPC.error("Rejecting a session request: \(String(describing: error))")
     let reason: SessionRejection =
       switch error {
@@ -192,7 +206,8 @@ public final class SessionServer: Sendable {
       default: .malformedRequest
       }
     do {
-      try await connection.write(MessageCoding.line(for: SessionEvent.rejected(reason)))
+      try await connection.write(
+        MessageCoding.line(for: SessionEvent.rejected(reason), sentBy: app, as: .app))
     } catch {
       Logger.sessionIPC.notice("The rejected session connection ended before the answer")
     }

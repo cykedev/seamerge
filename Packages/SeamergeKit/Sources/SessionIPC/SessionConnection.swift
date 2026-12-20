@@ -3,20 +3,30 @@ public final class SessionConnection: Sendable {
   /// What the tool asked for.
   public let request: SessionRequest
 
+  /// The copy of Seamerge the tool belongs to, as its request names it; `nil` for a tool that
+  /// names none it can read, as one of an earlier version names none.
+  public let tool: SeamergeCopy?
+
+  private let app: SeamergeCopy?
   private let connection: LineConnection
   private let endOfInput: Task<Void, Never>
 
-  init(request: SessionRequest, connection: LineConnection, endOfInput: Task<Void, Never>) {
+  init(
+    request: SessionRequest, tool: SeamergeCopy?, app: SeamergeCopy?, connection: LineConnection,
+    endOfInput: Task<Void, Never>
+  ) {
     self.request = request
+    self.tool = tool
+    self.app = app
     self.connection = connection
     self.endOfInput = endOfInput
   }
 
-  /// Sends an event to the tool.
+  /// Sends an event to the tool, naming the copy of Seamerge the server belongs to.
   ///
   /// - Throws: ``SessionError/disconnected`` if the tool is gone.
   public func send(_ event: SessionEvent) async throws(SessionError) {
-    try await connection.write(MessageCoding.line(for: event))
+    try await connection.write(MessageCoding.line(for: event, sentBy: app, as: .app))
   }
 
   /// Returns once the connection has ended.

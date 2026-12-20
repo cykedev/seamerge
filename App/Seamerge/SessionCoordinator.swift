@@ -47,6 +47,7 @@ final class SessionCoordinator {
 
   private let socketURL: URL
   private let clientRequirement: String
+  private let app: SeamergeCopy?
   private let cache: CollectionCache
   private let patchCache: PatchCache
   private let settings: UserSettings
@@ -68,12 +69,16 @@ final class SessionCoordinator {
   /// collections in `cache` and those of patches in `patchCache`, opens windows as `settings`
   /// say, keeps the work of merges in `workStore`, and shows what keeps a session from opening
   /// with `presentError`.
+  ///
+  /// Every answer to the helper names `app`, the copy of Seamerge that runs.
   init(
     socketURL: URL, clientRequirement: String, cache: CollectionCache = .standard,
     patchCache: PatchCache, settings: UserSettings, workStore: MergeWorkStore,
+    app: SeamergeCopy? = SeamergeCopy(appIn: .main),
     presentError: @escaping (any Error) -> Void
   ) {
     self.socketURL = socketURL
+    self.app = app
     self.clientRequirement = clientRequirement
     self.cache = cache
     self.patchCache = patchCache
@@ -87,7 +92,8 @@ final class SessionCoordinator {
   /// - Throws: The error of the socket, such as ``SessionError/socketInUse(path:)`` while
   ///   another copy of the app listens.
   func start() throws(SessionError) {
-    let server = try SessionServer(socketURL: socketURL, clientRequirement: clientRequirement)
+    let server = try SessionServer(
+      socketURL: socketURL, clientRequirement: clientRequirement, app: app)
     self.server = server
     // Only the copy of the app that listens owns the cache; copies left there are from a crash.
     cache.removeAll()
@@ -233,6 +239,12 @@ final class SessionCoordinator {
 
   /// Serves the request of one helper until its window closes or the helper goes away.
   private func serve(_ connection: SessionConnection) async {
+    if connection.tool != app {
+      // The helper says it on its side; the log tells it when someone asks why a window went
+      // to this copy.
+      let tool = connection.tool?.description ?? "one that does not tell its version"
+      Self.logger.notice("Serving the helper of another copy: \(tool, privacy: .public)")
+    }
     servingCount += 1
     defer {
       servingCount -= 1

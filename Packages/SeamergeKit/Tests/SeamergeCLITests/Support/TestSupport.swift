@@ -3,6 +3,7 @@ import GitSupport
 import SeamergeCLI
 import Security
 import SessionIPC
+import Synchronization
 import Testing
 
 /// A temporary directory with a Git configuration of its own, so that no test reads or writes the
@@ -29,13 +30,18 @@ struct Sandbox {
 
   /// A command that opens nothing and talks to the app in the test, and whose commands of Git
   /// have as long as those of ``git``, so that a busy machine does not leave out what they find.
+  ///
+  /// The command names `tool` as its copy of Seamerge, by default none, and its notices go to
+  /// `notices`, by default nowhere.
   func command(
-    launcher: any AppLauncher = AppAlreadyRunning(), connectionTimeout: Duration = .seconds(10)
+    launcher: any AppLauncher = AppAlreadyRunning(), connectionTimeout: Duration = .seconds(10),
+    tool: SeamergeCopy? = nil, notices: Notices? = nil
   ) -> SeamergeCommand {
     SeamergeCommand(
       version: "1.2.3", appLauncher: launcher,
-      client: SessionClient(socketURL: socketURL, connectionTimeout: connectionTimeout),
-      gitTimeout: .seconds(10))
+      client: SessionClient(
+        socketURL: socketURL, connectionTimeout: connectionTimeout, tool: tool),
+      gitTimeout: .seconds(10), writeNotice: { notices?.record($0) })
   }
 
   /// Runs `command` with `arguments` in the sandbox, as a shell in `directory` would, with
@@ -134,6 +140,34 @@ extension Git {
   func output(_ arguments: [String], in directory: URL) throws -> String {
     let text = String(decoding: try run(arguments, in: directory), as: UTF8.self)
     return text.hasSuffix("\n") ? String(text.dropLast()) : text
+  }
+}
+
+/// The lines a command wrote on standard error while it ran, in order.
+final class Notices: Sendable {
+  private let recorded = Mutex<[String]>([])
+  private let stream: AsyncStream<String>
+  private let sink: AsyncStream<String>.Continuation
+
+  init() {
+    (stream, sink) = AsyncStream.makeStream(of: String.self)
+  }
+
+  /// Keeps `line`.
+  func record(_ line: String) {
+    recorded.withLock { $0.append(line) }
+    sink.yield(line)
+  }
+
+  /// The lines kept so far.
+  var lines: [String] {
+    recorded.withLock { $0 }
+  }
+
+  /// Waits for the first line.
+  func first() async throws -> String {
+    var iterator = stream.makeAsyncIterator()
+    return try #require(await iterator.next())
   }
 }
 

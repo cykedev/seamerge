@@ -73,6 +73,52 @@ struct QuittingAppTests {
   }
 }
 
+/// A copy of Seamerge that is on its way out names itself in its refusal; the command names no
+/// copy for it, only the one that serves the session, and that at most once.
+@Suite("Another copy that quits", .timeLimit(.minutes(1)))
+struct QuittingCopyTests {
+  private static let tool = SeamergeCopy(
+    version: "1.2.0", buildNumber: "16", app: URL(filePath: "/Applications/Seamerge.app"))
+  private static let earlier = SeamergeCopy(
+    version: "1.1.0", buildNumber: "15", app: URL(filePath: "/Applications/Seamerge.app"))
+  private static let elsewhere = SeamergeCopy(
+    version: "1.2.0", buildNumber: "16", app: URL(filePath: "/Users/me/Seamerge.app"))
+
+  /// An update that relaunches: the earlier version quits, and the command's own copy opens the
+  /// window; nothing to say.
+  @Test func quittingEarlierVersionFollowedByTheOwnCopySaysNothing() async throws {
+    let notices = try await run(quittingAs: Self.earlier, restartingAs: Self.tool)
+    #expect(notices.lines == [])
+  }
+
+  /// Another copy follows the one that quits: one line, for the copy that serves the session.
+  @Test func quittingCopyFollowedByAnotherIsNamedOnceForTheOneThatServes() async throws {
+    let notices = try await run(quittingAs: Self.earlier, restartingAs: Self.elsewhere)
+    #expect(notices.lines.count == 1)
+    #expect(notices.lines.first?.contains("is 1.2.0 (16) at /Users/me/Seamerge.app,") == true)
+  }
+
+  private func run(quittingAs quitting: SeamergeCopy, restartingAs restarting: SeamergeCopy)
+    async throws -> Notices
+  {
+    let notices = Notices()
+    try await withSandbox { sandbox in
+      try sandbox.makeFile("a.txt")
+      let app = try RestartingApp(
+        at: sandbox.socketURL, quitting: true, quittingAs: quitting, restartingAs: restarting)
+
+      let result = await sandbox.run(
+        ["a.txt", "a.txt"],
+        command: sandbox.command(launcher: app, tool: Self.tool, notices: notices))
+
+      #expect(result == CommandResult(exitStatus: 0))
+      #expect(await app.copiesThatShowedAWindow == 1)
+      await app.quit()
+    }
+    return notices
+  }
+}
+
 /// An app whose copy at hand is on its way out: it refuses sessions as quitting, or it no longer
 /// listens at all. The next time the command opens the app after that copy has gone, a new copy
 /// starts and closes the window of every session as saved.
@@ -81,6 +127,7 @@ private actor RestartingApp: AppLauncher {
   private var copy: Task<Void, Never>?
   private var hasQuit = false
   private let hangsWhileQuitting: Bool
+  private let restartingAs: SeamergeCopy?
 
   /// How often the command opened the app.
   private(set) var openings = 0
@@ -89,18 +136,25 @@ private actor RestartingApp: AppLauncher {
   private(set) var copiesThatShowedAWindow = 0
 
   /// Creates the app with a copy that refuses sessions as quitting, or with one that no longer
-  /// listens and has gone by the second time the command opens the app.
-  init(at socketURL: URL, quitting: Bool, hangsWhileQuitting: Bool = false) throws {
+  /// listens and has gone by the second time the command opens the app; the copy that quits
+  /// names itself as `quittingAs`, the next one as `restartingAs`.
+  init(
+    at socketURL: URL, quitting: Bool, hangsWhileQuitting: Bool = false,
+    quittingAs: SeamergeCopy? = nil, restartingAs: SeamergeCopy? = nil
+  ) throws {
     self.socketURL = socketURL
     self.hangsWhileQuitting = hangsWhileQuitting
-    copy = quitting ? try Self.startCopy(at: socketURL, answering: .rejected(.quitting)) : nil
+    self.restartingAs = restartingAs
+    copy =
+      quitting
+      ? try Self.startCopy(at: socketURL, answering: .rejected(.quitting), as: quittingAs) : nil
   }
 
   func openApp() async throws {
     openings += 1
     guard copy == nil, hasQuit || openings > 1 else { return }
     copiesThatShowedAWindow += 1
-    copy = try Self.startCopy(at: socketURL, answering: .closed(.saved))
+    copy = try Self.startCopy(at: socketURL, answering: .closed(.saved), as: restartingAs)
   }
 
   func waitUntilAppQuits(within timeout: Duration) async -> Bool {
@@ -117,11 +171,11 @@ private actor RestartingApp: AppLauncher {
     copy = nil
   }
 
-  private static func startCopy(at url: URL, answering event: SessionEvent) throws -> Task<
-    Void, Never
-  > {
+  private static func startCopy(
+    at url: URL, answering event: SessionEvent, as copy: SeamergeCopy?
+  ) throws -> Task<Void, Never> {
     let server = try SessionServer(
-      socketURL: url, clientRequirement: try requirementOfTheTestProcess())
+      socketURL: url, clientRequirement: try requirementOfTheTestProcess(), app: copy)
     return Task {
       await server.run { connection in
         do {

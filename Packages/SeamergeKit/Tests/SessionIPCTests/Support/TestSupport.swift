@@ -35,14 +35,15 @@ struct RunningServer {
 
   /// Creates a server at `url` that serves the programs that meet `clientRequirement`, by
   /// default the test itself, gives each connection `requestTimeout` for its request and lets
-  /// `waitingConnectionLimit` connections wait for theirs, and runs it.
+  /// `waitingConnectionLimit` connections wait for theirs, names `app` as its copy of Seamerge,
+  /// and runs it.
   init(
     at url: URL, clientRequirement: String? = nil, requestTimeout: Duration = .seconds(30),
-    waitingConnectionLimit: Int = 64
+    waitingConnectionLimit: Int = 64, app: SeamergeCopy? = nil
   ) throws {
     let server = try SessionServer(
       socketURL: url, clientRequirement: try clientRequirement ?? requirementOfTheTestProcess(),
-      requestTimeout: requestTimeout, waitingConnectionLimit: waitingConnectionLimit)
+      requestTimeout: requestTimeout, waitingConnectionLimit: waitingConnectionLimit, app: app)
     let (connections, sink) = AsyncStream.makeStream(of: SessionConnection.self)
     self.server = server
     task = Task {

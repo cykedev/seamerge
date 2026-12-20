@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Turns messages into lines of JSON and back.
 ///
@@ -26,6 +27,34 @@ enum MessageCoding {
       return line
     } catch {
       preconditionFailure("A session message failed to encode: \(error)")
+    }
+  }
+
+  /// Encodes a message as one line together with the copy of Seamerge that sends it, under `key`,
+  /// including the line feed that ends it; without a copy, as the message alone.
+  static func line(
+    for message: some Encodable, sentBy copy: SeamergeCopy?, as key: SenderKey
+  ) -> Data {
+    line(for: SentMessage(message: message, sender: copy, key: key))
+  }
+
+  /// Decodes a message and the copy of Seamerge that sent it, under `key`, from a line without
+  /// its line feed, in one pass over the line.
+  ///
+  /// The copy is `nil` if the line names none, as a line of an earlier copy does, or none that
+  /// can be read; the message counts all the same.
+  ///
+  /// - Throws: As ``decode(_:from:)`` for the message.
+  static func decode<Message: Decodable>(
+    _ type: Message.Type, sentFrom line: Data, as key: SenderKey
+  ) throws(SessionError) -> (message: Message, sender: SeamergeCopy?) {
+    do {
+      let sent = try JSONDecoder().decode(Sent<Message>.self, from: line, configuration: key)
+      return (sent.message, sent.sender)
+    } catch let error as SessionError {
+      throw error
+    } catch {
+      throw .malformedMessage(String(describing: error))
     }
   }
 
@@ -81,5 +110,43 @@ extension KeyedDecodingContainer {
   /// Decodes a file URL from an absolute path, or `nil` if there is none.
   func decodeFileURLIfPresent(forKey key: Key) throws -> URL? {
     try contains(key) ? decodeFileURL(forKey: key) : nil
+  }
+}
+
+/// The key under which a message names the copy of Seamerge that sent it: the command-line tool
+/// names itself in its request, the app in each of its events.
+enum SenderKey: String, CodingKey, Sendable {
+  case tool, app
+}
+
+/// A message with the copy of Seamerge that sends it, encoded as one object: the keys of the
+/// message and, next to them, the copy.
+private struct SentMessage<Message: Encodable>: Encodable {
+  let message: Message
+  let sender: SeamergeCopy?
+  let key: SenderKey
+
+  func encode(to encoder: any Encoder) throws {
+    try message.encode(to: encoder)
+    var container = encoder.container(keyedBy: SenderKey.self)
+    try container.encodeIfPresent(sender, forKey: key)
+  }
+}
+
+/// A message with the copy of Seamerge that a key names next to it, both read from the same
+/// object.
+private struct Sent<Message: Decodable>: DecodableWithConfiguration {
+  let message: Message
+  let sender: SeamergeCopy?
+
+  init(from decoder: any Decoder, configuration key: SenderKey) throws {
+    message = try Message(from: decoder)
+    do {
+      sender = try decoder.container(keyedBy: SenderKey.self).decodeIfPresent(
+        SeamergeCopy.self, forKey: key)
+    } catch {
+      Logger.sessionIPC.error("A message names its sender unreadably: \(String(describing: error))")
+      sender = nil
+    }
   }
 }
