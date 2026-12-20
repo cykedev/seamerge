@@ -18,6 +18,7 @@ Seamerge shows two files side by side, or a three-way merge with its base, and l
     <img src="Documentation/Images/screenshot-git-setup-light.png" width="480" alt="The sheet that sets up Git to use Seamerge, with the box Add Seamerge to Tower.">
   </picture>
 
+- **A file with conflict markers.** When Git stops with conflicts and no merge tool is set up, `seamerge resolve <file>`, File ▸ Resolve Conflicts in File… or a drop on the welcome window opens the file as a merge of the versions between its markers, and saving writes the result back into it. See [A file with conflict markers](Documentation/UserGuide.md#a-file-with-conflict-markers).
 - **Git-Tower integration.** When Git-Tower is installed, the same set-up adds Seamerge to Git-Tower's diff and merge tools. In Git-Tower, Seamerge also opens directory diffs.
 - **Other Git programs.** Fork and Sourcetree can use Seamerge as their diff and merge tool; see [Other Git programs](Documentation/UserGuide.md#other-git-programs).
 - **Whitespace modes.** Compare exactly, ignore line endings, ignore changes in the amount of whitespace, or ignore all whitespace, chosen in the footer.
@@ -44,7 +45,7 @@ Seamerge shows two files side by side, or a three-way merge with its base, and l
     <source media="(prefers-color-scheme: dark)" srcset="Documentation/Images/screenshot-images-swipe-dark.png">
     <img src="Documentation/Images/screenshot-images-swipe-light.png" alt="Two versions of a card for a cabin rental in Swipe: left of the divider the earlier version with a blue Reserve button, right of it the later one with a green button. The changed price, rating and heart stay bright while the rest is dimmed; the toolbar counts 6 changes, and the footer shows a tolerance of 3 %.">
   </picture>
-- **Welcome window.** Start a comparison, a comparison of folders or a merge, or open one of the recent comparisons again, grouped into today and earlier. Two files or folders dropped on the window open at once.
+- **Welcome window.** Start a comparison, a comparison of folders or a merge, or open one of the recent comparisons again, grouped into today and earlier. Two files or folders dropped on the window open at once, and a single file with conflict markers opens as a merge.
 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Documentation/Images/screenshot-welcome-dark.png">
@@ -53,7 +54,7 @@ Seamerge shows two files side by side, or a three-way merge with its base, and l
 - **Moved blocks.** A block of lines that moved to another place gets an arrow at both ends that points to the other end; a click on the arrow, or Go ▸ Go to Other End of Move, jumps there.
 - **Copying between the sides.** In a comparison, Copy to Right and Copy to Left take a change from one file into the other, and Save writes the files that changed. See [Copying changes between the sides](Documentation/UserGuide.md#copying-changes-between-the-sides).
 - **Updates.** Seamerge checks for new versions with your consent and installs one only when you choose to. See [Updates](#updates).
-- **Decisions per block.** The decision bar takes the text of A, the base, B, or both, or nothing, per block, with the mouse or single keys. A conflict stays open until you decide.
+- **Decisions per block.** The decision bar takes the text of A, the base, B, or both, or nothing, per block, with the mouse or single keys. Use Selected Lines (`⌘7`) takes only the lines you select in a side. A conflict stays open until you decide.
 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Documentation/Images/screenshot-decisions-dark.png">
@@ -70,8 +71,8 @@ Seamerge shows two files side by side, or a three-way merge with its base, and l
 - **Ignore rules.** Settings ▸ Ignored Text holds rules for text that a comparison should leave out, such as timestamps, UUIDs and memory addresses, and your own patterns. Compare ▸ Use Ignore Rules applies them to a comparison.
 - **Export as patch.** File ▸ Export as Patch… and Edit ▸ Copy as Patch write the changes as a unified diff. `git apply` takes the patch; see the [user guide](Documentation/UserGuide.md#export-as-patch).
 - **Open a patch.** `git diff | seamerge` opens the changes of a unified diff in a read-only window; see [Opening a patch](Documentation/UserGuide.md#opening-a-patch).
-- **Terminal command.** Seamerge ▸ Install Command Line Tool… installs `seamerge` in `/usr/local/bin`, so you can compare files and folders from Terminal.
-- **Finder and Dock.** Select two or three files, or two folders, in Finder and choose Compare with Seamerge from the Services menu. Drop files or folders on the Seamerge icon in the Dock to fill the sheet Compare Files or Merge Files.
+- **Terminal command.** Seamerge ▸ Install Command Line Tool… installs `seamerge` in `/usr/local/bin`, so you can compare files and folders from Terminal, and resolve a file with conflict markers with `seamerge resolve <file>`.
+- **Finder and Dock.** Select two or three files, or two folders, in Finder and choose Compare with Seamerge from the Services menu. Drop files or folders on the Seamerge icon in the Dock to fill the sheet Compare Files or Merge Files. A single file with conflict markers opens as a merge, from the Dock, Open With or the Services menu.
 - **Encoding and line endings of the result.** Choose the encoding and the line endings the result is saved with.
 - **Settings.** Choose the font, size, line spacing and tab width of the code, and how each new window starts. See [Settings](#settings).
 - **Accessibility.** VoiceOver rotors for conflicts and changes, a window of all keyboard shortcuts, and support for Reduce Motion and Increase Contrast. See [Accessibility](#accessibility).
@@ -153,9 +154,9 @@ If Git-Tower is installed, the sheet also has **Add Seamerge to Tower**. Tick it
 
 ## Terminal and Finder
 
-**Seamerge ▸ Install Command Line Tool…** puts a `seamerge` command into `/usr/local/bin`. The app asks for an administrator password before it changes that folder, and **Remove Command Line Tool…** takes the command out again. With the command, you can compare two files or two folders from Terminal, for example `seamerge old.txt new.txt`. The app also recognizes a command that Homebrew has linked there.
+**Seamerge ▸ Install Command Line Tool…** puts a `seamerge` command into `/usr/local/bin`. The app asks for an administrator password before it changes that folder, and **Remove Command Line Tool…** takes the command out again. With the command, you can compare two files or two folders from Terminal, for example `seamerge old.txt new.txt`, and open a file with conflict markers as a merge with `seamerge resolve <file>`, for example after a rebase stopped with a conflict. The app also recognizes a command that Homebrew has linked there.
 
-In Finder, select files or folders and choose **Compare with Seamerge** from the Services menu. Two files open at once, with the older one on the left; two folders open in the folder comparison; three files fill the sheet Merge Files. Seamerge must be in the Applications folder, and it registers the service when it starts.
+In Finder, select files or folders and choose **Compare with Seamerge** from the Services menu. Two files open at once, with the older one on the left; two folders open in the folder comparison; three files fill the sheet Merge Files. A single file with conflict markers opens as a merge, also when you drop it on the Dock icon or choose Open With ▸ Seamerge. Seamerge must be in the Applications folder, and it registers the service when it starts.
 
 ## Try it with the examples
 
@@ -180,10 +181,11 @@ Turn on Timestamps, UUIDs and Memory Addresses in **Settings ▸ Ignored Text**,
 1. Jump to the next open conflict with `⌥⌘↓`.
 2. Read A and B in their panes.
 3. Choose in the pill, the three toggles of a block in the decision column: Use A (`⌘1`), Use Base (`⌘2`), Use B (`⌘3`), Use None (`⌘6`), or take both with Use A Then B (`⌘4`) or Use B Then A (`⌘5`).
-4. Or type by hand: press Return in a pane above the result, then edit the block in the result.
-5. Repeat for the open conflicts, or resolve them all with **Resolve All Open Conflicts with A or B** from the Merge menu.
-6. Undo any step with `⌘Z`.
-7. Finish with **Done** (`⌘↩`). Git takes the file as resolved. Close with **Leave Unresolved** (`⌘.`) to keep the conflict.
+4. Or take only some lines of a side: select them in the pane of A, the base or B, and choose Use Selected Lines (`⌘7`), once for each side.
+5. Or type by hand: press Return in a pane above the result, then edit the block in the result.
+6. Repeat for the open conflicts, or resolve them all with **Resolve All Open Conflicts with A or B** from the Merge menu.
+7. Undo any step with `⌘Z`.
+8. Finish with **Done** (`⌘↩`). Git takes the file as resolved. Close with **Leave Unresolved** (`⌘.`) to keep the conflict.
 
 The [user guide](Documentation/UserGuide.md#resolving-a-conflict) explains each step.
 
@@ -225,6 +227,8 @@ Each window opens where the last window of its kind was closed, with the size it
 | Take A, the base, B | ⌘1, ⌘2, ⌘3 |
 | Take A then B, or B then A | ⌘4, ⌘5 |
 | Take nothing | ⌘6 |
+| Take the selected lines of a side, or take them out again | ⌘7 |
+| Select lines of the current change (in the pane of a side) | ⇧↓, ⇧↑ |
 | Switch the source A, the base, B of a block on or off | ⌥⌘1, ⌥⌘2, ⌥⌘3 |
 | Reset the current block | ⌥⌘⌫ |
 | Reset all decisions | ⌥⇧⌘⌫ |
