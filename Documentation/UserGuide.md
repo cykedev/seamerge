@@ -372,6 +372,8 @@ The command takes the forms and options below. The text is the output of `seamer
       3  Seamerge cannot be opened or does not answer, or cannot open the window
          of a patch.
 
+**Another copy of Seamerge.** The command hands its files to the Seamerge that runs. If that is not the app the command belongs to, such as an earlier version that is still open or a copy in another folder, the command says so in one line on standard error, and the window opens there all the same. The line names the version, build and folder of the command's own Seamerge, and those of the running one where it tells them; Seamerge 1.1.0 and earlier do not, and the line then says that the running Seamerge does not tell its version. Quit the running Seamerge to use the one of the command.
+
 **Compatibility.** Within version 1.x, the command, its exit codes, the output of `--version`, its place in the app (`Seamerge.app/Contents/Helpers/seamerge`), the lines that Seamerge writes into the Git configuration and its entry in Git-Tower stay as they are. New subcommands, options and settings may be added. An option that is not known keeps exiting with status 2. Settings survive an update of Seamerge.
 
 ### Compare with Seamerge in Finder

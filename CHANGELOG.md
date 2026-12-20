@@ -4,6 +4,10 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- When the `seamerge` command reaches a Seamerge other than the app it belongs to, such as an earlier version that is still open or a copy in another folder, it says so in one line on standard error, with the version, build and folder of its own Seamerge and of the running one, which Seamerge tells from this version on; the window opens there as before.
+
 ### Changed
 
 - Scrolling through a file with very long lines takes less work: a line that reaches beyond the window draws only the part in view.
