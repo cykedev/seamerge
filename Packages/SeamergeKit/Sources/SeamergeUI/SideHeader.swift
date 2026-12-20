@@ -237,8 +237,8 @@ struct SideHeader: Equatable {
   }
 
   /// What the side `role` of a comparison is, if its name `name` is also the name of the other
-  /// side: the folder it comes from in a comparison of folders, the working copy, or else the
-  /// earlier or the later version.
+  /// side: the name given to it or else the folder it comes from in a comparison of folders,
+  /// the working copy, or else the earlier or the later version.
   private static func comparisonRole(
     of role: Role, named name: String, session: Session, context: SessionContext
   ) -> String? {
@@ -246,6 +246,9 @@ struct SideHeader: Equatable {
     let other: Role = role == .a ? .b : .a
     guard Self.name(of: other, session: session, context: context) == name
     else { return nil }
+    if let label = context.sideLabels.label(ofLeft: role == .a) {
+      return singleLine(label)
+    }
     if let folders = context.folders {
       let names = folders.distinctNames
       return singleLine(role == .a ? names.left : names.right)

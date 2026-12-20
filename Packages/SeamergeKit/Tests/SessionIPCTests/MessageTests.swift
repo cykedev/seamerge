@@ -92,6 +92,33 @@ struct MessageTests {
     #expect(folders.repository == URL(filePath: "/repo"))
   }
 
+  @Test func namesOfTheSidesOfFoldersGoAlongOnlyWhereGiven() throws {
+    let unnamed = SessionRequest.Folders(left: URL(filePath: "/a"), right: URL(filePath: "/b"))
+    var named = unnamed
+    named.leftLabel = "Last release"
+    named.rightLabel = "Line\tbreak\n"
+
+    // Without names, the line is the one an app of an earlier version knows.
+    #expect(try json(unnamed) == #"{"isFromGit":false,"left":"/a","right":"/b"}"#)
+    #expect(
+      try json(named)
+        == #"{"isFromGit":false,"left":"/a","leftLabel":"Last release","right":"/b","#
+        + #""rightLabel":"Line\tbreak\n"}"#)
+    #expect(try roundTrip(named) == named)
+    var leftOnly = unnamed
+    leftOnly.leftLabel = "base"
+    #expect(try roundTrip(leftOnly) == leftOnly)
+  }
+
+  @Test func foldersOfAHelperOfAnEarlierVersionNameNoSide() throws {
+    let folders = try JSONDecoder().decode(
+      SessionRequest.Folders.self,
+      from: Data(#"{"isFromGit":false,"left":"/a","right":"/b"}"#.utf8))
+
+    #expect(folders.leftLabel == nil)
+    #expect(folders.rightLabel == nil)
+  }
+
   @Test func acceptedEndsWithSuccess() throws {
     #expect(try json(SessionEvent.accepted) == #"{"event":"accepted","version":2}"#)
     #expect(SessionReply.accepted.exitStatus == 0)

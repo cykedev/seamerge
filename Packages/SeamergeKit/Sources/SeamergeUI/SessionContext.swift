@@ -21,6 +21,10 @@ public struct SessionContext: Sendable, Hashable {
   /// The folders whose files the window compares, if it compares two folders.
   public var folders: FolderPair?
 
+  /// The names given to the sides of a comparison of two folders, which its headers show in
+  /// place of the names of the folders.
+  public var sideLabels: SideLabels
+
   /// Who waits for the end of a merge and hears how it ended, if anyone does.
   ///
   /// Words about what Git does with the file stand only where Git waits; files that lie in a
@@ -41,13 +45,15 @@ public struct SessionContext: Sendable, Hashable {
   public init(
     resultURL: URL? = nil, git: GitContext? = nil, difftool: DifftoolContext? = nil,
     waitingCaller: WaitingCaller? = nil, folders: FolderPair? = nil,
-    pastedTexts: [URL: PastedText] = [:], patch: PatchCopy? = nil
+    sideLabels: SideLabels = SideLabels(), pastedTexts: [URL: PastedText] = [:],
+    patch: PatchCopy? = nil
   ) {
     self.resultURL = resultURL
     self.git = git
     self.difftool = difftool
     self.waitingCaller = waitingCaller
     self.folders = folders
+    self.sideLabels = sideLabels
     self.pastedTexts = pastedTexts
     self.patch = patch
   }
@@ -56,6 +62,28 @@ public struct SessionContext: Sendable, Hashable {
   /// or of a side of a patch, which is never written and has no place of its own to show.
   func holdsCopy(at url: URL) -> Bool {
     pastedTexts[url] != nil || patch?.holds(url) == true
+  }
+}
+
+/// The names given to the left and the right side of a comparison of two folders, as
+/// `--label-left` and `--label-right` of the command line give them.
+public struct SideLabels: Sendable, Hashable {
+  /// The name of the left side, or `nil` if it has none.
+  public var left: String?
+
+  /// The name of the right side, or `nil` if it has none.
+  public var right: String?
+
+  /// Names the sides; without arguments, neither side.
+  public init(left: String? = nil, right: String? = nil) {
+    self.left = left
+    self.right = right
+  }
+
+  /// The name of the side `isLeft` names, if it has one that is not empty.
+  func label(ofLeft isLeft: Bool) -> String? {
+    let label = isLeft ? left : right
+    return label?.isEmpty == false ? label : nil
   }
 }
 

@@ -10,6 +10,7 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 
 ### Changed
 
+- When the `seamerge` command compares two folders, `--label-left` and `--label-right` name the sides in place of the folder names, in the headers of each file that is on both sides, as they do for two files; the title still names the folders. Mercurial's `hg seamerge` passes its names this way.
 - Scrolling through a file with very long lines takes less work: a line that reaches beyond the window draws only the part in view.
 
 ## [1.1.0] - 2026-12-17

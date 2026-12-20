@@ -436,7 +436,8 @@ final class SessionCoordinator {
     let controller: SessionWindowController
     do {
       controller = try await SessionWindowController(
-        collection: collection, undoManager: UndoManager(), settings: settings)
+        collection: collection, undoManager: UndoManager(), settings: settings,
+        sideLabels: SideLabels(left: folders.leftLabel, right: folders.rightLabel))
     } catch {
       presentError(error)
       await send(.closed(.saved), on: connection)

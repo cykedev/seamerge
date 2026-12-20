@@ -285,7 +285,8 @@ public struct SeamergeCommand: Sendable {
       return .folders(
         SessionRequest.Folders(
           left: folders.left, right: folders.right, repository: repository,
-          isFromGit: arguments.isCollecting || arguments.path != nil))
+          isFromGit: arguments.isCollecting || arguments.path != nil,
+          leftLabel: arguments.leftLabel, rightLabel: arguments.rightLabel))
     }
     var diff = try self.diff(for: arguments, in: directory, environment: environment)
     // A run that compares one file has nothing to collect, and Git waits for its window as before.

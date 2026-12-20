@@ -427,12 +427,12 @@ extension Windows {
     for collection: FileCollection, options: DisplayOptions = DisplayOptions(reducesMotion: true),
     settings: UserSettings = .private(), window: SessionWindow = SessionWindow(),
     prompts: PromptRecorder = PromptRecorder(), fillsFirstFile: Bool = true,
-    patch: PatchCopy? = nil
+    patch: PatchCopy? = nil, sideLabels: SideLabels = SideLabels()
   ) async throws -> SessionWindowController {
     WindowAnimations.turnOff()
     TransparentWindows.turnOn()
     let opening = try await SessionWindowController.opening(
-      collection, settings: settings, patch: patch)
+      collection, settings: settings, patch: patch, sideLabels: sideLabels)
     let controller = SessionWindowController(
       session: opening.session,
       content: .collection(opening.navigator, firstFile: opening.comparison),
@@ -449,11 +449,12 @@ extension Windows {
   static func picture(
     _ collection: FileCollection, look: Look, options: DisplayOptions = DisplayOptions(),
     settings: UserSettings = .private(), size: CGSize? = WindowMetrics.defaultContentSize,
-    named name: String, patch: PatchCopy? = nil,
+    named name: String, patch: PatchCopy? = nil, sideLabels: SideLabels = SideLabels(),
     prepare: @MainActor (SessionWindowController) async throws -> Void = { _ in }
   ) async throws {
     let controller = try await controller(
-      for: collection, options: options, settings: settings, patch: patch)
+      for: collection, options: options, settings: settings, patch: patch,
+      sideLabels: sideLabels)
     let window = try #require(controller.window)
     defer { window.close() }
     Rendering.prepare(window, size: size ?? window.contentMinSize, appearance: look.appearance)

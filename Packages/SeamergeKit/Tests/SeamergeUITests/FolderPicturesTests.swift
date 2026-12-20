@@ -96,6 +96,28 @@ import Testing
     }
   }
 
+  /// The headers of two folders whose sides have names, as Mercurial gives them; in the
+  /// smallest window, with a long name.
+  @Test(arguments: [Look.light, .dark])
+  func windowWithNamedSidesIsPictured(look: Look) async throws {
+    let folders = try SampleFolders()
+    try folders.write(
+      "Sources/Orders/OrderService.swift", left: SampleCollections.orderOld,
+      right: SampleCollections.orderNew)
+    try folders.write("VERSION", left: "1.0\n", right: "1.1\n")
+    let collection = await FileCollection.compared(folders)
+    try await Windows.picture(
+      collection, look: look, named: "folders-named-sides-\(look.name)",
+      sideLabels: SideLabels(left: "Last release", right: "Working copy"))
+    if look.appearanceName == .aqua {
+      try await Windows.picture(
+        collection, look: look, size: nil, named: "folders-named-sides-smallest-light",
+        sideLabels: SideLabels(
+          left: "Last release before the order service took the new discounts",
+          right: "Working copy"))
+    }
+  }
+
   @Test func windowIsPicturedInTheSmallestSize() async throws {
     let folders = try SampleFolders()
     try folders.fillWithProject()

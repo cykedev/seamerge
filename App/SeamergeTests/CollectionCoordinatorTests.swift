@@ -193,6 +193,42 @@ struct CollectionCoordinatorTests {
   }
 }
 
+extension CollectionCoordinatorTests {
+  /// The names that the command line gives the sides of two folders reach their window, which
+  /// shows them in its headers; a request without them, as a helper of an earlier version sends
+  /// it, names no side.
+  @Test(arguments: [
+    SideLabels(left: "tip", right: "Working copy"), SideLabels(right: "Working copy"),
+    SideLabels(),
+  ])
+  func namesOfTheSidesOfTwoFoldersReachTheirWindow(labels: SideLabels) async throws {
+    let sandbox = try AppSandbox()
+    let recorder = WindowRecorder()
+    let coordinator = try sandbox.startCoordinator(recorder: recorder)
+    let (left, right) = (
+      sandbox.folder.appending(path: "left"), sandbox.folder.appending(path: "right")
+    )
+    for (url, text) in [
+      (left.appending(path: "a.txt"), "old\n"), (right.appending(path: "a.txt"), "new\n"),
+    ] {
+      try FileManager.default.createDirectory(
+        at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try Data(text.utf8).write(to: url)
+    }
+    let outcome = perform(
+      .folders(.init(left: left, right: right, leftLabel: labels.left, rightLabel: labels.right)),
+      at: sandbox.socketURL)
+
+    let controller = await recorder.nextOpened()
+    let window = try #require(controller.window)
+
+    #expect(controller.context.sideLabels == labels)
+    window.close()
+    #expect(try await outcome.value == .closed(.saved))
+    await coordinator.finish()
+  }
+}
+
 extension AppSandbox {
   /// A comparison of file `number` of three that Git hands over from a run in `repository`,
   /// whose earlier side is a temporary copy outside the working tree and whose later side is in

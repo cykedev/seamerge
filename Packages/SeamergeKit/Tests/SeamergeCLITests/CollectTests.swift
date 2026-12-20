@@ -90,6 +90,39 @@ struct CollectTests {
       #expect(folders.left.lastPathComponent == "left")
       #expect(folders.right.lastPathComponent == "right")
       #expect(folders.isFromGit == isFromGit)
+      #expect(folders.leftLabel == nil)
+      #expect(folders.rightLabel == nil)
+      await app.stop()
+    }
+  }
+
+  /// Mercurial passes two folders with the names of their sides, as its `diffargs` give them;
+  /// the names go along as given, and a name left out stays unset.
+  @Test(arguments: [
+    (
+      ["diff", "--label-left", "Last release", "--label-right", "Working copy"],
+      "Last release" as String?, "Working copy" as String?
+    ),
+    (["diff", "--label-right", "after"], nil, "after"),
+  ])
+  func namesOfTheSidesOfTwoFoldersGoToTheApp(
+    options: [String], left: String?, right: String?
+  ) async throws {
+    try await withSandbox { sandbox in
+      var app = try ScriptedApp(at: sandbox.socketURL, ending: .close(.saved))
+      try sandbox.makeFile("left/a.txt")
+      try sandbox.makeFile("right/a.txt")
+
+      let result = await sandbox.run(options + ["left", "right"])
+
+      #expect(result.exitStatus == 0, "\(result)")
+      guard case .folders(let folders) = try await app.nextRequest() else {
+        Issue.record("The folders were not sent as a directory diff")
+        return
+      }
+      #expect(folders.leftLabel == left)
+      #expect(folders.rightLabel == right)
+      #expect(!folders.isFromGit)
       await app.stop()
     }
   }

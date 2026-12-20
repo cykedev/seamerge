@@ -60,6 +60,66 @@ import Testing
       ])
   }
 
+  /// Names given on the command line, as Mercurial gives them for its two folders, stand in the
+  /// headers of every file in place of the names of the folders, and of the window before it
+  /// shows a file; the title names the folders as before.
+  @Test func sidesOfAFileAreNamedByTheNamesGivenToThem() async throws {
+    let folders = try SampleFolders()
+    try folders.write("a.txt", left: "one\n", right: "two\n")
+    try folders.write("b.txt", left: "three\n", right: "four\n")
+    let labels = SideLabels(left: "Last release", right: "Working copy")
+    let collection = FileCollection(
+      comparer: FolderComparer(
+        folders: folders.pair, linkFolder: folders.folder.appending(path: "links")))
+    let controller = try await Windows.controller(for: collection, sideLabels: labels)
+
+    #expect(try headlines(of: controller) == ["Last release", "Working copy"])
+    #expect(controller.window?.title == "Orders 1.0 ↔ Orders 1.1")
+
+    collection.startComparing()
+    await collection.waitUntilCompared()
+    await controller.fileLoad?.value
+    let first = try #require(controller.collectionNavigator?.shownFile?.path)
+    #expect(try headlines(of: controller) == ["Last release", "Working copy"])
+    let other = controller.collectionNavigator?.neighborIndex(forward: first == "a.txt")
+    controller.showFile(at: try #require(other))
+    await controller.fileLoad?.value
+    let path = try #require(controller.collectionNavigator?.shownFile?.path)
+
+    #expect(Set([first, path]) == ["a.txt", "b.txt"])
+    #expect(try headlines(of: controller) == ["Last release", "Working copy"])
+    #expect(controller.window?.title == path)
+    #expect(
+      controller.layout.sourcePanes.map { $0.pane.accessibilityLabel() } == [
+        "A, Last release, \(path), read-only", "B, Working copy, \(path), read-only",
+      ])
+  }
+
+  /// A side without a name, or with an empty one, keeps the name of its folder; a name given
+  /// shows on one line, as a name given for a file does.
+  @Test(arguments: [
+    (SideLabels(), ["Orders 1.0", "Orders 1.1"]),
+    (SideLabels(right: "after"), ["Orders 1.0", "after"]),
+    (SideLabels(left: "", right: "after"), ["Orders 1.0", "after"]),
+    (SideLabels(left: "line\none\ttwo\u{7}"), ["line one two ", "Orders 1.1"]),
+  ])
+  func sideWithoutANameIsNamedByItsFolder(labels: SideLabels, expected: [String]) async throws {
+    let path = "Sources/Orders/OrderService.swift"
+    let folders = try SampleFolders()
+    try folders.write(path, left: SampleCollections.orderOld, right: SampleCollections.orderNew)
+    let collection = await FileCollection.compared(folders)
+
+    let controller = try await Windows.controller(for: collection, sideLabels: labels)
+
+    #expect(try headlines(of: controller) == expected)
+    #expect(controller.window?.title == path)
+  }
+
+  /// The headlines of the headers of A and B.
+  private func headlines(of controller: SessionWindowController) throws -> [String] {
+    try [Role.a, .b].map { try #require(controller.presentation.headers[$0]).headline }
+  }
+
   @Test func progressCountsTheComparedFiles() async throws {
     let folders = try SampleFolders()
     try folders.fillWithProject()

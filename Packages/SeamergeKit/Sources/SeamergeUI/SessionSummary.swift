@@ -59,6 +59,7 @@ struct SessionSummary: Equatable {
     } else {
       name =
         context.patch?.title ?? context.difftool?.path
+        ?? context.folders.map { Self.title(of: $0, inOrderOf: arrangement.sourceRoles) }
         ?? Self.title(of: arrangement.sourceRoles.compactMap { session.inputs[$0] })
       self.changes =
         if let imageChanges {
@@ -125,8 +126,29 @@ struct SessionSummary: Equatable {
   /// The names come from the labels, since Git compares temporary copies whose names are made
   /// up.
   private static func title(of files: [SourceFile]) -> String {
-    let names = files.filter { file in file.url.map { FileOrigin(url: $0) != .missing } ?? true }
-      .map { ($0.label as NSString).lastPathComponent }
+    title(
+      ofNames: files.filter { file in file.url.map { FileOrigin(url: $0) != .missing } ?? true }
+        .map(\.label))
+  }
+
+  /// The title of a comparison of `folders` before it shows a file of them, with the sides in
+  /// the order of `roles`: the names that tell the folders apart, whatever names the headers
+  /// show for the sides.
+  private static func title(of folders: FolderPair, inOrderOf roles: [Role]) -> String {
+    let names = folders.distinctNames
+    return title(
+      ofNames: roles.compactMap { role in
+        switch role {
+        case .a: names.left
+        case .b: names.right
+        case .base: nil
+        }
+      })
+  }
+
+  /// The title of a comparison of the sides named `labels`, from left to right.
+  private static func title(ofNames labels: [String]) -> String {
+    let names = labels.map { ($0 as NSString).lastPathComponent }
     guard let first = names.first, let last = names.last, first != last else {
       return names.first ?? ""
     }

@@ -46,16 +46,20 @@ extension SessionWindowController {
   /// one that is ready within ``comparisonWait`` fills the window before it shows; otherwise it
   /// shows with the headers of the file and empty panes, which fill once the file is compared.
   ///
-  /// - Parameter patch: The copy of the patch whose files `collection` holds, if it holds the
-  ///   files of a patch; it goes with the window.
+  /// - Parameters:
+  ///   - patch: The copy of the patch whose files `collection` holds, if it holds the files of a
+  ///     patch; it goes with the window.
+  ///   - sideLabels: The names given to the sides of the two folders that `collection` compares,
+  ///     which the headers show in place of the names of the folders.
   /// - Throws: ``SessionLoadingError/comparisonFailed`` if not even the headers of the first file
   ///   can be made.
   public convenience init(
     collection: FileCollection, undoManager: UndoManager, settings: UserSettings,
-    patch: PatchCopy? = nil
+    patch: PatchCopy? = nil, sideLabels: SideLabels = SideLabels()
   ) async throws(SessionLoadingError) {
     let start = ContinuousClock.now
-    let opening = try await Self.opening(collection, settings: settings, patch: patch)
+    let opening = try await Self.opening(
+      collection, settings: settings, patch: patch, sideLabels: sideLabels)
     self.init(
       session: opening.session,
       content: .collection(opening.navigator, firstFile: opening.comparison),
@@ -68,11 +72,12 @@ extension SessionWindowController {
   /// What a window of `collection` opens with: the headers of its first file that the list
   /// shows, and the comparison of that file in the comparison mode and with the ignore rules of
   /// `settings` begun away from the main actor; or the empty comparison of its two folders while
-  /// no such file is known.
+  /// no such file is known; the headers show `sideLabels` in place of the names of the folders.
   ///
   /// - Throws: ``SessionLoadingError/comparisonFailed`` if not even the headers can be made.
   static func opening(
-    _ collection: FileCollection, settings: UserSettings, patch: PatchCopy? = nil
+    _ collection: FileCollection, settings: UserSettings, patch: PatchCopy? = nil,
+    sideLabels: SideLabels = SideLabels()
   ) async throws(SessionLoadingError) -> CollectionOpening {
     let navigator = CollectionNavigator(
       collection: collection, showsIdenticalFiles: settings.showsIdenticalFiles)
@@ -82,8 +87,8 @@ extension SessionWindowController {
         preconditionFailure("A window of a collection needs a file to show")
       }
       return CollectionOpening(
-        session: try await emptySession(of: folders), context: SessionContext(folders: folders),
-        navigator: navigator)
+        session: try await emptySession(of: folders, labels: sideLabels),
+        context: SessionContext(folders: folders, sideLabels: sideLabels), navigator: navigator)
     }
     let (mode, rules) = (settings.comparisonMode, settings.ignoreRules)
     // The comparison runs while the window is made, as that of a window of one comparison does.
@@ -103,7 +108,9 @@ extension SessionWindowController {
     return CollectionOpening(
       session: try await emptySession(
         of: Session.Inputs(a: file.old, b: file.new), kind: .diff, mode: mode),
-      context: SessionContext(difftool: difftool, folders: collection.namingFolders, patch: patch),
+      context: SessionContext(
+        difftool: difftool, folders: collection.namingFolders, sideLabels: sideLabels,
+        patch: patch),
       comparison: comparison, navigator: navigator)
   }
 
@@ -485,7 +492,7 @@ extension SessionWindowController {
     difftool.filePosition = collectionNavigator.filePosition
     context = SessionContext(
       difftool: difftool, folders: collectionNavigator.collection.namingFolders,
-      patch: context.patch)
+      sideLabels: context.sideLabels, patch: context.patch)
     let session = collected.session
     phase =
       withoutLines ? .loading(nil) : collected.unavailable.map(SessionPhase.unavailable) ?? .ready
@@ -611,13 +618,17 @@ extension SessionWindowController {
   }
 
   /// The empty comparison of `folders`, which gives the window its headers before it shows a
-  /// file of them.
+  /// file of them: the names in `labels`, else those of the folders.
   ///
   /// - Throws: ``SessionLoadingError/comparisonFailed`` if even that fails.
-  private static func emptySession(of folders: FolderPair) async throws(SessionLoadingError)
-    -> Session
-  {
-    let names = folders.distinctNames
+  private static func emptySession(
+    of folders: FolderPair, labels: SideLabels
+  ) async throws(SessionLoadingError) -> Session {
+    let distinct = folders.distinctNames
+    let names = (
+      left: labels.label(ofLeft: true) ?? distinct.left,
+      right: labels.label(ofLeft: false) ?? distinct.right
+    )
     do {
       return try await Session.diff(
         old: SourceFile(bytes: Data(), label: names.left),
