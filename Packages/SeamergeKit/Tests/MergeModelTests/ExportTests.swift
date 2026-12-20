@@ -35,7 +35,7 @@ struct ExportTests {
   }
 
   @Test(arguments: zip(ComparisonMode.allCases, [UInt64(5), 6, 7, 8]))
-  func exportWithOpenConflictsHasTheBytesOfTheEnginesDiff3Markers(
+  func exportWithOpenConflictsHasTheBytesOfTheEnginesMarkers(
     mode: ComparisonMode, seed: UInt64
   ) async throws {
     var generator = SplitMix64(seed: seed)
@@ -51,8 +51,9 @@ struct ExportTests {
         buffer.perform(buffer.document.planChoosing(roles, in: block))
       }
 
+      // Without a base, there is no base section to write.
       let output = engine.result(
-        markingConflicts: .diff3,
+        markingConflicts: input.base == nil ? .merge : .diff3,
         labels: Merge.ConflictLabels(
           a: Self.labels.a, base: Self.labels.base, b: Self.labels.b),
         resolutions: resolutions)
@@ -84,6 +85,18 @@ struct ExportTests {
       ["diff", "--no-index", "--check", "empty", "exported"],
       files: ["empty": "", "exported": exported])
     #expect(check.output.components(separatedBy: "leftover conflict marker").count - 1 == 4)
+  }
+
+  @Test func mergeWithoutABaseIsWrittenWithoutABaseSectionAsGitWritesAFileBothSidesAdded()
+    async throws
+  {
+    let document = ResultDocument(
+      session: try await merge(base: nil, a: "one\nshared\nfeat\n", b: "one\nshared\nmain\n"))
+
+    let exported = document.exportText(of: document.initialText, labels: Self.labels)
+
+    // What `git merge` writes in its default style for a file that both branches added.
+    #expect(exported == "one\nshared\n<<<<<<< main\nmain\n=======\nfeat\n>>>>>>> feature/login\n")
   }
 
   @Test func markerStartsALineAfterTheLineEndingBeforeAPreviewWasDeleted() async throws {
