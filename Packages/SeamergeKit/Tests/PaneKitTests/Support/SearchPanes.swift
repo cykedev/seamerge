@@ -1,5 +1,6 @@
 import AppKit
-import PaneKit
+
+@testable import PaneKit
 
 /// Three panes side by side with one search over them, the find bar below: A with a filler row,
 /// the base with a filler row that holds text, and an editable result with previews.
@@ -103,7 +104,12 @@ final class SearchObserver: PaneSearchDelegate {
     replacements.append("did \(replacesAll ? "all" : "one") \(editor?.carriedOut.count ?? 0)")
   }
 
+  /// What the search told on each change of its matches: whether they were current, how many
+  /// there were, and the text that the search takes them for.
+  private(set) var changes: [(isCurrent: Bool, count: Int, searchText: String)] = []
+
   func paneSearchDidChangeMatches(_ search: PaneSearch) {
+    changes.append((search.matchesAreCurrent, search.matchCount, search.searchTextOfFound))
     guard let waiter, waiter.condition() else { return }
     resumeWaiter()
   }

@@ -110,8 +110,14 @@ package final class PaneSearch: NSObject {
   /// search again until the search text changes; this still tells that the text was found.
   package internal(set) var hasFoundMatches = false
 
-  /// Whether ``matches`` are what the finder found in the text as it is now: false once the text
-  /// or the panes changed since it searched, and its matches are gone, until it searches again.
+  /// Whether ``matches`` are what the finder found in the text as it is now, so far: false once
+  /// the text or the panes changed since it searched, and its matches are gone, until it searches
+  /// again.
+  ///
+  /// A search that has found nothing is current as well, with no matches, from the moment it
+  /// begins until the finder finds some, as the count in the find bar shows 0 until then: the
+  /// finder tells of its matches only as they change, so a search that finds none after one that
+  /// found none would leave no other sign that it ended.
   package private(set) var matchesAreCurrent = false
 
   /// Whether the find bar shows the field for replacing, as the owner opened it or as the user
@@ -155,6 +161,17 @@ package final class PaneSearch: NSObject {
 
   /// The matches of the current search, placed in the panes of the search.
   private var found = FoundMatches.none
+
+  /// The text in the find bar that the finder searched for when it found ``found``, or empty
+  /// where that is not known; internal for the tests.
+  private(set) var searchTextOfFound = ""
+
+  /// The text that the finder began to search for last.
+  private var lastSearchText = ""
+
+  /// How many searches the finder began since it last handed over matches: after more than one,
+  /// the matches may belong to any of them.
+  private var searchesSinceHandOver = 0
 
   /// The list of the matches, once it was asked for after they changed.
   private var listedMatches: [Match]?
@@ -222,6 +239,11 @@ package final class PaneSearch: NSObject {
     actionUnderWay = action
     defer { actionUnderWay = nil }
     finder.performAction(action)
+    // The bar opens with the text of the find pasteboard and searches for it at once, and the
+    // finder searches for a selection taken as the search text while the bar shows.
+    if [.showFindInterface, .showReplaceInterface, .setSearchString].contains(action) {
+      finderDidBeginSearch()
+    }
   }
 
   /// Whether the find command of `item`, whose tag is an `NSTextFinder.Action`, can be carried
@@ -285,13 +307,33 @@ package final class PaneSearch: NSObject {
   /// a copy of all the text the search goes through, until the finder asks for it again.
   func findBarDidClose() {
     hasFoundMatches = false
-    matchesAreCurrent = false
-    showMatches(.none)
+    dropMatches()
     guard replacement == nil else { return }
     // The finder keeps the text it read until it hears of a change.
     finder.noteClientStringWillChange()
     isTextStale = true
     snapshot.withLock { $0 = .empty }
+  }
+
+  /// Takes it as the result so far that the finder has found nothing, as it begins a search
+  /// for the text in the find bar while it holds no matches: as the bar opens, or as the user
+  /// changes the text.
+  ///
+  /// The finder replaces the matches it holds once it has searched, so they tell the result;
+  /// while it holds none, a search that finds none would tell nothing. Matches that it finds take
+  /// the place of the result. The matches of the same text stay, which the finder dropped as the
+  /// focus left the search field and need not find again. Notes the text, which the matches that
+  /// the finder hands over next belong to unless it begins another search first.
+  func finderDidBeginSearch() {
+    let text = findBar.searchText
+    guard findBar.isFindBarVisible, !text.isEmpty else { return }
+    lastSearchText = text
+    searchesSinceHandOver += 1
+    guard finder.incrementalMatchRanges.isEmpty,
+      !(matchesAreCurrent && !found.places.isEmpty && text == searchTextOfFound)
+    else { return }
+    searchTextOfFound = text
+    showMatches(.none, asResult: true)
   }
 
   /// Limits the search to the replaceable pane once the field for replacing comes, and searches
@@ -382,8 +424,15 @@ package final class PaneSearch: NSObject {
     finder.noteClientStringWillChange()
     isTextStale = true
     // The ranges of the matches refer to the text as it was.
+    dropMatches()
+  }
+
+  /// Takes the matches away as no longer current, and tells the delegate if there were any or
+  /// if they were current, also with none, so that it stops telling of them.
+  private func dropMatches() {
+    let wereCurrent = matchesAreCurrent
     matchesAreCurrent = false
-    showMatches(.none)
+    showMatches(.none, tellingDelegate: wereCurrent)
   }
 
   /// Marks the matches that the finder has found so far in their panes and tells the delegate.
@@ -408,6 +457,10 @@ package final class PaneSearch: NSObject {
     // change, have no place in the text as it is now.
     guard !values.isEmpty || findBar.holdsSearchFocus, !isTextStale else { return }
     let text = searchText()
+    // The text that the finder searched for, as long as it began only one search since it last
+    // handed over matches; the user may have typed on while it searched.
+    let searchedFor = searchesSinceHandOver <= 1 ? lastSearchText : ""
+    searchesSinceHandOver = 0
     let grids = panes.map(\.textView.grid)
     matchesInPreparation = Task {
       let ranges = await Self.ranges(of: values as NSArray)
@@ -419,9 +472,12 @@ package final class PaneSearch: NSObject {
       matchesInPreparation = nil
       let isWaiting = hasMatchesWaiting
       hasMatchesWaiting = false
-      hasFoundMatches = !found.places.isEmpty
-      matchesAreCurrent = true
-      showMatches(found)
+      // The finder drops the matches of its last search right before it hands over those of the
+      // next one; no matches in between are no result.
+      if !(isWaiting && found.places.isEmpty) {
+        searchTextOfFound = searchedFor
+        showMatches(found, asResult: true)
+      }
       if isWaiting {
         matchesDidChange()
       }
@@ -457,7 +513,16 @@ package final class PaneSearch: NSObject {
     return ranges
   }
 
-  private func showMatches(_ found: FoundMatches) {
+  /// Marks `found` in the panes and tells the delegate if the matches changed, or always if
+  /// `found` is the result of a search, which a search that finds nothing after one that found
+  /// nothing is too, or if `tellingDelegate` is set.
+  private func showMatches(
+    _ found: FoundMatches, asResult isResult: Bool = false, tellingDelegate: Bool = false
+  ) {
+    if isResult {
+      hasFoundMatches = !found.places.isEmpty
+      matchesAreCurrent = true
+    }
     if found.places.isEmpty {
       matchesInPreparation?.cancel()
       matchesInPreparation = nil
@@ -473,7 +538,8 @@ package final class PaneSearch: NSObject {
       panes[index].textView.searchMatches = ranges
     }
     panesWithMatches = shown
-    guard !(found.places.isEmpty && self.found.places.isEmpty) else { return }
+    guard isResult || tellingDelegate || !(found.places.isEmpty && self.found.places.isEmpty)
+    else { return }
     self.found = found
     listedMatches = nil
     delegate?.paneSearchDidChangeMatches(self)

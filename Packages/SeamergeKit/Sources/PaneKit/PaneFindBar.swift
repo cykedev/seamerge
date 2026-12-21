@@ -19,8 +19,25 @@ package final class PaneFindBar: NSView, @MainActor NSTextFinderBarContainer {
       if let findBarView {
         addSubview(findBarView)
       }
+      observeSearchField()
       barDidChangeHeight()
     }
+  }
+
+  /// The text to search for in the search field of the find bar, empty before the finder has
+  /// made the bar.
+  ///
+  /// While the user types, the text is read from the field editor: asking the field for its
+  /// value would end the editing of the value, which the finder searches for.
+  var searchText: String {
+    guard let searchField else { return "" }
+    return searchField.currentEditor()?.string ?? searchField.stringValue
+  }
+
+  /// The field of the find bar for the text to search for, once the finder has made the bar.
+  private var searchField: NSSearchField? {
+    guard let findBarView else { return nil }
+    return Self.views(in: findBarView).lazy.compactMap { $0 as? NSSearchField }.first
   }
 
   /// Whether the find bar shows, which the finder of the search sets.
@@ -101,6 +118,21 @@ package final class PaneFindBar: NSView, @MainActor NSTextFinderBarContainer {
     guard let findBarView, let responder = window?.firstResponder else { return false }
     let view = (responder as? NSText)?.delegate as? NSView ?? responder as? NSView
     return view?.isDescendant(of: findBarView) ?? false
+  }
+
+  /// Has the search hear of each change that the user makes to the text in the search field,
+  /// with which the finder begins a new search.
+  private func observeSearchField() {
+    let center = NotificationCenter.default
+    center.removeObserver(self, name: NSControl.textDidChangeNotification, object: nil)
+    guard let searchField else { return }
+    center.addObserver(
+      self, selector: #selector(searchTextDidChange(_:)),
+      name: NSControl.textDidChangeNotification, object: searchField)
+  }
+
+  @objc private func searchTextDidChange(_ notification: Notification) {
+    search?.finderDidBeginSearch()
   }
 
   private func barDidChangeHeight() {

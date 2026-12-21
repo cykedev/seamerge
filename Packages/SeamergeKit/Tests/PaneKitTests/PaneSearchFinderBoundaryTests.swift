@@ -26,8 +26,11 @@ extension PaneSearchFinderTests {
       for pasted in ["needle\nneedle", "tail\nneedle", "needle\npre"] {
         try enter(pasted, into: field, in: panes.window)
         #expect(field.stringValue == pasted, "the field keeps the line break")
+        // The finder finds the text across the line feed between two pieces of the search text,
+        // which is no match in a pane.
         await panes.observer.waitForMatches {
           panes.search.matchesAreCurrent && panes.search.matches.isEmpty
+            && !panes.search.finder.incrementalMatchRanges.isEmpty
         }
         #expect(panes.search.matches.isEmpty, "\(pasted)")
         try enter("needle", into: field, in: panes.window)
