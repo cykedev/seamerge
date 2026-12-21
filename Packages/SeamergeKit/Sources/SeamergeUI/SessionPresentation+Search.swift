@@ -133,18 +133,27 @@ extension SessionPresentation: PaneSearchDelegate {
     setCurrentBlock(block)
   }
 
-  /// Marks the matches in the overview bars and tells VoiceOver how many there are once the
-  /// finder has searched, while the user works in the find bar; matches that go because the
-  /// text changed are no result of a search.
+  /// Marks the matches in the overview bars at once and tells VoiceOver how many there are once
+  /// they stay as they are, while the user works in the find bar; matches that go because the
+  /// text changed are no result of a search, and nothing is said of them.
   func paneSearchDidChangeMatches(_ search: PaneSearch) {
     showSearchMatches()
     guard search.matchesAreCurrent, let responder = layout.view.window?.firstResponder,
       let view = (responder as? NSText)?.delegate as? NSView ?? responder as? NSView,
       view.isDescendant(of: search.findBar)
-    else { return }
-    announce(
+    else {
+      searchAnnouncer.cancel()
+      return
+    }
+    searchAnnouncer.say(
       Self.matchesAnnouncement(
         matchCount: search.matchCount, paneCount: search.panesWithMatches.count))
+  }
+
+  /// Ends the search for good as the window closes, without saying what still waits.
+  func closeSearch() {
+    searchAnnouncer.cancel()
+    search.close()
   }
 
   /// Tells the delegate, which keeps the steps of undo.

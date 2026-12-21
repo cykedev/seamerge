@@ -474,6 +474,30 @@ struct SearchWindowTests {
     }
   }
 
+  /// A search that finds nothing is a result like any other: VoiceOver hears it as the bar
+  /// opens with a text that finds nothing, and again for each text that finds nothing after it.
+  @Test func voiceOverHearsEachSearchThatFindsNothing() async throws {
+    try await FindPasteboard.preserving {
+      NSPasteboard(name: .find).setString("haystack", forType: .string)
+      let controller = try Windows.controller(for: try await Self.needleMerge())
+      let window = try #require(controller.window)
+      defer { window.close() }
+      let quietTime = QuietTime()
+      let driver = SearchDriver(controller, quietTime: quietTime)
+
+      #expect(try driver.send(.find))
+      await quietTime.waitForWait { true }
+      quietTime.pass()
+      await driver.waitForMatches { driver.announcements.count == 1 }
+      try driver.type("haystacks")
+      await quietTime.waitForWait { true }
+      quietTime.pass()
+      await driver.waitForMatches { driver.announcements.count == 2 }
+
+      #expect(driver.announcements == ["No matches", "No matches"])
+    }
+  }
+
   @Test func matchInACollapsedRunExpandsItAndThePanesFollow() async throws {
     try await FindPasteboard.preserving {
       let controller = try Windows.controller(

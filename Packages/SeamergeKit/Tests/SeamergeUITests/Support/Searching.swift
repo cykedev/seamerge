@@ -19,11 +19,19 @@ final class SearchDriver {
   /// A test waiting for a condition on the matches, with what resumes it.
   private var waiter: (condition: () -> Bool, continuation: CheckedContinuation<Void, Never>)?
 
-  init(_ controller: SessionWindowController) {
+  /// Drives the search of `controller`, whose announcer waits for `quietTime`, or else only
+  /// until the main actor has done what it is doing, so that the matches of a quick series are
+  /// said once.
+  init(_ controller: SessionWindowController, quietTime: QuietTime? = nil) {
     self.controller = controller
     controller.presentation.announce = { [weak self] text in
       self?.announcements.append(text)
       self?.matchesMayHaveChanged()
+    }
+    if let quietTime {
+      quietTime.install(in: controller.presentation.searchAnnouncer)
+    } else {
+      controller.presentation.searchAnnouncer.waitForQuiet = { await Task.yield() }
     }
   }
 

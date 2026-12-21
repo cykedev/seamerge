@@ -144,6 +144,9 @@ final class SessionPresentation {
       userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
   }
 
+  /// Tells VoiceOver how many matches the search found, once they stay as they are.
+  lazy var searchAnnouncer = SearchAnnouncer { [weak self] text in self?.announce(text) }
+
   /// The accessibility settings, of which the presentation reads whether movement is reduced
   /// and whether the toggles take the keyboard focus.
   var displayOptions: DisplayOptions {

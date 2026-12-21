@@ -725,7 +725,7 @@ extension SessionWindowController: NSWindowDelegate {
     phase.images?.close()
     imageDisplay.drawing?.cancel()
     fileLoad?.cancel()
-    presentation.search.close()
+    presentation.closeSearch()
     // The steps of undo keep the comparisons they bring back. The find bar's field editor may
     // keep the undo manager of the window once it has closed; without its steps, it is small.
     sessionUndoManager.removeAllActions()
