@@ -42,7 +42,7 @@ import Testing
     let result = try controller.mergeResult
     let panes = showsBase ? [a, base, b, result] : [a, b, result]
     let track = try #require(ScrollTrack(panes: panes))
-    let halfPixel = 0.5 / (controller.window?.backingScaleFactor ?? 2)
+    let halfPixel = self.halfPixel(of: controller)
     for leader in panes {
       let step = leader.rowHeight / 2
       var steps = 0
@@ -64,14 +64,8 @@ import Testing
           // rounds its own place to whole pixels, up to half a pixel from its place on the track,
           // which spreads further on the track across a stretch that the pane shows lower.
           if !panes.contains(where: atAnEnd) {
-            let positions = now.indices.map { pane in
-              let lowest = track.trackPositions(ofPane: pane, atPlace: now[pane] - halfPixel)
-              let highest = track.trackPositions(ofPane: pane, atPlace: now[pane] + halfPixel)
-              return lowest.lowerBound...highest.upperBound
-            }
-            let lowest = positions.map(\.upperBound).min() ?? 0
-            let highest = positions.map(\.lowerBound).max() ?? 0
-            #expect(highest <= lowest + 0.5, "the panes stand together: \(positions)")
+            let positions = trackPositions(at: now, on: track, halfPixel: halfPixel)
+            #expect(meet(positions), "the panes stand together: \(positions)")
           }
           guard moves.contains(where: { $0 > 0.001 }) else { break }
           places = now
@@ -101,8 +95,11 @@ import Testing
     }
   }
 
-  @Test func resultThatScrollsToItsInsertionPointTakesThePanesAboveAlong() async throws {
-    let controller = try await connectedWindow()
+  @Test(arguments: [NSScroller.Style.overlay, .legacy])
+  func resultThatScrollsToItsInsertionPointTakesThePanesAboveAlong(
+    scrollers: NSScroller.Style
+  ) async throws {
+    let controller = try await connectedWindow(scrollers: scrollers)
     let result = try controller.mergeResult
     let (a, base, b) = try panes(of: controller)
     let text = result.documentView
@@ -112,12 +109,9 @@ import Testing
     let panes = [a, base, b, result]
     // The track as the panes show their rows now, the run of the insertion point expanded.
     let track = try #require(ScrollTrack(panes: panes))
-    let positions = panes.indices.map {
-      track.trackPositions(ofPane: $0, atPlace: panes[$0].readingLinePlace)
-    }
-    #expect(
-      (positions.map(\.lowerBound).max() ?? 0) <= (positions.map(\.upperBound).min() ?? 0) + 0.5,
-      "\(positions)")
+    let positions = trackPositions(
+      at: panes.map(\.readingLinePlace), on: track, halfPixel: halfPixel(of: controller))
+    #expect(meet(positions), "\(positions)")
   }
 
   @Test func seamsShowBandsOnlyWhereTheirPanesDiffer() async throws {
@@ -154,8 +148,11 @@ import Testing
     #expect(controller.layout.seams.count == 2)
   }
 
-  @Test func maximizedResultTakesThePanesAboveAlongWhenItGivesTheRoomBack() async throws {
-    let controller = try await connectedWindow()
+  @Test(arguments: [NSScroller.Style.overlay, .legacy])
+  func maximizedResultTakesThePanesAboveAlongWhenItGivesTheRoomBack(
+    scrollers: NSScroller.Style
+  ) async throws {
+    let controller = try await connectedWindow(scrollers: scrollers)
     let result = try controller.mergeResult
     let (a, base, b) = try panes(of: controller)
     controller.toggleResultMaximized(nil)
@@ -164,24 +161,59 @@ import Testing
     text.scroll(CGPoint(x: 0, y: text.frame.height / 2))
     controller.toggleResultMaximized(nil)
     controller.window?.contentView?.layoutSubtreeIfNeeded()
+    // Base and B stand still on the hairline of a block that only A inserts.
     let panes = [a, base, b, result]
     let track = try #require(ScrollTrack(panes: panes))
-    let positions = panes.indices.map {
-      track.trackPositions(ofPane: $0, atPlace: panes[$0].readingLinePlace)
-    }
-    #expect(
-      (positions.map(\.lowerBound).max() ?? 0) <= (positions.map(\.upperBound).min() ?? 0) + 0.5,
-      "\(positions)")
+    let positions = trackPositions(
+      at: panes.map(\.readingLinePlace), on: track, halfPixel: halfPixel(of: controller))
+    #expect(meet(positions), "\(positions)")
   }
 
-  /// A window of the example merge with Connected Sides.
-  private func connectedWindow() async throws -> SessionWindowController {
+  /// A window of the example merge with Connected Sides, its panes with `scrollers` if given,
+  /// else with the style the system prefers.
+  ///
+  /// A legacy scroller below a pane takes its height from the text, so that the reading line and
+  /// the places the panes round to lie elsewhere; the system picks the style from the pointing
+  /// devices connected, so tests that depend on it set each style in turn.
+  private func connectedWindow(
+    scrollers: NSScroller.Style? = nil
+  ) async throws -> SessionWindowController {
     let settings = UserSettings.private()
     settings.alignsLines = false
     let controller = try Windows.controller(
       for: try await SampleMerges.example(), settings: settings)
+    if let scrollers {
+      for pane in Windows.panes(of: controller) {
+        pane.documentView.enclosingScrollView?.scrollerStyle = scrollers
+      }
+    }
     controller.window?.contentView?.layoutSubtreeIfNeeded()
     return controller
+  }
+
+  /// Half a pixel of the window of `controller`, in points.
+  private func halfPixel(of controller: SessionWindowController) -> CGFloat {
+    0.5 / (controller.window?.backingScaleFactor ?? 2)
+  }
+
+  /// The places of `track` at which the panes stand whose reading lines lie at `places`, each
+  /// widened by half a pixel to either side: a pane rounds its place to whole pixels, up to half
+  /// a pixel from its place on the track, and so may stand just past the hairline of a block in
+  /// which it has no rows, a whole block further on the track.
+  private func trackPositions(
+    at places: [CGFloat], on track: ScrollTrack, halfPixel: CGFloat
+  ) -> [ClosedRange<CGFloat>] {
+    places.indices.map { pane in
+      let lowest = track.trackPositions(ofPane: pane, atPlace: places[pane] - halfPixel)
+      let highest = track.trackPositions(ofPane: pane, atPlace: places[pane] + halfPixel)
+      return lowest.lowerBound...highest.upperBound
+    }
+  }
+
+  /// Whether `positions` on the track have a place in common, give or take half a point, so that
+  /// the panes at them stand together.
+  private func meet(_ positions: [ClosedRange<CGFloat>]) -> Bool {
+    (positions.map(\.lowerBound).max() ?? 0) <= (positions.map(\.upperBound).min() ?? 0) + 0.5
   }
 
   /// Whether `pane` stands at the top or the end of its text.
