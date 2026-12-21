@@ -297,6 +297,8 @@ Changing the arrangement changes only the display: it keeps the current block, t
 
 The footer at the bottom of the window holds the comparison and view options, and the syntax language of the current file. Hide or show it with **Hide Footer** or **Show Footer** (`⌘/`). The arrangement of the lines is chosen in the toolbar segment, described under [Line arrangements](#line-arrangements); the footer has no switch for it.
 
+The syntax language decides the colors of comments, strings, numbers and keywords. Seamerge recognizes it by the extension or the name of the file, such as `Dockerfile` or `Makefile`, and for a script without an extension by the program that its first line names after `#!`. It knows C, C#, C++, CSS, Dart, Dockerfile, Go, GraphQL, Groovy (also Gradle), HCL (Terraform), HTML, INI, Java, Java Properties, JavaScript, JSON, Kotlin, Lua, Makefile, Markdown, Objective-C, Perl, PHP, PowerShell, Protocol Buffers, Python, Ruby, Rust, Scala, SCSS, Shell, SQL, Swift, TOML, TypeScript, XML and YAML; other files stay in one color. Choose another language, or Plain Text, from the language menu in the footer or from **View ▸ Syntax**. **View ▸ Highlight Syntax** turns the colors off and on.
+
 After the switches, the footer shows **N Lines Hidden**: the number of lines that the folded runs of unchanged lines hide. Its tooltip says how to show them, with **View ▸ Show All Lines**. When the footer is too narrow for the number, it disappears before the mode menu is shortened. The lines between the hunks of a patch are not counted; see [Opening a patch](#opening-a-patch).
 
 ## Finding and replacing
