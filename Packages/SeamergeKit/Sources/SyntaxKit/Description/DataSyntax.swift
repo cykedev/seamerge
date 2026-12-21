@@ -14,6 +14,10 @@ struct DataSyntax: Sendable, Hashable {
   /// Whether a comment needs a space or the start of the line before it, as in YAML.
   let commentsNeedPrecedingSpace: Bool
 
+  /// Whether a comment starts only where nothing but spaces stands before it on its line, as
+  /// in Java properties files; it then needs no space before it.
+  var commentsStartLines = false
+
   /// The forms of strings, in the order they are tried.
   let strings: [StringSyntax]
 

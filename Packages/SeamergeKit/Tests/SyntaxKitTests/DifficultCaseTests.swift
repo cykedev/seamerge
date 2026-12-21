@@ -159,4 +159,13 @@ struct DifficultCaseTests {
       «k:ENV» KEY=value # part of the value
       """, fileName: "Dockerfile")
   }
+
+  @Test func commentInJavaPropertiesStartsOnlyALine() {
+    expectTokens(
+      """
+      «c:# comment»
+        «c:! indented comment»
+      message=Ticket #1 is done !
+      """, fileName: "messages.properties")
+  }
 }

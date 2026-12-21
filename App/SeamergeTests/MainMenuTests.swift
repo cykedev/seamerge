@@ -287,10 +287,13 @@ import Testing
         CSS
         Dockerfile
         Go
+        GraphQL
         Groovy
         HCL
         HTML
+        INI
         Java
+        Java Properties
         JavaScript
         JSON
         Kotlin
@@ -301,6 +304,7 @@ import Testing
         Perl
         PHP
         PowerShell
+        Protocol Buffers
         Python
         Ruby
         Rust

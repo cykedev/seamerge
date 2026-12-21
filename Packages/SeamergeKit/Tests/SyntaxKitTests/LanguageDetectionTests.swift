@@ -40,6 +40,7 @@ struct LanguageDetectionTests {
   @Test(arguments: [
     ("README", ""), ("notes.unknown", ""), (".gitignore", ""), ("script", "#!/usr/bin/awk"),
     ("script", "#!"), ("script", "echo hi"), ("", ""), ("session.sc", ""),
+    ("haproxy.cfg", ""),
   ])
   func unrecognizedFileIsPlainText(fileName: String, firstLine: String) {
     #expect(LanguageDescription(fileName: fileName, firstLine: firstLine) == .plainText)
@@ -60,6 +61,10 @@ struct LanguageDetectionTests {
     ("makefile", "", "Makefile"), ("GNUmakefile", "", "Makefile"), ("rules.mk", "", "Makefile"),
     ("build.mak", "", "Makefile"), ("script", "#!/usr/bin/make -f", "Makefile"),
     ("main.tf", "", "HCL"), ("prod.tfvars", "", "HCL"), ("job.hcl", "", "HCL"),
+    ("settings.ini", "", "INI"), (".editorconfig", "", "INI"), (".gitconfig", "", "INI"),
+    ("setup.cfg", "", "INI"), ("application.properties", "", "Java Properties"),
+    ("user.proto", "", "Protocol Buffers"), ("schema.graphql", "", "GraphQL"),
+    ("query.gql", "", "GraphQL"), ("schema.graphqls", "", "GraphQL"),
   ])
   func filesOfTheLaterLanguagesAreRecognized(
     fileName: String, firstLine: String, language: String

@@ -28,6 +28,7 @@ struct DataLexer: Sendable {
   private let keywords: KeywordTable
   private let lineComments: [[UInt8]]
   private let commentsNeedPrecedingSpace: Bool
+  private let commentsStartLines: Bool
   private let strings: [StringRule]
   private let separator: UInt8
   private let separatorNeedsSpace: Bool
@@ -42,6 +43,7 @@ struct DataLexer: Sendable {
     lineComments = syntax.lineComments.map { Array($0.utf8) }
     precondition(!lineComments.contains(where: \.isEmpty), "Comment delimiters must not be empty")
     commentsNeedPrecedingSpace = syntax.commentsNeedPrecedingSpace
+    commentsStartLines = syntax.commentsStartLines
     strings = syntax.strings.map(StringRule.init)
     guard let separator = syntax.keyValueSeparator.asciiValue,
       syntax.sequenceIndicator.map({ $0.isASCII }) ?? true
@@ -172,6 +174,7 @@ struct DataLexer: Sendable {
     guard lineComments.contains(where: { line.hasPrefix($0, at: position) }) else {
       return false
     }
+    if commentsStartLines { return line.hasOnlySpaces(before: position) }
     return !commentsNeedPrecedingSpace || position == 0 || line[position - 1].isSpaceOrTab
   }
 
