@@ -39,12 +39,19 @@ struct SerialTasksTests {
     let tasks = SerialTasks<Void>()
     #expect(tasks.last == nil)
 
+    // The second task runs until the test lets it end, so that it is still under way once the
+    // first has ended.
+    let (end, letEnd) = AsyncStream.makeStream(of: Void.self)
     let first = tasks.run { await Task.yield() }
-    let second = tasks.run { await Task.yield() }
+    let second = tasks.run {
+      for await _ in end { break }
+    }
     #expect(tasks.last == second)
 
     await first.value
     #expect(tasks.isUnderWay)
+    #expect(tasks.last == second)
+    letEnd.yield()
     await second.value
     #expect(tasks.last == nil)
   }
