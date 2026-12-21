@@ -13,9 +13,10 @@ import UniformTypeIdentifiers
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1))) struct FileStatusTests {
   private static let unreadable = CollectedFile.Change.unreadable(reason: "No permission.")
+  private static let renamed = CollectedFile.Change.renamed(from: "Sources/Cart.swift")
 
   private static let everyChange: [CollectedFile.Change] = [
-    .modified, .added, .deleted, .identical, unreadable,
+    .modified, .added, .deleted, .identical, renamed, unreadable,
   ]
 
   @Test func everyStateHasTheLetterOfGitAndAWordThatMatchesIt() {
@@ -25,16 +26,20 @@ import UniformTypeIdentifiers
     #expect(
       shown == [
         ["M", "Modified"], ["A", "Added"], ["D", "Deleted"], ["=", "Identical"],
-        ["?", "Can’t Read"],
+        ["R", "Renamed"], ["?", "Can’t Read"],
       ])
     #expect(CollectedFile.Change.added.presentation.colorRole == .b, "The later side")
     #expect(CollectedFile.Change.deleted.presentation.colorRole == .a, "The earlier side")
-    for change in [CollectedFile.Change.modified, .identical, Self.unreadable] {
+    for change in [CollectedFile.Change.modified, .identical, Self.renamed, Self.unreadable] {
       #expect(change.presentation.colorRole == nil, "\(change) is gray")
     }
     #expect(
       CollectedFile.Change.added.presentation.toolTip(for: "Sources/App.swift")
         == "Sources/App.swift (Added)")
+    #expect(
+      Self.renamed.presentation.toolTip(for: "Sources/Shop/Cart.swift")
+        == "Sources/Shop/Cart.swift (Renamed from Sources/Cart.swift)")
+    #expect(Self.renamed.presentation.state == "Renamed from Sources/Cart.swift")
   }
 
   @Test(arguments: Look.all)

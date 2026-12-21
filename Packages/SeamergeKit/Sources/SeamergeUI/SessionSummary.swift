@@ -66,7 +66,10 @@ struct SessionSummary: Equatable {
           imageChanges
         } else {
           [
-            countsChanges ? Self.changeKinds(of: changes, readTo: arrangement.trailingRole) : nil,
+            countsChanges
+              ? Self.changeKinds(
+                of: changes, readTo: arrangement.trailingRole,
+                isRenamed: context.previousPath != nil) : nil,
             modeNotes,
           ]
           .compactMap(\.self).joined(separator: Self.separator)
@@ -188,12 +191,13 @@ struct SessionSummary: Equatable {
   }
 
   /// The changes of a comparison by kind, such as "4 additions · 3 changes · 1 deletion", with
-  /// only the kinds there are.
+  /// only the kinds there are; a file that moved without a change, as `isRenamed` tells, says
+  /// so.
   ///
   /// Each kind is the marker that `trailingRole`, the side on the right, carries in the gutter:
   /// lines it added, lines it changed, and lines it lacks, which the left side has.
   private static func changeKinds(
-    of changes: SessionChanges, readTo trailingRole: Role
+    of changes: SessionChanges, readTo trailingRole: Role, isRenamed: Bool
   ) -> String {
     var (additions, edits, deletions) = (0, 0, 0)
     for block in changes.blocks {
@@ -218,7 +222,15 @@ struct SessionSummary: Equatable {
           comment: "Subtitle: the blocks of lines a comparison deletes, such as 1 deletion.") : nil,
     ]
     let kinds = parts.compactMap(\.self)
-    return kinds.isEmpty ? noChanges : kinds.joined(separator: separator)
+    guard !kinds.isEmpty else { return isRenamed ? renamedWithoutChanges : noChanges }
+    return kinds.joined(separator: separator)
+  }
+
+  /// What the subtitle says when a file moved and its sides do not differ.
+  static var renamedWithoutChanges: String {
+    String(
+      localized: "Renamed without changes", bundle: .module,
+      comment: "Subtitle: the file moved to another path, and its two sides are equal.")
   }
 
   /// What the subtitle says when the files do not differ.

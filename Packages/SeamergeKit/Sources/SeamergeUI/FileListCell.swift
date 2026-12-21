@@ -84,7 +84,8 @@ final class FileListCell: NSTableCellView {
   }
 
   /// Shows `file` with `icon`, the field of what happened to it in the colors of `theme`, and a
-  /// dot if it `isChanged`; VoiceOver reads its name, its folder, what happened and Edited.
+  /// dot if it `isChanged`; VoiceOver reads its name, its folder, what happened, with the path a
+  /// renamed file had, and Edited.
   func show(_ file: CollectedFile, icon: NSImage, isChanged: Bool, theme: Theme) {
     let path = file.path as NSString
     self.icon.image = icon
@@ -101,7 +102,7 @@ final class FileListCell: NSTableCellView {
     toolTip = presentation.toolTip(for: file.path)
     setAccessibilityLabel(
       [
-        path.lastPathComponent, path.deletingLastPathComponent, presentation.word,
+        path.lastPathComponent, path.deletingLastPathComponent, presentation.state,
         isChanged ? SideHeader.editedText : "",
       ]
       .filter { !$0.isEmpty }.joined(separator: ", "))

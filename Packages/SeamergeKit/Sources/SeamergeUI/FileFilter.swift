@@ -1,8 +1,8 @@
 import FolderCompare
 import Foundation
 
-/// Which files of a collection its list shows: those whose path holds the text typed in the
-/// filter field, and identical files only on request.
+/// Which files of a collection its list shows: those whose path, or the path a renamed file had,
+/// holds the text typed in the filter field, and identical files only on request.
 struct FileFilter: Equatable {
   /// The text that the name or the folder of a file must contain, ignoring case and diacritics;
   /// empty for every file.
@@ -31,10 +31,15 @@ struct FileFilter: Equatable {
       return false
     }
     guard !folded.isEmpty else { return true }
-    if let asciiBytes, let found = Self.asciiPath(file.path, contains: asciiBytes) {
+    return matches(file.path) || file.previousPath.map(matches) == true
+  }
+
+  /// Whether `path` holds the text.
+  private func matches(_ path: String) -> Bool {
+    if let asciiBytes, let found = Self.asciiPath(path, contains: asciiBytes) {
       return found
     }
-    return file.path.range(of: folded, options: Self.options) != nil
+    return path.range(of: folded, options: Self.options) != nil
   }
 
   /// Whether the ASCII path `path` contains `bytes` ignoring case, or `nil` if the path is not

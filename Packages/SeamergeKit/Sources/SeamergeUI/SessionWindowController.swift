@@ -655,7 +655,8 @@ public final class SessionWindowController: NSWindowController {
       changes: presentation.changes, context: context, arrangement: presentation.arrangement,
       startMode: settings.comparisonMode, ignoredDifferences: presentation.ignoredDifferences,
       countsChanges: countsChanges, restoredWorkNote: restoredWorkSubtitle,
-      imageChanges: phase.images?.subtitle ?? (imageMerge == nil ? nil : ""))
+      imageChanges: phase.images?.subtitle(isRenamed: context.previousPath != nil)
+        ?? (imageMerge == nil ? nil : ""))
     window?.title = summary.title
     window?.setAccessibilityTitle(summary.accessibilityTitle)
     updateSubtitle()

@@ -18,6 +18,15 @@ extension ImagePanes {
     return Self.subtitle(ofSidesChanging: comparisons[0], comparisons[1])
   }
 
+  /// The subtitle of the images of a file that moved, as `isRenamed` tells: where their files
+  /// hold the same bytes, it says that the file moved without a change.
+  func subtitle(isRenamed: Bool) -> String {
+    guard isRenamed, outcomes.count == 1, case .compared(.identical) = outcomes.first else {
+      return subtitle
+    }
+    return SessionSummary.renamedWithoutChanges
+  }
+
   /// How the images of a comparison differ, as `comparison` tells.
   private func subtitle(of comparison: ImageComparison) -> String {
     switch comparison {

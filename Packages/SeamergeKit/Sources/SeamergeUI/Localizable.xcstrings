@@ -40,7 +40,7 @@
       "comment" : "Help tag of a file in the sidebar that cannot be read: its path, the state and the reason, such as Logs (Can’t Read: You don’t have permission.)."
     },
     "%@ (%@)" : {
-      "comment" : "Help tag of a file in the sidebar: its path and what happened, such as Sources/App.swift (Modified)."
+      "comment" : "Help tag of a file in the sidebar: its path and what happened, such as Sources/App.swift (Modified) or Sources/Shop/Cart.swift (Renamed from Sources/Cart.swift)."
     },
     "%@ ↔ %@" : {
       "comment" : "The names of the left and the right file of a comparison, in a title or list."
@@ -1325,6 +1325,17 @@
         }
       }
     },
+    "file-status.renamed" : {
+      "comment" : "Sidebar: the letter of a file that moved to another path, as Git writes it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "R"
+          }
+        }
+      }
+    },
     "file-status.unreadable" : {
       "comment" : "Sidebar: the sign of a file or folder of which a side cannot be read.",
       "localizations" : {
@@ -1883,6 +1894,15 @@
     },
     "Removes these lines from %@." : {
       "comment" : "VoiceOver hint of the bin at the seam, where the other side has no lines, such as from main.swift."
+    },
+    "Renamed" : {
+      "comment" : "A file in the sidebar that moved to another path."
+    },
+    "Renamed from %@" : {
+      "comment" : "A file in the sidebar that moved, with the path it had, such as Renamed from Sources/Orders/Order.swift."
+    },
+    "Renamed without changes" : {
+      "comment" : "Subtitle: the file moved to another path, and its two sides are equal."
     },
     "Reopen All Conflicts" : {
       "comment" : "Merge menu command."

@@ -244,8 +244,9 @@ extension SessionWindowController: ImagePanesDelegate {
     }
     sessionDidChange()
     stateDidChange()
-    guard window?.isVisible == true, !panes.subtitle.isEmpty else { return }
-    presentation.announce(panes.subtitle)
+    let subtitle = panes.subtitle(isRenamed: context.previousPath != nil)
+    guard window?.isVisible == true, !subtitle.isEmpty else { return }
+    presentation.announce(subtitle)
   }
 
   /// Says in place of the images that the image of `role` cannot be decoded in full, or for
