@@ -29,8 +29,8 @@ public struct SeamergeCommand: Sendable {
   /// session goes without what the command would have told.
   public var gitTimeout: Duration
 
-  /// Writes a line on standard error while the command still runs, such as which other copy of
-  /// Seamerge answered, which must not wait until the window closes.
+  /// Takes a line that the command makes for standard error while it still runs, such as which
+  /// other copy of Seamerge answered, which must not wait until the window closes.
   public var writeNotice: @Sendable (String) -> Void
 
   /// Creates the command.
@@ -40,18 +40,17 @@ public struct SeamergeCommand: Sendable {
   ///   - appLauncher: Opens the app before the session is sent.
   ///   - client: Sends the session to the app; by default, over the app's socket.
   ///   - gitTimeout: How long each command of Git may take that finds out what Git is doing.
-  ///   - writeNotice: Writes a line on standard error while the command runs; by default to the
-  ///     standard error of the process.
+  ///   - writeNotice: Takes a line that the command makes for standard error while it runs; by
+  ///     default, the line goes to the standard error of the process.
   public init(
     version: String, appLauncher: any AppLauncher, client: SessionClient = SessionClient(),
-    gitTimeout: Duration = .seconds(2),
-    writeNotice: @escaping @Sendable (String) -> Void = Self.writeToStandardError
+    gitTimeout: Duration = .seconds(2), writeNotice: (@Sendable (String) -> Void)? = nil
   ) {
     self.version = version
     self.appLauncher = appLauncher
     self.client = client
     self.gitTimeout = gitTimeout
-    self.writeNotice = writeNotice
+    self.writeNotice = writeNotice ?? { CommandResult(exitStatus: 0, errorOutput: $0).write() }
   }
 
   /// The command of the helper inside the app at `app`, of version `version` and build
@@ -64,11 +63,6 @@ public struct SeamergeCommand: Sendable {
       version: version, appLauncher: appLauncher,
       client: SessionClient(
         tool: SeamergeCopy(version: version, buildNumber: buildNumber, app: app)))
-  }
-
-  /// Writes `text` to the standard error of the process.
-  public static func writeToStandardError(_ text: String) {
-    CommandResult(exitStatus: 0, errorOutput: text).write()
   }
 
   /// Runs the command with `arguments` and returns what it writes and its exit status.
@@ -106,8 +100,7 @@ public struct SeamergeCommand: Sendable {
         guard try Self.hasConflicts(in: file) else {
           let path = file.path(percentEncoded: false)
           return CommandResult(
-            exitStatus: 0,
-            errorOutput: "seamerge: '\(path)' has no conflict markers. Nothing to resolve.\n")
+            exitStatus: 0, errorLine: "'\(path)' has no conflict markers. Nothing to resolve.")
         }
         let detected = GitContext.detect(
           workingDirectory: workingDirectory, mergedFile: file,
@@ -121,15 +114,14 @@ public struct SeamergeCommand: Sendable {
           let patch = try Self.patch(
             for: arguments, from: standardInput, in: workingDirectory)
         else {
-          return CommandResult(exitStatus: 0, errorOutput: "seamerge: The patch has no changes.\n")
+          return CommandResult(exitStatus: 0, errorLine: "The patch has no changes.")
         }
         request = .patch(patch)
       }
       return CommandResult(exitStatus: try await perform(request))
     } catch {
       let reported = Self.pointingToResolve(error, in: workingDirectory)
-      return CommandResult(
-        exitStatus: reported.exitStatus, errorOutput: "seamerge: \(reported.message)\n")
+      return CommandResult(exitStatus: reported.exitStatus, errorLine: reported.message)
     }
   }
 

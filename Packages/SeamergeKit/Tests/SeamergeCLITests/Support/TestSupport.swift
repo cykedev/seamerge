@@ -178,14 +178,16 @@ struct AppAlreadyRunning: AppLauncher {
   func waitUntilAppQuits(within timeout: Duration) async -> Bool { true }
 }
 
-/// A launcher for an app that cannot be started.
+/// A launcher for an app that cannot be started, for the reason the system gives.
 struct AppThatCannotStart: AppLauncher {
   struct LaunchError: LocalizedError {
-    var errorDescription: String? { "The application is damaged." }
+    var errorDescription: String?
   }
 
+  var reason = "The application is damaged."
+
   func openApp() async throws {
-    throw LaunchError()
+    throw LaunchError(errorDescription: reason)
   }
 
   func waitUntilAppQuits(within timeout: Duration) async -> Bool { true }

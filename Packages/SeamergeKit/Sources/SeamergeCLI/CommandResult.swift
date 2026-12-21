@@ -39,3 +39,27 @@ public struct CommandResult: Sendable, Hashable {
     }
   }
 }
+
+extension CommandResult {
+  /// A result that ends with `exitStatus` and writes `message` on standard error as the line
+  /// ``errorLine(_:)`` makes of it.
+  init(exitStatus: Int32, errorLine message: String) {
+    self.init(exitStatus: exitStatus, errorOutput: Self.errorLine(message))
+  }
+
+  /// `message` as a line on standard error: after the name of the command, with every character
+  /// that acts on the terminal replaced by a question mark.
+  ///
+  /// Every line the command writes on standard error is made here, since many of them hold text
+  /// from elsewhere, which may hold any character: an argument, a path or the name of a file, the
+  /// reason the system gives, or what the app at the socket says about itself.
+  static func errorLine(_ message: String) -> String {
+    "seamerge: \(shownOnTheTerminal(message))\n"
+  }
+
+  /// `text` with every character that acts on the terminal replaced by a question mark, as
+  /// ``errorLine(_:)`` writes it.
+  static func shownOnTheTerminal(_ text: String) -> String {
+    String(String.UnicodeScalarView(text.unicodeScalars.map { $0.actsOnTheTerminal ? "?" : $0 }))
+  }
+}

@@ -146,6 +146,19 @@ struct OtherCopyTests {
     #expect(shown.count <= 120)
   }
 
+  /// A character of the path that becomes many question marks, such as a letter with many
+  /// joiners, still leaves the line short.
+  @Test func pathIsShortenedAfterItsCharactersAreReplaced() async throws {
+    var app = Self.tool
+    app.appPath = "/Apps/a" + String(repeating: "\u{200D}", count: 300) + "/Seamerge.app"
+    let notices = try await run(answeredBy: app, ending: .close(.saved), expecting: 0)
+    let line = try #require(notices.lines.first)
+    let shown = try #require(
+      line.split(separator: " at ").dropFirst().first?.split(separator: ", not").first)
+    #expect(shown.count <= 120)
+    #expect(shown.hasSuffix("/Seamerge.app"))
+  }
+
   /// A later file of a `git difftool` run joins the window that is open already, which the
   /// command reaches without opening the app; the line comes there too, once.
   @Test func laterFileOfARunNamesAnotherCopyOnce() async throws {

@@ -20,21 +20,23 @@ enum OtherCopyNotice {
     guard app != tool else { return nil }
     let own = "\(tool.version) (\(tool.buildNumber)) at \(shown(tool.appPath))"
     guard let app else {
-      return "seamerge: The running Seamerge does not tell its version and is not the one this "
-        + "command belongs to, \(own). Quit it to use this one.\n"
+      return CommandResult.errorLine(
+        "The running Seamerge does not tell its version and is not the one this command belongs "
+          + "to, \(own). Quit it to use this one.")
     }
-    return "seamerge: The running Seamerge is \(app.version) (\(app.buildNumber)) at "
-      + "\(shown(app.appPath)), not the one this command belongs to, \(own). Quit it to use "
-      + "this one.\n"
+    return CommandResult.errorLine(
+      "The running Seamerge is \(app.version) (\(app.buildNumber)) at \(shown(app.appPath)), not "
+        + "the one this command belongs to, \(own). Quit it to use this one.")
   }
 
-  /// `path` as the line shows it: every control and format character replaced, since a path may
-  /// hold any and the line goes to a terminal, and shortened at its beginning to at most
-  /// ``maximumShownPathLength`` characters, from a slash on where there is one.
+  /// `path` as the line shows it: as ``CommandResult/errorLine(_:)`` writes it, and shortened at
+  /// its beginning to at most ``maximumShownPathLength`` characters, from a slash on where there
+  /// is one.
+  ///
+  /// The path is shortened after its characters are replaced: one character of the path, such
+  /// as a letter with many joiners, may become many.
   private static func shown(_ path: String) -> String {
-    let printable = String(
-      String.UnicodeScalarView(
-        path.unicodeScalars.map { $0.actsOnTheTerminal ? "?" : $0 }))
+    let printable = CommandResult.shownOnTheTerminal(path)
     guard printable.count > maximumShownPathLength else { return printable }
     let end = printable.suffix(maximumShownPathLength - 1)
     return "…" + (end.firstIndex(of: "/").map { end[$0...] } ?? end)
