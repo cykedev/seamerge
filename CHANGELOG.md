@@ -20,6 +20,7 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 - A merge without a base, such as of a file that both branches added, writes its open conflicts without an empty base section (`|||||||`), as Git does in its default style. Where a line of an open conflict is itself a conflict marker, the markers around that conflict are one character longer, so that the file reads back as the same sides.
 - When the `seamerge` command compares two folders, `--label-left` and `--label-right` name the sides in the headers of each file on both sides, as they do for two files. Mercurial's `hg seamerge` passes its names this way.
 - Scrolling through a file with very long lines takes less work: a line that reaches beyond the window draws only the part in view.
+- When a block moved with a line or two changed in it, the lines right beyond the change now also show as moved where they have at least fifteen letters and digits, such as the last line of a function and its closing bracket, so that only the changed lines show as removed and added. Before, those lines counted as moved only with twenty letters and digits of their own.
 
 ### Fixed
 
