@@ -12,21 +12,27 @@ struct SaveSequenceTests {
     var order: [String] = []
     #expect(saves.state == .idle)
 
+    let (held, letEnd) = AsyncStream.makeStream(of: Void.self)
+    let (handedOver, sayHandedOver) = AsyncStream.makeStream(of: Void.self)
+
     let first = Task {
       await saves.run {
-        await Task.yield()
+        for await _ in held { break }
         order.append("first")
         return true
       }
     }
+    await untilWriting(saves)
     let second = Task {
-      await saves.run {
+      sayHandedOver.yield()
+      return await saves.run {
         order.append("second")
         return false
       }
     }
-    await Task.yield()
+    for await _ in handedOver { break }
     #expect(saves.state == .writing)
+    letEnd.yield()
 
     #expect(await first.value)
     #expect(!(await second.value))
@@ -37,14 +43,16 @@ struct SaveSequenceTests {
   @Test func aQuestionWaitsForTheSavesAndIsAskingUntilItIsAnswered() async {
     let saves = SaveSequence()
     var order: [String] = []
+    let (held, letEnd) = AsyncStream.makeStream(of: Void.self)
     let saving = Task {
       await saves.run {
-        await Task.yield()
+        for await _ in held { break }
         order.append("save")
         return true
       }
     }
-    await Task.yield()
+    await untilWriting(saves)
+    letEnd.yield()
 
     let answer = await saves.ask {
       order.append("question")
@@ -94,20 +102,32 @@ struct SaveSequenceTests {
   @Test func waitingEndsOnceEverySaveHasEnded() async {
     let saves = SaveSequence()
     var hasEnded = false
+    let (held, letEnd) = AsyncStream.makeStream(of: Void.self)
     let saving = Task {
       await saves.run {
-        await Task.yield()
+        for await _ in held { break }
         hasEnded = true
         return true
       }
     }
-    await Task.yield()
-    #expect(saves.state == .writing)
+    await untilWriting(saves)
+    letEnd.yield()
 
     await saves.waitUntilDone()
 
     #expect(hasEnded)
     #expect(saves.state == .idle)
     _ = await saving.value
+  }
+
+  /// Yields until `saves` writes.
+  ///
+  /// A task that was just started begins when the scheduler gets to it, which a single yield
+  /// does not promise. The save a test waits for here holds until the test lets it end, so the
+  /// state cannot pass unseen; the time limit of the suite ends a wait that never does.
+  private func untilWriting(_ saves: SaveSequence) async {
+    while saves.state != .writing {
+      await Task.yield()
+    }
   }
 }
