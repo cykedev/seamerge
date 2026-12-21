@@ -17,6 +17,6 @@ struct LanguageSample: Sendable, CustomTestStringConvertible {
   static let all: [LanguageSample] = [
     .swift, .objectiveC, .c, .cPlusPlus, .java, .kotlin, .cSharp, .javaScript, .typeScript,
     .python, .ruby, .go, .rust, .php, .shell, .sql, .html, .xml, .css, .scss, .json, .yaml,
-    .toml, .markdown, .scala, .groovy,
+    .toml, .markdown, .scala, .groovy, .lua, .perl, .powerShell,
   ]
 }

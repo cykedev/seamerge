@@ -141,4 +141,13 @@ struct DifficultCaseTests {
     expectTokens(
       "«s:``a ` b``» and «s:`c`» and ` alone", fileName: "a.md")
   }
+
+  @Test func longCommentInLuaRunsOverLinesToItsClosingBracket() {
+    expectTokens(
+      """
+      «c:--[[ local x = 1»
+      «c:if then "not a string"»
+      «c:]]» «k:local» y = «n:2» «c:-- line comment»
+      """, fileName: "a.lua")
+  }
 }

@@ -292,9 +292,12 @@ import Testing
         JavaScript
         JSON
         Kotlin
+        Lua
         Markdown
         Objective-C
+        Perl
         PHP
+        PowerShell
         Python
         Ruby
         Rust

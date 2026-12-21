@@ -133,10 +133,8 @@ struct CodeLexer: Sendable {
     at position: Int, in line: LineBytes, contexts: inout [LexerContext],
     tokens: inout TokenList, pendingHereDocument: inout [UInt8]?
   ) -> Int? {
-    if startsLineComment(line, at: position) {
-      tokens.add(position..<line.count, .comment)
-      return line.count
-    }
+    // A block comment comes first, since its opening may begin with a line comment, as Lua’s
+    // `--[[` begins with `--`.
     for (rule, comment) in blockComments.enumerated()
     where line.hasPrefix(comment.open, at: position)
       && (!comment.syntax.standsOnOwnLines || position == 0)
@@ -144,6 +142,10 @@ struct CodeLexer: Sendable {
       contexts.append(.blockComment(rule: rule, depth: 0))
       tokens.add(position..<position + comment.open.count, .comment)
       return position + comment.open.count
+    }
+    if startsLineComment(line, at: position) {
+      tokens.add(position..<line.count, .comment)
+      return line.count
     }
     if let hereDocuments, let introduction = hereDocuments.introduction(in: line, at: position) {
       tokens.add(position..<introduction.end, .string)

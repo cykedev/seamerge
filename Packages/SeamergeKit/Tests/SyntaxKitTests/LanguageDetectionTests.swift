@@ -51,6 +51,10 @@ struct LanguageDetectionTests {
     ("Tool.groovy", "", "Groovy"), ("build.gradle", "", "Groovy"),
     ("settings.gradle", "", "Groovy"), ("Jenkinsfile", "", "Groovy"),
     ("script", "#!/usr/bin/env groovy", "Groovy"), ("build.gradle.kts", "", "Kotlin"),
+    ("init.lua", "", "Lua"), ("script", "#!/usr/bin/env lua5.4", "Lua"),
+    ("tool.pl", "", "Perl"), ("Module.pm", "", "Perl"), ("script", "#!/usr/bin/perl -w", "Perl"),
+    ("Deploy.ps1", "", "PowerShell"), ("Tools.psm1", "", "PowerShell"),
+    ("Manifest.psd1", "", "PowerShell"), ("script", "#!/usr/bin/env pwsh", "PowerShell"),
   ])
   func filesOfTheLaterLanguagesAreRecognized(
     fileName: String, firstLine: String, language: String
