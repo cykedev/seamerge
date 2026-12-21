@@ -2,6 +2,7 @@ import Foundation
 import GitSupport
 import Testing
 
+@Suite(.timeLimit(.minutes(1)))
 struct GitContextTests {
   @Test func mergeNamesTheIncomingBranchAndTheCurrentBranch() throws {
     try withSandbox { sandbox in
@@ -487,15 +488,15 @@ struct GitContextTests {
   @Test func gitThatHangsIsStoppedAndLeavesTheMarkerLabels() throws {
     try withSandbox { sandbox in
       let repository = try sandbox.makeRepository("merge")
-      let bin = try sandbox.makeExecutable("git", script: "exec /bin/sleep 30")
+      // The script would hang past the time limit of the suite, so the test ends in time only
+      // if the time limit of `Git` stops it.
+      let bin = try sandbox.makeExecutable("git", script: hangingScript())
         .deletingLastPathComponent()
       let environment = sandbox.environment.merging(["PATH": bin.path]) { $1 }
       let git = Git(environment: environment, timeout: .milliseconds(200))
-      let start = ContinuousClock.now
 
       let context = detect(in: repository, file: "story.txt", git: git)
 
-      #expect(ContinuousClock.now - start < .seconds(5))
       #expect(context.remote == MergeSide(name: .reference("feature")))
     }
   }
