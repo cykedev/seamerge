@@ -4,7 +4,7 @@ import PaneKit
 
 extension CollectedFile.Change {
   /// How the list shows what happened to a file: a letter as in Git on a field in the color of
-  /// the change, and a word for VoiceOver and the help tag.
+  /// the change, and words for VoiceOver and the help tag.
   struct Presentation {
     /// The letter on the field, as Git writes it; an equals sign for a file whose sides are the
     /// same, a question mark for one that cannot be read.
@@ -21,14 +21,28 @@ extension CollectedFile.Change {
     /// Why a side cannot be read, for a file whose sides cannot be compared.
     let reason: String?
 
+    /// The path the file had, for a renamed file.
+    let previousPath: String?
+
+    /// What happened, in words for VoiceOver and the help tag: the word, and for a renamed file
+    /// the path it had.
+    var state: String {
+      guard let previousPath else { return word }
+      return String(
+        localized: "Renamed from \(previousPath)", bundle: .module,
+        comment:
+          "A file in the sidebar that moved, with the path it had, such as Renamed from Sources/Orders/Order.swift."
+      )
+    }
+
     /// The help tag of a row: the whole path and what happened, and why where a side cannot be
     /// read.
     func toolTip(for path: String) -> String {
       guard let reason else {
         return String(
-          localized: "\(path) (\(word))", bundle: .module,
+          localized: "\(path) (\(state))", bundle: .module,
           comment:
-            "Help tag of a file in the sidebar: its path and what happened, such as Sources/App.swift (Modified)."
+            "Help tag of a file in the sidebar: its path and what happened, such as Sources/App.swift (Modified) or Sources/Shop/Cart.swift (Renamed from Sources/Cart.swift)."
         )
       }
       return String(
@@ -38,11 +52,15 @@ extension CollectedFile.Change {
       )
     }
 
-    fileprivate init(letter: String, word: String, colorRole: ColorRole?, reason: String? = nil) {
+    fileprivate init(
+      letter: String, word: String, colorRole: ColorRole?, reason: String? = nil,
+      previousPath: String? = nil
+    ) {
       self.letter = letter
       self.word = word
       self.colorRole = colorRole
       self.reason = reason
+      self.previousPath = previousPath
     }
   }
 
@@ -85,6 +103,15 @@ extension CollectedFile.Change {
           localized: "Identical", bundle: .module,
           comment: "A file in the sidebar whose two sides hold the same bytes."),
         colorRole: nil)
+    case .renamed(let previousPath):
+      Presentation(
+        letter: String(
+          localized: "file-status.renamed", defaultValue: "R", bundle: .module,
+          comment: "Sidebar: the letter of a file that moved to another path, as Git writes it."),
+        word: String(
+          localized: "Renamed", bundle: .module,
+          comment: "A file in the sidebar that moved to another path."),
+        colorRole: nil, previousPath: previousPath)
     case .unreadable(let reason):
       Presentation(
         letter: String(

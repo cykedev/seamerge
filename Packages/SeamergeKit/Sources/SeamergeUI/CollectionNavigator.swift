@@ -316,13 +316,17 @@ final class CollectionNavigator {
     diskGeneration += 1
   }
 
-  /// Finds the file in view again by its path after the files of the collection changed.
+  /// Finds the file in view again by its path after the files of the collection changed, or by
+  /// the path it had, where it turned out to have moved.
   ///
   /// A change of the bytes of the file in view, the window reloads by itself as it watches the
   /// file.
   func followShownFile() -> Following {
     guard let shown = shownFile else { return .stays }
-    guard let index = collection.files.firstIndex(where: { $0.path == shown.path }) else {
+    guard
+      let index = collection.files.firstIndex(where: { $0.path == shown.path })
+        ?? collection.files.firstIndex(where: { $0.previousPath == shown.path })
+    else {
       group()
       let next = successor(of: shown)
       shownFile = nil

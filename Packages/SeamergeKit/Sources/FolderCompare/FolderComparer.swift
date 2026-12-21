@@ -26,9 +26,12 @@ struct FolderComparer: Sendable {
   /// ends with a slash, or `nil` outside a comparison of Git.
   let workingTree: String?
 
+  /// Tells which deleted files moved to which added ones.
+  let renameSearch: any RenameSearch
+
+  private let linkFolder: URL
   private let left: FolderListing
   private let right: FolderListing
-  private let linkFolder: URL
 
   private static let logger = Logger(category: "FolderCompare")
 
@@ -39,10 +42,14 @@ struct FolderComparer: Sendable {
   /// the caller removes once the comparison is no longer shown.
   ///
   /// Links into `workingTree`, the working tree of a comparison of `git difftool --dir-diff`,
-  /// stand for its files.
-  init(folders: FolderPair, linkFolder: URL, workingTree: URL? = nil) {
+  /// stand for its files. `renameSearch` tells which files moved.
+  init(
+    folders: FolderPair, linkFolder: URL, workingTree: URL? = nil,
+    renameSearch: any RenameSearch = SameBytesRenames()
+  ) {
     self.folders = folders
     self.linkFolder = linkFolder
+    self.renameSearch = renameSearch
     self.workingTree = workingTree.map { tree in
       let path = Self.canonicalPath(of: tree)
       return path.hasSuffix("/") ? path : path + "/"
@@ -216,6 +223,25 @@ struct FolderComparer: Sendable {
       return URL(filePath: path)
     }
     return URL(filePath: listing.absolutePath(of: item.path))
+  }
+
+  /// `files`, every file of the folders in the order of the list, with each file that moved as
+  /// one renamed file in place of a deleted and an added one, as ``renameSearch`` finds them.
+  func pairingRenames(in files: [CollectedFile]) -> [CollectedFile] {
+    var deleted: [RenameSearchCandidate] = []
+    var added: [RenameSearchCandidate] = []
+    for file in files {
+      guard let candidate = file.moveCandidate else { continue }
+      let entry = RenameSearchCandidate(path: file.path, url: candidate.url)
+      if candidate.isDeleted {
+        deleted.append(entry)
+      } else {
+        added.append(entry)
+      }
+    }
+    guard !deleted.isEmpty, !added.isEmpty else { return files }
+    let renames = renameSearch.renames(deleted: deleted, added: added, scratchFolder: linkFolder)
+    return RenamePairing.pairing(renames, in: files, key: key(of:))
   }
 
   /// The file of the list for `pair`, to which `change` happened.

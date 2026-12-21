@@ -110,7 +110,7 @@ extension SessionWindowController {
         of: Session.Inputs(a: file.old, b: file.new), kind: .diff, mode: mode),
       context: SessionContext(
         difftool: difftool, folders: collection.namingFolders, sideLabels: sideLabels,
-        patch: patch),
+        patch: patch, previousPath: file.previousPath),
       comparison: comparison, navigator: navigator)
   }
 
@@ -474,7 +474,7 @@ extension SessionWindowController {
   private var differingSummary: String? {
     guard let collection, collection.folders != nil, !collection.isReceiving else { return nil }
     let differing = collection.files.count { file in
-      [.modified, .added, .deleted].contains(file.change)
+      [.modified, .added, .deleted].contains(file.change) || file.previousPath != nil
     }
     return FileListViewController.differingText(differing, of: collection.files.count)
   }
@@ -492,7 +492,7 @@ extension SessionWindowController {
     difftool.filePosition = collectionNavigator.filePosition
     context = SessionContext(
       difftool: difftool, folders: collectionNavigator.collection.namingFolders,
-      sideLabels: context.sideLabels, patch: context.patch)
+      sideLabels: context.sideLabels, patch: context.patch, previousPath: file.previousPath)
     let session = collected.session
     phase =
       withoutLines ? .loading(nil) : collected.unavailable.map(SessionPhase.unavailable) ?? .ready

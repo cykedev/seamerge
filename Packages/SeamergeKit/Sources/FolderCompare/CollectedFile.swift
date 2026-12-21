@@ -18,14 +18,20 @@ public struct CollectedFile: Sendable, Hashable {
     /// Both sides exist and hold the same bytes; only a comparison of folders lists such files.
     case identical
 
+    /// The file moved from the path `from`: its earlier side lies there, its later side at the
+    /// path of the file.
+    case renamed(from: String)
+
     /// A side cannot be read, for the reason given, so that it is not known whether the sides
     /// differ.
     case unreadable(reason: String)
   }
 
   /// The older side, shown on the left; `/dev/null` for a new file.
+  ///
+  /// A renamed file names it after the path it had.
   public var old: SessionFile {
-    get { oldSide.file(label: path) }
+    get { oldSide.file(label: previousPath ?? path) }
     set { oldSide = .file(newValue) }
   }
 
@@ -84,6 +90,15 @@ public struct CollectedFile: Sendable, Hashable {
     /// No file: `/dev/null`, for a side of a new or deleted file.
     static let missing = Side.file(SessionFile(url: URL(filePath: "/dev/null"), label: ""))
 
+    /// The file whose bytes the side holds, if it is a regular file of a folder, or the working
+    /// copy as `role` says; `nil` for a link or a file of any other kind.
+    func fileOfAMove(role: DiffSideRole) -> URL? {
+      switch self {
+      case .entry(let folder, let path): URL(filePath: path, relativeTo: folder)
+      case .file(let file): role == .workingCopy ? file.url : nil
+      }
+    }
+
     /// The side as a file, labelled `label` unless it has a label of its own.
     func file(label: String) -> SessionFile {
       switch self {
@@ -95,9 +110,54 @@ public struct CollectedFile: Sendable, Hashable {
     }
   }
 
-  /// The path of the file in the repository, which the list and the title show.
+  /// The path of the file in the repository, which the list and the title show; that of its
+  /// later side for a renamed file.
   public var path: String {
     difftool.path
+  }
+
+  /// The path the file had before it moved, if it was renamed.
+  public var previousPath: String? {
+    if case .renamed(let from) = change { from } else { nil }
+  }
+
+  /// Whether the file is deleted or added, and so may have moved.
+  var mayHaveMoved: Bool {
+    change == .deleted || change == .added
+  }
+
+  /// The one side of a deleted or an added file, if it is a regular file of a folder or the
+  /// working copy, whose bytes can tell whether the file moved; `nil` for any other file or side.
+  var moveCandidate: (url: URL, isDeleted: Bool)? {
+    switch (change, oldSide, newSide) {
+    case (.deleted, let side, _): side.fileOfAMove(role: difftool.leftRole).map { ($0, true) }
+    case (.added, _, let side): side.fileOfAMove(role: difftool.rightRole).map { ($0, false) }
+    default: nil
+    }
+  }
+
+  /// Creates the file that moved from `deleted`, a deleted file, to `added`, an added file: its
+  /// earlier side that of `deleted`, its later side and its path those of `added`.
+  init(movedFrom deleted: CollectedFile, to added: CollectedFile) {
+    self.init(
+      old: deleted.oldSide, new: added.newSide,
+      difftool: DifftoolContext(
+        path: added.path, leftRole: deleted.difftool.leftRole,
+        rightRole: added.difftool.rightRole),
+      change: .renamed(from: deleted.path))
+  }
+
+  /// The file as a deleted file and an added one, if it was renamed, else the file alone.
+  package var unpaired: [CollectedFile] {
+    guard case .renamed(let from) = change else { return [self] }
+    return [
+      CollectedFile(
+        old: oldSide, new: .missing,
+        difftool: DifftoolContext(path: from, leftRole: difftool.leftRole), change: .deleted),
+      CollectedFile(
+        old: .missing, new: newSide,
+        difftool: DifftoolContext(path: path, rightRole: difftool.rightRole), change: .added),
+    ]
   }
 
   /// The number Git gave the file in its run, counted from 1, if it did.

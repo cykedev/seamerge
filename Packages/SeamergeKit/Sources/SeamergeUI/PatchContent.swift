@@ -79,7 +79,9 @@ struct PatchContent: Sendable {
     case .files(let files):
       return files
     case .collected(let collected, let reversed):
-      return collected.map { file in
+      // A file that moved is written as deleted at its old path and added at its new one, as
+      // `git apply` and `patch` take it without knowing renames.
+      return collected.flatMap(\.unpaired).map { file in
         let (old, new) = reversed ? (file.new, file.old) : (file.old, file.new)
         return UnifiedDiff.File(
           old: Self.side(reading: old, as: file.path), new: Self.side(reading: new, as: file.path),

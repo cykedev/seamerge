@@ -21,6 +21,10 @@ public struct SessionContext: Sendable, Hashable {
   /// The folders whose files the window compares, if it compares two folders.
   public var folders: FolderPair?
 
+  /// The path the file of a window of several files had, if it moved: its earlier side lies
+  /// there.
+  public var previousPath: String?
+
   /// The names given to the sides of a comparison of two folders, which its headers show in
   /// place of the names of the folders.
   public var sideLabels: SideLabels
@@ -54,7 +58,7 @@ public struct SessionContext: Sendable, Hashable {
     resultURL: URL? = nil, git: GitContext? = nil, difftool: DifftoolContext? = nil,
     waitingCaller: WaitingCaller? = nil, folders: FolderPair? = nil,
     sideLabels: SideLabels = SideLabels(), pastedTexts: [URL: PastedText] = [:],
-    patch: PatchCopy? = nil, conflicts: ConflictCopy? = nil
+    patch: PatchCopy? = nil, conflicts: ConflictCopy? = nil, previousPath: String? = nil
   ) {
     self.resultURL = resultURL
     self.git = git
@@ -65,6 +69,7 @@ public struct SessionContext: Sendable, Hashable {
     self.pastedTexts = pastedTexts
     self.patch = patch
     self.conflicts = conflicts
+    self.previousPath = previousPath
   }
 
   /// Whether the file at `url` is a copy that the window made, of text pasted from the clipboard,

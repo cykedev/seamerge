@@ -48,7 +48,10 @@ let testSupport: [(name: String, dependencies: [Target.Dependency], users: Set<S
     "FolderCompareTestSupport", ["FolderCompare", "MergeModel", "GitSupport"],
     ["FolderCompare", "SeamergeUI"]
   ),
-  ("RandomTestSupport", [], ["MergeModel", "PaneKit", "SeamergeUI", "SyntaxKit", "TextIO"]),
+  (
+    "RandomTestSupport", [],
+    ["FolderCompare", "MergeModel", "PaneKit", "SeamergeUI", "SyntaxKit", "TextIO"]
+  ),
   (
     "SessionStorageTestSupport", ["SessionStorage", "MergeModel"], ["SeamergeUI", "SessionStorage"]
   ),
