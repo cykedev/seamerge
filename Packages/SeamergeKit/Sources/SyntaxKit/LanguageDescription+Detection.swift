@@ -3,7 +3,7 @@ extension LanguageDescription {
   package static let all: [LanguageDescription] = [
     .swift, .objectiveC, .c, .cPlusPlus, .java, .kotlin, .cSharp, .javaScript, .typeScript,
     .python, .ruby, .go, .rust, .php, .shell, .sql, .html, .xml, .css, .scss, .json, .yaml,
-    .toml, .markdown,
+    .toml, .markdown, .scala, .groovy,
   ]
 
   /// The longest part of a first line read for an interpreter, so that a long first line costs

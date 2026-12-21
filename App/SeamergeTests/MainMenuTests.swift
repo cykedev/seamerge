@@ -286,6 +286,7 @@ import Testing
         C++
         CSS
         Go
+        Groovy
         HTML
         Java
         JavaScript
@@ -297,6 +298,7 @@ import Testing
         Python
         Ruby
         Rust
+        Scala
         SCSS
         Shell
         SQL

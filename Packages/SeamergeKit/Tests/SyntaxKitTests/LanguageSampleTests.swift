@@ -18,13 +18,7 @@ struct LanguageSampleTests {
     }
   }
 
-  @Test func everyLanguageOfTheFirstReleaseHasASample() {
-    let languages = [
-      "Swift", "Objective-C", "C", "C++", "Java", "Kotlin", "C#", "JavaScript", "TypeScript",
-      "Python", "Ruby", "Go", "Rust", "PHP", "Shell", "SQL", "HTML", "XML", "CSS", "SCSS",
-      "JSON", "YAML", "TOML", "Markdown",
-    ]
-
-    #expect(LanguageSample.all.map(\.language) == languages)
+  @Test func everyLanguageHasASample() {
+    #expect(LanguageSample.all.map(\.language) == LanguageDescription.all.map(\.name))
   }
 }
