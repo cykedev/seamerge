@@ -19,6 +19,10 @@ import Synchronization
 /// each change.
 @MainActor
 package final class PaneSearch: NSObject {
+  /// Places the matches that the finder found in the text of the search in the panes whose rows
+  /// the grids give, away from the main actor.
+  typealias Placing = @Sendable ([Range<Int>], SearchText, [RowGrid]) async -> FoundMatches
+
   /// Some rows of a pane that the search goes through.
   package struct Section {
     /// The pane.
@@ -135,6 +139,12 @@ package final class PaneSearch: NSObject {
   /// away.
   let finder = NSTextFinder()
 
+  /// Places the matches that the finder hands over in the panes.
+  ///
+  /// It is given to the search, so that a search can be made that places them its own way, as
+  /// one that holds them while they are placed.
+  private let placing: Placing
+
   /// The text as the find bar reads it, which the search takes anew after a change once it is
   /// asked for.
   let snapshot = Mutex(SearchText.empty)
@@ -190,7 +200,14 @@ package final class PaneSearch: NSObject {
   private var observedPanes: [PaneView] = []
 
   /// Creates a search without sections, with its find bar closed.
-  package override init() {
+  package override convenience init() {
+    self.init(placing: FoundMatches.placing(_:in:grids:))
+  }
+
+  /// Creates a search without sections, with its find bar closed, that places the matches that
+  /// the finder hands over in the panes with `placing`.
+  init(placing: @escaping Placing) {
+    self.placing = placing
     super.init()
     finder.client = self
     finder.findBarContainer = findBar
@@ -466,7 +483,7 @@ package final class PaneSearch: NSObject {
       let ranges = await Self.ranges(of: values as NSArray)
       // Cancelled once the text or the panes changed.
       guard !Task.isCancelled else { return }
-      let found = await FoundMatches.placing(ranges, in: text, grids: grids)
+      let found = await placing(ranges, text, grids)
       // Cancelled once the text or the panes changed.
       guard !Task.isCancelled else { return }
       matchesInPreparation = nil
