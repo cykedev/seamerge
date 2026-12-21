@@ -122,6 +122,13 @@ struct MoveSplitTests {
   /// The blocks of the engine's comparison of the input, as kinds and line ranges.
   static func engineBlocks(of input: RandomMoveInput, in mode: ComparisonMode) throws -> [BlockSpan]
   {
+    try engineBlocks(of: input.old, input.new, in: mode)
+  }
+
+  /// The blocks of the engine's comparison of two texts, as kinds and line ranges.
+  static func engineBlocks(
+    of old: String, _ new: String, in mode: ComparisonMode
+  ) throws -> [BlockSpan] {
     let whitespace: Whitespace =
       switch mode {
       case .exact: .exact
@@ -129,8 +136,7 @@ struct MoveSplitTests {
       case .ignoreWhitespaceAmount: .ignoreAmount
       case .ignoreAllWhitespace: .ignoreAll
       }
-    let engine = try MergeEngine.Diff(
-      Data(input.old.utf8), Data(input.new.utf8), whitespace: whitespace)
+    let engine = try MergeEngine.Diff(Data(old.utf8), Data(new.utf8), whitespace: whitespace)
     return engine.blocks.map {
       BlockSpan(isChanged: $0.kind == .changed, a: $0.a.lines, b: $0.b.lines)
     }

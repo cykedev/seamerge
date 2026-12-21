@@ -110,14 +110,16 @@ struct MovedLinesTests {
     "func longer() {\n  let value = compute(1)\n  let more = compute(11)\n  return value + more\n}\n"
 
   @Test(arguments: ComparisonMode.allCases)
-  func movedFunctionWithAChangedLineMovesTheStretchThatStayedEqual(mode: ComparisonMode)
-    async throws
-  {
+  func movedFunctionWithAChangedLineMovesOnBothSidesOfIt(mode: ComparisonMode) async throws {
     let changed = Self.longer.replacingOccurrences(of: "compute(11)", with: "compute(12)")
     let session = try await diff(
       Self.longer + Self.second + Self.third, Self.second + Self.third + changed, mode: mode)
 
-    #expect(Self.movedLines(of: session) == [[0..<2, 8..<10]])
+    // The lines after the changed one have too few letters and digits to move on their own; they
+    // continue the move before them, and only the changed line is a removal and an addition.
+    #expect(Self.movedLines(of: session) == [[0..<2, 8..<10], [3..<5, 11..<13]])
+    #expect(session.blocks.contains { $0.a == 2..<3 && $0.b.isEmpty })
+    #expect(session.blocks.contains { $0.a.isEmpty && $0.b == 10..<11 })
   }
 
   @Test(arguments: ComparisonMode.allCases)
@@ -128,7 +130,8 @@ struct MovedLinesTests {
     let session = try await diff(
       Self.longer + Self.second + Self.third, Self.second + Self.third + respaced, mode: mode)
 
-    let expected = mode == .ignoreAllWhitespace ? [[0..<5, 8..<13]] : [[0..<2, 8..<10]]
+    let expected =
+      mode == .ignoreAllWhitespace ? [[0..<5, 8..<13]] : [[0..<2, 8..<10], [3..<5, 11..<13]]
     #expect(Self.movedLines(of: session) == expected)
   }
 
