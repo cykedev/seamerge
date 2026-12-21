@@ -18,6 +18,6 @@ struct LanguageSample: Sendable, CustomTestStringConvertible {
     .swift, .objectiveC, .c, .cPlusPlus, .java, .kotlin, .cSharp, .javaScript, .typeScript,
     .python, .ruby, .go, .rust, .php, .shell, .sql, .html, .xml, .css, .scss, .json, .yaml,
     .toml, .markdown, .scala, .groovy, .lua, .perl, .powerShell, .dockerfile, .makefile, .hcl, .ini,
-    .javaProperties, .protocolBuffers, .graphQL,
+    .javaProperties, .protocolBuffers, .graphQL, .dart,
   ]
 }

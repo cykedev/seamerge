@@ -65,6 +65,7 @@ struct LanguageDetectionTests {
     ("setup.cfg", "", "INI"), ("application.properties", "", "Java Properties"),
     ("user.proto", "", "Protocol Buffers"), ("schema.graphql", "", "GraphQL"),
     ("query.gql", "", "GraphQL"), ("schema.graphqls", "", "GraphQL"),
+    ("main.dart", "", "Dart"), ("script", "#!/usr/bin/env dart", "Dart"),
   ])
   func filesOfTheLaterLanguagesAreRecognized(
     fileName: String, firstLine: String, language: String

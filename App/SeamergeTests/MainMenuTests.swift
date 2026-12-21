@@ -285,6 +285,7 @@ import Testing
         C#
         C++
         CSS
+        Dart
         Dockerfile
         Go
         GraphQL

@@ -4,7 +4,7 @@ extension LanguageDescription {
     .swift, .objectiveC, .c, .cPlusPlus, .java, .kotlin, .cSharp, .javaScript, .typeScript,
     .python, .ruby, .go, .rust, .php, .shell, .sql, .html, .xml, .css, .scss, .json, .yaml,
     .toml, .markdown, .scala, .groovy, .lua, .perl, .powerShell, .dockerfile, .makefile, .hcl, .ini,
-    .javaProperties, .protocolBuffers, .graphQL,
+    .javaProperties, .protocolBuffers, .graphQL, .dart,
   ]
 
   /// The longest part of a first line read for an interpreter, so that a long first line costs
