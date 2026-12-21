@@ -135,15 +135,21 @@ import Testing
 
   @Test func fileNotReadyAtOnceShowsItsHeadersAndTellsVoiceOverOnceItIsCompared() async throws {
     let collection = try Self.commit()
-    let controller = try await Windows.controller(for: collection)
+    let hold = ReadingHold()
+    let controller = try await Windows.controller(for: collection, readFile: hold.readFile)
     defer { controller.window?.close() }
     controller.window?.orderFront(nil)
     controller.fileWait = 0
     var announcements: [String] = []
     controller.presentation.announce = { announcements.append($0) }
+    hold.holdNext()
+    defer { hold.release() }
 
     controller.showFile(at: 3)
-    // The window shows the headers of the file before its lines are there.
+    await hold.untilHeld()
+    // The window shows the headers of the file before its lines are there, and has the file,
+    // which is read, only once the hold lets its reading go on.
+    try #require(hold.isHolding)
     while !controller.waitsForComparison, !Task.isCancelled {
       await Task.yield()
     }
@@ -154,6 +160,7 @@ import Testing
     for pane in Windows.panes(of: controller) {
       #expect(pane.documentView.string.isEmpty)
     }
+    hold.release()
     await controller.fileLoad?.value
 
     #expect(!controller.waitsForComparison)
@@ -163,11 +170,16 @@ import Testing
 
   @Test func fileGoneToWhileAnotherWaitsTakesItsPlace() async throws {
     let collection = try Self.commit()
-    let controller = try await Windows.controller(for: collection)
+    let hold = ReadingHold()
+    let controller = try await Windows.controller(for: collection, readFile: hold.readFile)
     defer { controller.window?.close() }
     controller.fileWait = 0
+    hold.holdNext()
+    defer { hold.release() }
 
     controller.showFile(at: 0)
+    await hold.untilHeld()
+    try #require(hold.isHolding)
     while !controller.waitsForComparison, !Task.isCancelled {
       await Task.yield()
     }
@@ -175,6 +187,7 @@ import Testing
     let waited = try #require(controller.phase.filling)
     controller.showFile(at: 3)
     await controller.fileLoad?.value
+    hold.release()
     await waited.value
 
     let file = collection.files[3]
@@ -243,7 +256,8 @@ import Testing
   /// left it at before, not that of its empty panes.
   @Test func fileLeftWhileItWaitsKeepsThePlaceLeftBefore() async throws {
     let collection = try Self.commitInFolders()
-    let controller = try await Windows.controller(for: collection)
+    let hold = ReadingHold()
+    let controller = try await Windows.controller(for: collection, readFile: hold.readFile)
     defer { controller.window?.close() }
     let navigator = try #require(controller.collectionNavigator)
     let first = try #require(navigator.shownFile)
@@ -258,7 +272,11 @@ import Testing
     #expect(left.currentBlock == lastBlock)
 
     controller.fileWait = 0
+    hold.holdNext()
+    defer { hold.release() }
     controller.showFile(at: firstIndex)
+    await hold.untilHeld()
+    try #require(hold.isHolding)
     while !controller.waitsForComparison, !Task.isCancelled {
       await Task.yield()
     }

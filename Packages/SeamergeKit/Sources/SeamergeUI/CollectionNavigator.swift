@@ -102,6 +102,12 @@ struct ChangedComparison {
 /// changes survive going to another file; going back shows them as the window left them.
 @MainActor
 final class CollectionNavigator {
+  /// Gets the comparison of a file of the collection of a navigator in a comparison mode without
+  /// the text that ignore rules match, as ``comparison(of:mode:ignoring:)`` does.
+  typealias Reading =
+    @MainActor (CollectionNavigator, CollectedFile, ComparisonMode, [IgnoreRule]) async ->
+    CollectedComparison?
+
   /// What became of the file in view after the files of the collection changed.
   enum Following: Equatable {
     /// It is there as before, or there is none.

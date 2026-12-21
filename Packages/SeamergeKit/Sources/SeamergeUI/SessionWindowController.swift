@@ -161,6 +161,12 @@ public final class SessionWindowController: NSWindowController {
   /// once.
   var fileWait = SessionWindowController.comparisonWait
 
+  /// Gets the comparison of a file of the collection that the window is about to show.
+  ///
+  /// It comes with the environment, so that a window can be made that reads its files its own
+  /// way, as one that holds a reading while it is under way.
+  let readFile: CollectionNavigator.Reading
+
   /// The comparison of the files anew, one at a time, and the return to an earlier one that undo
   /// or redo brings back.
   let comparisonSwitcher: ComparisonSwitcher
@@ -381,6 +387,7 @@ public final class SessionWindowController: NSWindowController {
     toolbar = SessionToolbar(
       kind: session.kind, doneStyle: environment.doneStyle, hasSidebar: collection != nil)
     self.collectionNavigator = collectionNavigator
+    readFile = environment.readFile
     collectionLayout = collection.map { _ in
       CollectionSplitViewController(
         fileList: FileListViewController(

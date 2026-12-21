@@ -439,23 +439,30 @@ extension SessionPresentation {
 }
 
 extension Windows {
-  /// A window for `collection`, laid out without a screen, that asks `prompts`; with
+  /// A window for `collection`, laid out without a screen, that asks `prompts` and reads the
+  /// files it is about to show with `readFile`, or as the app does for `nil`; with
   /// `fillsFirstFile`, once it shows its first file, otherwise while it may wait for it.
   static func controller(
     for collection: FileCollection, options: DisplayOptions = DisplayOptions(reducesMotion: true),
     settings: UserSettings = .private(), window: SessionWindow = SessionWindow(),
     prompts: PromptRecorder = PromptRecorder(), fillsFirstFile: Bool = true,
-    patch: PatchCopy? = nil, sideLabels: SideLabels = SideLabels()
+    patch: PatchCopy? = nil, sideLabels: SideLabels = SideLabels(),
+    readFile: CollectionNavigator.Reading? = nil
   ) async throws -> SessionWindowController {
     WindowAnimations.turnOff()
     TransparentWindows.turnOn()
     let opening = try await SessionWindowController.opening(
       collection, settings: settings, patch: patch, sideLabels: sideLabels)
+    var environment = SessionWindowEnvironment.recording(
+      options: options, prompts: prompts, window: window)
+    if let readFile {
+      environment.readFile = readFile
+    }
     let controller = SessionWindowController(
       session: opening.session,
       content: .collection(opening.navigator, firstFile: opening.comparison),
       context: opening.context, undoManager: UndoManager(), settings: settings,
-      environment: .recording(options: options, prompts: prompts, window: window))
+      environment: environment)
     if fillsFirstFile {
       await controller.phase.filling?.value
     }

@@ -606,8 +606,9 @@ extension SessionWindowController {
   /// from those read already or read now; `nil` if it cannot even be shown as a file that cannot
   /// be compared.
   private func collectedComparison(of file: CollectedFile) async -> CollectedComparison? {
-    await collectionNavigator?.comparison(
-      of: file, mode: comparisonOptions.mode, ignoring: requestedIgnoreRules)
+    guard let collectionNavigator else { return nil }
+    return await readFile(
+      collectionNavigator, file, comparisonOptions.mode, requestedIgnoreRules)
   }
 
   /// Reads the file after `file` in the list ahead in the comparison mode and with the ignore

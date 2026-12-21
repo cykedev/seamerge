@@ -4,7 +4,8 @@ import MergeModel
 /// What a session window works with besides its session: the accessibility settings it draws
 /// with, the pasteboard, the workspace and the prompts it uses, the style of its button that
 /// saves and closes, the languages chosen for files, the window it lays itself out in, the
-/// clock and how a switch of the comparison compares anew.
+/// clock, how a switch of the comparison compares anew and how a file of a collection is read
+/// before it shows.
 ///
 /// Every window of the app opens in ``standard``; the tests and the pictures for review open
 /// windows in one of their own.
@@ -50,6 +51,12 @@ struct SessionWindowEnvironment {
   /// Compares the files anew when the comparison mode or the merge strategy is switched.
   var recompute: ComparisonSwitcher.Recomputing = { session, options throws(MergeModelError) in
     try await session.recomputed(options: options)
+  }
+
+  /// Gets the comparison of a file of a collection that the window is about to show from the
+  /// navigator of the collection, which has read the file already or reads it now.
+  var readFile: CollectionNavigator.Reading = { navigator, file, mode, rules in
+    await navigator.comparison(of: file, mode: mode, ignoring: rules)
   }
 
   /// An environment that draws with the settings of `accessibility`, copies to `pasteboard`,

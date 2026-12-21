@@ -17,6 +17,7 @@ struct CollectionSavingTests {
     let folders: SampleFolders
     let collection: FileCollection
     let prompts = PromptRecorder()
+    let readings = ReadingHold()
     let controller: SessionWindowController
     private(set) var outcomes: [String] = []
 
@@ -24,7 +25,8 @@ struct CollectionSavingTests {
       folders = try SampleFolders()
       try folders.fillWithProject()
       collection = await FileCollection.compared(folders)
-      controller = try await Windows.controller(for: collection, prompts: prompts)
+      controller = try await Windows.controller(
+        for: collection, prompts: prompts, readFile: readings.readFile)
       if waitsForEveryFile {
         // Every file shows its headers above empty panes before its lines.
         controller.fileWait = 0
@@ -38,6 +40,7 @@ struct CollectionSavingTests {
       // A window that asked stands among the windows of the app, toolbar and all, until it
       // closes.
       controller.close()
+      readings.release()
     }
 
     /// Shows the file at `path` of the collection and waits until it shows its lines.
@@ -213,12 +216,16 @@ struct CollectionSavingTests {
   }
 
   /// Goes back to README.md, whose copies the navigator keeps, and waits until the window shows
-  /// its headers above empty panes.
+  /// its headers above empty panes, which it does until the fixture goes, since its reading is
+  /// held until then.
   private static func goBackToTheKeptFileUntilItsLinesAreThere(
     _ fixture: Fixture
   ) async throws {
     let index = try #require(fixture.collection.files.firstIndex { $0.path == "README.md" })
+    fixture.readings.holdNext()
     fixture.controller.showFile(at: index)
+    await fixture.readings.untilHeld()
+    try #require(fixture.readings.isHolding)
     while !fixture.controller.waitsForComparison, !Task.isCancelled {
       await Task.yield()
     }
