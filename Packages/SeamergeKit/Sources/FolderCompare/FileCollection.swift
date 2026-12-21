@@ -1,5 +1,5 @@
 public import Foundation
-import GitSupport
+public import GitSupport
 
 /// The files that one window compares: those that the calls of one origin hand over, in the
 /// order of the run, or those of two folders, by path.
@@ -101,11 +101,18 @@ public final class FileCollection {
   /// the collection is dismissed.
   ///
   /// With `workingTree`, the folders are those of `git difftool --dir-diff` in that working
-  /// tree: a link of Git to one of its files stands for that file, and the sides are named as
-  /// Git names them rather than after the temporary folders.
-  public convenience init(comparing folders: FolderPair, linkFolder: URL, workingTree: URL? = nil) {
+  /// tree: a link of Git to one of its files stands for that file, the sides are named as Git
+  /// names them rather than after the temporary folders, and `git` tells which files moved.
+  /// In any other two folders, a file moved where a deleted and an added file alone share their
+  /// bytes.
+  public convenience init(
+    comparing folders: FolderPair, linkFolder: URL, workingTree: URL? = nil,
+    git: Git = Git(timeout: .seconds(30))
+  ) {
     self.init(
-      comparer: FolderComparer(folders: folders, linkFolder: linkFolder, workingTree: workingTree))
+      comparer: FolderComparer(
+        folders: folders, linkFolder: linkFolder, workingTree: workingTree,
+        renameSearch: workingTree == nil ? SameBytesRenames() : GitRenames(git: git)))
   }
 
   /// Creates a collection for two folders that compares them with `comparer` once it starts,

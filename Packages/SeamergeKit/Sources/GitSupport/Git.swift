@@ -14,7 +14,7 @@ public struct Git: Sendable {
   public let executableURL: URL
 
   private let environment: [String: String]
-  private let timeout: Duration
+  private var timeout: Duration
 
   /// Creates a runner for the first `git` in an absolute folder of the search path of
   /// `environment`.
@@ -32,6 +32,13 @@ public struct Git: Sendable {
     self.timeout = timeout
   }
 
+  /// The runner with `timeout` as the time limit of each command.
+  public func limited(to timeout: Duration) -> Git {
+    var git = self
+    git.timeout = timeout
+    return git
+  }
+
   /// Runs `git` with the given arguments and returns what it wrote to its standard output.
   ///
   /// The command runs without a terminal: it cannot prompt or start a pager, and it does not
@@ -47,14 +54,38 @@ public struct Git: Sendable {
   /// - Throws: ``GitError`` if `git` cannot be started, exceeds the time limit or ends with a
   ///   status other than zero.
   public func run(_ arguments: [String], in directory: URL? = nil) throws(GitError) -> Data {
+    try run(
+      arguments, in: directory,
+      environment: environment.merging(Self.guardingEnvironment, uniquingKeysWith: { $1 }),
+      succeedingWith: [0])
+  }
+
+  /// The variables that keep a command from blocking on the user, from taking the optional locks
+  /// of a repository and from fetching what a partial clone lacks.
+  static let guardingEnvironment = [
+    "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1",
+  ]
+
+  /// The environment of the runner without any variable of Git, so that neither a repository,
+  /// a configuration nor options that an environment hands down reach a command.
+  var environmentWithoutGit: [String: String] {
+    environment.filter { name, _ in !name.hasPrefix("GIT_") }
+  }
+
+  /// Runs `git` with `arguments` in `directory` and `environment`, guarded as ``run(_:in:)``
+  /// describes, and returns its standard output if it ends with one of `statuses`.
+  ///
+  /// - Throws: ``GitError`` as ``run(_:in:)`` does, for any other status.
+  func run(
+    _ arguments: [String], in directory: URL?, environment: [String: String],
+    succeedingWith statuses: Set<Int32>
+  ) throws(GitError) -> Data {
     let process = Process()
     process.executableURL = executableURL
     process.arguments =
       ["-c", "core.fsmonitor=false", "-c", "protocol.allow=never"] + arguments
     process.currentDirectoryURL = directory
-    process.environment = environment.merging(
-      ["GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1"],
-      uniquingKeysWith: { $1 })
+    process.environment = environment
     process.standardInput = FileHandle.nullDevice
     let output = PipeReader()
     let errors = PipeReader()
@@ -85,7 +116,7 @@ public struct Git: Sendable {
         "git \(arguments.joined(separator: " ")) timed out after \(String(describing: timeout))")
       throw .timedOut(arguments: arguments)
     }
-    guard process.terminationStatus == 0 else {
+    guard statuses.contains(process.terminationStatus) else {
       let message = String(decoding: errors.data, as: UTF8.self)
         .trimmingCharacters(in: .whitespacesAndNewlines)
       throw .failed(arguments: arguments, status: process.terminationStatus, message: message)

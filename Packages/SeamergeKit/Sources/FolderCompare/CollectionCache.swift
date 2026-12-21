@@ -39,7 +39,8 @@ public struct CollectionCache: Sendable {
   }
 
   /// `file` with each side that lies outside `workingTree` and is not missing replaced by a copy
-  /// in `collectionFolder`.
+  /// in `collectionFolder`; a file whose later side is the file at another path in the working
+  /// tree is the working copy of a file that moved there.
   ///
   /// - Throws: ``CollectionCacheError/notARegularFile(_:)`` or ``CollectionCacheError/tooLarge(_:)``
   ///   for a side that is not to be copied, ``CollectionCacheError/copyFailed(_:)`` if a side
@@ -50,11 +51,11 @@ public struct CollectionCache: Sendable {
   ) async throws(CollectionCacheError) -> CollectedFile {
     let fileFolder = collectionFolder.appending(
       path: UUID().uuidString, directoryHint: .isDirectory)
-    var kept = file
+    var kept = file.movedInWorkingTree(workingTree)
     kept.old.url = try copy(
-      file.old.url, to: fileFolder.appending(path: "old"), unlessIn: workingTree)
+      kept.old.url, to: fileFolder.appending(path: "old"), unlessIn: workingTree)
     kept.new.url = try copy(
-      file.new.url, to: fileFolder.appending(path: "new"), unlessIn: workingTree)
+      kept.new.url, to: fileFolder.appending(path: "new"), unlessIn: workingTree)
     return kept
   }
 

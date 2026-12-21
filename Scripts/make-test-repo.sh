@@ -33,6 +33,10 @@
 #                deleted: git difftool HEAD~1 HEAD
 #   diff-move    a commit that moves a function and moves another with one of
 #                its lines changed: git difftool HEAD~1 HEAD
+#   diff-rename  a commit that moves a file with one line changed, moves one
+#                unchanged, renames one in its folder and moves two files of
+#                the same bytes: git difftool --dir-diff HEAD~1 HEAD; and a
+#                rename in the index: git difftool --cached
 #
 # Neither the Git configuration of the user nor that of the system is read, so
 # every run creates the same commits. The repository gets a configuration of
@@ -41,7 +45,7 @@
 set -euo pipefail
 
 scenarios=(merge rebase cherry-pick revert stash add-add diff3 zdiff3 whitespace crlf utf16 many
-  big merge-move merge-image diff diff-commits diff-new diff-many diff-move)
+  big merge-move merge-image diff diff-commits diff-new diff-many diff-move diff-rename)
 
 usage() {
   echo "usage: Scripts/make-test-repo.sh <directory> <scenario>" >&2
@@ -445,6 +449,29 @@ case $scenario in
     commit "Add shapes"
     write_functions shapes.swift perimeter diagonal area scale center describe-times
     commit "Move area and describe, and change the word in describe"
+    ;;
+
+  diff-rename)
+    mkdir -p Sources/Orders docs twins
+    write_lines Sources/Orders/OrderService.swift 20
+    write_lines pure.txt 8
+    write_lines docs/old-name.md 12
+    write_lines README.md 6
+    write_lines notes.txt 4
+    printf 'the same bytes\n' > twins/first.txt
+    printf 'the same bytes\n' > twins/second.txt
+    commit "Add files to move"
+    mkdir -p Sources/Checkout/Orders sub pair
+    git mv Sources/Orders/OrderService.swift Sources/Checkout/Orders/OrderService.swift
+    replace_line Sources/Checkout/Orders/OrderService.swift 7 "changed"
+    git mv pure.txt sub/pure.txt
+    git mv docs/old-name.md docs/new-name.md
+    git mv twins/first.txt pair/first.txt
+    git mv twins/second.txt pair/second.txt
+    replace_line README.md 2 "changed"
+    commit "Move and rename files"
+    mkdir -p notes
+    git mv notes.txt notes/renamed.txt
     ;;
 
   diff-new)
