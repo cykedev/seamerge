@@ -285,14 +285,17 @@ import Testing
         C#
         C++
         CSS
+        Dockerfile
         Go
         Groovy
+        HCL
         HTML
         Java
         JavaScript
         JSON
         Kotlin
         Lua
+        Makefile
         Markdown
         Objective-C
         Perl

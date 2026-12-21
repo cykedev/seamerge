@@ -150,4 +150,13 @@ struct DifficultCaseTests {
       «c:]]» «k:local» y = «n:2» «c:-- line comment»
       """, fileName: "a.lua")
   }
+
+  @Test func commentInADockerfileStartsOnlyALine() {
+    expectTokens(
+      """
+      «c:# comment»
+        «c:# indented comment»
+      «k:ENV» KEY=value # part of the value
+      """, fileName: "Dockerfile")
+  }
 }

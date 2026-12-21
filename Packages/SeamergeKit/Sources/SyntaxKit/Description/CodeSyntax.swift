@@ -13,6 +13,10 @@ struct CodeSyntax: Sendable, Hashable {
   /// `$#` and `a#b` are no comments.
   var lineCommentsStartWords = false
 
+  /// Whether a line comment starts only where nothing but spaces stands before it on its line,
+  /// as `#` in a Dockerfile; it then needs no start of a word.
+  var lineCommentsStartLines = false
+
   /// The forms of block comments.
   var blockComments: [BlockCommentSyntax] = []
 

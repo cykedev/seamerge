@@ -75,6 +75,19 @@ struct LineBytes {
     return position
   }
 
+  /// Whether nothing but spaces and tabs stands before a position.
+  ///
+  /// It reads back only over the spaces right before the position, so that asking at the
+  /// positions of a line one after another reads each byte a bounded number of times.
+  func hasOnlySpaces(before position: Int) -> Bool {
+    var position = position
+    while position > 0 {
+      guard read(position - 1).isSpaceOrTab else { return false }
+      position -= 1
+    }
+    return true
+  }
+
   /// The position of the first byte of a kind at or after `position`, or `nil` if there is
   /// none.
   func firstPosition(of byte: UInt8, from position: Int) -> Int? {

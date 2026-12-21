@@ -12,6 +12,7 @@ struct CodeLexer: Sendable {
   private let keywords: KeywordTable
   private let lineComments: [[UInt8]]
   private let lineCommentsStartWords: Bool
+  private let lineCommentsStartLines: Bool
   private let blockComments: [(open: [UInt8], close: [UInt8], syntax: BlockCommentSyntax)]
   private let strings: [StringRule]
   private let hereDocuments: HereDocumentRule?
@@ -26,6 +27,7 @@ struct CodeLexer: Sendable {
     keywords = KeywordTable(syntax.keywords, ignoresCase: syntax.keywordsIgnoreCase)
     lineComments = syntax.lineComments.map { Array($0.utf8) }
     lineCommentsStartWords = syntax.lineCommentsStartWords
+    lineCommentsStartLines = syntax.lineCommentsStartLines
     blockComments = syntax.blockComments.map { (Array($0.open.utf8), Array($0.close.utf8), $0) }
     strings = syntax.strings.map(StringRule.init)
     hereDocuments = syntax.hereDocuments.map(HereDocumentRule.init)
@@ -166,6 +168,7 @@ struct CodeLexer: Sendable {
     guard lineComments.contains(where: { line.hasPrefix($0, at: position) }) else {
       return false
     }
+    if lineCommentsStartLines { return line.hasOnlySpaces(before: position) }
     guard lineCommentsStartWords, position > 0 else { return true }
     return Self.wordBoundaries.contains(line[position - 1])
   }

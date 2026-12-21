@@ -55,6 +55,11 @@ struct LanguageDetectionTests {
     ("tool.pl", "", "Perl"), ("Module.pm", "", "Perl"), ("script", "#!/usr/bin/perl -w", "Perl"),
     ("Deploy.ps1", "", "PowerShell"), ("Tools.psm1", "", "PowerShell"),
     ("Manifest.psd1", "", "PowerShell"), ("script", "#!/usr/bin/env pwsh", "PowerShell"),
+    ("Dockerfile", "", "Dockerfile"), ("Containerfile", "", "Dockerfile"),
+    ("api.dockerfile", "", "Dockerfile"), ("Makefile", "", "Makefile"),
+    ("makefile", "", "Makefile"), ("GNUmakefile", "", "Makefile"), ("rules.mk", "", "Makefile"),
+    ("build.mak", "", "Makefile"), ("script", "#!/usr/bin/make -f", "Makefile"),
+    ("main.tf", "", "HCL"), ("prod.tfvars", "", "HCL"), ("job.hcl", "", "HCL"),
   ])
   func filesOfTheLaterLanguagesAreRecognized(
     fileName: String, firstLine: String, language: String
