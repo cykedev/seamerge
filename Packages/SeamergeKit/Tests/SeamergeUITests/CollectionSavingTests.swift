@@ -219,9 +219,10 @@ struct CollectionSavingTests {
   ) async throws {
     let index = try #require(fixture.collection.files.firstIndex { $0.path == "README.md" })
     fixture.controller.showFile(at: index)
-    while !fixture.controller.waitsForComparison {
+    while !fixture.controller.waitsForComparison, !Task.isCancelled {
       await Task.yield()
     }
+    try #require(fixture.controller.waitsForComparison)
     #expect(fixture.controller.toolbarCount == .waiting)
     #expect(fixture.controller.presentation.headers[.b]?.isEdited == false)
   }

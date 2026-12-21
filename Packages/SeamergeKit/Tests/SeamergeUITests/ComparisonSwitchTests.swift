@@ -161,29 +161,48 @@ import Testing
   }
 
   @Test func secondSwitchWhileOneIsUnderWayDoesNothing() async throws {
-    let controller = try Windows.controller(for: try await decidedSample())
+    let prompts = PromptRecorder()
+    let controller = try Windows.controller(for: try await decidedSample(), prompts: prompts)
+    // The switch would discard this decision, so it asks first and stays under way until the
+    // test answers.
+    controller.resolveOpenConflicts(with: [.a])
+    prompts.switchesAnyway = true
+    let (answer, giveAnswer) = AsyncStream.makeStream(of: Void.self)
+    let (asked, sayAsked) = AsyncStream.makeStream(of: Void.self)
+    prompts.whileAskingToDiscard = {
+      sayAsked.yield()
+      for await _ in answer { break }
+    }
     let first = Task { await controller.switchComparison(to: ComparisonOptions(mode: .exact)) }
-    await Task.yield()
+    for await _ in asked { break }
+
     #expect(controller.comparisonSwitcher.isComparing)
     #expect(!controller.canPerform(.ignoreAllWhitespace))
     await controller.switchComparison(to: ComparisonOptions(mode: .ignoreAllWhitespace))
+    giveAnswer.yield()
     await first.value
     #expect(controller.comparisonOptions.mode == .exact)
     #expect(!controller.comparisonSwitcher.isComparing)
+    #expect(prompts.discardedCounts.count == 1)
   }
 
   @Test func decisionMadeWhileTheSwitchIsUnderWayIsKept() async throws {
-    let controller = try Windows.controller(for: try await SampleMerges.manyBlocks())
+    let hold = ComparisonHold()
+    let controller = try Windows.controller(
+      for: try await SampleMerges.manyBlocks(), recompute: hold.recompute)
     defer { controller.window?.close() }
     #expect(controller.presentation.navigation.openConflictCount > 0)
+    hold.holdNext()
+    defer { hold.release() }
     let switching = Task {
       await controller.switchComparison(to: ComparisonOptions(mode: .exact))
     }
-    await Task.yield()
+    await hold.untilHeld()
     #expect(controller.comparisonSwitcher.isComparing)
     controller.resolveOpenConflicts(with: [.a])
     #expect(controller.presentation.navigation.openConflictCount == 0)
 
+    hold.release()
     await switching.value
     #expect(controller.comparisonOptions.mode == .exact)
     #expect(controller.presentation.navigation.openConflictCount == 0)
@@ -193,16 +212,21 @@ import Testing
   }
 
   @Test func arrangementChangedWhileTheSwitchIsUnderWayShowsTheNewComparisonInIt() async throws {
-    let controller = try Windows.controller(for: try await SampleDiffs.everyKindOfChange())
+    let hold = ComparisonHold()
+    let controller = try Windows.controller(
+      for: try await SampleDiffs.everyKindOfChange(), recompute: hold.recompute)
     defer { controller.window?.close() }
     #expect(controller.presentation.alignsLines)
+    hold.holdNext()
+    defer { hold.release() }
     let switching = Task {
       await controller.switchComparison(to: ComparisonOptions(mode: .exact))
     }
-    await Task.yield()
+    await hold.untilHeld()
     #expect(controller.comparisonSwitcher.isComparing)
     controller.presentation.setAlignsLines(false)
 
+    hold.release()
     await switching.value
     let presentation = controller.presentation
     #expect(controller.comparisonOptions.mode == .exact)

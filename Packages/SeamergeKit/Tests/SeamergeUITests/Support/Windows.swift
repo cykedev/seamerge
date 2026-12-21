@@ -15,22 +15,26 @@ enum Windows {
   /// unavailable comparison, `session` is its empty session; for a pending comparison, `session`
   /// names the files without their lines.
   ///
-  /// Windows that share `syntaxChoices` find the languages chosen in each other.
+  /// Windows that share `syntaxChoices` find the languages chosen in each other. A switch of the
+  /// comparison compares anew with `recompute`, if given, else as the app does.
   static func controller(
     for session: Session, content: SessionWindowContent = .lines(keepingWorkIn: nil),
     context: SessionContext = SessionContext(),
     options: DisplayOptions = DisplayOptions(reducesMotion: true),
     workspace: WorkspaceRecorder = WorkspaceRecorder(), prompts: PromptRecorder = PromptRecorder(),
     undoManager: UndoManager = UndoManager(), settings: UserSettings = .private(),
-    syntaxChoices: SyntaxChoices = SyntaxChoices()
+    syntaxChoices: SyntaxChoices = SyntaxChoices(), recompute: ComparisonSwitcher.Recomputing? = nil
   ) throws -> SessionWindowController {
     WindowAnimations.turnOff()
     TransparentWindows.turnOn()
+    var environment = SessionWindowEnvironment.recording(
+      options: options, workspace: workspace, prompts: prompts, syntaxChoices: syntaxChoices)
+    if let recompute {
+      environment.recompute = recompute
+    }
     let controller = SessionWindowController(
       session: session, content: content, context: context, undoManager: undoManager,
-      settings: settings,
-      environment: .recording(
-        options: options, workspace: workspace, prompts: prompts, syntaxChoices: syntaxChoices))
+      settings: settings, environment: environment)
     let window = try #require(controller.window)
     window.contentView?.layoutSubtreeIfNeeded()
     return controller

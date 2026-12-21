@@ -189,10 +189,8 @@ struct IgnoreRulesWindowTests {
 
     settings.enabledBuiltInIgnoreRules = [.timestamps]
 
-    var turns = 0
-    while controller.presentation.changes.session.ignoreRules.isEmpty && turns < 100_000 {
+    while controller.presentation.changes.session.ignoreRules.isEmpty, !Task.isCancelled {
       await Task.yield()
-      turns += 1
     }
     #expect(controller.presentation.changes.session.ignoreRules.count == 1)
   }

@@ -67,13 +67,15 @@ struct SearchAnnouncementTests {
     try await withWindow { controller, driver, quietTime in
       #expect(try driver.send(.find))
       try driver.type("haystack")
-      #expect(controller.presentation.searchAnnouncer.waiting != nil)
+      await quietTime.waitForWait { true }
+      let waiting = try #require(controller.presentation.searchAnnouncer.waiting)
 
       driver.perform(.hideFindInterface)
       quietTime.pass()
 
       #expect(controller.presentation.searchAnnouncer.waiting == nil)
-      await Task.yield()
+      // Once its task has ended, the announcement has said all it ever will.
+      await waiting.value
       #expect(driver.announcements.isEmpty)
     }
   }
@@ -82,13 +84,15 @@ struct SearchAnnouncementTests {
     try await withWindow { controller, driver, quietTime in
       #expect(try driver.send(.find))
       try driver.type("haystack")
-      #expect(controller.presentation.searchAnnouncer.waiting != nil)
+      await quietTime.waitForWait { true }
+      let waiting = try #require(controller.presentation.searchAnnouncer.waiting)
 
       controller.window?.close()
       quietTime.pass()
 
       #expect(controller.presentation.searchAnnouncer.waiting == nil)
-      await Task.yield()
+      // Once its task has ended, the announcement has said all it ever will.
+      await waiting.value
       #expect(driver.announcements.isEmpty)
     }
   }

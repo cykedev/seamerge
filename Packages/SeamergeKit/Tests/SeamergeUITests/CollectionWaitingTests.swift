@@ -99,15 +99,13 @@ import Testing
     let controller = waiting.controller
     defer { controller.window?.close() }
 
+    let firstFile = try #require(controller.phase.filling)
     // README.md, at the top of the list, shows first; this is another file.
     controller.showFile(at: 0)
     await controller.fileLoad?.value
     waiting.finish()
-    // Gives the comparison of the first file the time to arrive, which then shows nowhere.
-    for _ in 0..<20 {
-      await Task.yield()
-    }
-    try await Task.sleep(for: .milliseconds(50))
+    // The comparison of the first file arrives, and then shows nowhere.
+    await firstFile.value
 
     let file = collection.files[0]
     #expect(controller.collectionNavigator?.shownFile == file)
@@ -146,9 +144,10 @@ import Testing
 
     controller.showFile(at: 3)
     // The window shows the headers of the file before its lines are there.
-    while !controller.waitsForComparison {
+    while !controller.waitsForComparison, !Task.isCancelled {
       await Task.yield()
     }
+    try #require(controller.waitsForComparison)
     #expect(controller.window?.title == collection.files[3].path)
     #expect(
       controller.presentation.headers[.b]?.name == collection.files[3].path)
@@ -169,9 +168,10 @@ import Testing
     controller.fileWait = 0
 
     controller.showFile(at: 0)
-    while !controller.waitsForComparison {
+    while !controller.waitsForComparison, !Task.isCancelled {
       await Task.yield()
     }
+    try #require(controller.waitsForComparison)
     let waited = try #require(controller.phase.filling)
     controller.showFile(at: 3)
     await controller.fileLoad?.value
@@ -259,9 +259,10 @@ import Testing
 
     controller.fileWait = 0
     controller.showFile(at: firstIndex)
-    while !controller.waitsForComparison {
+    while !controller.waitsForComparison, !Task.isCancelled {
       await Task.yield()
     }
+    try #require(controller.waitsForComparison)
     controller.showFile(at: other)
     await controller.fileLoad?.value
 
@@ -310,10 +311,12 @@ import Testing
     defer { controller.window?.close() }
 
     settings.enabledBuiltInIgnoreRules = [.timestamps]
+    // The window decides at once not to compare the empty panes anew; a comparison it began
+    // instead would run in a task of its own, which these turns give the chance to begin. Begun
+    // later, it would go unseen here, so this can pass wrongly but never fail wrongly.
     for _ in 0..<20 {
       await Task.yield()
     }
-    // The empty panes are not compared anew.
     #expect(controller.waitsForComparison)
     #expect(!controller.comparisonSwitcher.isComparing)
     #expect(controller.presentation.changes.session.ignoreRules.isEmpty)

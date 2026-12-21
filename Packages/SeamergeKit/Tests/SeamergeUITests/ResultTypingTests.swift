@@ -223,12 +223,23 @@ import Testing
   /// Changes of the text that bypass the plans, which only a bug causes, are each attributed as
   /// typing would be, also two before the result is shown again.
   @Test func changesThatNobodyAnnouncedAreTakenOverOneAfterTheOther() async throws {
-    let controller = try Windows.controller(for: try await EditingFixture.nineBlocks())
+    let undoManager = UndoManager()
+    undoManager.groupsByEvent = false
+    let controller = try Windows.controller(
+      for: try await EditingFixture.nineBlocks(), undoManager: undoManager)
     let textStorage = try #require(try controller.mergeResult.documentView.textStorage)
+    // A step of undo before the changes, whose history ends once the window has shown the result
+    // anew, which it does in a task of its own.
+    undoManager.beginUndoGrouping()
+    undoManager.registerUndo(withTarget: controller) { _ in }
+    undoManager.endUndoGrouping()
 
     textStorage.replaceCharacters(in: NSRange(location: 4, length: 0), with: "x")
     textStorage.replaceCharacters(in: NSRange(location: 1, length: 0), with: "y")
-    await Task.yield()
+    #expect(undoManager.canUndo)
+    while undoManager.canUndo, !Task.isCancelled {
+      await Task.yield()
+    }
 
     let segments = try controller.segmentTexts
     #expect(segments[0] == "uy0\n" && segments[1] == "Ax1\n")

@@ -18,15 +18,17 @@ import Testing
 
   /// A window of a merge with a decided conflict, switched to comparing exactly, with the undo
   /// manager whose steps the test groups by hand, and the texts of the result's segments before
-  /// and after the switch.
-  private func switchedMerge() async throws -> (
+  /// and after the switch; a later switch compares anew with `recompute`, if given.
+  private func switchedMerge(
+    recompute: ComparisonSwitcher.Recomputing? = nil
+  ) async throws -> (
     controller: SessionWindowController, undoManager: UndoManager, decided: [String],
     switched: [String]
   ) {
     let undoManager = UndoManager()
     undoManager.groupsByEvent = false
     let controller = try Windows.controller(
-      for: try await SampleMerges.manyBlocks(), undoManager: undoManager)
+      for: try await SampleMerges.manyBlocks(), undoManager: undoManager, recompute: recompute)
     controller.presentation.setCurrentBlock(controller.presentation.navigation.firstOpenConflict)
     undoManager.beginUndoGrouping()
     controller.perform(.useA)
@@ -105,16 +107,20 @@ import Testing
   }
 
   @Test func switchCannotBeUndoneWhileAnotherComparisonIsUnderWay() async throws {
-    let (controller, undoManager, _, _) = try await switchedMerge()
+    let hold = ComparisonHold()
+    let (controller, undoManager, _, _) = try await switchedMerge(recompute: hold.recompute)
     defer { controller.window?.close() }
+    hold.holdNext()
+    defer { hold.release() }
     let switching = Task {
       await controller.switchComparison(to: ComparisonOptions(mode: .ignoreAllWhitespace))
     }
-    await Task.yield()
+    await hold.untilHeld()
     #expect(controller.comparisonSwitcher.isComparing)
     #expect(try !validates("undo:", in: controller))
     // The switch registers its step once it shows, after it compared away from the main actor.
     undoManager.beginUndoGrouping()
+    hold.release()
     await switching.value
     undoManager.endUndoGrouping()
     #expect(try validates("undo:", in: controller))
@@ -175,22 +181,26 @@ import Testing
   }
 
   @Test func decisionCanBeUndoneWhileASwitchIsUnderWay() async throws {
-    let (controller, undoManager, _, _) = try await switchedMerge()
+    let hold = ComparisonHold()
+    let (controller, undoManager, _, _) = try await switchedMerge(recompute: hold.recompute)
     defer { controller.window?.close() }
     controller.presentation.setCurrentBlock(controller.presentation.navigation.firstOpenConflict)
     undoManager.beginUndoGrouping()
     controller.perform(.useB)
     undoManager.endUndoGrouping()
     let decided = try controller.segmentTexts
+    hold.holdNext()
+    defer { hold.release() }
     let switching = Task {
       await controller.switchComparison(to: ComparisonOptions(mode: .ignoreAllWhitespace))
     }
-    await Task.yield()
+    await hold.untilHeld()
     #expect(controller.comparisonSwitcher.isComparing)
     #expect(try validates("undo:", in: controller))
     undoManager.undo()
     #expect(try controller.segmentTexts != decided)
     undoManager.beginUndoGrouping()
+    hold.release()
     await switching.value
     undoManager.endUndoGrouping()
     #expect(controller.comparisonOptions.mode == .ignoreAllWhitespace)
@@ -211,7 +221,8 @@ import Testing
   @Test func stepThatBringsBackAComparisonWaitsWhateverStepComesLaterInItsGroup()
     async throws
   {
-    let (controller, undoManager, _, _) = try await switchedMerge()
+    let hold = ComparisonHold()
+    let (controller, undoManager, _, _) = try await switchedMerge(recompute: hold.recompute)
     defer { controller.window?.close() }
     // A switch and a decision in one group of undo, which the decision names.
     undoManager.beginUndoGrouping()
@@ -221,10 +232,12 @@ import Testing
     undoManager.endUndoGrouping()
     #expect(undoManager.undoActionName != SessionWindowController.switchName)
 
+    hold.holdNext()
+    defer { hold.release() }
     let switching = Task {
       await controller.switchComparison(to: ComparisonOptions(mode: .ignoreAllWhitespace))
     }
-    await Task.yield()
+    await hold.untilHeld()
     #expect(controller.comparisonSwitcher.isComparing)
     #expect(try !validates("undo:", in: controller))
     // What the Edit menu would let through; undone now, the group would bring back its
@@ -233,6 +246,7 @@ import Testing
       undoManager.undo()
     }
     undoManager.beginUndoGrouping()
+    hold.release()
     await switching.value
     undoManager.endUndoGrouping()
     #expect(controller.comparisonOptions.mode == .ignoreAllWhitespace)

@@ -338,10 +338,8 @@ import Testing
     fixture.clipboard.copy("later\n")
     #expect(fixture.controller.filesSheet == nil)
     fixture.window.endSheet(other)
-    var turns = 0
-    while fixture.controller.filesSheet == nil && turns < 100 {
+    while fixture.controller.filesSheet == nil, !Task.isCancelled {
       await Task.yield()
-      turns += 1
     }
 
     #expect(try copiedText(in: .left, of: fixture.sheet()) == "then\n")

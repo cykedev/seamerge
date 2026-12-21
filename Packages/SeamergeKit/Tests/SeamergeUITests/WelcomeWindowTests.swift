@@ -225,10 +225,8 @@ import Testing
     #expect(fixture.controller.filesSheet == nil)
 
     integration.cancelOperation(nil)
-    var turns = 0
-    while fixture.controller.filesSheet == nil && turns < 100 {
+    while fixture.controller.filesSheet == nil, !Task.isCancelled {
       await Task.yield()
-      turns += 1
     }
 
     #expect(try fixture.files() == [file, nil])

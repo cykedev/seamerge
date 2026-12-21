@@ -242,12 +242,27 @@ struct ComparisonSavingTests {
     await fixture.copy(.copyToRight)
     let window = try #require(fixture.controller.window)
     window.makeKeyAndOrderFront(nil)
+    // The question that the close button asks in a task of its own stays open until the test
+    // has seen it.
+    let (answer, giveAnswer) = AsyncStream.makeStream(of: Void.self)
+    let (asked, sayAsked) = AsyncStream.makeStream(of: Void.self)
+    fixture.prompts.whileAskingToSaveChanges = {
+      sayAsked.yield()
+      for await _ in answer { break }
+    }
 
     #expect(!fixture.controller.windowShouldClose(window))
-    await Task.yield()
+    for await _ in asked { break }
+    #expect(fixture.prompts.questions == ["save changes to right.txt"])
+    fixture.prompts.whileAskingToSaveChanges = {}
+    giveAnswer.yield()
+    while fixture.controller.saves.state == .asking, !Task.isCancelled {
+      await Task.yield()
+    }
+    #expect(window.isVisible)
     #expect(!(await fixture.controller.closeAskingFirst()))
 
-    #expect(fixture.prompts.questions.last == "save changes to right.txt")
+    #expect(fixture.prompts.questions == Array(repeating: "save changes to right.txt", count: 2))
     #expect(window.isVisible)
     #expect(fixture.outcomes.isEmpty)
     #expect(fixture.isEdited)

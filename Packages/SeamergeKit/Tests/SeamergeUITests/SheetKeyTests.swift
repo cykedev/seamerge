@@ -42,10 +42,8 @@ struct SheetKeyTests {
     let window = Self.window()
     defer { window.close() }
     let answer = Task { await ask(SessionSheets(), window) }
-    var turns = 0
-    while window.attachedSheet == nil && turns < 1000 {
+    while window.attachedSheet == nil, !Task.isCancelled {
       await Task.yield()
-      turns += 1
     }
     let sheet = try #require(window.attachedSheet)
     let buttons = Self.buttons(in: try #require(sheet.contentView))
@@ -89,10 +87,8 @@ struct SheetKeyTests {
     let window = Self.window()
     defer { window.close() }
     let answer = Task { await ask(SessionSheets(), window) }
-    var turns = 0
-    while window.attachedSheet == nil && turns < 1000 {
+    while window.attachedSheet == nil, !Task.isCancelled {
       await Task.yield()
-      turns += 1
     }
     let sheet = try #require(window.attachedSheet)
     let content = try #require(sheet.contentView)
