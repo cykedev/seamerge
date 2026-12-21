@@ -1,4 +1,5 @@
 import Foundation
+import GitSupport
 
 /// A change to the link of the seamerge command, carried out by a script for `/bin/sh`.
 ///
@@ -53,18 +54,8 @@ package enum CommandLineToolChange: Sendable, Equatable {
   /// creating the folder if it is missing, then the link.
   package static func typedCommands(for status: CommandLineToolStatus) -> [String] {
     let folder = status.link.deletingLastPathComponent().path
-    let link = "sudo ln -sf \(shellQuoted(status.helper.path)) \(shellQuoted(status.link.path))"
-    return status.hasLinkFolder ? [link] : ["sudo mkdir -p \(shellQuoted(folder))", link]
-  }
-
-  /// `text` as one word for a POSIX shell: unchanged if it holds no character the shell treats
-  /// specially, otherwise in single quotes, as the commands of the Git setup quote it.
-  static func shellQuoted(_ text: String) -> String {
-    let plain = CharacterSet(
-      charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-+:,@%")
-    if !text.isEmpty, text.unicodeScalars.allSatisfy(plain.contains) {
-      return text
-    }
-    return "'" + text.replacing("'", with: #"'\''"#) + "'"
+    let quoted = GitConfiguration.shellQuoted
+    let link = "sudo ln -sf \(quoted(status.helper.path)) \(quoted(status.link.path))"
+    return status.hasLinkFolder ? [link] : ["sudo mkdir -p \(quoted(folder))", link]
   }
 }

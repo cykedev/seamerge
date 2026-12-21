@@ -15,7 +15,16 @@ struct CommandLineToolStatusTests {
       CommandLineToolChange.typedCommands(for: status) == [
         "sudo ln -sf /Applications/Seamerge.app/Contents/Helpers/seamerge /usr/local/bin/seamerge"
       ])
-    #expect(CommandLineToolChange.shellQuoted("/Apps/Ada's Tools") == #"'/Apps/Ada'\''s Tools'"#)
+    let quoted = CommandLineToolStatus(
+      entry: .none, link: URL(filePath: "/usr/local/bin/seamerge"),
+      helper: URL(filePath: "/Apps/Ada's Tools/Seamerge.app/Contents/Helpers/seamerge"),
+      hasLinkFolder: false, problem: nil)
+    #expect(
+      CommandLineToolChange.typedCommands(for: quoted) == [
+        "sudo mkdir -p /usr/local/bin",
+        #"sudo ln -sf '/Apps/Ada'\''s Tools/Seamerge.app/Contents/Helpers/seamerge' "#
+          + "/usr/local/bin/seamerge",
+      ])
   }
 
   @Test func dialogNamesSeamergeAndWhatItDoes() {
