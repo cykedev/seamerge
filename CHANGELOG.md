@@ -23,6 +23,8 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 
 - Up to 1.1.0, `seamerge merge`, as `git mergetool` runs it, asked the repository for its other files with conflicts with `git diff`, which runs the filters that the configuration of the repository names, and its Git commands could fetch objects that a partial clone lacks. Seamerge now reads a repository without running the filters or other programs that its configuration names, and without reaching a remote.
 - Resolve Manually on an empty block right after the last line of a file that ends without a line ending gives the block an empty line of its own; before, the empty line joined the line above it.
+- Up to 1.1.0, a message of the `seamerge` command wrote a file name or an argument to the terminal as it was, so that a name with an escape sequence, such as one from an unpacked archive, could change the title, the colors or the screen of the terminal. The command now writes every character that acts on the terminal as a question mark; the messages and exit statuses are otherwise as before.
+- A search that finds nothing now says so: VoiceOver hears "No matches" also when the find bar opens with such a text and for each text that still finds nothing, and the marks and overview bar lines of the search before go, also after the focus left the find bar in between.
 
 ## [1.1.0] - 2026-12-17
 
