@@ -120,19 +120,28 @@ struct UpdaterTests {
     let comparison = perform(try sandbox.comparisonRequest(), at: sandbox.socketURL)
     let comparisonWindow = await recorder.nextOpened()
     var installCount = 0
+    // Something the handler holds, which is gone once nothing keeps the handler any longer.
+    weak var heldByHandler: NSObject?
 
-    let postpones = updater.updater(
-      sparkleUpdater(), shouldPostponeRelaunchForUpdate: SUAppcastItem.empty(),
-      untilInvokingBlock: { installCount += 1 })
+    let postpones = autoreleasepool {
+      let held = NSObject()
+      heldByHandler = held
+      return updater.updater(
+        sparkleUpdater(), shouldPostponeRelaunchForUpdate: SUAppcastItem.empty(),
+        untilInvokingBlock: {
+          withExtendedLifetime(held) { installCount += 1 }
+        })
+    }
 
     #expect(postpones)
+    // Sparkle installs on quit, since nothing kept the handler that would install sooner.
+    #expect(heldByHandler == nil)
     mergeWindow.window?.close()
     #expect(try await merge.value == .closed(.cancelled))
     #expect(updater.postponesRelaunch)
     comparisonWindow.window?.close()
     _ = try await comparison.value
     await coordinator.waitUntilIdle()
-    await Task.yield()
     #expect(installCount == 0)
     #expect(!updater.postponesRelaunch)
     await coordinator.finish()

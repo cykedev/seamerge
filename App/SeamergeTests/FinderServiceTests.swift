@@ -266,10 +266,8 @@ struct FinderServiceTests {
     let window = try #require(delegate.welcomeWindowController?.window)
     defer { window.close() }
     let sheet = try #require(window.attachedSheet)
-    var turns = 0
-    while sheet.attachedSheet == nil && turns < 1000 {
+    while sheet.attachedSheet == nil, !Task.isCancelled {
       await Task.yield()
-      turns += 1
     }
     let alert = try #require(sheet.attachedSheet)
     #expect(window.isVisible)
