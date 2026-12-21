@@ -52,8 +52,15 @@ struct CopyReturn: Sendable {
 /// Likewise only the step registered last keeps its comparison whole (see ``KeptComparison``).
 @MainActor
 final class ComparisonSwitcher {
+  /// Compares the files of a session anew with other options, away from the main actor.
+  typealias Recomputing =
+    @Sendable (Session, ComparisonOptions) async throws(MergeModelError) -> Session
+
   /// Shows a comparison brought back and what the comparison under way changes.
   weak var delegate: (any ComparisonSwitcherDelegate)?
+
+  /// Compares the files anew for a switch of the comparison mode or the merge strategy.
+  let recompute: Recomputing
 
   /// Whether the files are being compared anew.
   private(set) var isComparing = false
@@ -89,11 +96,16 @@ final class ComparisonSwitcher {
   static let bringsBackComparison = UndoManager.UserInfoKey("bringsBackComparison")
 
   /// Creates the switcher of a window whose steps of undo go to `undoManager`, which shows
-  /// its comparisons in `presentation`, and whose runs of typing `resultUndo` ends.
-  init(undoManager: UndoManager, presentation: SessionPresentation, resultUndo: ResultUndo) {
+  /// its comparisons in `presentation`, whose runs of typing `resultUndo` ends, and which
+  /// compares anew for a switch with `recompute`.
+  init(
+    undoManager: UndoManager, presentation: SessionPresentation, resultUndo: ResultUndo,
+    recompute: @escaping Recomputing
+  ) {
     self.undoManager = undoManager
     self.presentation = presentation
     self.resultUndo = resultUndo
+    self.recompute = recompute
   }
 
   /// Begins `copy`, a copy of changes, which runs once the main actor is free and compares the

@@ -399,7 +399,8 @@ public final class SessionWindowController: NSWindowController {
       undoManager: undoManager, presentation: presentation, now: environment.now)
     self.resultUndo = resultUndo
     comparisonSwitcher = ComparisonSwitcher(
-      undoManager: undoManager, presentation: presentation, resultUndo: resultUndo)
+      undoManager: undoManager, presentation: presentation, resultUndo: resultUndo,
+      recompute: environment.recompute)
     changedSides = ChangedSides(collectionNavigator: collectionNavigator, diskWatch: diskWatch) {
       [presentation] in presentation.changes.session
     }

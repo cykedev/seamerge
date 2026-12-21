@@ -1,9 +1,10 @@
 import AppKit
+import MergeModel
 
 /// What a session window works with besides its session: the accessibility settings it draws
 /// with, the pasteboard, the workspace and the prompts it uses, the style of its button that
-/// saves and closes, the languages chosen for files, the window it lays itself out in and the
-/// clock.
+/// saves and closes, the languages chosen for files, the window it lays itself out in, the
+/// clock and how a switch of the comparison compares anew.
 ///
 /// Every window of the app opens in ``standard``; the tests and the pictures for review open
 /// windows in one of their own.
@@ -45,6 +46,11 @@ struct SessionWindowEnvironment {
   /// The view in which the window first shows images in place of the one Settings choose, or
   /// `nil` for that one; where the view cannot show the images, the window falls back to another.
   var imageView: ImageView?
+
+  /// Compares the files anew when the comparison mode or the merge strategy is switched.
+  var recompute: ComparisonSwitcher.Recomputing = { session, options throws(MergeModelError) in
+    try await session.recomputed(options: options)
+  }
 
   /// An environment that draws with the settings of `accessibility`, copies to `pasteboard`,
   /// opens files with `workspace`, asks with `prompts`, shows the button that saves and closes

@@ -21,7 +21,7 @@ extension SessionWindowController {
     await comparisonSwitcher.whileComparingAnew {
       let switched: Session
       do throws(MergeModelError) {
-        switched = try await presentation.changes.session.recomputed(options: options)
+        switched = try await comparisonSwitcher.recompute(presentation.changes.session, options)
       } catch {
         await comparisonFailed(error)
         return
