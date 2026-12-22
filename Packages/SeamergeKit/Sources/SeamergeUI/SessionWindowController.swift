@@ -108,6 +108,8 @@ public final class SessionWindowController: NSWindowController {
     }
     set {
       guard case .chosenImage = writtenResult, let newValue else {
+        // The property writes into one case of the result, in place, as its callers change
+        // the choice; it never makes a window a merge of images.
         preconditionFailure("Only a merge of images holds a choice")
       }
       writtenResult = .chosenImage(newValue)

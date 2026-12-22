@@ -122,6 +122,8 @@ final class ResultUndo {
     guard let first = steps.first else { return }
     guard let joined = steps.dropFirst().reduce(Optional(first), { $0?.coalesced(with: $1) })
     else {
+      // Only steps of typing are gathered here, and they always join; typing is a flag of
+      // the steps of undo, not a type of its own.
       preconditionFailure("The result reports every replacement as typing, which always joins")
     }
     register(joined, named: name)

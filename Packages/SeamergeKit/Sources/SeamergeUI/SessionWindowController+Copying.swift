@@ -285,6 +285,7 @@ extension SessionWindowController {
     } catch .unrepresentableText(_) {
       let target = session.inputs[copy.target]
       guard let text = target.text else {
+        // The session keeps its files as files that may be binary, though it compares none.
         preconditionFailure("A comparison compares two files of text")
       }
       let inUTF8 = SourceFile(bytes: Data(text.utf8), label: target.label, url: target.url)

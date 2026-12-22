@@ -57,6 +57,8 @@ struct InputLines: Sendable {
       return text
     }
     guard let text = session.rowLayout.lineText(for: role) else {
+      // A role names the base too, which a comparison lacks; the panes ask only for the
+      // roles of the session's inputs.
       preconditionFailure("The session has no input \(role)")
     }
     texts[role] = text
@@ -71,6 +73,8 @@ struct InputLines: Sendable {
       return endings
     }
     guard let file = session.inputs[role] else {
+      // A role names the base too, which a comparison lacks; the panes ask only for the
+      // roles of the session's inputs.
       preconditionFailure("The session has no input \(role)")
     }
     let lineEndings = PaneContent.lineEndings(

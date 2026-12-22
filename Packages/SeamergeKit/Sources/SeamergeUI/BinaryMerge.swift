@@ -84,6 +84,8 @@ public struct BinaryMerge: Sendable {
       case .base: base
       }
     guard let source = file?.url else {
+      // A role names the base too, which a merge may lack; the window offers only the files
+      // the merge has.
       preconditionFailure("Only a file of the merge can be taken")
     }
     try FileReplacement.replace(output) { try FileManager.default.copyItem(at: source, to: $0) }

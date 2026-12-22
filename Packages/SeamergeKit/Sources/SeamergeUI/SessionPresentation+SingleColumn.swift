@@ -167,6 +167,7 @@ extension SessionPresentation {
     let place = column.place(atRow: row)
     let side = place.side ?? column.firstSide
     guard let line = place.line(in: side) else {
+      // A row without a side shows a line both sides share, so the first side has it.
       preconditionFailure("Every row of a single column shows a line")
     }
     return changes.session.rowLayout.row(ofLine: line, in: side)

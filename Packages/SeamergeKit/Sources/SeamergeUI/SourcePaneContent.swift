@@ -27,6 +27,8 @@ extension PaneContent {
     let session = changes.session
     let layout = session.rowLayout
     guard let displayText = layout.displayText(for: role) else {
+      // A role names the base too, which a comparison lacks; the panes ask only for the
+      // roles of the session's inputs.
       preconditionFailure("The session has no input \(role)")
     }
     guard layout.rowCount > 0 else {

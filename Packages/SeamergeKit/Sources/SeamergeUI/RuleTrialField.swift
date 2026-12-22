@@ -36,6 +36,7 @@ final class RuleTrialField: NSView, NSTextViewDelegate {
     self.markColor = markColor
     scrollView = NSTextView.scrollableTextView()
     guard let textView = scrollView.documentView as? NSTextView else {
+      // AppKit hands the text view it made as any view.
       preconditionFailure("A scrollable text view holds a text view")
     }
     self.textView = textView

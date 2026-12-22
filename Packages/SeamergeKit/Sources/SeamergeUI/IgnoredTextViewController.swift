@@ -217,6 +217,7 @@ final class IgnoredTextViewController: NSViewController {
 
   private static func symbol(_ name: String) -> NSImage {
     guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil) else {
+      // The names are those of symbols that every supported system has; no type lists them.
       preconditionFailure("The system has the symbol \(name)")
     }
     return image

@@ -84,6 +84,8 @@ extension SessionWindowController {
     navigator.listFiles()
     guard let file = navigator.listedIndices.first.map({ collection.files[$0] }) else {
       guard let folders = collection.folders else {
+        // A window opens for the calls of an origin once its first file came, and for two
+        // folders before any; the collection is told apart only at run time.
         preconditionFailure("A window of a collection needs a file to show")
       }
       return CollectionOpening(

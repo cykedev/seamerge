@@ -43,6 +43,9 @@ final class SessionSplitViewController: NSSplitViewController {
   var showColumnImages: (ColumnImages) -> Void = { _ in }
 
   private let sourcesController = PanesSplitViewController()
+
+  /// The split view of the panes side by side.
+  private let seamSplitView = SeamSplitView()
   private let sourcesItem: NSSplitViewItem
   private var inPlaceOfTheLines: InPlaceOfTheLines?
   private let sourceHeaderViews: [HeaderHostingView<SideHeaderView>]
@@ -95,7 +98,7 @@ final class SessionSplitViewController: NSSplitViewController {
       headerView.rootView.choose = { [weak self] role in self?.chooseSide(role) }
     }
     splitView.isVertical = false
-    sourcesController.splitView = SeamSplitView()
+    sourcesController.splitView = seamSplitView
     sourcesController.splitView.isVertical = true
     for (headerView, (_, pane)) in zip(sourceHeaderViews, sourcePanes) {
       let item = NSSplitViewItem(viewController: PaneItemController(pane: pane))
@@ -143,7 +146,9 @@ final class SessionSplitViewController: NSSplitViewController {
     set {
       guard newValue != showsSingleColumn else { return }
       guard let columnItem else {
-        preconditionFailure("Only a comparison of two files shows a single column")
+        // Only the window of a comparison, not that of a merge, builds the column, and only
+        // there is the command that shows it valid.
+        preconditionFailure("Only a comparison shows a single column")
       }
       let (shown, hidden) = newValue ? (columnItem, sourcesItem) : (sourcesItem, columnItem)
       removeSplitViewItem(hidden)
@@ -354,14 +359,6 @@ final class SessionSplitViewController: NSSplitViewController {
   /// seams.
   var seams: [PaneSeam] {
     seamSplitView.seams
-  }
-
-  /// The split view of the panes side by side.
-  private var seamSplitView: SeamSplitView {
-    guard let splitView = sourcesController.splitView as? SeamSplitView else {
-      preconditionFailure("The panes side by side lie in a split view with seams")
-    }
-    return splitView
   }
 
   /// Whether the pane of the base is in view; while it is hidden, A and B share its width.

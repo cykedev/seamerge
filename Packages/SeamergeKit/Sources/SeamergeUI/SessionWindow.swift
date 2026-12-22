@@ -19,13 +19,10 @@ class SessionWindow: NSWindow {
   }
 
   /// The action of Undo, which the window carries out with its undo manager.
-  ///
-  /// AppKit declares neither this action nor that of Redo to Swift, so the selectors are named
-  /// by their strings.
-  private static let undoAction = Selector(("undo:"))
+  private static let undoAction = #selector(UndoActions.undo(_:))
 
   /// The action of Redo, which the window carries out with its undo manager.
-  private static let redoAction = Selector(("redo:"))
+  private static let redoAction = #selector(UndoActions.redo(_:))
 
   /// Creates a window at the size of a new session window, with a title bar and the buttons to
   /// close, minimize and zoom it, that can be resized.
@@ -76,4 +73,11 @@ protocol SessionKeyHandling: AnyObject {
 
   /// Tells that another responder of `window` has the focus now.
   func windowDidChangeFirstResponder(_ window: NSWindow)
+}
+
+/// The actions of Undo and Redo, which the window and the text views carry out for their undo
+/// manager; AppKit declares them for no class.
+@objc private protocol UndoActions {
+  func undo(_ sender: Any?)
+  func redo(_ sender: Any?)
 }
