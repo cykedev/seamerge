@@ -17,14 +17,12 @@ extension Session {
       let encoding: FileEncoding
       let patchSide: PatchFile.Side?
 
-      init(_ file: SourceFile) {
-        guard let encoding = file.encoding else {
-          preconditionFailure("A session never compares a binary file")
-        }
+      init(_ compared: ComparedFile) {
+        let file = compared.file
         bytes = file.bytes
         label = file.label
         url = file.url
-        self.encoding = encoding
+        encoding = compared.fileText.encoding
         patchSide = file.patchSide
       }
 
@@ -54,7 +52,7 @@ extension Session {
       mode = session.options.mode
       ignoreRules = session.ignoreRules
       ignoreRuleProblems = session.ignoreRuleProblems
-      files = (File(session.files.a.file), File(session.files.b.file))
+      files = (File(session.files.a), File(session.files.b))
     }
 
     /// Compares the files anew as the session compared them, which gives the same comparison

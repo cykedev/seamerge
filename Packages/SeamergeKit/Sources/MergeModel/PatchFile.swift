@@ -129,6 +129,8 @@ public struct PatchFile: Sendable {
     do {
       loaded = try LoadedFile(bytes: bytes)
     } catch {
+      // The initializer throws only for bytes that are not valid in an encoding it is given;
+      // asked to recognize the encoding, it finds one for any bytes.
       preconditionFailure("Recognizing the encoding of bytes never fails: \(error)")
     }
     guard case .text(let text) = loaded.content else { return nil }
@@ -324,6 +326,8 @@ private struct SidesBuilder {
     do {
       guard case .text(let decoded) = try LoadedFile(bytes: bytes, encoding: encoding).content
       else {
+        // The content of a file covers binary bytes too, which only recognizing the encoding
+        // finds; bytes decoded in a given encoding are text or throw.
         preconditionFailure("Bytes decoded in a given encoding are text")
       }
       text = decoded.text

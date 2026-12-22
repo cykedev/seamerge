@@ -164,6 +164,7 @@ enum MoveDetection {
     }
     let moves = runs.map { run in
       guard let source = sources[run], let destination = destinations[run] else {
+        // The loop above gave a block to every run, since the caller passes runs of `blocks`.
         preconditionFailure("A run lies in the blocks it names")
       }
       return Move(

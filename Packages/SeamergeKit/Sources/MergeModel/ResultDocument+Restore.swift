@@ -112,13 +112,7 @@ extension ResultDocument {
       guard let target = blocksByPlace[decision.byteRanges], decisions[target] == nil,
         takesPart(decision, in: session.blocks[target])
       else { continue }
-      let segment = Self.segment(of: decision)
-      if decision.state == .edited {
-        guard let segmentText else { continue }
-        decisions[target] = CarriedDecision(segment: segment, editedText: segmentText)
-      } else {
-        decisions[target] = CarriedDecision(segment: segment, editedText: nil)
-      }
+      decisions[target] = CarriedDecision(segment: Self.segment(of: decision), text: segmentText)
     }
     let current = work.currentBlock.flatMap { blocksByPlace[$0.byteRanges] }
     return WorkRestoration(

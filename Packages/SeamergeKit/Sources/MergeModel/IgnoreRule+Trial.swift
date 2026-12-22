@@ -27,8 +27,8 @@ extension IgnoreRule {
     // A comparison sees the text of a file whose lines all end in CR with LFs in exact mode;
     // either way every offset stays the same. A text with a NUL byte counts as binary, and a
     // comparison would not take it.
-    guard let compared = SourceFile(bytes: Data(text.utf8), label: "").comparedText(in: mode)
-    else { return .matches([]) }
+    let file = SourceFile(bytes: Data(text.utf8), label: "")
+    guard let compared = file.textContent?.compared(in: mode) else { return .matches([]) }
     let masking = await IgnoreMask.mask(of: compared, rules: [(self, expression)], mode: mode)
     guard masking.slowRules.isEmpty else { return .problem(.exceedsTimeLimit) }
     return .matches(Self.utf16Ranges(of: masking.mask.matches.ranges, in: text))

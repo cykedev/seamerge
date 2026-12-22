@@ -91,6 +91,8 @@ struct SegmentTexts: Sendable {
     case .changedInB, .changedInBoth:
       return Segment(state: .auto, sources: Self.toggle(for: .b, among: toggles).roles)
     case .changed:
+      // The kinds of blocks of merges and comparisons share one type, and only a merge has a
+      // result.
       preconditionFailure("A comparison of two files has no result")
     }
   }
@@ -128,6 +130,7 @@ struct SegmentTexts: Sendable {
     case .open:
       return previewText(for: block)
     case .edited:
+      // The text typed into a segment lives in the result, which the callers read it from.
       preconditionFailure("Only the result holds the text of an edited segment")
     case .untouched, .auto, .chosen:
       let toggles = Self.toggles(switchedOnBy: segment.sources, among: toggles(in: block))
@@ -162,6 +165,8 @@ struct SegmentTexts: Sendable {
     for index in segments.indices.reversed() {
       if segments[index].state == .edited {
         guard let text = editedTexts[index] else {
+          // Every plan that makes a segment edited passes its text along, as a carried decision
+          // does; the segments and the texts travel apart.
           preconditionFailure("Edited segment \(index) has no text")
         }
         texts[index] = text
@@ -201,6 +206,7 @@ struct SegmentTexts: Sendable {
   /// - Precondition: `role` takes part in the session.
   static func toggle(for role: Role, among toggles: [Toggle]) -> Toggle {
     guard let toggle = toggles.first(where: { $0.roles.contains(role) }) else {
+      // A role names the base too, which only the session knows to take part.
       preconditionFailure("The input \(role) does not take part")
     }
     return toggle

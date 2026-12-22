@@ -48,9 +48,7 @@ extension Session {
     for block in copiedBlocks {
       text.copy(lines: block.lines(in: copy.source.role), over: block.lines(in: copy.target.role))
     }
-    guard let encoding = target.file.encoding else {
-      preconditionFailure("A session never compares a binary file")
-    }
+    let encoding = target.fileText.encoding
     let bytes: Data
     do {
       bytes = try encoding.textEncoding.encode(
@@ -129,13 +127,10 @@ private struct CopiedText {
     source: ComparedFile, target: ComparedFile, mode: ComparisonMode,
     replacing replaced: [Range<Int>]
   ) {
-    guard let sourceText = source.file.utf8, let targetText = target.file.utf8 else {
-      preconditionFailure("A session never compares a binary file")
-    }
     self.source = source
     self.target = target
-    self.sourceText = sourceText
-    self.targetText = targetText
+    sourceText = source.fileText.utf8
+    targetText = target.fileText.utf8
     let ownLineEnding = target.file.predominantLineEnding
     addedLineEnding = (ownLineEnding ?? source.file.predominantLineEnding ?? .lf).utf8
     if mode == .exact {

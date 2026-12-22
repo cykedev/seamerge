@@ -19,6 +19,7 @@ extension InlineHighlights {
     return ranges.map { range in
       let gridRow = gridText.row(containingOffset: range.lowerBound)
       guard let line = layout.rowLayout.line(atRow: gridRow, in: role) else {
+        // Highlights mark changed characters of lines of `role`, and a filler row shows none.
         preconditionFailure("A highlight lies on a filler row")
       }
       let start =

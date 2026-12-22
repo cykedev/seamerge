@@ -80,11 +80,12 @@ public struct Session: Sendable {
     base: SourceFile?, a: SourceFile, b: SourceFile, options: ComparisonOptions = .init()
   ) async throws(MergeModelError) -> Session {
     let inputs = Inputs(base: base, a: a, b: b)
-    let texts = try comparedTexts(of: inputs, in: options.mode)
-    let comparison = try EngineAdapter.merge(texts, options: options)
+    let texts = try textContents(of: inputs)
+    let compared = texts.mapValues { $0.compared(in: options.mode) }
+    let comparison = try EngineAdapter.merge(compared, options: options)
     return try Session(
       kind: .merge, options: options,
-      files: comparedFiles(of: inputs, texts: texts, comparison: comparison),
+      files: comparedFiles(of: inputs, texts: texts, compared: compared, comparison: comparison),
       blocks: comparison.blocks)
   }
 
@@ -104,7 +105,8 @@ public struct Session: Sendable {
     ignoring rules: [IgnoreRule] = []
   ) async throws(MergeModelError) -> Session {
     let inputs = Inputs(a: old, b: new)
-    let texts = try comparedTexts(of: inputs, in: mode)
+    let texts = try textContents(of: inputs)
+    let compared = texts.mapValues { $0.compared(in: mode) }
     let enabledRules = rules.filter(\.isEnabled)
     var problems: [IgnoreRule: IgnoreRule.Problem] = [:]
     var validRules: [(rule: IgnoreRule, expression: NSRegularExpression)] = []
@@ -117,10 +119,10 @@ public struct Session: Sendable {
     let files: Inputs<ComparedFile>
     let comparison: EngineAdapter.Comparison
     if validRules.isEmpty {
-      comparison = try EngineAdapter.diff(old: texts.a, new: texts.b, mode: mode)
-      files = comparedFiles(of: inputs, texts: texts, comparison: comparison)
+      comparison = try EngineAdapter.diff(old: compared.a, new: compared.b, mode: mode)
+      files = comparedFiles(of: inputs, texts: texts, compared: compared, comparison: comparison)
     } else {
-      let masking = await IgnoreMask.masks(of: texts, rules: validRules, mode: mode)
+      let masking = await IgnoreMask.masks(of: compared, rules: validRules, mode: mode)
       for rule in masking.slowRules { problems[rule] = .exceedsTimeLimit }
       comparison = try EngineAdapter.diff(
         old: masking.masks.a.masked.utf8, new: masking.masks.b.masked.utf8, mode: mode)
@@ -130,8 +132,8 @@ public struct Session: Sendable {
           "The engine splits the mask of \(role) into the lines of its file")
       }
       files = Inputs(
-        a: ComparedFile(file: old, mask: masking.masks.a),
-        b: ComparedFile(file: new, mask: masking.masks.b))
+        a: ComparedFile(file: old, text: texts.a, mask: masking.masks.a),
+        b: ComparedFile(file: new, text: texts.b, mask: masking.masks.b))
     }
     return try Session(
       kind: .diff, options: ComparisonOptions(mode: mode), files: files,
@@ -170,18 +172,24 @@ public struct Session: Sendable {
       old: files.a.file, new: files.b.file, mode: options.mode, ignoring: rules)
   }
 
-  /// The files of `inputs` split as the engine split their `texts` in `comparison`.
+  /// The files of `inputs`, with their `texts`, split as the engine split the text it
+  /// `compared` in `comparison`.
   private static func comparedFiles(
-    of inputs: Inputs<SourceFile>, texts: Inputs<Data>, comparison: EngineAdapter.Comparison
+    of inputs: Inputs<SourceFile>, texts: Inputs<SourceFile.TextContent>,
+    compared: Inputs<Data>, comparison: EngineAdapter.Comparison
   ) -> Inputs<ComparedFile> {
     var base: ComparedFile?
-    if let file = inputs.base, let text = texts.base, let lineStarts = comparison.lineStarts.base {
-      base = ComparedFile(file: file, text: text, lineStarts: lineStarts)
+    if let file = inputs.base, let text = texts.base, let utf8 = compared.base,
+      let lineStarts = comparison.lineStarts.base
+    {
+      base = ComparedFile(file: file, text: text, compared: utf8, lineStarts: lineStarts)
     }
     return Inputs(
       base: base,
-      a: ComparedFile(file: inputs.a, text: texts.a, lineStarts: comparison.lineStarts.a),
-      b: ComparedFile(file: inputs.b, text: texts.b, lineStarts: comparison.lineStarts.b))
+      a: ComparedFile(
+        file: inputs.a, text: texts.a, compared: compared.a, lineStarts: comparison.lineStarts.a),
+      b: ComparedFile(
+        file: inputs.b, text: texts.b, compared: compared.b, lineStarts: comparison.lineStarts.b))
   }
 
   private init(
@@ -242,14 +250,14 @@ public struct Session: Sendable {
     Set(files.values.compactMap { $0.file.lineEndingStyle.map(\.uniformLineEnding) }).count > 1
   }
 
-  /// The text of each file as the comparison sees it.
+  /// The text of each file.
   ///
   /// - Throws: ``MergeModelError/binaryInput(_:)`` for the first binary file.
-  private static func comparedTexts(
-    of inputs: Inputs<SourceFile>, in mode: ComparisonMode
-  ) throws(MergeModelError) -> Inputs<Data> {
+  private static func textContents(
+    of inputs: Inputs<SourceFile>
+  ) throws(MergeModelError) -> Inputs<SourceFile.TextContent> {
     try inputs.mapValuesWithRoles { role, file throws(MergeModelError) in
-      guard let text = file.comparedText(in: mode) else { throw .binaryInput(role) }
+      guard let text = file.textContent else { throw .binaryInput(role) }
       return text
     }
   }

@@ -9,10 +9,13 @@ struct ComparedFile: Sendable {
   /// The file.
   let file: SourceFile
 
+  /// The text of the file, which a session holds for every file it compares.
+  let fileText: SourceFile.TextContent
+
   /// The text of the file as UTF-8 and its lines, as shown.
   ///
-  /// It differs from the file's text only where ``SourceFile/comparedText(in:)`` converts line
-  /// endings, which keeps every offset.
+  /// It differs from the file's text only where ``SourceFile/TextContent/compared(in:)``
+  /// converts line endings, which keeps every offset.
   let text: LineText
 
   /// The text the engine compared: ``text`` without what the ignore rules match, line for line,
@@ -25,24 +28,28 @@ struct ComparedFile: Sendable {
   /// The UTF-16 positions of the lines.
   let lineIndex: LineIndex
 
-  /// Splits `text`, the compared text of `file`, at `lineStarts`, for a comparison without
-  /// ignore rules.
+  /// Splits `compared`, the compared text of `file` with the text `text`, at `lineStarts`, for a
+  /// comparison without ignore rules.
   ///
   /// - Precondition: `lineStarts` meets the preconditions of `LineIndex`, which the engine's
   ///   split of valid UTF-8 always does: it splits only after CR or LF, and neither byte occurs
   ///   within a multi-byte scalar.
-  init(file: SourceFile, text: Data, lineStarts: LineStarts) {
+  init(
+    file: SourceFile, text: SourceFile.TextContent, compared: Data, lineStarts: LineStarts
+  ) {
     self.file = file
-    self.text = LineText(utf8: text, lineStarts: lineStarts)
-    compared = self.text
+    fileText = text
+    self.text = LineText(utf8: compared, lineStarts: lineStarts)
+    self.compared = self.text
     ruleMatches = .none
-    lineIndex = LineIndex(utf8: text, byteLineStarts: lineStarts)
+    lineIndex = LineIndex(utf8: compared, byteLineStarts: lineStarts)
   }
 
-  /// The file `file` as the engine compared it, masked by `mask`.
-  init(file: SourceFile, mask: IgnoreMask) {
+  /// The file `file` with the text `text` as the engine compared it, masked by `mask`.
+  init(file: SourceFile, text: SourceFile.TextContent, mask: IgnoreMask) {
     self.file = file
-    text = mask.text
+    fileText = text
+    self.text = mask.text
     compared = mask.masked
     ruleMatches = mask.matches
     lineIndex = mask.lineIndex
@@ -67,10 +74,7 @@ struct ComparedFile: Sendable {
   /// It differs from the compared text only in a file whose lines all end in CR, which the
   /// comparison sees with LF.
   func originalText(ofLines lines: Range<Int>) -> String {
-    guard let bytes = file.utf8 else {
-      preconditionFailure("A session never compares a binary file")
-    }
-    return String(decoding: bytes[byteRange(ofLines: lines)], as: UTF8.self)
+    String(decoding: fileText.utf8[byteRange(ofLines: lines)], as: UTF8.self)
   }
 
   /// The bytes of a line without its line ending.

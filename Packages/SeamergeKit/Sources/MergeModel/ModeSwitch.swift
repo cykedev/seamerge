@@ -99,8 +99,7 @@ extension ResultDocument {
       guard
         segment.takenLines.keys.allSatisfy({ old.lines(in: $0).count == new.lines(in: $0).count })
       else { continue }
-      decisions[id] = CarriedDecision(
-        segment: segment, editedText: segment.state == .edited ? String(oldTexts[index]) : nil)
+      decisions[id] = CarriedDecision(segment: segment, text: String(oldTexts[index]))
     }
     return ModeSwitch(
       plan: planCarrying(decisions, to: session),
@@ -122,10 +121,7 @@ extension ResultDocument {
     var editedTexts: [Int: String] = [:]
     for (id, decision) in decisions {
       segments[id] = Self.decision(decision.segment, comparedWith: segments[id])
-      if decision.segment.state == .edited {
-        guard let text = decision.editedText else {
-          preconditionFailure("Edited decision for block \(id) has no text")
-        }
+      if let text = decision.editedText {
         editedTexts[id] = text
       }
     }
@@ -152,6 +148,20 @@ struct CarriedDecision {
 
   /// The text of an edited segment; `nil` for any other.
   let editedText: String?
+
+  /// The decision of `segment`, which keeps `text` if the segment is edited, or `nil` for an
+  /// edited segment without text.
+  ///
+  /// The text is evaluated only for an edited segment.
+  init?(segment: Segment, text: @autoclosure () -> String?) {
+    if segment.state == .edited {
+      guard let text = text() else { return nil }
+      editedText = text
+    } else {
+      editedText = nil
+    }
+    self.segment = segment
+  }
 }
 
 /// Where the lines of an input went after it changed on disk: the runs of lines that stayed, as

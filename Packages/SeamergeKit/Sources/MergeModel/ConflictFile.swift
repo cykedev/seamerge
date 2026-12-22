@@ -36,6 +36,8 @@ public struct ConflictFile: Sendable {
     do {
       loaded = try LoadedFile(bytes: bytes)
     } catch {
+      // The initializer throws only for bytes that are not valid in an encoding it is given;
+      // asked to recognize the encoding, it finds one for any bytes.
       preconditionFailure("Recognizing the encoding of bytes never fails: \(error)")
     }
     guard case .text(let text) = loaded.content else { throw .noConflictMarkers }
@@ -84,6 +86,8 @@ public struct ConflictFile: Sendable {
     do {
       return try encoding.encode(utf8: utf8, withByteOrderMark: withByteOrderMark)
     } catch {
+      // The sides are whole lines of text decoded from the encoding, and an encoding writes
+      // every character it decodes.
       preconditionFailure("Text decoded from \(encoding) can be written in it: \(error)")
     }
   }

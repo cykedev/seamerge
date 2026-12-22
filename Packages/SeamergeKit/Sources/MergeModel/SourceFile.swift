@@ -44,6 +44,8 @@ public struct SourceFile: Sendable {
     do {
       loaded = try LoadedFile(bytes: bytes)
     } catch {
+      // The initializer throws only for bytes that are not valid in an encoding it is given;
+      // asked to recognize the encoding, it finds one for any bytes.
       preconditionFailure("Recognizing the encoding of bytes never fails: \(error)")
     }
     self.init(loaded, label: label, url: url)
@@ -58,6 +60,7 @@ public struct SourceFile: Sendable {
     do {
       loaded = try LoadedFile(bytes: bytes, encoding: encoding.textEncoding)
     } catch {
+      // Every caller passes bytes it wrote in the encoding itself, which no type records.
       preconditionFailure("Bytes written in \(encoding) are valid in it: \(error)")
     }
     self.init(loaded, label: label, url: url)
@@ -111,15 +114,36 @@ public struct SourceFile: Sendable {
   /// How the lines of the text end, or `nil` if the file is binary or has no line break.
   public var lineEndingStyle: LineEndingStyle? { decodedText?.lineEndingStyle }
 
-  /// The UTF-8 text as a comparison in `mode` sees it, or `nil` if the file is binary.
-  ///
-  /// The exact mode ends lines only at LF, so a file whose lines all end in CR would be a single
-  /// line; its CRs become LFs for the comparison. Both are one byte long, so every offset stays
-  /// the same, and the file itself keeps its line endings. A lone CR in a file with other line
-  /// endings stays as it is.
-  func comparedText(in mode: ComparisonMode) -> Data? {
-    guard let utf8 else { return nil }
-    guard mode == .exact, decodedText?.lineEndingStyle == .uniform(.cr) else { return utf8 }
-    return Data(utf8.map { $0 == UInt8(ascii: "\r") ? UInt8(ascii: "\n") : $0 })
+  /// The text of the file, or `nil` if the file is binary.
+  var textContent: TextContent? {
+    guard let decodedText, let utf8 else { return nil }
+    return TextContent(
+      utf8: utf8, encoding: FileEncoding(decodedText.encoding),
+      lineEndingStyle: decodedText.lineEndingStyle)
+  }
+}
+
+extension SourceFile {
+  /// The text of a file that is not binary: what a session compares, shows and writes back.
+  struct TextContent: Sendable {
+    /// The text as UTF-8 with the first byte at index 0, with the line endings of the file.
+    let utf8: Data
+
+    /// The encoding the file was read in.
+    let encoding: FileEncoding
+
+    /// How the lines end, or `nil` if the text has no line break.
+    let lineEndingStyle: LineEndingStyle?
+
+    /// The UTF-8 text as a comparison in `mode` sees it.
+    ///
+    /// The exact mode ends lines only at LF, so a file whose lines all end in CR would be a
+    /// single line; its CRs become LFs for the comparison. Both are one byte long, so every
+    /// offset stays the same, and the file itself keeps its line endings. A lone CR in a file
+    /// with other line endings stays as it is.
+    func compared(in mode: ComparisonMode) -> Data {
+      guard mode == .exact, lineEndingStyle == .uniform(.cr) else { return utf8 }
+      return Data(utf8.map { $0 == UInt8(ascii: "\r") ? UInt8(ascii: "\n") : $0 })
+    }
   }
 }
