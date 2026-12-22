@@ -44,6 +44,12 @@ public protocol SessionCoordinatorDelegate: AnyObject {
 /// helper opens the app again once this copy has gone, instead of ending without a window.
 @MainActor
 public final class SessionCoordinator {
+  /// Keeps a copy of each side of a file of a collection that is not in the working tree in a
+  /// folder of the cache, as ``CollectionCache/keep(_:in:workingTree:)`` does.
+  public typealias Keeping =
+    @MainActor (CollectionCache, CollectedFile, _ collectionFolder: URL, _ workingTree: URL)
+    async throws(CollectionCacheError) -> CollectedFile
+
   /// Learns when windows open and close; the coordinator does not retain it.
   public weak var delegate: (any SessionCoordinatorDelegate)?
 
@@ -54,6 +60,7 @@ public final class SessionCoordinator {
   private let clientRequirement: String
   private let app: SeamergeCopy?
   private let cache: CollectionCache
+  private let keepFile: Keeping
   private let patchCache: PatchCache
   private let conflictCache: ConflictCache
   private let settings: UserSettings
@@ -74,9 +81,10 @@ public final class SessionCoordinator {
 
   /// Creates a coordinator that listens for the helper at `socketURL` once it starts and serves
   /// only programs whose code meets `clientRequirement`, keeps the copies of the files of
-  /// collections in `cache`, those of patches in `patchCache` and those of the sides of files
-  /// with conflict markers in `conflictCache`, opens windows as `settings` say, keeps the work of
-  /// merges in `workStore`, and shows what keeps a session from opening with `presentError`.
+  /// collections in `cache` with `keepFile`, those of patches in `patchCache` and those of the
+  /// sides of files with conflict markers in `conflictCache`, opens windows as `settings` say,
+  /// keeps the work of merges in `workStore`, and shows what keeps a session from opening with
+  /// `presentError`.
   ///
   /// Every answer to the helper names `app`, the copy of Seamerge that runs. For a file with
   /// conflict markers that no helper hands over, the app asks the `git` that `findGit` finds,
@@ -84,6 +92,9 @@ public final class SessionCoordinator {
   /// most.
   public init(
     socketURL: URL, clientRequirement: String, cache: CollectionCache = .standard,
+    keepFile: @escaping Keeping = { cache, file, collectionFolder, workingTree in
+      try await cache.keep(file, in: collectionFolder, workingTree: workingTree)
+    },
     patchCache: PatchCache, conflictCache: ConflictCache, settings: UserSettings,
     workStore: MergeWorkStore, app: SeamergeCopy? = SeamergeCopy(appIn: .main),
     findGit: @escaping @Sendable () -> Git? = { Git.installed() },
@@ -93,6 +104,7 @@ public final class SessionCoordinator {
     self.app = app
     self.clientRequirement = clientRequirement
     self.cache = cache
+    self.keepFile = keepFile
     self.patchCache = patchCache
     self.conflictCache = conflictCache
     self.settings = settings
@@ -460,8 +472,7 @@ public final class SessionCoordinator {
     guard !collection.files.isDismissed else { return false }
     var kept = file
     do {
-      kept = try await cache.keep(
-        file, in: collection.folder, workingTree: collection.workingTree)
+      kept = try await keepFile(cache, file, collection.folder, collection.workingTree)
     } catch {
       Self.logger.error("Cannot keep \(file.path, privacy: .public): \(error, privacy: .public)")
     }
