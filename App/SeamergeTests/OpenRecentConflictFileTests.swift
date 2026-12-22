@@ -41,7 +41,7 @@ struct OpenRecentConflictFileTests {
 
     try Data("one\ntheirs\n".utf8).write(to: file)
     menu.performActionForItem(at: 0)
-    while sandbox.presenter.errors.isEmpty {
+    while sandbox.presenter.errors.isEmpty, !Task.isCancelled {
       await Task.yield()
     }
     #expect(sandbox.presenter.messages == ["“story.txt” has no conflict markers."])

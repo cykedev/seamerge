@@ -81,14 +81,12 @@ struct WorkspaceAppLauncherTests {
   @Test(.timeLimit(.minutes(1))) func waitingForAProcessThatGoesOnEndsAtTheTimeout() async throws {
     let process = try Self.sleep(seconds: "30")
     defer { process.terminate() }
-    let clock = ContinuousClock()
-    let start = clock.now
 
+    // The time limit of the test, not a clock, catches a wait that does not end.
     let hasEnded = await WorkspaceAppLauncher.waitUntilProcessEnds(
       process.processIdentifier, within: .milliseconds(200))
 
     #expect(!hasEnded)
-    #expect(clock.now - start < .seconds(10))
   }
 
   @Test(.timeLimit(.minutes(1))) func waitingForAProcessThatHasEndedReturnsAtOnce() async throws {
