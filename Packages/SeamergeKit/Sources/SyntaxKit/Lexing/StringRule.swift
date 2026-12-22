@@ -62,6 +62,8 @@ struct StringRule: Sendable {
     switch syntax.rawDelimiter {
     case .repeated(let character)?:
       guard let byte = character.asciiValue else {
+        // Swift has no type of character that only ASCII fits; the tests lex every language
+        // description, which fails here at once.
         preconditionFailure("A repeated raw delimiter must be an ASCII character")
       }
       rawDelimiter = .repeated(byte)

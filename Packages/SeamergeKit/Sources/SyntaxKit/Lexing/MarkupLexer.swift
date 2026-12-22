@@ -48,6 +48,8 @@ struct MarkupLexer: Sendable {
 
   private static func asciiByte(_ character: Character) -> UInt8 {
     guard let byte = character.asciiValue else {
+      // Swift has no type of character that only ASCII fits; the tests lex every language
+      // description, which fails here at once.
       preconditionFailure("Markup markers must be ASCII characters")
     }
     return byte

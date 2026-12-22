@@ -26,6 +26,9 @@ enum MessageCoding {
       line.append(lineFeed)
       return line
     } catch {
+      // The messages are types of this module that write strings, whole numbers and flags,
+      // dates as text and the bytes of patches as Base64, which JSON always takes; no type says
+      // that a value encodes.
       preconditionFailure("A session message failed to encode: \(error)")
     }
   }

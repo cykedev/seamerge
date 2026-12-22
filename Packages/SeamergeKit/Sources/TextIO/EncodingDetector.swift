@@ -31,6 +31,8 @@ enum EncodingDetector {
     for encoding in [suggested].compactMap(\.self) + singleByteEncodings {
       if let text = DecodedText(bytes: bytes, encoding: encoding) { return .text(text) }
     }
+    // ISO 8859-1 is among the encodings tried and decodes any bytes; decoding returns an optional
+    // for every encoding alike.
     preconditionFailure("ISO 8859-1 decodes every byte sequence")
   }
 

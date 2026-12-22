@@ -47,7 +47,11 @@ struct DataLexer: Sendable {
     strings = syntax.strings.map(StringRule.init)
     guard let separator = syntax.keyValueSeparator.asciiValue,
       syntax.sequenceIndicator.map({ $0.isASCII }) ?? true
-    else { preconditionFailure("Data separators must be ASCII characters") }
+    else {
+      // Swift has no type of character that only ASCII fits; the tests lex every language
+      // description, which fails here at once.
+      preconditionFailure("Data separators must be ASCII characters")
+    }
     self.separator = separator
     separatorNeedsSpace = syntax.separatorNeedsSpace
     sequenceIndicator = syntax.sequenceIndicator?.asciiValue
@@ -166,6 +170,8 @@ struct DataLexer: Sendable {
       tokens.add(start..<line.count, .string)
       return line.count
     case .interpolation:
+      // The initializer turns away strings with interpolations, which share their type with
+      // those of code.
       preconditionFailure("Strings in data have no interpolations")
     }
   }
