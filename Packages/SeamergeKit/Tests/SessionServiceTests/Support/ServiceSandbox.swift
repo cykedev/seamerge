@@ -69,6 +69,15 @@ final class ServiceSandbox {
     PatchCache(folder: folder.appending(path: "Patch", directoryHint: .isDirectory))
   }
 
+  /// The copies of patches that the coordinator in the test keeps, each in a folder of its own.
+  var keptPatches: [String] {
+    get throws {
+      let url = folder.appending(path: "Patch", directoryHint: .isDirectory)
+      guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+      return try FileManager.default.contentsOfDirectory(atPath: url.path)
+    }
+  }
+
   /// Where the coordinator in the test keeps the copies of the sides of files with conflict
   /// markers.
   var conflictCache: ConflictCache {

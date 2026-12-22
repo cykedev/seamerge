@@ -126,16 +126,6 @@ final class AppSandbox {
     ConflictCache(folder: folder.appending(path: "Conflicts", directoryHint: .isDirectory))
   }
 
-  /// The copies of the sides of files with conflict markers that the app in the test keeps, each
-  /// in a folder of its own.
-  var keptConflictCopies: [String] {
-    get throws {
-      let url = folder.appending(path: "Conflicts", directoryHint: .isDirectory)
-      guard FileManager.default.fileExists(atPath: url.path) else { return [] }
-      return try FileManager.default.contentsOfDirectory(atPath: url.path)
-    }
-  }
-
   /// Where the app in the test listens for the helper.
   var socketURL: URL { folder.appending(path: "s.sock") }
 
