@@ -1,6 +1,7 @@
 import AppKit
 import GitSupport
 import SeamergeUI
+import SessionService
 import Testing
 
 /// A file with conflict markers that the app opens itself, with no helper waiting: the merge of

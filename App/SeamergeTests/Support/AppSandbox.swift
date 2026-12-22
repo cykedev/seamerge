@@ -4,6 +4,7 @@ import Foundation
 import Integration
 import SeamergeUI
 import SessionIPC
+import SessionService
 import SessionStorage
 import Testing
 

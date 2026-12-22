@@ -1,15 +1,15 @@
-import AppKit
-import FolderCompare
-import GitSupport
-import MergeModel
-import SeamergeUI
-import SessionIPC
-import SessionStorage
+public import AppKit
+public import FolderCompare
+public import GitSupport
+public import MergeModel
+public import SeamergeUI
+public import SessionIPC
+public import SessionStorage
 import os
 
 /// Learns when session windows open and close.
 @MainActor
-protocol SessionCoordinatorDelegate: AnyObject {
+public protocol SessionCoordinatorDelegate: AnyObject {
   /// A session window opened or closed; ``SessionCoordinator/windowControllers`` holds the open
   /// ones.
   func sessionCoordinatorDidChangeWindows(_ coordinator: SessionCoordinator)
@@ -43,12 +43,12 @@ protocol SessionCoordinatorDelegate: AnyObject {
 /// While the app quits, the coordinator refuses every new session as `quitting`, so that the
 /// helper opens the app again once this copy has gone, instead of ending without a window.
 @MainActor
-final class SessionCoordinator {
+public final class SessionCoordinator {
   /// Learns when windows open and close; the coordinator does not retain it.
-  weak var delegate: (any SessionCoordinatorDelegate)?
+  public weak var delegate: (any SessionCoordinatorDelegate)?
 
   /// The open session windows, oldest first.
-  private(set) var windowControllers: [SessionWindowController] = []
+  public private(set) var windowControllers: [SessionWindowController] = []
 
   private let socketURL: URL
   private let clientRequirement: String
@@ -70,7 +70,7 @@ final class SessionCoordinator {
   private var idleWaiters: [CheckedContinuation<Void, Never>] = []
   private var closedWaiters: [CheckedContinuation<Void, Never>] = []
 
-  private static let logger = Logger(category: "App")
+  private static let logger = Logger(category: "SessionService")
 
   /// Creates a coordinator that listens for the helper at `socketURL` once it starts and serves
   /// only programs whose code meets `clientRequirement`, keeps the copies of the files of
@@ -82,7 +82,7 @@ final class SessionCoordinator {
   /// conflict markers that no helper hands over, the app asks the `git` that `findGit` finds,
   /// away from the main actor, about the repository the file lies in, for `contextTimeLimit` at
   /// most.
-  init(
+  public init(
     socketURL: URL, clientRequirement: String, cache: CollectionCache = .standard,
     patchCache: PatchCache, conflictCache: ConflictCache, settings: UserSettings,
     workStore: MergeWorkStore, app: SeamergeCopy? = SeamergeCopy(appIn: .main),
@@ -106,7 +106,7 @@ final class SessionCoordinator {
   ///
   /// - Throws: The error of the socket, such as ``SessionError/socketInUse(path:)`` while
   ///   another copy of the app listens.
-  func start() throws(SessionError) {
+  public func start() throws(SessionError) {
     let server = try SessionServer(
       socketURL: socketURL, clientRequirement: clientRequirement, app: app)
     self.server = server
@@ -125,7 +125,7 @@ final class SessionCoordinator {
   ///
   /// Nothing else removes the file while the app runs, but the system may clear its folder. A look
   /// at the file is all it takes while it is there.
-  func listenAgainIfSocketIsGone() {
+  public func listenAgainIfSocketIsGone() {
     do {
       if try server?.listenAgainIfSocketIsGone() == true {
         Self.logger.notice("The socket file was gone; listening at a new one")
@@ -141,7 +141,7 @@ final class SessionCoordinator {
   ///
   /// A comparison closed so reports that it was cancelled, as every other one does as the app
   /// quits, so that Git compares no further files.
-  func closeUnsavedWindowsAskingFirst() async -> Bool {
+  public func closeUnsavedWindowsAskingFirst() async -> Bool {
     for controller in windowControllers where controller.hasUnsavedChanges {
       guard await controller.closeAskingFirst(asTheAppQuits: true) else { return false }
     }
@@ -154,7 +154,7 @@ final class SessionCoordinator {
   ///
   /// Sessions that come meanwhile are refused as `quitting`, except further comparisons of a run
   /// whose window closed, which are cancelled with it.
-  func finish() async {
+  public func finish() async {
     isFinishing = true
     for controller in windowControllers {
       controller.closeAsTheAppQuits()
@@ -169,12 +169,12 @@ final class SessionCoordinator {
   }
 
   /// Whether a helper is being served: it waits for a window or for its answer.
-  var isServingHelper: Bool {
+  public var isServingHelper: Bool {
     servingCount > 0
   }
 
   /// Waits until no helper is being served: every helper has had its answer or has gone away.
-  func waitUntilIdle() async {
+  public func waitUntilIdle() async {
     if servingCount > 0 {
       await withCheckedContinuation { idleWaiters.append($0) }
     }
@@ -189,7 +189,7 @@ final class SessionCoordinator {
   }
 
   /// The kind of session that `window` shows, if it is a session window.
-  func kind(of window: NSWindow) -> Session.Kind? {
+  public func kind(of window: NSWindow) -> Session.Kind? {
     windowControllers.first { $0.window === window }.flatMap { kinds[ObjectIdentifier($0)] }
   }
 
@@ -203,7 +203,7 @@ final class SessionCoordinator {
   /// it is ready. While the app quits, nothing opens.
   ///
   /// - Throws: Why the files cannot be opened.
-  func open(_ comparison: FileComparison) async throws(SessionLoadingError) {
+  public func open(_ comparison: FileComparison) async throws(SessionLoadingError) {
     if let folders = comparison.folders {
       try await open(folders)
       return

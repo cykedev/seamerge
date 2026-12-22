@@ -9,12 +9,12 @@
 /* Begin PBXBuildFile section */
 		5EA300000000000000000101 /* SeamergeUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA300000000000000000901 /* SeamergeUI */; };
 		5EA300000000000000000102 /* SessionIPC in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA300000000000000000902 /* SessionIPC */; };
-		5EA300000000000000000103 /* GitSupport in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA300000000000000000903 /* GitSupport */; };
 		5EA300000000000000000104 /* MergeModel in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA300000000000000000904 /* MergeModel */; };
 		5EA300000000000000000105 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA300000000000000000905 /* Sparkle */; };
 		5EA300000000000000000106 /* FolderCompare in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA300000000000000000906 /* FolderCompare */; };
 		5EA300000000000000000107 /* Integration in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA300000000000000000907 /* Integration */; };
 		5EA300000000000000000108 /* SessionStorage in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA300000000000000000908 /* SessionStorage */; };
+		5EA300000000000000000109 /* SessionService in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA300000000000000000909 /* SessionService */; };
 		5EA300000000000000000111 /* SeamergeCLI in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA300000000000000000911 /* SeamergeCLI */; };
 		5EA300000000000000000121 /* SeamergeUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA300000000000000000921 /* SeamergeUI */; };
 		5EA300000000000000000122 /* SessionIPC in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA300000000000000000922 /* SessionIPC */; };
@@ -25,6 +25,7 @@
 		5EA300000000000000000127 /* FolderCompare in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA300000000000000000927 /* FolderCompare */; };
 		5EA300000000000000000128 /* Integration in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA300000000000000000928 /* Integration */; };
 		5EA300000000000000000129 /* SessionStorage in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA300000000000000000929 /* SessionStorage */; };
+		5EA30000000000000000012A /* SessionService in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA30000000000000000092A /* SessionService */; };
 		5EA300000000000000000131 /* seamerge in Embed Helper */ = {isa = PBXBuildFile; fileRef = 5EA300000000000000000302 /* seamerge */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -115,12 +116,12 @@
 			files = (
 				5EA300000000000000000101 /* SeamergeUI in Frameworks */,
 				5EA300000000000000000102 /* SessionIPC in Frameworks */,
-				5EA300000000000000000103 /* GitSupport in Frameworks */,
 				5EA300000000000000000104 /* MergeModel in Frameworks */,
 				5EA300000000000000000105 /* Sparkle in Frameworks */,
 				5EA300000000000000000106 /* FolderCompare in Frameworks */,
 				5EA300000000000000000107 /* Integration in Frameworks */,
 				5EA300000000000000000108 /* SessionStorage in Frameworks */,
+				5EA300000000000000000109 /* SessionService in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -145,6 +146,7 @@
 				5EA300000000000000000127 /* FolderCompare in Frameworks */,
 				5EA300000000000000000128 /* Integration in Frameworks */,
 				5EA300000000000000000129 /* SessionStorage in Frameworks */,
+				5EA30000000000000000012A /* SessionService in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -208,12 +210,12 @@
 			packageProductDependencies = (
 				5EA300000000000000000901 /* SeamergeUI */,
 				5EA300000000000000000902 /* SessionIPC */,
-				5EA300000000000000000903 /* GitSupport */,
 				5EA300000000000000000904 /* MergeModel */,
 				5EA300000000000000000905 /* Sparkle */,
 				5EA300000000000000000906 /* FolderCompare */,
 				5EA300000000000000000907 /* Integration */,
 				5EA300000000000000000908 /* SessionStorage */,
+				5EA300000000000000000909 /* SessionService */,
 			);
 			productName = Seamerge;
 			productReference = 5EA300000000000000000301 /* Seamerge.app */;
@@ -271,6 +273,7 @@
 				5EA300000000000000000927 /* FolderCompare */,
 				5EA300000000000000000928 /* Integration */,
 				5EA300000000000000000929 /* SessionStorage */,
+				5EA30000000000000000092A /* SessionService */,
 			);
 			productName = SeamergeTests;
 			productReference = 5EA300000000000000000303 /* SeamergeTests.xctest */;
@@ -590,11 +593,6 @@
 			package = 5EA300000000000000000A01 /* XCLocalSwiftPackageReference "../Packages/SeamergeKit" */;
 			productName = SessionIPC;
 		};
-		5EA300000000000000000903 /* GitSupport */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 5EA300000000000000000A01 /* XCLocalSwiftPackageReference "../Packages/SeamergeKit" */;
-			productName = GitSupport;
-		};
 		5EA300000000000000000904 /* MergeModel */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 5EA300000000000000000A01 /* XCLocalSwiftPackageReference "../Packages/SeamergeKit" */;
@@ -619,6 +617,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 5EA300000000000000000A01 /* XCLocalSwiftPackageReference "../Packages/SeamergeKit" */;
 			productName = SessionStorage;
+		};
+		5EA300000000000000000909 /* SessionService */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5EA300000000000000000A01 /* XCLocalSwiftPackageReference "../Packages/SeamergeKit" */;
+			productName = SessionService;
 		};
 		5EA300000000000000000911 /* SeamergeCLI */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -669,6 +672,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 5EA300000000000000000A01 /* XCLocalSwiftPackageReference "../Packages/SeamergeKit" */;
 			productName = SessionStorage;
+		};
+		5EA30000000000000000092A /* SessionService */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5EA300000000000000000A01 /* XCLocalSwiftPackageReference "../Packages/SeamergeKit" */;
+			productName = SessionService;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

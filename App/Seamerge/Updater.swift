@@ -1,5 +1,6 @@
 import AppKit
 import SeamergeUI
+import SessionService
 import Sparkle
 import os
 

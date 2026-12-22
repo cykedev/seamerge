@@ -38,6 +38,10 @@ let modules: [(name: String, dependencies: [Target.Dependency])] = [
       "FolderCompare", "Integration", "SessionStorage", "ImageCompare",
     ]
   ),
+  (
+    "SessionService",
+    ["SessionIPC", "FolderCompare", "SeamergeUI", "SessionStorage", "GitSupport", "MergeModel"]
+  ),
 ]
 
 /// What the tests of more than one module share, with the modules whose tests use it: samples
@@ -63,6 +67,7 @@ let package = Package(
   platforms: [.macOS("26.1")],
   products: [
     // Only the modules the app and the command-line tool link directly.
+    .library(name: "SessionService", targets: ["SessionService"]),
     .library(name: "SeamergeUI", targets: ["SeamergeUI"]),
     .library(name: "FolderCompare", targets: ["FolderCompare"]),
     .library(name: "Integration", targets: ["Integration"]),
