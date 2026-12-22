@@ -1,6 +1,7 @@
 import AppKit
 import SeamergeUI
 import SessionIPC
+import SessionService
 import Testing
 
 /// A file with conflict markers that the helper hands to the app through a real socket: the
@@ -26,7 +27,7 @@ struct ResolveFileTests {
     """
 
   @Test func resolvedFileIsSavedInPlaceAndTheHelperHearsItWasSaved() async throws {
-    let sandbox = try AppSandbox()
+    let sandbox = try ServiceSandbox()
     let recorder = WindowRecorder()
     let coordinator = try sandbox.startCoordinator(recorder: recorder)
     let file = try sandbox.file("story.txt", Self.conflicted)
@@ -50,7 +51,7 @@ struct ResolveFileTests {
   }
 
   @Test func leavingTheFileUnresolvedKeepsItsMarkersAndItsWork() async throws {
-    let sandbox = try AppSandbox()
+    let sandbox = try ServiceSandbox()
     let recorder = WindowRecorder()
     let coordinator = try sandbox.startCoordinator(recorder: recorder)
     let file = try sandbox.file("story.txt", Self.conflicted)
@@ -74,7 +75,7 @@ struct ResolveFileTests {
   }
 
   @Test func fileWithoutConflictMarkersOpensNothingAndCountsAsSaved() async throws {
-    let sandbox = try AppSandbox()
+    let sandbox = try ServiceSandbox()
     let recorder = WindowRecorder()
     let coordinator = try sandbox.startCoordinator(recorder: recorder)
     let file = try sandbox.file("plain.txt", "Title\n=======\n")
@@ -88,7 +89,7 @@ struct ResolveFileTests {
   }
 
   @Test func fileWithBrokenMarkersShowsWhyAndCountsAsNotSaved() async throws {
-    let sandbox = try AppSandbox()
+    let sandbox = try ServiceSandbox()
     let recorder = WindowRecorder()
     let coordinator = try sandbox.startCoordinator(recorder: recorder)
     let file = try sandbox.file("broken.txt", "one\n<<<<<<< main\nmine\n")
@@ -104,7 +105,7 @@ struct ResolveFileTests {
   /// Bedienfall from the terminal: a rebase stops with a conflict, the file is resolved in its
   /// window, and Git goes on with the rebase once the file is added.
   @Test func rebaseGoesOnAfterTheFileIsResolvedAndAdded() async throws {
-    let sandbox = try AppSandbox()
+    let sandbox = try ServiceSandbox()
     let recorder = WindowRecorder()
     let coordinator = try sandbox.startCoordinator(recorder: recorder)
     let repository = sandbox.folder.appending(path: "rebase", directoryHint: .isDirectory)

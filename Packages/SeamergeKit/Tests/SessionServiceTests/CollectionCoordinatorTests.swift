@@ -1,8 +1,10 @@
 import AppKit
 import FolderCompare
 import GitSupport
+import MergeModel
 import SeamergeUI
 import SessionIPC
+import SessionService
 import Testing
 
 /// Comparisons with an origin, as `git difftool` sends them through `seamerge diff --collect`:
@@ -11,7 +13,7 @@ import Testing
 @Suite(.serialized, .timeLimit(.minutes(1)))
 struct CollectionCoordinatorTests {
   @Test func comparisonsOfOneOriginJoinOneWindowAndEndAtOnce() async throws {
-    let sandbox = try AppSandbox()
+    let sandbox = try ServiceSandbox()
     let recorder = WindowRecorder()
     let coordinator = try sandbox.startCoordinator(recorder: recorder)
 
@@ -30,7 +32,7 @@ struct CollectionCoordinatorTests {
   }
 
   @Test func comparisonOfAnotherOriginOpensAWindowOfItsOwn() async throws {
-    let sandbox = try AppSandbox()
+    let sandbox = try ServiceSandbox()
     let recorder = WindowRecorder()
     let coordinator = try sandbox.startCoordinator(recorder: recorder)
 
@@ -46,7 +48,7 @@ struct CollectionCoordinatorTests {
   }
 
   @Test func comparisonAfterEveryNumberCameOpensANewWindow() async throws {
-    let sandbox = try AppSandbox()
+    let sandbox = try ServiceSandbox()
     let recorder = WindowRecorder()
     let coordinator = try sandbox.startCoordinator(recorder: recorder)
     for number in 1...3 {
@@ -64,7 +66,7 @@ struct CollectionCoordinatorTests {
   }
 
   @Test func simultaneousComparisonsKeepTheOrderOfGit() async throws {
-    let sandbox = try AppSandbox()
+    let sandbox = try ServiceSandbox()
     let recorder = WindowRecorder()
     let coordinator = try sandbox.startCoordinator(recorder: recorder)
 
@@ -82,7 +84,7 @@ struct CollectionCoordinatorTests {
   }
 
   @Test func comparisonsAfterTheWindowClosedEndWithOneAndOpenNothing() async throws {
-    let sandbox = try AppSandbox()
+    let sandbox = try ServiceSandbox()
     let recorder = WindowRecorder()
     let coordinator = try sandbox.startCoordinator(recorder: recorder)
     _ = try await perform(sandbox.collected("a.txt", number: 1), at: sandbox.socketURL).value
@@ -98,7 +100,7 @@ struct CollectionCoordinatorTests {
   }
 
   @Test func fileStaysReadableAfterGitDeletedItsCopyAndTheCopyGoesWithTheWindow() async throws {
-    let sandbox = try AppSandbox()
+    let sandbox = try ServiceSandbox()
     let recorder = WindowRecorder()
     let coordinator = try sandbox.startCoordinator(recorder: recorder)
     let request = try sandbox.collected("a.txt", number: 1)
@@ -118,7 +120,7 @@ struct CollectionCoordinatorTests {
   }
 
   @Test func copiesOfACrashAreRemovedWhenTheAppStarts() async throws {
-    let sandbox = try AppSandbox()
+    let sandbox = try ServiceSandbox()
     let left = sandbox.collectionCache.folder.appending(path: "crashed/old/a.txt")
     try FileManager.default.createDirectory(
       at: left.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -137,7 +139,7 @@ struct CollectionCoordinatorTests {
   /// does.
   @Test(arguments: [true, false])
   func foldersOpenTheWindowOfCompareFoldersAndGitWaitsForIt(isFromGit: Bool) async throws {
-    let sandbox = try AppSandbox()
+    let sandbox = try ServiceSandbox()
     let recorder = WindowRecorder()
     let coordinator = try sandbox.startCoordinator(recorder: recorder)
     let (left, right, tree) = (
@@ -202,7 +204,7 @@ extension CollectionCoordinatorTests {
     SideLabels(),
   ])
   func namesOfTheSidesOfTwoFoldersReachTheirWindow(labels: SideLabels) async throws {
-    let sandbox = try AppSandbox()
+    let sandbox = try ServiceSandbox()
     let recorder = WindowRecorder()
     let coordinator = try sandbox.startCoordinator(recorder: recorder)
     let (left, right) = (
@@ -229,7 +231,7 @@ extension CollectionCoordinatorTests {
   }
 }
 
-extension AppSandbox {
+extension ServiceSandbox {
   /// A comparison of file `number` of three that Git hands over from a run in `repository`,
   /// whose earlier side is a temporary copy outside the working tree and whose later side is in
   /// it.

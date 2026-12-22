@@ -291,8 +291,11 @@ run_sanitized() {
 # model with their unsafe buffers, the search of the panes, which works off the
 # main actor, the comparison of folders, which reads and watches them off the
 # main actor, the storage of sessions, which writes and watches files off the
-# main actor, and the modules that run processes and talk over sockets. Tests
-# that show windows stay out; under the sanitizers they would only cost time.
+# main actor, the modules that run processes and talk over sockets, and the
+# service of the sessions, which answers the command across threads while its
+# windows open and close; its tests show windows and run one at a time. Other
+# tests that show windows stay out; under the sanitizers they would only cost
+# time.
 # So do the tests that hold the lexers to a time limit, which the slower code
 # of the address sanitizer cannot keep. Under the thread sanitizer, the search
 # of the panes runs one test at a time, as the tests of the panes do above.
@@ -308,6 +311,7 @@ sanitize() {
       run_sanitized thread "$1" \
         --filter '^(FolderCompareTests|GitSupportTests|ImageCompareTests|IntegrationTests|SeamergeCLITests|SessionIPCTests|SessionStorageTests)\.'
       run_sanitized --part panes thread "$1" --filter '^PaneKitTests\.PaneSearch' --no-parallel
+      run_sanitized --part sessions thread "$1" --filter '^SessionServiceTests\.' --no-parallel
       ;;
   esac
 }
@@ -328,11 +332,11 @@ for manifest in Packages/*/Package.swift; do
       # limit stops a test that hangs rather than one that waits for its turn,
       # and the other tests no longer queue behind them for the main actor.
       run_step --tests "test $name" swift test --package-path "$package" \
-        --skip-build --skip '^(PaneKitTests|SeamergeUITests)\.'
+        --skip-build --skip '^(PaneKitTests|SeamergeUITests|SessionServiceTests)\.'
       run_step --tests "test $name panes" swift test --package-path "$package" \
         --skip-build --filter '^PaneKitTests\.' --no-parallel
       run_step --tests "test $name windows" swift test --package-path "$package" \
-        --skip-build --filter SeamergeUITests --no-parallel
+        --skip-build --filter '^(SeamergeUITests|SessionServiceTests)\.' --no-parallel
     else
       run_step --tests "test $name" swift test --package-path "$package" --skip-build
     fi
