@@ -165,6 +165,10 @@ package final class PaneSearch: NSObject {
   /// Whether a find command is under way.
   var isPerformingAction: Bool { actionUnderWay != nil }
 
+  /// The selection that the find command under way starts from in place of that of a pane, at
+  /// the start or the end of the search text, while it finds the first or the last match.
+  var startingSelection: NSRange?
+
   /// A replacement that the finder has begun and not yet finished, with the undo manager that
   /// groups its edits and whether it replaces all matches.
   var replacement: (undoManager: UndoManager?, replacesAll: Bool)?

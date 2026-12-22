@@ -33,8 +33,12 @@ extension PaneSearch: @MainActor NSTextFinderClient {
   }
 
   /// The selection of the pane that Find Next starts from, in the search text: within the piece
-  /// of its line, or empty at the next piece if it starts where the search does not go.
+  /// of its line, or empty at the next piece if it starts where the search does not go; at the
+  /// start or the end of the search text while the search finds its first or last match.
   package var firstSelectedRange: NSRange {
+    if let startingSelection {
+      return startingSelection
+    }
     let text = searchText()
     guard let pane = selectionPane, let index = panes.firstIndex(where: { $0 === pane }),
       let selection = Range(pane.textView.selectedRange()),
