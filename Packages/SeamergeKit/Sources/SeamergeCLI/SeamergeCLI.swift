@@ -4,5 +4,5 @@ import os
 
 extension Logger {
   /// The log of the command-line tool.
-  static let seamergeCLI = Logger(subsystem: "app.eiden.seamerge", category: "SeamergeCLI")
+  static let seamergeCLI = Logger(category: "SeamergeCLI")
 }

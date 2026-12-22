@@ -9,7 +9,7 @@ import os
 /// its permissions and its other metadata, such as Finder tags, as the file system swaps the
 /// files. Replacing breaks hard links and makes the writing user the owner.
 package enum FileReplacement {
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "TextIO")
+  private static let logger = Logger(category: "TextIO")
 
   /// Replaces the file at `url`, or the file a link there leads to, with `bytes`.
   ///

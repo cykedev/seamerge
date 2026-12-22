@@ -5,5 +5,5 @@ import os
 
 extension Logger {
   /// The log of the exchange between the command-line tool and the app.
-  static let sessionIPC = Logger(subsystem: "app.eiden.seamerge", category: "SessionIPC")
+  static let sessionIPC = Logger(category: "SessionIPC")
 }

@@ -89,5 +89,5 @@ extension ImageFile {
   /// The longest side of the drawing that tells whether an SVG document draws.
   private static let probeSide = 64
 
-  private static let logger = Logger(subsystem: "app.eiden.seamerge", category: "ImageCompare")
+  private static let logger = Logger(category: "ImageCompare")
 }
