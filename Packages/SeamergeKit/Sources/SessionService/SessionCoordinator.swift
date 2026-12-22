@@ -318,6 +318,7 @@ public final class SessionCoordinator {
         idleWaiters = []
       }
     }
+    let request: WindowRequest
     switch connection.request {
     case .diff(let diff) where diff.origin != nil:
       await serveCollected(diff, on: connection)
@@ -331,8 +332,10 @@ public final class SessionCoordinator {
     case .resolve(let resolve):
       await serveResolve(resolve, on: connection)
       return
-    case .merge, .diff:
-      break
+    case .merge(let merge):
+      request = .merge(merge)
+    case .diff(let diff):
+      request = .diff(diff)
     }
     guard !isFinishing else {
       await send(.rejected(.quitting), on: connection)
@@ -341,7 +344,7 @@ public final class SessionCoordinator {
     let controller: SessionWindowController
     do {
       controller = try await Self.makeWindow(
-        for: connection.request, settings: settings, workStore: workStore)
+        for: request, settings: settings, workStore: workStore)
     } catch {
       presentError(error)
       await send(.closed(.cancelled), on: connection)
@@ -352,7 +355,7 @@ public final class SessionCoordinator {
       return
     }
 
-    await serveWindow(controller, kind: connection.request.kind, on: connection) {
+    await serveWindow(controller, kind: request.kind, on: connection) {
       SessionIPC.SessionOutcome($0)
     }
   }
@@ -669,7 +672,7 @@ public final class SessionCoordinator {
   ///
   /// - Throws: Why the files of a merge cannot be opened.
   private static func makeWindow(
-    for request: SessionRequest, conflicts: ConflictCopy? = nil, settings: UserSettings,
+    for request: WindowRequest, conflicts: ConflictCopy? = nil, settings: UserSettings,
     workStore: MergeWorkStore
   ) async throws(SessionLoadingError) -> SessionWindowController {
     switch request {
@@ -709,22 +712,24 @@ public final class SessionCoordinator {
           unavailable: UnavailableComparison(old: old, new: new, reason: error), context: context,
           undoManager: UndoManager(), settings: settings)
       }
-    case .folders:
-      preconditionFailure("The folders of a directory diff are served as a collection")
-    case .patch:
-      preconditionFailure("A patch is served from its copy")
-    case .resolve:
-      preconditionFailure("A file with conflict markers is served from the copy of its sides")
     }
   }
 }
 
-extension SessionRequest {
+/// A request that a window of its own serves: a merge, or a comparison of two files that belongs
+/// to no collection.
+private enum WindowRequest {
+  /// A merge, from the command line or of the sides of a file with conflict markers.
+  case merge(SessionRequest.Merge)
+
+  /// A comparison of two files.
+  case diff(SessionRequest.Diff)
+
   /// Whether the request asks for a merge or a comparison.
-  fileprivate var kind: Session.Kind {
+  var kind: Session.Kind {
     switch self {
-    case .merge, .resolve: .merge
-    case .diff, .folders, .patch: .diff
+    case .merge: .merge
+    case .diff: .diff
     }
   }
 }
