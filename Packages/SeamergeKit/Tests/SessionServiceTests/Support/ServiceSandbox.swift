@@ -50,6 +50,16 @@ final class ServiceSandbox {
     CollectionCache(folder: folder.appending(path: "Collections", directoryHint: .isDirectory))
   }
 
+  /// The copies of collected files that the coordinator in the test keeps, each collection in a
+  /// folder of its own.
+  var keptCollectionCopies: [String] {
+    get throws {
+      let url = collectionCache.folder
+      guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+      return try FileManager.default.contentsOfDirectory(atPath: url.path)
+    }
+  }
+
   /// Where the coordinator in the test keeps the work of unfinished merges, which the sandbox
   /// removes with its folder.
   lazy var workStore = MergeWorkStore(

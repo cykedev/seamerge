@@ -99,6 +99,38 @@ struct CollectionCoordinatorTests {
     await coordinator.finish()
   }
 
+  /// A window that closes while the files of a comparison are copied takes the copies along,
+  /// even those written after it closed, and the comparison ends as one after it did.
+  @Test func comparisonWhoseWindowClosesWhileItsFilesAreCopiedEndsWithItAndKeepsNoCopy()
+    async throws
+  {
+    let sandbox = try ServiceSandbox()
+    let recorder = WindowRecorder()
+    let hold = KeepingHold()
+    let coordinator = SessionCoordinator(
+      socketURL: sandbox.socketURL, clientRequirement: sandbox.clientRequirement,
+      cache: sandbox.collectionCache, keepFile: hold.keepFile, patchCache: sandbox.patchCache,
+      conflictCache: sandbox.conflictCache, settings: sandbox.settings,
+      workStore: sandbox.workStore, presentError: sandbox.presentError)
+    coordinator.delegate = recorder
+    try coordinator.start()
+    _ = try await perform(sandbox.collected("a.txt", number: 1), at: sandbox.socketURL).value
+    let controller = await recorder.nextOpened()
+    hold.holdNext()
+    defer { hold.release() }
+    let late = perform(try sandbox.collected("b.txt", number: 2), at: sandbox.socketURL)
+    await hold.untilHeld()
+    #expect(hold.isHolding)
+
+    controller.window?.close()
+    hold.release()
+
+    #expect(try await late.value == .closed(.cancelled))
+    #expect(controller.collection?.files.map(\.path) == ["a.txt"])
+    #expect(try sandbox.keptCollectionCopies.isEmpty)
+    await coordinator.finish()
+  }
+
   @Test func fileStaysReadableAfterGitDeletedItsCopyAndTheCopyGoesWithTheWindow() async throws {
     let sandbox = try ServiceSandbox()
     let recorder = WindowRecorder()
