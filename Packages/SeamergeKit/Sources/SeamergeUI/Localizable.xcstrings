@@ -135,6 +135,39 @@
     "%@, %@, or %@" : {
       "comment" : "VoiceOver, Keyboard Shortcuts: a command, its shortcut and its single keys."
     },
+    "%@, %lld matches" : {
+      "comment" : "VoiceOver: Find Next went on to another file of the list, with how many matches it holds, such as OrderService.swift, 3 matches.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %#@matches@"
+          },
+          "substitutions" : {
+            "matches" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg match"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg matches"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%@, %lld percent" : {
       "comment" : "VoiceOver after a command that zooms images, such as Zoom In, 200 percent."
     },
@@ -2041,6 +2074,12 @@
     },
     "Seamerge works with text. Use the app that made the file instead." : {
       "comment" : "Alert: what to do with a binary file."
+    },
+    "Search stopped" : {
+      "comment" : "VoiceOver: Escape stopped Find Next while it searched the other files of the list."
+    },
+    "Searching %@ of %@ Files…" : {
+      "comment" : "Sidebar: how many files Find Next has searched for the next match, such as Searching 1,200 of 5,000 Files…."
     },
     "Select All" : {
       "comment" : "Context menu: select the whole text."

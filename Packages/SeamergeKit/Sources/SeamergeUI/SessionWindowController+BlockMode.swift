@@ -19,11 +19,19 @@ extension SessionWindowController: SessionKeyHandling {
   /// decision column passes them on, so that reading neither jumps, chooses nor copies. Return
   /// resolves the current block by hand, which moves into text mode, and moves into text mode
   /// where there is no block to resolve; Escape leaves text mode, and beside zoomed images fits
-  /// them.
+  /// them. Escape ends a search through the files of the list first, and Return in the search
+  /// field goes on to another file at the end of the matches of the file in view.
   func handleKeyDown(_ event: NSEvent) -> Bool {
     let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
       .subtracting([.function, .numericPad, .capsLock])
     let key = event.charactersIgnoringModifiers ?? ""
+    // Escape ends a search through the files of the list first, wherever the focus is.
+    if key == Self.escape, modifiers.isEmpty, stopSearchingFiles() {
+      return true
+    }
+    if goOnFromTheSearchField(with: key, modifiers: modifiers) {
+      return true
+    }
     // A toggle with the focus, under Keyboard Navigation, takes Space and the side arrows, as a
     // segmented control does.
     if window?.firstResponder is NSControl, modifiers.isEmpty,

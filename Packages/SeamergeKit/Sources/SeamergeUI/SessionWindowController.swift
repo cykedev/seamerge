@@ -167,6 +167,17 @@ public final class SessionWindowController: NSWindowController {
   /// way, as one that holds a reading while it is under way.
   let readFile: CollectionNavigator.Reading
 
+  /// The search through the other files of the collection once Find Next or Find Previous has
+  /// reached the end of the file in view.
+  let collectionSearch = CollectionSearch()
+
+  /// Tells whether a file of the collection holds a match, as the search through the files reads
+  /// it.
+  ///
+  /// It comes with the environment, so that a window can be made that searches its files its own
+  /// way, as one that holds a search while it is under way.
+  let searchFile: CollectionSearch.Searching
+
   /// The comparison of the files anew, one at a time, and the return to an earlier one that undo
   /// or redo brings back.
   let comparisonSwitcher: ComparisonSwitcher
@@ -388,6 +399,7 @@ public final class SessionWindowController: NSWindowController {
       kind: session.kind, doneStyle: environment.doneStyle, hasSidebar: collection != nil)
     self.collectionNavigator = collectionNavigator
     readFile = environment.readFile
+    searchFile = environment.searchFile
     collectionLayout = collection.map { _ in
       CollectionSplitViewController(
         fileList: FileListViewController(
@@ -529,7 +541,13 @@ public final class SessionWindowController: NSWindowController {
     }
     switch content {
     case .pending(let comparison, _): wait(for: comparison)
-    case .collection(_, let firstFile): setUpCollection(comparingFirstFile: firstFile)
+    case .collection(_, let firstFile):
+      setUpCollection(comparingFirstFile: firstFile)
+      collectionSearch.progressDidChange = { [weak self] in self?.showStatus() }
+      collectionSearch.progressDidAppear = { [weak self] progress in
+        self?.presentation.announce(
+          CollectionSearch.progressText(progress.file, of: progress.count))
+      }
     case .lines, .unavailable, .images, .binaryMerge, .imageMerge: break
     }
     stateDidChange()
@@ -724,6 +742,12 @@ extension SessionWindowController: NSWindowDelegate {
     return false
   }
 
+  /// Ends a search through the files of the collection under way as a sheet opens on the window:
+  /// whatever the sheet asks, the window shows no other file underneath it.
+  public func windowWillBeginSheet(_ notification: Notification) {
+    collectionSearch.cancel()
+  }
+
   /// Ends the search, remembers the place of the window for the next of its kind, reports the
   /// end of the session, once, and has the panes let go of their texts.
   ///
@@ -734,6 +758,7 @@ extension SessionWindowController: NSWindowDelegate {
     phase.images?.close()
     imageDisplay.drawing?.cancel()
     fileLoad?.cancel()
+    collectionSearch.cancel()
     presentation.closeSearch()
     // The steps of undo keep the comparisons they bring back. The find bar's field editor may
     // keep the undo manager of the window once it has closed; without its steps, it is small.

@@ -439,15 +439,16 @@ extension SessionPresentation {
 }
 
 extension Windows {
-  /// A window for `collection`, laid out without a screen, that asks `prompts` and reads the
-  /// files it is about to show with `readFile`, or as the app does for `nil`; with
-  /// `fillsFirstFile`, once it shows its first file, otherwise while it may wait for it.
+  /// A window for `collection`, laid out without a screen, that asks `prompts`, reads the files
+  /// it is about to show with `readFile` and searches its files with `searchFile`, or each as
+  /// the app does for `nil`; with `fillsFirstFile`, once it shows its first file, otherwise
+  /// while it may wait for it.
   static func controller(
     for collection: FileCollection, options: DisplayOptions = DisplayOptions(reducesMotion: true),
     settings: UserSettings = .private(), window: SessionWindow = SessionWindow(),
     prompts: PromptRecorder = PromptRecorder(), fillsFirstFile: Bool = true,
     patch: PatchCopy? = nil, sideLabels: SideLabels = SideLabels(),
-    readFile: CollectionNavigator.Reading? = nil
+    readFile: CollectionNavigator.Reading? = nil, searchFile: CollectionSearch.Searching? = nil
   ) async throws -> SessionWindowController {
     WindowAnimations.turnOff()
     TransparentWindows.turnOn()
@@ -457,6 +458,9 @@ extension Windows {
       options: options, prompts: prompts, window: window)
     if let readFile {
       environment.readFile = readFile
+    }
+    if let searchFile {
+      environment.searchFile = searchFile
     }
     let controller = SessionWindowController(
       session: opening.session,

@@ -224,6 +224,42 @@ final class CollectionNavigator {
     return row > 0 ? listedIndices[row - 1] : nil
   }
 
+  /// The files of the list in the order that Find Next goes through them from the file in view,
+  /// or Find Previous if not `forward`: those after it, then from the top of the list those
+  /// before it, or the other way round; without the file in view, wherever it stands in the
+  /// order of the groups, even if the list leaves it out.
+  func filesToSearch(forward: Bool) -> [CollectedFile] {
+    guard shownFile != nil, let rank = rank(of: fileIndex) else { return [] }
+    let row = listedIndices.partitioningIndex { ranks[$0] >= rank }
+    let isListed = listedIndices.indices.contains(row) && listedIndices[row] == fileIndex
+    let before = listedIndices[..<row]
+    let after = listedIndices[(isListed ? row + 1 : row)...]
+    let order = forward ? Array(after + before) : Array(before.reversed() + after.reversed())
+    return order.map { collection.files[$0] }
+  }
+
+  /// What a search through the files reads of `file`: its sides with copied changes, as the
+  /// window read them, or on disk; `nil` for a file that holds no text to search, as two
+  /// identical files, a file that cannot be read and images that the window read.
+  func searchedFile(_ file: CollectedFile) -> CollectionSearch.SearchedFile? {
+    if file.change == .identical {
+      return nil
+    }
+    if case .unreadable = file.change {
+      return nil
+    }
+    let source: CollectionSearch.Source
+    if let changed = changedFiles[file.path] {
+      source = .read(changed.session.inputs.values)
+    } else if let read = readFiles[file] {
+      guard read.images == nil, read.unavailable == nil else { return nil }
+      source = .read(read.session.inputs.values)
+    } else {
+      source = .onDisk(Session.Inputs(a: file.old, b: file.new))
+    }
+    return CollectionSearch.SearchedFile(path: file.path, source: source)
+  }
+
   /// The index of the file the list shows at or after the file at `next` in the order of the
   /// groups, or of its last file if there is none; `nil` while the list is empty.
   func listedIndex(from next: Int?) -> Int? {

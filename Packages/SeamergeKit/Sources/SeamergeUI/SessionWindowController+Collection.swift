@@ -142,6 +142,7 @@ extension SessionWindowController {
   /// remembers the choice for the next such window.
   @objc func toggleIdenticalFiles(_ sender: Any?) {
     guard canPerform(.toggleIdenticalFiles), let collectionNavigator else { return }
+    collectionSearch.cancel()
     collectionNavigator.changeFilter { $0.showsIdenticalFiles.toggle() }
     settings.showsIdenticalFiles = collectionNavigator.filter.showsIdenticalFiles
     showList(scrolling: true)
@@ -159,8 +160,11 @@ extension SessionWindowController {
 
   /// Shows the file at `index` of the collection, once it is read, where the window left it, or
   /// at its first change; the focus stays where it is.
+  ///
+  /// A search through the files under way ends.
   func showFile(at index: Int) {
     guard let collectionNavigator, collectionNavigator.canGo(toFileAt: index) else { return }
+    collectionSearch.cancel()
     keepShownFile()
     let file = collectionNavigator.go(toFileAt: index)
     markChangedFilesInTheList()
@@ -297,6 +301,7 @@ extension SessionWindowController {
       endWaiting()
     }
     guard let ready else {
+      _ = collectionSearch.takeMatchToFind(inFileAt: file.path)
       // The headers of the file stand above empty panes; they say why they stay empty.
       let comparison = UnavailableComparison(
         old: file.old, new: file.new, reason: .comparisonFailed)
@@ -312,10 +317,14 @@ extension SessionWindowController {
       fadeInTheLines()
     }
     show(ready.collected, prepared: ready.prepared, of: file)
-    guard waited else { return }
-    diskWatch.lookAgainIfAsked()
-    followIgnoreRules()
-    guard window?.isVisible == true else { return }
+    if waited {
+      diskWatch.lookAgainIfAsked()
+      followIgnoreRules()
+    }
+    if findMatchOfTheSearch(in: file) {
+      return
+    }
+    guard waited, window?.isVisible == true else { return }
     presentation.announce(phase.unavailable?.title ?? comparedAnnouncement)
   }
 
@@ -451,11 +460,14 @@ extension SessionWindowController {
       UnavailableComparisonView(title: placeholder.title, message: placeholder.message))
   }
 
-  /// Shows below the list how many files have come while more come, how far the comparison of
-  /// two folders is, or what it found.
-  private func showStatus() {
+  /// Shows below the list how far a search through the files is once it takes a while, how many
+  /// files have come while more come, how far the comparison of two folders is, or what it found.
+  func showStatus() {
     guard let collection, let fileList = collectionLayout?.fileList else { return }
-    if collection.folders != nil {
+    if let progress = collectionSearch.shownProgress {
+      fileList.showStatus(
+        CollectionSearch.progressText(progress.file, of: progress.count), isBusy: true)
+    } else if collection.folders != nil {
       fileList.showStatus(
         differingSummary
           ?? FileListViewController.comparingText(
@@ -647,6 +659,7 @@ extension SessionWindowController: FileListDelegate {
   }
 
   func fileList(_ fileList: FileListViewController, didChangeFilter text: String) {
+    collectionSearch.cancel()
     collectionNavigator?.changeFilter { $0.text = text }
     showList(scrolling: true)
   }
