@@ -21,8 +21,8 @@ struct SVGComparisonTests {
     #expect(file.info.pixelSize == PixelSize(width: 60, height: 30))
   }
 
-  @Test func otherTextIsNoSVG() throws {
-    #expect(try ImageFile(svgFile: LoadedFile(bytes: Data("No drawing here.\n".utf8))) == nil)
+  @Test func otherTextIsNoSVG() {
+    #expect(ImageFile(svgFile: LoadedFile(bytes: Data("No drawing here.\n".utf8))) == nil)
   }
 
   @Test func prologBeforeTheRootElementIsSkipped() throws {
@@ -43,7 +43,7 @@ struct SVGComparisonTests {
 
   /// AppKit draws a PDF written in plain text as well; only a document whose root element is
   /// `svg` is drawn.
-  @Test func pdfInPlainTextIsNoSVG() throws {
+  @Test func pdfInPlainTextIsNoSVG() {
     let content = "1 0 0 rg 10 10 100 50 re f"
     let pdf = Data(
       """
@@ -59,7 +59,7 @@ struct SVGComparisonTests {
 
       """.utf8)
 
-    let file = try LoadedFile(bytes: pdf)
+    let file = LoadedFile(bytes: pdf)
 
     #expect(!file.isBinary)
     #expect(NSImage(data: pdf) != nil)
@@ -67,33 +67,33 @@ struct SVGComparisonTests {
   }
 
   /// XML names are case-sensitive: AppKit draws a root element `SVG`, but it is no SVG element.
-  @Test func rootElementOfAnotherNameIsNoSVG() throws {
+  @Test func rootElementOfAnotherNameIsNoSVG() {
     let document = Data(
       #"<SVG xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></SVG>"#
         .utf8)
 
     #expect(NSImage(data: document) != nil)
-    #expect(try ImageFile(svgFile: LoadedFile(bytes: document)) == nil)
+    #expect(ImageFile(svgFile: LoadedFile(bytes: document)) == nil)
   }
 
-  @Test func rootElementWithThePrefixOfANamespaceIsSVG() throws {
+  @Test func rootElementWithThePrefixOfANamespaceIsSVG() {
     let document = Data(
       #"<s:svg xmlns:s="http://www.w3.org/2000/svg" width="10" height="10"><s:rect width="10" height="10"/></s:svg>"#
         .utf8)
 
-    #expect(try ImageFile(svgFile: LoadedFile(bytes: document)) != nil)
+    #expect(ImageFile(svgFile: LoadedFile(bytes: document)) != nil)
   }
 
   /// A document that draws nothing is left as text, as every document would be where AppKit
   /// cannot draw SVG at all.
-  @Test func documentThatDrawsNothingIsNoImage() throws {
-    #expect(try svgIfAny(#"width="10" height="10""#, "") == nil)
+  @Test func documentThatDrawsNothingIsNoImage() {
+    #expect(svgIfAny(#"width="10" height="10""#, "") == nil)
   }
 
   @Test func rasterImageIsNoSVG() throws {
     let png = try TestImages.png(TestImages.gray(width: 8, height: 8))
 
-    #expect(try ImageFile(svgFile: LoadedFile(bytes: png)) == nil)
+    #expect(ImageFile(svgFile: LoadedFile(bytes: png)) == nil)
   }
 
   @Test func changedTextThatDrawsTheSameHasNoVisibleChanges() async throws {
@@ -121,13 +121,13 @@ struct SVGComparisonTests {
 
   /// The image of an SVG document with the attributes `attributes` and the content `content`.
   private func svg(_ attributes: String, _ content: String) throws -> ImageFile {
-    try #require(try svgIfAny(attributes, content))
+    try #require(svgIfAny(attributes, content))
   }
 
   /// The image of an SVG document with the attributes `attributes` and the content `content`, if
   /// it is one.
-  private func svgIfAny(_ attributes: String, _ content: String) throws -> ImageFile? {
+  private func svgIfAny(_ attributes: String, _ content: String) -> ImageFile? {
     let document = #"<svg xmlns="http://www.w3.org/2000/svg" \#(attributes)>\#(content)</svg>"#
-    return try ImageFile(svgFile: LoadedFile(bytes: Data(document.utf8)))
+    return ImageFile(svgFile: LoadedFile(bytes: Data(document.utf8)))
   }
 }

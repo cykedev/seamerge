@@ -32,15 +32,7 @@ public struct ConflictFile: Sendable {
   ///   files included; ``ConflictFileError/malformedMarkers(_:)`` with the line and the problem
   ///   if the markers do not set apart whole conflicts.
   public init(bytes: Data) throws(ConflictFileError) {
-    let loaded: LoadedFile
-    do {
-      loaded = try LoadedFile(bytes: bytes)
-    } catch {
-      // The initializer throws only for bytes that are not valid in an encoding it is given;
-      // asked to recognize the encoding, it finds one for any bytes.
-      preconditionFailure("Recognizing the encoding of bytes never fails: \(error)")
-    }
-    guard case .text(let text) = loaded.content else { throw .noConflictMarkers }
+    guard case .text(let text) = LoadedFile(bytes: bytes).content else { throw .noConflictMarkers }
     let read = text.utf8.withUnsafeBytes { raw -> Result<Sides, ConflictFileError> in
       let utf8 = raw.bindMemory(to: UInt8.self)
       do throws(ConflictMarkupError) {

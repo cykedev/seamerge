@@ -125,15 +125,7 @@ public struct PatchFile: Sendable {
   /// The encoding the lines `bytes` of a file are in, or `nil` if they are not text that the
   /// sides can be lines of: binary, or in UTF-16 or UTF-32.
   private static func textEncoding(of bytes: Data) -> TextEncoding? {
-    let loaded: LoadedFile
-    do {
-      loaded = try LoadedFile(bytes: bytes)
-    } catch {
-      // The initializer throws only for bytes that are not valid in an encoding it is given;
-      // asked to recognize the encoding, it finds one for any bytes.
-      preconditionFailure("Recognizing the encoding of bytes never fails: \(error)")
-    }
-    guard case .text(let text) = loaded.content else { return nil }
+    guard case .text(let text) = LoadedFile(bytes: bytes).content else { return nil }
     switch text.encoding {
     case .utf8, .windows1252, .isoLatin1, .macRoman: return text.encoding
     case .utf16LittleEndian, .utf16BigEndian, .utf32LittleEndian, .utf32BigEndian: return nil

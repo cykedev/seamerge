@@ -18,7 +18,7 @@ enum EncodingDetector {
   private static let singleByteEncodings: [TextEncoding] = [.windows1252, .isoLatin1, .macRoman]
 
   /// Recognizes the content of `bytes` in the order described at
-  /// ``LoadedFile/init(bytes:encoding:)``.
+  /// ``LoadedFile/init(bytes:)``.
   static func content(of bytes: Data) -> LoadedFile.Content {
     for encoding in byteOrderMarkEncodings
     where encoding.byteOrderMark.map(bytes.starts(with:)) == true {

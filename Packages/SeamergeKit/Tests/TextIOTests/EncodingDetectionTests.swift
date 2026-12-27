@@ -6,7 +6,7 @@ struct EncodingDetectionTests {
   @Test func utf8WithoutByteOrderMarkIsRecognized() throws {
     let bytes = try fileBytes("Grüße, 東京 😀\n", in: .utf8)
 
-    let text = try #require(try LoadedFile(bytes: bytes).decodedText)
+    let text = try #require(LoadedFile(bytes: bytes).decodedText)
 
     #expect(text.encoding == .utf8)
     #expect(!text.hasByteOrderMark)
@@ -24,7 +24,7 @@ struct EncodingDetectionTests {
     defer { try? FileManager.default.removeItem(at: url) }
     let bytes = try Data(contentsOf: url, options: .mappedIfSafe)
 
-    let text = try #require(try LoadedFile(bytes: bytes).decodedText)
+    let text = try #require(LoadedFile(bytes: bytes).decodedText)
 
     let kept = text.utf8.withUnsafeBytes { $0.baseAddress }
     #expect(kept != nil)
@@ -35,7 +35,7 @@ struct EncodingDetectionTests {
   func byteOrderMarkDecidesTheEncodingAndIsDropped(encoding: TextEncoding) throws {
     let bytes = try fileBytes("Grüße, 東京 😀\r\n", in: encoding, byteOrderMark: true)
 
-    let file = try LoadedFile(bytes: bytes)
+    let file = LoadedFile(bytes: bytes)
     let text = try #require(file.decodedText)
 
     #expect(text.encoding == encoding)
@@ -48,7 +48,7 @@ struct EncodingDetectionTests {
   @Test func windows1252IsRecognized() throws {
     let bytes = try fileBytes("“Grüße” – 5 €\n", in: .windows1252)
 
-    let text = try #require(try LoadedFile(bytes: bytes).decodedText)
+    let text = try #require(LoadedFile(bytes: bytes).decodedText)
 
     #expect(text.encoding == .windows1252)
     #expect(text.text == "“Grüße” – 5 €\n")
@@ -56,14 +56,14 @@ struct EncodingDetectionTests {
   }
 
   @Test func singleNonASCIIByteIsDecodedAsSingleByteText() throws {
-    let text = try #require(try LoadedFile(bytes: Data([0xE4])).decodedText)
+    let text = try #require(LoadedFile(bytes: Data([0xE4])).decodedText)
 
     #expect([TextEncoding.windows1252, .isoLatin1].contains(text.encoding))
     #expect(text.text == "ä")
   }
 
   @Test func byteUndefinedInWindows1252FallsBackToLatin1() throws {
-    let text = try #require(try LoadedFile(bytes: Data([0x41, 0x81, 0x0A])).decodedText)
+    let text = try #require(LoadedFile(bytes: Data([0x41, 0x81, 0x0A])).decodedText)
 
     #expect(text.encoding == .isoLatin1)
     #expect(text.text == "A\u{81}\n")
@@ -73,7 +73,7 @@ struct EncodingDetectionTests {
     let prefix = try fileBytes(String(repeating: "Grüße\n", count: 2000), in: .utf8)
     let bytes = prefix + Data([0xFF]) + Data("tail\n".utf8)
 
-    let text = try #require(try LoadedFile(bytes: bytes).decodedText)
+    let text = try #require(LoadedFile(bytes: bytes).decodedText)
 
     #expect(text.encoding != .utf8)
     #expect(text.text.hasSuffix("tail\n"))
@@ -82,14 +82,14 @@ struct EncodingDetectionTests {
   @Test func truncatedSequenceAtTheEndIsNotUTF8() throws {
     let bytes = Data("price: ".utf8) + Data([0xE2, 0x82])
 
-    let text = try #require(try LoadedFile(bytes: bytes).decodedText)
+    let text = try #require(LoadedFile(bytes: bytes).decodedText)
 
     #expect(text.encoding != .utf8)
     #expect(text.text.hasPrefix("price: "))
   }
 
   @Test func byteOrderMarkWithInvalidContentFallsThrough() throws {
-    let text = try #require(try LoadedFile(bytes: Data([0xFF, 0xFE, 0x41])).decodedText)
+    let text = try #require(LoadedFile(bytes: Data([0xFF, 0xFE, 0x41])).decodedText)
 
     #expect([TextEncoding.windows1252, .isoLatin1].contains(text.encoding))
     #expect(!text.hasByteOrderMark)
@@ -99,14 +99,14 @@ struct EncodingDetectionTests {
   @Test func utf16TextStartingWithNULIsNotTakenForUTF32() throws {
     let bytes = Data([0xFF, 0xFE, 0x00, 0x00, 0x41, 0x00])
 
-    let text = try #require(try LoadedFile(bytes: bytes).decodedText)
+    let text = try #require(LoadedFile(bytes: bytes).decodedText)
 
     #expect(text.encoding == .utf16LittleEndian)
     #expect(text.text == "\u{0}A")
   }
 
   @Test func emptyFileIsEmptyUTF8Text() throws {
-    let text = try #require(try LoadedFile(bytes: Data()).decodedText)
+    let text = try #require(LoadedFile(bytes: Data()).decodedText)
 
     #expect(text.encoding == .utf8)
     #expect(!text.hasByteOrderMark)
@@ -116,7 +116,7 @@ struct EncodingDetectionTests {
   }
 
   @Test func byteOrderMarkAloneIsEmptyText() throws {
-    let text = try #require(try LoadedFile(bytes: Data([0xEF, 0xBB, 0xBF])).decodedText)
+    let text = try #require(LoadedFile(bytes: Data([0xEF, 0xBB, 0xBF])).decodedText)
 
     #expect(text.encoding == .utf8)
     #expect(text.hasByteOrderMark)
@@ -124,23 +124,23 @@ struct EncodingDetectionTests {
     #expect(text.utf8.isEmpty)
   }
 
-  @Test func nulByteMakesTheFileBinary() throws {
-    let file = try LoadedFile(bytes: Data([0x89, 0x50, 0x4E, 0x47, 0x00, 0x0A]))
+  @Test func nulByteMakesTheFileBinary() {
+    let file = LoadedFile(bytes: Data([0x89, 0x50, 0x4E, 0x47, 0x00, 0x0A]))
 
     #expect(file.isBinary)
     #expect(file.decodedText == nil)
   }
 
-  @Test func nulInTheLastProbedByteMakesTheFileBinary() throws {
+  @Test func nulInTheLastProbedByteMakesTheFileBinary() {
     let bytes = Data(repeating: 0x61, count: 8191) + Data([0x00])
 
-    #expect(try LoadedFile(bytes: bytes).isBinary)
+    #expect(LoadedFile(bytes: bytes).isBinary)
   }
 
   @Test func nulAfterTheProbedBytesKeepsTheFileText() throws {
     let bytes = Data(repeating: 0x61, count: 8192) + Data([0x00])
 
-    let text = try #require(try LoadedFile(bytes: bytes).decodedText)
+    let text = try #require(LoadedFile(bytes: bytes).decodedText)
 
     #expect(text.encoding == .utf8)
     #expect(text.utf8 == bytes)
@@ -149,8 +149,8 @@ struct EncodingDetectionTests {
   @Test func utf16WithoutByteOrderMarkNeedsAGivenEncoding() throws {
     let bytes = try fileBytes("Hello", in: .utf16LittleEndian)
 
-    #expect(try LoadedFile(bytes: bytes).isBinary)
-    let text = try #require(try LoadedFile(bytes: bytes, encoding: .utf16LittleEndian).decodedText)
+    #expect(LoadedFile(bytes: bytes).isBinary)
+    let text = try #require(LoadedFile(bytes: bytes, encoding: .utf16LittleEndian).decodedText)
     #expect(text.text == "Hello")
     #expect(!text.hasByteOrderMark)
   }
@@ -158,7 +158,7 @@ struct EncodingDetectionTests {
   @Test func givenEncodingOverridesDetection() throws {
     let bytes = try fileBytes("Grüße\n", in: .windows1252)
 
-    let text = try #require(try LoadedFile(bytes: bytes, encoding: .macRoman).decodedText)
+    let text = try #require(LoadedFile(bytes: bytes, encoding: .macRoman).decodedText)
 
     #expect(text.encoding == .macRoman)
     #expect(text.text == String(data: bytes, encoding: .macOSRoman))
@@ -180,7 +180,7 @@ struct EncodingDetectionTests {
   }
 
   @Test func givenEncodingReadsABinaryFileAsText() throws {
-    let text = try #require(try LoadedFile(bytes: Data("a\0b".utf8), encoding: .utf8).decodedText)
+    let text = try #require(LoadedFile(bytes: Data("a\0b".utf8), encoding: .utf8).decodedText)
 
     #expect(text.text == "a\0b")
   }
@@ -188,8 +188,8 @@ struct EncodingDetectionTests {
   @Test func givenEncodingDropsOnlyItsOwnByteOrderMark() throws {
     let marked = try fileBytes("A", in: .utf8, byteOrderMark: true)
 
-    let utf8 = try #require(try LoadedFile(bytes: marked, encoding: .utf8).decodedText)
-    let latin1 = try #require(try LoadedFile(bytes: marked, encoding: .isoLatin1).decodedText)
+    let utf8 = try #require(LoadedFile(bytes: marked, encoding: .utf8).decodedText)
+    let latin1 = try #require(LoadedFile(bytes: marked, encoding: .isoLatin1).decodedText)
 
     #expect(utf8.hasByteOrderMark)
     #expect(utf8.text == "A")

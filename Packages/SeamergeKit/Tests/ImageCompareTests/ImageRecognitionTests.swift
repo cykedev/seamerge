@@ -67,7 +67,7 @@ struct ImageRecognitionTests {
       [TestImages.image(width: 64, height: 64) { x, y in [x * 4, y * 4, (x ^ y) * 4, 255] }],
       as: type)
 
-    let file = try LoadedFile(bytes: bytes.prefix(60))
+    let file = LoadedFile(bytes: bytes.prefix(60))
 
     #expect(file.isBinary)
     #expect(ImageFile(file: file) == nil)
@@ -79,7 +79,7 @@ struct ImageRecognitionTests {
   func fileCutInItsPixelDataIsNoImage(type: UTType, percent: Int) throws {
     let bytes = try TestImages.file([TestImages.noise(width: 256, height: 256)], as: type)
 
-    let file = try LoadedFile(bytes: bytes.prefix(bytes.count * percent / 100))
+    let file = LoadedFile(bytes: bytes.prefix(bytes.count * percent / 100))
 
     #expect((ImageFile(file: file) == nil) == (percent < 100))
   }
@@ -87,10 +87,10 @@ struct ImageRecognitionTests {
   /// A TIFF with its directory in front of the pixels keeps the directory when it is cut in the
   /// pixels; the strips it declares tell.
   @Test(arguments: [50, 90, 99, 100])
-  func tiffWithItsDirectoryInFrontCutInItsPixelsIsNoImage(percent: Int) throws {
+  func tiffWithItsDirectoryInFrontCutInItsPixelsIsNoImage(percent: Int) {
     let bytes = DirectoryFirstTIFF.noise(width: 64, height: 64, seed: 1)
 
-    let file = try LoadedFile(bytes: bytes.prefix(bytes.count * percent / 100))
+    let file = LoadedFile(bytes: bytes.prefix(bytes.count * percent / 100))
 
     #expect(file.isBinary)
     #expect((ImageFile(file: file) == nil) == (percent < 100))
@@ -101,13 +101,13 @@ struct ImageRecognitionTests {
     let bytes = try TestImages.file(
       [TestImages.noise(width: 64, height: 64)], as: #require(UTType(identifier)))
 
-    #expect(try ImageFile(file: LoadedFile(bytes: bytes)) == nil)
+    #expect(ImageFile(file: LoadedFile(bytes: bytes)) == nil)
   }
 
-  @Test func binaryFileOfNoKnownFormatIsNoImage() throws {
+  @Test func binaryFileOfNoKnownFormatIsNoImage() {
     let bytes = Data((0..<4096).map { UInt8(truncatingIfNeeded: $0 &* 2_654_435_761 >> 7) })
 
-    let file = try LoadedFile(bytes: bytes)
+    let file = LoadedFile(bytes: bytes)
 
     #expect(file.isBinary)
     #expect(ImageFile(file: file) == nil)
@@ -123,7 +123,7 @@ struct ImageRecognitionTests {
     context.endPDFPage()
     context.closePDF()
 
-    #expect(try ImageFile(file: LoadedFile(bytes: data as Data)) == nil)
+    #expect(ImageFile(file: LoadedFile(bytes: data as Data)) == nil)
   }
 
   @Test func animationShowsItsFirstFrame() throws {

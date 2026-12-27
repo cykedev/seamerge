@@ -48,7 +48,7 @@ struct RoundTripTests {
     throws
   {
     for sample in try samples(in: encoding, lineEnding: lineEnding) {
-      let file = try LoadedFile(bytes: sample.bytes)
+      let file = LoadedFile(bytes: sample.bytes)
       // Without a byte order mark, UTF-16 and UTF-32 text holds NUL bytes and reads as binary.
       if encoding != .utf8, encoding.supportsByteOrderMark, !sample.hasByteOrderMark {
         #expect(file.isBinary)

@@ -153,14 +153,7 @@ struct ImageSides: Sendable {
   /// Reads the side `file` of a comparison as an SVG document.
   private static func drawing(of file: SourceFile) -> Content {
     if let url = file.url, FileOrigin(url: url) == .missing { return .missing }
-    let loaded: LoadedFile
-    do {
-      loaded = try LoadedFile(bytes: file.bytes)
-    } catch {
-      logger.error("Cannot read a side as text to draw it: \(String(describing: error))")
-      return .other
-    }
-    return ImageFile(svgFile: loaded).map { .image(ShownImage(file: $0)) }
+    return ImageFile(svgFile: LoadedFile(bytes: file.bytes)).map { .image(ShownImage(file: $0)) }
       ?? .other
   }
 

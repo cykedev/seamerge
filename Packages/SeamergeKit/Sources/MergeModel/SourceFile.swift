@@ -40,15 +40,7 @@ public struct SourceFile: Sendable {
 
   /// Creates a file from its bytes and recognizes their encoding.
   public init(bytes: Data, label: String, url: URL? = nil) {
-    let loaded: LoadedFile
-    do {
-      loaded = try LoadedFile(bytes: bytes)
-    } catch {
-      // The initializer throws only for bytes that are not valid in an encoding it is given;
-      // asked to recognize the encoding, it finds one for any bytes.
-      preconditionFailure("Recognizing the encoding of bytes never fails: \(error)")
-    }
-    self.init(loaded, label: label, url: url)
+    self.init(LoadedFile(bytes: bytes), label: label, url: url)
   }
 
   /// Creates a file from bytes that are text in `encoding`, as written for it, without
