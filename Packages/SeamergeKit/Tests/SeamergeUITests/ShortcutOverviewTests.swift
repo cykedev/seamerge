@@ -9,7 +9,7 @@ import Testing
 @Suite struct ShortcutOverviewTests {
   @Test func mergeListsItsMenusWithGoFirstAndEveryShortcutOfTheMenus() {
     let overview = ShortcutOverview(kind: .merge)
-    #expect(overview.groups.map(\.menu) == [.go, .merge, .compare, .view, .file])
+    #expect(overview.groups.map(\.menu) == [.go, .merge, .compare, .edit, .view, .file])
     for group in overview.groups {
       for entry in group.entries {
         let key = entry.command?.keyEquivalent(in: .merge)
@@ -17,15 +17,26 @@ import Testing
       }
     }
     let listed = Set(overview.groups.flatMap(\.entries).compactMap(\.command))
-    // The Edit menu holds the standard commands of finding, which the overview leaves out as it
-    // leaves out Copy.
-    let editCommands = Set(SessionCommand.groups(in: .edit).joined())
     let withKeys = SessionCommand.allCases.filter {
-      !editCommands.contains($0)
-        && ($0.keyEquivalent(in: .merge) != nil || !$0.blockModeKeys(in: .merge).isEmpty)
+      $0.keyEquivalent(in: .merge) != nil || !$0.blockModeKeys(in: .merge).isEmpty
     }
     #expect(Set(withKeys).subtracting(listed).isEmpty)
-    #expect(listed.isDisjoint(with: editCommands))
+  }
+
+  @Test func commandsOfFindingStandInTheEditGroupWithTheirShortcuts() throws {
+    func edit(_ kind: Session.Kind) throws -> [ShortcutOverview.Entry] {
+      try #require(ShortcutOverview(kind: kind).groups.first { $0.menu == .edit }).entries
+    }
+    let comparison = try edit(.diff)
+    #expect(comparison.first { $0.command == .find }?.shortcut == "⌘F")
+    #expect(comparison.first { $0.command == .findNext }?.shortcut == "⌘G")
+    #expect(comparison.first { $0.command == .filterFiles }?.shortcut == "⇧⌘F")
+    // Only a merge has a result to replace in, and it has no list of files.
+    #expect(!comparison.contains { $0.command == .findAndReplace })
+    let merge = try edit(.merge)
+    #expect(merge.first { $0.command == .find }?.shortcut == "⌘F")
+    #expect(merge.first { $0.command == .findAndReplace }?.shortcut == "⌥⌘F")
+    #expect(!merge.contains { $0.command == .filterFiles })
   }
 
   @Test func shortcutsAreSpelledAsTheMenusShowThem() throws {

@@ -109,13 +109,19 @@ struct ShortcutOverview {
     }
   }
 
-  /// Go first, since moving through the changes is what one does most, then the decisions.
-  private static let menuOrder: [SessionCommand.Menu] = [.go, .merge, .compare, .view, .file]
+  /// The menus in the order the overview lists them.
+  ///
+  /// Go first, since moving through the changes is what one does most, then the decisions. The
+  /// Edit menu gives its commands of finding; its standard ones, such as Copy, are no commands
+  /// of the session.
+  private static let menuOrder: [SessionCommand.Menu] = [
+    .go, .merge, .compare, .edit, .view, .file,
+  ]
 
   /// The commands that only a merge has: a comparison has neither conflicts nor a result.
   private static let mergeCommands: Set<SessionCommand> = Set(
     SessionCommand.groups(in: .merge).joined()
-  ).union([.nextConflict, .previousConflict, .toggleBase, .toggleResultMaximized])
+  ).union([.nextConflict, .previousConflict, .toggleBase, .toggleResultMaximized, .findAndReplace])
 
   /// The commands that only a comparison has: a merge takes the text of a side with Use A and
   /// Use B.
