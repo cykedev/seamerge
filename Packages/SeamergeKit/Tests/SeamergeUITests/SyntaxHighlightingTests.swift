@@ -36,6 +36,23 @@ import TextBasics
     #expect(keyword == PaneToken(range: 0..<6, kind: .keyword))
   }
 
+  /// The line endings of Windows, throughout a file or in some of its lines, end a line for the
+  /// lexer as they do for the pane.
+  @Test(arguments: ["\n", "\r\n"])
+  func linesOfAnyEndingKeepTheirOwnTokens(ending: String) async throws {
+    let text = "import AppKit\r\nlet a = 1\(ending)// note\(ending)return\n"
+
+    let lexed = await SessionSyntax.lex(text, as: LanguageDescription(fileName: "a.swift"))
+    let tokens = SyntaxTokens(lexed)
+
+    #expect(lexed.lineCount == 5)
+    #expect(tokens.tokens(inLine: 0).first == PaneToken(range: 0..<6, kind: .keyword))
+    #expect(tokens.tokens(inLine: 1).first == PaneToken(range: 0..<3, kind: .keyword))
+    #expect(tokens.tokens(inLine: 2) == [PaneToken(range: 0..<7, kind: .comment)])
+    #expect(tokens.tokens(inLine: 3) == [PaneToken(range: 0..<6, kind: .keyword)])
+    #expect(tokens.tokens(inLine: 4).isEmpty)
+  }
+
   @Test(arguments: Input.allCases)
   func typingInTheResultLexesItAgainAtOnce(input: Input) async throws {
     let controller = try Windows.controller(for: try await SyntaxFixture.merge())

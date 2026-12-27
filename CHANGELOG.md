@@ -27,6 +27,7 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 - Names of files and arguments in messages of the `seamerge` command can no longer change the title, the colors or the screen of the terminal.
 - Seamerge copies a file of `git difftool` into its cache only if it is the very file that the `seamerge` command checked, and the command exits with 2 for a folder that it cannot read. Up to 1.1.0, another program could swap a folder in the path of a file for a link in between and so have a different file copied.
 - Resolve Manually on an empty block after a last line without a line ending gives the block a line of its own instead of joining the line above.
+- The colors of the syntax stay on their lines in a file with the line endings of Windows. Up to 1.1.0, every line after the first such line ending took the colors of a later one, or none.
 - A search that finds nothing clears the marks of the search before, and VoiceOver says "No matches" each time.
 
 ## [1.1.0] - 2026-12-17
