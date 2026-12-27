@@ -265,6 +265,11 @@ package final class PaneSearch: NSObject {
     if [.showFindInterface, .showReplaceInterface, .setSearchString].contains(action) {
       finderDidBeginSearch()
     }
+    if [.nextMatch, .previousMatch].contains(action), findBar.isFindBarVisible,
+      !findBar.holdsSearchFocus, !matchesAreCurrent
+    {
+      findMatches()
+    }
   }
 
   /// Whether the find command of `item`, whose tag is an `NSTextFinder.Action`, can be carried
@@ -466,7 +471,8 @@ package final class PaneSearch: NSObject {
   ///
   /// The finder drops its matches once the focus leaves the search field, as after Find Next or
   /// on the way to the field for replacing; they hold all the same until the text or the panes
-  /// change, and stay while the bar is open.
+  /// change, and stay while the bar is open. From then on ``findMatches()`` finds them until the
+  /// search field has the focus again.
   private func matchesDidChange() {
     guard findBar.isFindBarVisible else { return showMatches(.none) }
     guard matchesInPreparation == nil else {
@@ -482,9 +488,26 @@ package final class PaneSearch: NSObject {
     // handed over matches; the user may have typed on while it searched.
     let searchedFor = searchesSinceHandOver <= 1 ? lastSearchText : ""
     searchesSinceHandOver = 0
+    prepareMatches(of: searchedFor, in: text) { await Self.ranges(of: values as NSArray) }
+  }
+
+  /// Finds and marks the matches of the find bar in the text as it is now, as the finder does
+  /// only while its search field has the focus.
+  private func findMatches() {
+    guard matchesInPreparation == nil, let pattern else { return }
+    let text = searchText()
+    prepareMatches(of: pattern.text, in: text) { await pattern.matches(in: text) }
+  }
+
+  /// Marks the matches of `searchedFor` in `text`, whose ranges `finding` gives, in their panes
+  /// once they are placed there, and then those that the finder found meanwhile.
+  private func prepareMatches(
+    of searchedFor: String, in text: SearchText,
+    finding: @escaping @MainActor () async -> [Range<Int>]
+  ) {
     let grids = panes.map(\.textView.grid)
     matchesInPreparation = Task {
-      let ranges = await Self.ranges(of: values as NSArray)
+      let ranges = await finding()
       // Cancelled once the text or the panes changed.
       guard !Task.isCancelled else { return }
       let found = await placing(ranges, text, grids)

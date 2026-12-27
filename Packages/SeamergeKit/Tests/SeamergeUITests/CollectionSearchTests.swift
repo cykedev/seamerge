@@ -191,6 +191,32 @@ struct CollectionSearchTests {
     }
   }
 
+  /// The finder marks matches only while its search field has the focus; with the focus in the
+  /// filter of the list, the file that Find Next goes on to shows them all the same.
+  @Test func matchesOfTheNextFileAreMarkedWithTheFocusInTheFilter() async throws {
+    try await FindPasteboard.preserving {
+      let hold = FileSearchHold()
+      let (controller, driver) = try await window(
+        of: Self.commit(in: try SampleCollections.folder()), hold: hold)
+      defer { controller.window?.close() }
+      let fileList = try #require(controller.collectionLayout?.fileList)
+      controller.window?.makeFirstResponder(fileList.filterField)
+      controller.fileList(fileList, didChangeFilter: "Payments")
+
+      try await findUntilTheFilesAreSearched(with: driver)
+
+      #expect(shownPath(of: controller) == "Sources/Payments/Payment.swift")
+      while !driver.search.matchesAreCurrent, !Task.isCancelled {
+        await Task.yield()
+      }
+      #expect(driver.search.matches.map(\.range) == [22..<29])
+      #expect(driver.search.panesWithMatches.first === controller.layout.sourcePane(.b))
+      let editor = controller.window?.firstResponder as? NSText
+      #expect(editor?.delegate === fileList.filterField)
+      #expect(driver.announcements.last == "Payment.swift, 1 match")
+    }
+  }
+
   @Test func identicalUnreadableAndImageFilesArePassedOver() async throws {
     try await FindPasteboard.preserving {
       let folder = try SampleCollections.folder()

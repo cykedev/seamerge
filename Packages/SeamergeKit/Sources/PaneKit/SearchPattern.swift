@@ -55,14 +55,29 @@ package struct SearchPattern: Sendable, Equatable {
 
   /// The number of matches in `string`, one after the other, as Find Next goes through them.
   package func matchCount(in string: String) -> Int {
+    matches(in: string).count
+  }
+
+  /// The matches in the text of a search, one after the other, found away from the main actor;
+  /// those found so far once the task is cancelled.
+  @concurrent
+  func matches(in text: SearchText) async -> [Range<Int>] {
+    matches(in: text.string)
+  }
+
+  /// The matches in `string`, in UTF-16 code units, one after the other; those found so far
+  /// once the task is cancelled.
+  private func matches(in string: String) -> [Range<Int>] {
     let text = string as NSString
-    var count = 0
+    var matches: [Range<Int>] = []
     var start = 0
-    while let match = firstMatch(in: text, within: start..<text.length, backwards: false) {
-      count += 1
+    while !Task.isCancelled,
+      let match = firstMatch(in: text, within: start..<text.length, backwards: false)
+    {
+      matches.append(match)
       start = match.upperBound
     }
-    return count
+    return matches
   }
 
   /// The first match that lies wholly within `range` of `string`, in UTF-16 code units, or the

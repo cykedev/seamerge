@@ -46,7 +46,8 @@ extension PaneSearch {
   /// The finder searches as the user types only when the search text changes, so that it marks
   /// no match in text that the panes show anew, as another file. Opening the find bar anew
   /// searches again; it would take the focus and select the search text, so it is done only
-  /// while the search field has the focus, and the selection of the field stays as it was.
+  /// while the search field has the focus, and the selection of the field stays as it was. With
+  /// the focus elsewhere, Find Next and Find Previous mark the matches themselves.
   package func findMatchesAgain() -> Bool {
     guard findBar.isFindBarVisible, findBar.holdsSearchFocus,
       let editor = findBar.window?.firstResponder as? NSTextView

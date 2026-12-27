@@ -190,6 +190,36 @@ extension PaneSearchFinderTests {
       panes.search.perform(.hideFindInterface)
     }
   }
+
+  /// With the focus outside the search field, where the finder marks nothing, Find Next and
+  /// Find Previous mark the matches of a text shown anew.
+  @Test(arguments: [NSTextFinder.Action.nextMatch, .previousMatch])
+  func findCommandMarksTheMatchesOfTextShownAnewWithTheFocusElsewhere(
+    action: NSTextFinder.Action
+  ) async throws {
+    try await FindPasteboard.preserving {
+      let panes = SearchPanes()
+      defer { panes.window.close() }
+      panes.search.perform(.showFindInterface)
+      let field = try findField(of: panes.search)
+      try enter("needle", into: field, in: panes.window)
+      await panes.observer.waitForMatches {
+        panes.search.matchesAreCurrent && panes.search.matchCount == 7
+      }
+      panes.window.makeFirstResponder(panes.a.documentView)
+      panes.a.content = PaneContent(text: "x needle\nneedle", lineNumbers: [0, 1])
+      panes.search.sections = [PaneSearch.Section(pane: panes.a, rows: 0..<2)]
+      #expect(!panes.search.matchesAreCurrent)
+
+      panes.search.perform(action)
+      await panes.observer.waitForMatches { panes.search.matchesAreCurrent }
+
+      #expect(panes.search.matches.map(\.range) == [2..<8, 9..<15])
+      #expect(panes.window.firstResponder === panes.a.documentView)
+      panes.search.perform(.hideFindInterface)
+      #expect(panes.search.matches.isEmpty)
+    }
+  }
 }
 
 extension SearchPanes {
