@@ -8,7 +8,8 @@ struct ResolveRequestTests {
   @Test func fileWithConflictMarkersSurvivesEncodingAndDecodingWithItsContext() throws {
     let request = SessionRequest.resolve(
       .init(
-        file: URL(filePath: "/repository/ä b/Login.swift"),
+        file: URL(filePath: "/link/Login.swift"),
+        checkedFile: URL(filePath: "/repository/ä b/Login.swift"),
         context: .init(
           operation: .rebase, remote: .init(name: .reference("feature"), role: .yourCommit),
           local: .init(name: .reference("main"), role: .rebaseTarget),

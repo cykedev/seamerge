@@ -114,6 +114,16 @@ extension KeyedDecodingContainer {
   func decodeFileURLIfPresent(forKey key: Key) throws -> URL? {
     try contains(key) ? decodeFileURL(forKey: key) : nil
   }
+
+  /// Decodes file URLs from an array of absolute paths, or `nil` if there is none.
+  func decodeFileURLsIfPresent(forKey key: Key) throws -> [URL]? {
+    guard let paths = try decodeIfPresent([String].self, forKey: key) else { return nil }
+    guard paths.allSatisfy({ $0.hasPrefix("/") }) else {
+      throw DecodingError.dataCorruptedError(
+        forKey: key, in: self, debugDescription: "Not every path is absolute.")
+    }
+    return paths.map { URL(filePath: $0, directoryHint: .notDirectory) }
+  }
 }
 
 /// The key under which a message names the copy of Seamerge that sent it: the command-line tool

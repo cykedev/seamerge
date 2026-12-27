@@ -92,6 +92,36 @@ struct MessageTests {
     #expect(folders.repository == URL(filePath: "/repo"))
   }
 
+  /// Versions up to 1.1.0 name no checked files, and read a request that names some as before.
+  @Test func checkedFilesOfFoldersAreReadAndIgnoredByEarlierVersions() throws {
+    /// The folders as 1.1.0 reads them.
+    struct EarlierFolders: Decodable, Equatable {
+      let left: String
+      let right: String
+      let repository: String?
+      let isFromGit: Bool?
+    }
+    var folders = SessionRequest.Folders(
+      left: URL(filePath: "/a"), right: URL(filePath: "/b"), repository: URL(filePath: "/repo"),
+      isFromGit: true)
+    for files in [nil, [], [URL(filePath: "/repo/ä b.txt"), URL(filePath: "/repo/c.txt")]] {
+      folders.checkedFiles = files
+      #expect(try roundTrip(folders) == folders)
+      #expect(
+        try JSONDecoder().decode(EarlierFolders.self, from: JSONEncoder().encode(folders))
+          == EarlierFolders(left: "/a", right: "/b", repository: "/repo", isFromGit: true))
+    }
+
+    let earlier = #"{"left":"/a","right":"/b","repository":"/repo","isFromGit":true}"#
+    let read = try JSONDecoder().decode(SessionRequest.Folders.self, from: Data(earlier.utf8))
+    #expect(read.isFromGit)
+    #expect(read.checkedFiles == nil)
+    let relative = #"{"left":"/a","right":"/b","isFromGit":true,"checkedFiles":["c.txt"]}"#
+    #expect(throws: DecodingError.self) {
+      try JSONDecoder().decode(SessionRequest.Folders.self, from: Data(relative.utf8))
+    }
+  }
+
   @Test func namesOfTheSidesOfFoldersGoAlongOnlyWhereGiven() throws {
     let unnamed = SessionRequest.Folders(left: URL(filePath: "/a"), right: URL(filePath: "/b"))
     var named = unnamed
