@@ -27,7 +27,7 @@ Seamerge shows two files side by side, or a three-way merge with its base, and l
     <source media="(prefers-color-scheme: dark)" srcset="Documentation/Images/screenshot-whitespace-dark.png">
     <img src="Documentation/Images/screenshot-whitespace-light.png" alt="A comparison with Ignore Whitespace Changes chosen in the footer, the sides joined by bands.">
   </picture>
-- **Several files in one window.** When Git or Git-Tower compares several files of one run, Seamerge shows them in one window with a sidebar that groups them by folder. `git difftool --dir-diff` compares two folders the same way.
+- **Several files in one window.** When Git or Git-Tower compares several files of one run, Seamerge shows them in one window with a sidebar that groups them by folder. `git difftool --dir-diff` compares two folders the same way. A renamed file stands once, under its new path.
 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Documentation/Images/screenshot-collection-dark.png">
@@ -67,7 +67,7 @@ Seamerge shows two files side by side, or a three-way merge with its base, and l
 - **Syntax colors with a language choice.** Common languages are highlighted, and you choose the language in the footer or switch the highlighting off.
 - **Line wrapping.** Wrap long lines in all panes, with the rows kept aligned.
 - **Line arrangement.** The toolbar segment Aligned Lines · Connected Sides · Single Column chooses how the lines are laid out. Aligned Lines (`⌥⌘A`) keeps matching lines at the same height. Connected Sides (`⌥⇧⌘A`) shows each side as continuous text, joined by bands that show which lines belong together, in a comparison and in a merge. Single Column (`⌥⌘U`) shows a comparison in one column.
-- **Find and replace.** Find (`⌘F`) searches all panes of a window, and Find and Replace (`⌥⌘F`) in a merge replaces in the result only. Replace All is one undo step.
+- **Find and replace.** Find (`⌘F`) searches all panes of a window, Find Next (`⌘G`) goes on into the next file of a window with several files, and Find and Replace (`⌥⌘F`) in a merge replaces in the result only. Replace All is one undo step.
 - **Ignore rules.** Settings ▸ Ignored Text holds rules for text that a comparison should leave out, such as timestamps, UUIDs and memory addresses, and your own patterns. Compare ▸ Use Ignore Rules applies them to a comparison.
 - **Export as patch.** File ▸ Export as Patch… and Edit ▸ Copy as Patch write the changes as a unified diff. `git apply` takes the patch; see the [user guide](Documentation/UserGuide.md#export-as-patch).
 - **Open a patch.** `git diff | seamerge` opens the changes of a unified diff in a read-only window; see [Opening a patch](Documentation/UserGuide.md#opening-a-patch).
@@ -261,7 +261,7 @@ Each window opens where the last window of its kind was closed, with the size it
 | Show details of the side with the focus | ⌥⌘I |
 | Zoom in, zoom out, actual size (zoom steps from 9 to 24 pt) | ⌘+, ⌘-, ⌘0 |
 | Zoom to fit (images) | ⌘9 |
-| Show the other side of an image in Single Column, when no text has the focus | Space |
+| Show the other image in Toggle, when no text has the focus | Space |
 | Settings | ⌘, |
 
 The full list is in the menus and in the window **Help ▸ Keyboard Shortcuts**.
