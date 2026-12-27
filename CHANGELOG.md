@@ -28,6 +28,10 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 - Resolve Manually on an empty block after a last line without a line ending gives the block a line of its own instead of joining the line above.
 - The colors of the syntax stay on their lines in a file with the line endings of Windows. Up to 1.1.0, every line after the first such line ending took the colors of a later one, or none.
 - A search that finds nothing clears the marks of the search before, and VoiceOver says "No matches" each time.
+- A window that compares two folders, also from `git difftool --dir-diff`, opens with the first file of its list, unless the comparison takes longer than a second. Up to 1.1.0, it opened with the first file whose change showed without reading it, often one further down.
+- The subtitle of a window is no longer cut off with "…" when the window opens or beside the list of files; where it does not fit, it leaves out whole parts.
+- VoiceOver no longer says "No matches" for a search that is still under way. Up to 1.1.0, it said so before the number of matches, mostly after the first letters.
+- Set Up Git Integration changes your own Git configuration also when a `git difftool` with other configuration variables, such as `GIT_CONFIG_GLOBAL`, had started Seamerge.
 
 ## [1.1.0] - 2026-12-17
 
