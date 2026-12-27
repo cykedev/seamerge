@@ -69,7 +69,7 @@ public final class SessionWindowController: NSWindowController {
   /// The undo manager of the window, which belongs to this session alone.
   let sessionUndoManager: UndoManager
 
-  private var summary: SessionSummary
+  private(set) var summary: SessionSummary
 
   /// Whether the window has reported how the session ended.
   private(set) var hasFinished = false
@@ -498,6 +498,8 @@ public final class SessionWindowController: NSWindowController {
     window.contentViewController = collectionLayout ?? contentController
     contentController.showsFooter = settings.showsFooter
     window.toolbar = toolbar.toolbar
+    toolbar.countDidResize = { [weak self] in self?.fitSubtitleAfterLayout() }
+    collectionLayout?.contentDidResize = { [weak self] in self?.fitSubtitleAfterLayout() }
     toolbar.insertArrangementOnce(rememberingIn: settings)
     toolbar.insertImageViewChoiceOnce(rememberingIn: settings)
     window.setContentSize(WindowMetrics.defaultContentSize)
@@ -693,14 +695,30 @@ public final class SessionWindowController: NSWindowController {
   /// Shows as much of the subtitle as the room before the count in the middle of the toolbar
   /// allows; the rest stays in the title that VoiceOver reads.
   ///
-  /// The subtitle stands below the title, after the buttons of the window. Until the toolbar is
-  /// laid out, its middle stands for the start of the number.
+  /// Until the toolbar is laid out, its middle stands for the start of the number; the subtitle
+  /// is fitted again once the number has its place.
   private func updateSubtitle() {
     guard let window else { return }
     let end = toolbar.countMinX ?? window.frame.width / 2
-    let width = end - WindowMetrics.titlebarControlsWidth - WindowMetrics.toolbarSpacing
+    let width = end - titleMinX - WindowMetrics.toolbarSpacing
     window.subtitle = summary.subtitle(
       fittingWidth: width, font: .preferredFont(forTextStyle: .subheadline))
+  }
+
+  /// The left edge of the title and the subtitle in the coordinates of the window: after the
+  /// buttons of the window and the button of the sidebar, or beside the sidebar in view.
+  private var titleMinX: CGFloat {
+    guard let collectionLayout, collectionLayout.hasList else {
+      return WindowMetrics.titlebarControlsWidth
+    }
+    return max(
+      WindowMetrics.titlebarControlsWidth + WindowMetrics.sidebarButtonWidth,
+      collectionLayout.contentMinX + WindowMetrics.titleInset)
+  }
+
+  /// Fits the subtitle once the layout under way has given the title and the number their places.
+  func fitSubtitleAfterLayout() {
+    Task { [weak self] in self?.updateSubtitle() }
   }
 
   @objc private func accessibilityDisplayOptionsDidChange(_ notification: Notification) {

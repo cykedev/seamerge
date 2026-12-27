@@ -31,6 +31,17 @@ final class CollectionSplitViewController: NSSplitViewController {
   /// Learns when the list comes into view or goes out of it.
   var sidebarDidChange: () -> Void = {}
 
+  /// Learns when the panes beside the list have moved or changed their width, as with the divider
+  /// or while the list slides in or out.
+  var contentDidResize: () -> Void = {}
+
+  /// The left edge of the panes beside the list in the coordinates of the window: that of the
+  /// window while the list is hidden.
+  var contentMinX: CGFloat {
+    let view = contentItem.viewController.view
+    return view.convert(view.bounds, to: nil).minX
+  }
+
   private let contentItem: NSSplitViewItem
   private let settings: UserSettings
 
@@ -62,6 +73,11 @@ final class CollectionSplitViewController: NSSplitViewController {
     super.toggleSidebar(sender)
     settings.showsFileList = shows
     sidebarDidChange()
+  }
+
+  override func splitViewDidResizeSubviews(_ notification: Notification) {
+    super.splitViewDidResizeSubviews(notification)
+    contentDidResize()
   }
 
   override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {

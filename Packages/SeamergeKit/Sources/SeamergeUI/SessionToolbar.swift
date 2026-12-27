@@ -96,13 +96,25 @@ final class SessionToolbar: NSObject {
     toolbar.autosavesConfiguration = true
     toolbar.centeredItemIdentifiers =
       kind == .merge ? [.conflictCount, .conflictNavigation] : [.changeCount, .changeNavigation]
+    countView.postsFrameChangedNotifications = true
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(countFrameDidChange(_:)), name: NSView.frameDidChangeNotification,
+      object: countView)
   }
+
+  /// Called as the toolbar gives the count in its middle a new width, as after the window opened
+  /// or for another count; the count moves to its place in the same pass of the layout.
+  var countDidResize: () -> Void = {}
 
   /// The left edge of the count in the middle in the coordinates of the window, once the
   /// toolbar has laid it out.
   var countMinX: CGFloat? {
     guard countView.window != nil, countView.frame.width > 0 else { return nil }
     return countView.convert(countView.bounds, to: nil).minX
+  }
+
+  @objc private func countFrameDidChange(_ notification: Notification) {
+    countDidResize()
   }
 
   /// What the toolbar says while the files are being compared, which empty panes tell

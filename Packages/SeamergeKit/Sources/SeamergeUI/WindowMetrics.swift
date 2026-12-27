@@ -77,8 +77,14 @@ enum WindowMetrics {
   /// The part of the window's height that the panes above the result take at first.
   static let sourcesFraction: CGFloat = 0.55
 
-  /// The room the title bar keeps before the title for the window's buttons.
-  static let titlebarControlsWidth: CGFloat = 80
+  /// Where the title starts in the title bar, after the window's buttons.
+  static let titlebarControlsWidth: CGFloat = 106
+
+  /// How much further the title starts after the button that shows the sidebar.
+  static let sidebarButtonWidth: CGFloat = 44
+
+  /// The distance of the title from the edge of the sidebar in view.
+  static let titleInset: CGFloat = 18
 
   /// The least room between the subtitle and the items of the toolbar.
   static let toolbarSpacing: CGFloat = 16
