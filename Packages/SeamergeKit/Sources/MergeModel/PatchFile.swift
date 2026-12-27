@@ -322,20 +322,10 @@ private struct SidesBuilder {
         bytes.append(ASCII.lineFeed)
       }
     }
-    let text: String
-    do {
-      guard case .text(let decoded) = try LoadedFile(bytes: bytes, encoding: encoding).content
-      else {
-        // The content of a file covers binary bytes too, which only recognizing the encoding
-        // finds; bytes decoded in a given encoding are text or throw.
-        preconditionFailure("Bytes decoded in a given encoding are text")
-      }
-      text = decoded.text
-    } catch {
-      // The encoding was recognized from all lines of the file, and lines valid together are
-      // valid apart; should they ever not be, the side shows replacement characters there.
-      text = String(decoding: bytes, as: UTF8.self)
-    }
+    // The encoding was recognized from all lines of the file, and lines valid together are valid
+    // apart; should they ever not be, the side shows replacement characters there.
+    let text =
+      DecodedText(bytes: bytes, encoding: encoding)?.text ?? String(decoding: bytes, as: UTF8.self)
     var split: [String] = []
     split.reserveCapacity(lines.count)
     var line = String.UnicodeScalarView()
