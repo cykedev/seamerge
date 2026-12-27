@@ -202,11 +202,23 @@ final class SessionSyntax {
   /// The tokens of `text` in `language`, lexed away from the main actor.
   @concurrent
   nonisolated static func lex(_ text: String, as language: LanguageDescription) async -> LexedText {
-    // As bytes: a carriage return and a line feed are one character, which no "\n" splits.
-    LexedText(
-      language: language,
-      lines: text.utf8.split(separator: ASCII.lineFeed, omittingEmptySubsequences: false)
-        .lazy.map { Substring($0) })
+    LexedText(language: language, lines: lines(of: text))
+  }
+
+  /// The lines of `text` without their line feeds; a carriage return before one stays.
+  ///
+  /// The text is searched as bytes: a carriage return and a line feed are one character, which
+  /// no "\n" splits. The lines are gathered in one array, as splitting the bytes and turning the
+  /// parts into text would take a second one, large for a file of many short lines.
+  private nonisolated static func lines(of text: String) -> [Substring] {
+    var lines: [Substring] = []
+    var rest = text[...]
+    while let end = rest.utf8.firstIndex(of: ASCII.lineFeed) {
+      lines.append(rest[..<end])
+      rest = rest[rest.utf8.index(after: end)...]
+    }
+    lines.append(rest)
+    return lines
   }
 
   /// The language of the files of `session` in `context`, recognized by the name of the result
