@@ -56,4 +56,16 @@ extension PaneSearch {
     (findBar.window?.firstResponder as? NSTextView)?.setSelectedRange(selection)
     return true
   }
+
+  /// Whether the text in the find bar occurs nowhere in the panes, found out away from the main
+  /// actor: a search whose finder has handed over no matches may still be under way.
+  package func findsNothing() async -> Bool {
+    guard let pattern else { return true }
+    return await !Self.occurs(pattern, in: searchText())
+  }
+
+  @concurrent
+  private static func occurs(_ pattern: SearchPattern, in text: SearchText) async -> Bool {
+    pattern.occurs(in: text.string)
+  }
 }

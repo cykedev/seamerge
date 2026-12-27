@@ -49,6 +49,30 @@ struct SearchAnnouncementTests {
     }
   }
 
+  /// The finder may take longer than the quiet time to hand over its first match; until then the
+  /// search has no matches, which is no result yet.
+  @Test func searchStillUnderWayIsNotHeardAsOneWithoutMatches() async throws {
+    try await withWindow { controller, driver, quietTime in
+      #expect(try driver.send(.find))
+      try driver.type("needle")
+      await quietTime.waitForWait { driver.search.matchCount == 0 }
+      let early = try #require(controller.presentation.searchAnnouncer.waiting)
+      quietTime.pass()
+      await early.value
+      #expect(driver.announcements.isEmpty)
+
+      await quietTime.waitForWait { driver.search.matchCount > 0 }
+      quietTime.pass()
+      await driver.waitForMatches { !driver.announcements.isEmpty }
+
+      #expect(
+        driver.announcements == [
+          SessionPresentation.matchesAnnouncement(
+            matchCount: driver.search.matchCount, paneCount: driver.search.panesWithMatches.count)
+        ])
+    }
+  }
+
   @Test func quickTypingIsHeardOnlyAtItsEnd() async throws {
     try await withWindow { controller, driver, quietTime in
       #expect(try driver.send(.find))

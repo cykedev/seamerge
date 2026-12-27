@@ -145,9 +145,13 @@ extension SessionPresentation: PaneSearchDelegate {
       searchAnnouncer.cancel()
       return
     }
-    searchAnnouncer.say(
-      Self.matchesAnnouncement(
-        matchCount: search.matchCount, paneCount: search.panesWithMatches.count))
+    let (matchCount, paneCount) = (search.matchCount, search.panesWithMatches.count)
+    searchAnnouncer.say { [weak search] in
+      // The finder may take longer than the quiet time to its first match; the search tells of
+      // it then.
+      if matchCount == 0, await search?.findsNothing() != true { return nil }
+      return Self.matchesAnnouncement(matchCount: matchCount, paneCount: paneCount)
+    }
   }
 
   /// Ends the search for good as the window closes, without saying what still waits.
