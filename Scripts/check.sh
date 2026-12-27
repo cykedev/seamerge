@@ -293,7 +293,9 @@ run_sanitized() {
 # main actor, the storage of sessions, which writes and watches files off the
 # main actor, the modules that run processes and talk over sockets, and the
 # service of the sessions, which answers the command across threads while its
-# windows open and close; its tests show windows and run one at a time. Other
+# windows open and close; its tests show windows and run one at a time. Of the
+# windows themselves, only what works off the main actor is looked at: loading
+# a session, exporting a patch, saving, and the search across files. Other
 # tests that show windows stay out; under the sanitizers they would only cost
 # time.
 # So do the tests that hold the lexers to a time limit, which the slower code
@@ -312,6 +314,8 @@ sanitize() {
         --filter '^(FolderCompareTests|GitSupportTests|ImageCompareTests|IntegrationTests|SeamergeCLITests|SessionIPCTests|SessionStorageTests)\.'
       run_sanitized --part panes thread "$1" --filter '^PaneKitTests\.PaneSearch' --no-parallel
       run_sanitized --part sessions thread "$1" --filter '^SessionServiceTests\.' --no-parallel
+      run_sanitized --part windows thread "$1" --no-parallel \
+        --filter '^SeamergeUITests\.(CollectionSearch|PatchExport|SaveSequence|SessionLoading)Tests'
       ;;
   esac
 }
