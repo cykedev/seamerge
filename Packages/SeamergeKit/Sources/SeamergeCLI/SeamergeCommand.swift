@@ -106,7 +106,9 @@ public struct SeamergeCommand: Sendable {
           workingDirectory: workingDirectory, mergedFile: file,
           git: Git(environment: environment, timeout: gitTimeout))
         request = .resolve(
-          SessionRequest.Resolve(file: file, context: SessionRequest.MergeContext(detected)))
+          SessionRequest.Resolve(
+            file: file, checkedFile: try FileCheck.linkFreeFile(file),
+            context: SessionRequest.MergeContext(detected)))
       case .diff(let diff):
         request = try self.request(for: diff, in: workingDirectory, environment: environment)
       case .patch(let arguments):
@@ -348,12 +350,17 @@ public struct SeamergeCommand: Sendable {
     // Two folders are those of `git difftool --dir-diff` where the setup of Git or Tower runs
     // the helper, with `--collect`, or with `--path` from a setup made before `--collect`
     // existed; otherwise the user named two folders.
-    if let folders = try FileCheck.folders(arguments.left, arguments.right, in: directory) {
+    if var folders = try FileCheck.folders(arguments.left, arguments.right, in: directory) {
+      let isFromGit = arguments.isCollecting || arguments.path != nil
+      var checkedFiles: [URL]?
+      if isFromGit {
+        (folders, checkedFiles) = try FileCheck.foldersOfGit(folders.left, folders.right)
+      }
       let repository = Git(environment: environment, timeout: gitTimeout).topLevel(of: directory)
       return .folders(
         SessionRequest.Folders(
           left: folders.left, right: folders.right, repository: repository,
-          isFromGit: arguments.isCollecting || arguments.path != nil,
+          isFromGit: isFromGit, checkedFiles: checkedFiles,
           leftLabel: arguments.leftLabel, rightLabel: arguments.rightLabel))
     }
     var diff = try self.diff(for: arguments, in: directory, environment: environment)
@@ -362,6 +369,8 @@ public struct SeamergeCommand: Sendable {
     // numbers, the run found above the tool may be a shell that starts many of them.
     let total = environment["GIT_DIFF_PATH_TOTAL"].flatMap { Int($0) }
     if arguments.isCollecting, let total, total > 1 {
+      diff.left = try FileCheck.linkFreeFile(diff.left)
+      diff.right = try FileCheck.linkFreeFile(diff.right)
       // Git starts the tool at the top of the working tree, which saves asking it for every file.
       diff.origin = SessionRequest.Origin(
         repository: directory.standardizedFileURL.path(percentEncoded: false),

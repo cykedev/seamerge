@@ -175,6 +175,37 @@ struct GitToolTests {
     }
   }
 
+  /// Git links the changed files of the working tree into a folder of its directory diff, here
+  /// for a working tree reached through a link; the command follows the links to check the files,
+  /// and the folders go to the app as those of Git.
+  @Test func directoryDiffWithLinksIntoTheWorkingTreeGoesToTheApp() async throws {
+    try await withSandbox { sandbox in
+      let repository = try sandbox.makeRepository("diff")
+      let alias = sandbox.directory.appending(path: "alias", directoryHint: .isDirectory)
+      try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: repository)
+      let tool = try sandbox.configureTool()
+      var app = try ScriptedApp(at: sandbox.socketURL, ending: .close(.saved))
+
+      let (gitResult, result) = try await runGit(
+        ["difftool", "--dir-diff"], in: alias, sandbox: sandbox
+      ) {
+        try await tool.runNextInvocation(of: sandbox.command())
+      }
+
+      #expect(result == CommandResult(exitStatus: 0))
+      #expect(gitResult.status == 0, "\(gitResult.output)")
+      guard case .folders(let folders) = try await app.nextRequest() else {
+        Issue.record("The folders were not sent as a directory diff")
+        return
+      }
+      #expect(folders.isFromGit)
+      #expect(
+        folders.repository?.resolvingSymlinksInPath().path
+          == repository.resolvingSymlinksInPath().path)
+      await app.stop()
+    }
+  }
+
   @Test func failedComparisonEndsTheRun() async throws {
     try await withSandbox { sandbox in
       let repository = try sandbox.makeRepository("diff")

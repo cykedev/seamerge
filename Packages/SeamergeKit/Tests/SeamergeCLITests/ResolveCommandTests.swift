@@ -28,6 +28,23 @@ struct ResolveCommandTests {
     }
   }
 
+  /// A link names the window; the app reads the file by the path that the command read.
+  @Test func fileBehindALinkGoesToTheAppByItsNameAndItsPlace() async throws {
+    try await withSandbox { sandbox in
+      var app = try ScriptedApp(at: sandbox.socketURL, ending: .close(.saved))
+      let file = try sandbox.makeFile("temporary.4711", text: Self.conflicted)
+      let link = sandbox.directory.appending(path: "Login.swift")
+      try FileManager.default.createSymbolicLink(at: link, withDestinationURL: file)
+
+      #expect(await sandbox.run(["resolve", "Login.swift"]) == CommandResult(exitStatus: 0))
+
+      let resolve = try #require(try await app.nextRequest().resolve)
+      #expect(resolve.file.path == link.standardizedFileURL.path)
+      #expect(resolve.checkedFile?.path == file.standardizedFileURL.path)
+      await app.stop()
+    }
+  }
+
   @Test func fileWhoseNameStartsWithADashIsNamedAfterTheEndOfTheOptions() async throws {
     try await withSandbox { sandbox in
       var app = try ScriptedApp(at: sandbox.socketURL, ending: .close(.saved))
