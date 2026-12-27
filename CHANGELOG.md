@@ -17,7 +17,6 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 
 - A single file with conflict markers now opens as a merge at once when you drop it on the welcome window or the Dock icon, or choose Open With or Compare with Seamerge. Before, it went into the sheet Compare Files, as any other single file still does.
 - In a merge without a base, such as of a file that both branches added, open conflicts are saved without an empty base section (`|||||||`), as Git writes them by default. If a line of an open conflict looks like a marker itself, the markers around that conflict are one character longer.
-- When a moved block has a line or two changed in it, the unchanged lines beyond the change also show as moved if they hold at least fifteen letters and digits.
 - `--label-left` and `--label-right` also name the sides when `seamerge` compares two folders, as `hg seamerge` does.
 - With line wrapping off, a very long line draws only the part in view, so that files with such lines scroll more smoothly.
 

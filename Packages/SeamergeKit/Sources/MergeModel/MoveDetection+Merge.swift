@@ -50,7 +50,7 @@ extension MoveDetection {
     _ otherLines: Range<Int>, mode: ComparisonMode
   ) throws(MergeModelError) -> Bool {
     let text = file.compared.bytes(ofLines: lines)
-    guard hasAlphanumerics(text, atLeast: minimumAlphanumericCount) else { return false }
+    guard hasEnoughAlphanumerics(text) else { return false }
     let otherText = otherFile.compared.bytes(ofLines: otherLines)
     return try EngineAdapter.linesAreEqual(text, otherText, mode: mode)
   }

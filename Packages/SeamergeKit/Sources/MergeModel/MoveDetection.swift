@@ -12,10 +12,8 @@ import Foundation
 /// equal under the mode become a move: the stretch around an anchor that stayed equal, also where
 /// the lines next to it changed. A move needs an anchor: without one, its lines may recur more
 /// than once or match more than one other run, and are left alone, since a missed move is better
-/// than a wrong one. A move continues past a few changed lines, so that a run that moved with a
-/// line changed in it can move on both sides of that line. Each line is looked at a fixed number
-/// of times, so the search takes time in proportion to the size of the files, and so does the
-/// engine's comparison of the candidates.
+/// than a wrong one. Each line is looked at a fixed number of times, so the search takes time in
+/// proportion to the size of the files, and so does the engine's comparison of the candidates.
 enum MoveDetection {
   /// The number of letters and digits a run needs to count as a move, as with
   /// `git diff --color-moved`: braces, blank lines and a lone `return` never move.
@@ -44,23 +42,9 @@ enum MoveDetection {
   static func runs(
     in blocks: [Block], files: Session.Inputs<ComparedFile>, mode: ComparisonMode
   ) throws(MergeModelError) -> [Run] {
-    let removed = ChangedLines(of: .a, in: blocks, file: files.a, mode: mode)
-    let added = ChangedLines(of: .b, in: blocks, file: files.b, mode: mode)
-    let anchored = try anchoredRuns(removed: removed, added: added, files: files, mode: mode)
-    let continuations = try continuations(
-      of: anchored, removed: removed, added: added, files: files, mode: mode)
-    return (anchored + continuations).sorted { $0.a.lowerBound < $1.a.lowerBound }
-  }
-
-  /// The runs that hold an anchor and have enough letters and digits to move on their own,
-  /// ordered by the removed lines.
-  ///
-  /// - Throws: The error of the engine's comparison of a run.
-  static func anchoredRuns(
-    removed: ChangedLines, added: ChangedLines, files: Session.Inputs<ComparedFile>,
-    mode: ComparisonMode
-  ) throws(MergeModelError) -> [Run] {
     let (old, new) = (files.a, files.b)
+    let removed = ChangedLines(of: .a, in: blocks, file: old, mode: mode)
+    let added = ChangedLines(of: .b, in: blocks, file: new, mode: mode)
     var isUsedInA = [Bool](repeating: false, count: old.lineCount)
     var isUsedInB = [Bool](repeating: false, count: new.lineCount)
 
@@ -99,8 +83,7 @@ enum MoveDetection {
           return removed.onlyLine(with: fingerprint) == lineInA
             && added.onlyLine(with: fingerprint) != nil
         }
-        guard holdsAnchor,
-          hasAlphanumerics(old.compared.bytes(ofLines: a), atLeast: minimumAlphanumericCount)
+        guard holdsAnchor, hasEnoughAlphanumerics(old.compared.bytes(ofLines: a))
         else { continue }
         runs.append(Run(blockInA: blockInA, a: a, blockInB: blockInB, b: b))
       }
@@ -174,15 +157,13 @@ enum MoveDetection {
     return (split, moves)
   }
 
-  /// Whether `text` has at least `minimum` letters and digits.
-  ///
-  /// - Precondition: `minimum` is greater than 0.
-  static func hasAlphanumerics(_ text: Data, atLeast minimum: Int) -> Bool {
+  /// Whether `text` has at least ``minimumAlphanumericCount`` letters and digits.
+  static func hasEnoughAlphanumerics(_ text: Data) -> Bool {
     var count = 0
     for scalar in String(decoding: text, as: UTF8.self).unicodeScalars
     where scalar.properties.isAlphabetic || scalar.properties.numericType != nil {
       count += 1
-      if count == minimum { return true }
+      if count == minimumAlphanumericCount { return true }
     }
     return false
   }
@@ -225,7 +206,7 @@ enum MoveDetection {
 
 /// The lines of one input that lie in the changed blocks of a comparison, with their
 /// fingerprints.
-struct ChangedLines {
+private struct ChangedLines {
   /// The changed lines in order.
   private(set) var lines: [Int] = []
 
