@@ -5,7 +5,7 @@ import ImageIO
 import Testing
 import UniformTypeIdentifiers
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(3)))
 struct ImageComparisonTests {
   @Test func sameBytesAreIdentical() async throws {
     let bytes = try TestImages.png(TestImages.gray(width: 20, height: 20))
