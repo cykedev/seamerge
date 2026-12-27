@@ -1,4 +1,4 @@
-public import Foundation
+import Foundation
 
 extension Git {
   /// A runner for the installed `git`, or `nil` if there is none.
@@ -9,11 +9,12 @@ extension Git {
   /// the real one; the check never starts `git`.
   ///
   /// - Parameters:
-  ///   - environment: The environment the commands run in. Its `PATH` decides which `git` runs,
-  ///     and its `DEVELOPER_DIR`, if set, is the developer directory.
+  ///   - environment: The environment the commands run in, by default the one of the app. Its
+  ///     `PATH` decides which `git` runs, and its `DEVELOPER_DIR`, if set, is the developer
+  ///     directory.
   ///   - timeout: How long a single command may take.
   public static func installed(
-    environment: [String: String] = ProcessInfo.processInfo.environment,
+    environment: [String: String] = Git.appEnvironment,
     timeout: Duration = .seconds(2)
   ) -> Git? {
     let git = Git(environment: environment, timeout: timeout)

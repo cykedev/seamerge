@@ -20,11 +20,12 @@ public struct Git: Sendable {
   /// `environment`.
   ///
   /// - Parameters:
-  ///   - environment: The environment the commands run in. Its `PATH` decides which `git` runs;
-  ///     relative folders on it do not count, and without a `git` on it, `/usr/bin/git` runs.
+  ///   - environment: The environment the commands run in, by default the one of the app. Its
+  ///     `PATH` decides which `git` runs; relative folders on it do not count, and without a
+  ///     `git` on it, `/usr/bin/git` runs.
   ///   - timeout: How long a single command may take.
   public init(
-    environment: [String: String] = ProcessInfo.processInfo.environment,
+    environment: [String: String] = Git.appEnvironment,
     timeout: Duration = .seconds(2)
   ) {
     self.executableURL = Self.executable(onSearchPath: environment["PATH"])
@@ -69,7 +70,7 @@ public struct Git: Sendable {
   /// The environment of the runner without any variable of Git, so that neither a repository,
   /// a configuration nor options that an environment hands down reach a command.
   var environmentWithoutGit: [String: String] {
-    environment.filter { name, _ in !name.hasPrefix("GIT_") }
+    environment.filter { name, _ in !Self.isVariable(name) }
   }
 
   /// Runs `git` with `arguments` in `directory` and `environment`, guarded as ``run(_:in:)``

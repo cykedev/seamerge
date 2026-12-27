@@ -1,6 +1,6 @@
 import AppKit
 public import Foundation
-package import GitSupport
+public import GitSupport
 import os
 
 /// Reads and writes the settings that make Git and Tower open the app.
@@ -83,7 +83,7 @@ public struct SystemIntegrationStore: IntegrationStore {
   /// into the home folder `home` if Tower is installed, runs Git in `environment`, and remembers
   /// its setup in the standard user defaults.
   public init(
-    bundle: URL, home: URL, environment: [String: String] = ProcessInfo.processInfo.environment
+    bundle: URL, home: URL, environment: [String: String] = Git.appEnvironment
   ) {
     let isTowerInstalled =
       NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.fournova.Tower3") != nil

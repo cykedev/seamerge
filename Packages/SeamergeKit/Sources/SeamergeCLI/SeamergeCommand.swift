@@ -74,12 +74,13 @@ public struct SeamergeCommand: Sendable {
   ///   - standardInput: Where a patch comes from that no file names.
   ///   - workingDirectory: The directory relative paths are read from; Git starts the command at
   ///     the top of the working tree.
-  ///   - environment: The environment the command runs in, which `git` inherits.
+  ///   - environment: The environment the command runs in, which `git` inherits; for the helper,
+  ///     the one that ``takeEnvironment()`` returns.
   public func run(
     _ arguments: [String],
     standardInput: StandardInput,
     workingDirectory: URL = .currentDirectory(),
-    environment: [String: String] = ProcessInfo.processInfo.environment
+    environment: [String: String]
   ) async -> CommandResult {
     do {
       let request: SessionRequest

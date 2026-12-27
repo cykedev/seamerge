@@ -45,9 +45,11 @@ let modules: [(name: String, dependencies: [Target.Dependency])] = [
 ]
 
 /// What the tests of more than one module share, with the modules whose tests use it: samples
-/// on disk, the generator of random numbers that makes random tests repeatable, and a folder of
-/// the work of merges with a timer that the test fires.
+/// on disk, the generator of random numbers that makes random tests repeatable, a folder of the
+/// work of merges with a timer that the test fires, and the mark of tests that run in a process
+/// of their own.
 let testSupport: [(name: String, dependencies: [Target.Dependency], users: Set<String>)] = [
+  ("ChildProcessTestSupport", [], ["GitSupport", "Integration", "SeamergeCLI"]),
   (
     "FolderCompareTestSupport", ["FolderCompare", "MergeModel", "GitSupport"],
     ["FolderCompare", "SeamergeUI"]

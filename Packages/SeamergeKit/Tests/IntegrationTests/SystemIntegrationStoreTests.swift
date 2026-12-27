@@ -1,3 +1,4 @@
+import ChildProcessTestSupport
 import Foundation
 import GitSupport
 import Testing
@@ -30,6 +31,34 @@ import Testing
     #expect(try mac.gitConfiguration() == before)
     #expect(try FileManager.default.contentsOfDirectory(atPath: mac.towerFolder.path).isEmpty)
     #expect(try await store.status().backup == nil)
+  }
+
+  /// The app sets up the configuration of the user, not one that the command of Git which started
+  /// the app was pointed to.
+  @Test(.inAChildProcess) func configurationInheritedFromACommandOfGitDoesNotCount() async throws {
+    let mac = try TemporaryMac()
+    defer { mac.remove() }
+    try mac.writeGitConfiguration("[merge]\n\ttool = Kaleidoscope\n")
+    let other = mac.folder.appending(path: "other.gitconfig")
+    try Data("[merge]\n\ttool = opendiff\n".utf8).write(to: other)
+
+    await #expect(processExitsWith: .success) {
+      [
+        bundle = mac.bundle.path as String, home = mac.home.path as String,
+        other = other.path as String
+      ] in
+      setenv("HOME", home, 1)
+      setenv("GIT_CONFIG_GLOBAL", other, 1)
+      setenv("GIT_CONFIG_COUNT", "1", 1)
+      setenv("GIT_CONFIG_KEY_0", "merge.tool", 1)
+      setenv("GIT_CONFIG_VALUE_0", "vimdiff", 1)
+
+      let status = try await SystemIntegrationStore(
+        bundle: URL(filePath: bundle), home: URL(filePath: home)
+      ).status()
+
+      #expect(status.gitState?.merge == .other("Kaleidoscope"))
+    }
   }
 
   /// A setup that version 0.10.0 made over Kaleidoscope, read by this version: the values it
