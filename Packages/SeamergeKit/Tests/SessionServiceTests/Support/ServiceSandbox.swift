@@ -11,7 +11,7 @@ import Testing
 /// files it merges.
 ///
 /// From the first sandbox on, every window the process shows is transparent, so that the
-/// windows of the tests stay out of sight.
+/// windows of the tests stay out of sight, and none of them animates.
 @MainActor
 final class ServiceSandbox {
   let folder: URL
@@ -27,6 +27,7 @@ final class ServiceSandbox {
 
   init() throws {
     TransparentWindows.turnOn()
+    WindowAnimations.turnOff()
     // Socket paths are limited to 103 bytes, so the folder name stays short.
     folder = FileManager.default.temporaryDirectory.appending(
       path: "SM-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
