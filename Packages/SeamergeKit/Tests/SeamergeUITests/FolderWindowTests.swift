@@ -42,6 +42,97 @@ import Testing
     #expect(controller.canPerform(.nextFile))
   }
 
+  /// The files whose change shows without reading them come first, wherever they stand in the
+  /// list; the window shows none of them until the first of the list is certain, and then only
+  /// that one.
+  @Test func firstFileOfTheListShowsOnceItIsCertain() async throws {
+    let (controller, collection) = try await Self.folderWindow {
+      try await Task.sleep(for: .seconds(600))
+    }
+    defer { controller.window?.close() }
+
+    collection.take(.listed([try Self.added("z.txt")], waiting: 1))
+    #expect(controller.collectionLayout?.fileList.listedFiles.map(\.path) == ["z.txt"])
+    #expect(controller.collectionNavigator?.shownFile == nil)
+    #expect(controller.phase.placeholder == .comparing)
+    collection.take(.compared([try Self.added("a.txt")]))
+    #expect(controller.collectionNavigator?.shownFile == nil)
+    #expect(controller.firstFileWait.waiting != nil)
+    collection.take(.finished)
+
+    #expect(controller.collectionNavigator?.shownFile?.path == "a.txt")
+    #expect(controller.collectionLayout?.fileList.tableView.selectedRow == 0)
+    #expect(controller.firstFileWait.waiting == nil)
+  }
+
+  /// A long comparison does not keep the window empty: after a moment it shows the first file
+  /// known by then, and stays there.
+  @Test func firstFileKnownShowsWhereTheComparisonTakesLong() async throws {
+    let (controller, collection) = try await Self.folderWindow {}
+    defer { controller.window?.close() }
+
+    collection.take(.listed([try Self.added("z.txt")], waiting: 1))
+    while controller.collectionNavigator?.shownFile == nil, !Task.isCancelled {
+      await Task.yield()
+    }
+    collection.take(.compared([try Self.added("a.txt")]))
+    collection.take(.finished)
+
+    #expect(controller.collectionNavigator?.shownFile?.path == "z.txt")
+  }
+
+  @Test func fileChosenBeforeTheFirstIsCertainStaysInView() async throws {
+    let (controller, collection) = try await Self.folderWindow {
+      try await Task.sleep(for: .seconds(600))
+    }
+    defer { controller.window?.close() }
+
+    collection.take(.listed([try Self.added("z.txt")], waiting: 1))
+    controller.showFile(at: 0)
+    #expect(controller.firstFileWait.waiting == nil)
+    collection.take(.compared([try Self.added("a.txt")]))
+    collection.take(.finished)
+
+    #expect(controller.collectionNavigator?.shownFile?.path == "z.txt")
+  }
+
+  @Test func closingTheWindowBeforeTheFirstFileIsCertainEndsTheWait() async throws {
+    let (controller, collection) = try await Self.folderWindow {
+      try await Task.sleep(for: .seconds(600))
+    }
+    collection.take(.listed([try Self.added("z.txt")], waiting: 1))
+    let waiting = try #require(controller.firstFileWait.waiting)
+
+    controller.window?.close()
+
+    #expect(waiting.isCancelled)
+    #expect(controller.firstFileWait.waiting == nil)
+  }
+
+  /// The window of two folders whose files the test hands over itself, which waits for its first
+  /// file as `wait` says.
+  private static func folderWindow(
+    waiting wait: @escaping @MainActor () async throws -> Void
+  ) async throws -> (SessionWindowController, FileCollection) {
+    let folders = try SampleFolders()
+    let collection = FileCollection(
+      comparer: FolderComparer(
+        folders: folders.pair, linkFolder: folders.folder.appending(path: "links")))
+    let controller = try await Windows.controller(for: collection)
+    controller.firstFileWait.waitForLimit = wait
+    return (controller, collection)
+  }
+
+  /// A file at `path` that only the right folder has.
+  private static func added(_ path: String) throws -> CollectedFile {
+    let folders = try SampleFolders()
+    try folders.write(path, left: nil, right: "one\n")
+    let comparer = FolderComparer(
+      folders: folders.pair, linkFolder: folders.folder.appending(path: "links"))
+    let pair = try #require(comparer.pairs(at: "").first)
+    return comparer.file(for: pair, change: comparer.change(of: pair))
+  }
+
   @Test func sidesOfAFileAreNamedByTheirFoldersAlone() async throws {
     let path = "Sources/Orders/OrderService.swift"
     let folders = try SampleFolders()

@@ -169,6 +169,9 @@ public final class SessionWindowController: NSWindowController {
   /// way, as one that holds a reading while it is under way.
   let readFile: CollectionNavigator.Reading
 
+  /// The wait before a window of two folders shows a file that the user did not choose.
+  let firstFileWait = FirstFileWait()
+
   /// The search through the other files of the collection once Find Next or Find Previous has
   /// reached the end of the file in view.
   let collectionSearch = CollectionSearch()
@@ -779,6 +782,7 @@ extension SessionWindowController: NSWindowDelegate {
     imageDisplay.drawing?.cancel()
     fileLoad?.cancel()
     collectionSearch.cancel()
+    firstFileWait.cancel()
     presentation.closeSearch()
     // The steps of undo keep the comparisons they bring back. The find bar's field editor may
     // keep the undo manager of the window once it has closed; without its steps, it is small.

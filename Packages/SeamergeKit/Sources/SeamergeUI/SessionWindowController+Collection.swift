@@ -39,8 +39,8 @@ extension SessionWindowController {
   /// `settings` say.
   ///
   /// The window keeps showing files as the collection receives them. Before the first file of
-  /// two folders is known, it says that it compares them, and shows the first file that differs
-  /// once there is one.
+  /// two folders is known, it says that it compares them; it shows the first file that differs
+  /// once they are compared, or the first one known by then if that takes longer than a moment.
   ///
   /// The window waits for the comparison of its first file as a window of one comparison does:
   /// one that is ready within ``comparisonWait`` fills the window before it shows; otherwise it
@@ -167,6 +167,7 @@ extension SessionWindowController {
   func showFile(at index: Int) {
     guard let collectionNavigator, collectionNavigator.canGo(toFileAt: index) else { return }
     collectionSearch.cancel()
+    firstFileWait.cancel()
     keepShownFile()
     let file = collectionNavigator.go(toFileAt: index)
     markChangedFilesInTheList()
@@ -372,17 +373,26 @@ extension SessionWindowController {
       }
       followShownFile()
     case .complete:
-      if let summary = differingSummary {
-        presentation.announce(summary)
-      } else if collection.files.count > 1 {
-        presentation.announce(FileListViewController.receivedText(collection.files.count))
-      }
+      firstFileWait.cancel()
     }
     if collectionNavigator.forgetChangesOfFilesNoLongerCompared() {
       markChangedFilesInTheList()
     }
     listFiles(scrolling: false)
     showStatus()
+    if case .complete = change {
+      announceComplete(collection)
+    }
+  }
+
+  /// Tells VoiceOver that all files of `collection` came, or how many of two folders differ,
+  /// after the file that the window may show with the last of them.
+  private func announceComplete(_ collection: FileCollection) {
+    if let summary = differingSummary {
+      presentation.announce(summary)
+    } else if collection.files.count > 1 {
+      presentation.announce(FileListViewController.receivedText(collection.files.count))
+    }
   }
 
   /// Finds the file in view again after the files of folders changed: reads it anew if its sides
@@ -416,8 +426,8 @@ extension SessionWindowController {
   }
 
   /// Shows the files that the navigator lists, keeps the file in view selected if the list
-  /// shows it, and shows the first file of two folders once the list has one; with `scrolling`,
-  /// the selected row comes into view.
+  /// shows it, and shows the first file of two folders once the list has one and it is certain
+  /// or ``firstFileWait`` is over; with `scrolling`, the selected row comes into view.
   private func showList(scrolling: Bool) {
     guard let collectionNavigator, let collectionLayout else { return }
     let collection = collectionNavigator.collection
@@ -429,10 +439,14 @@ extension SessionWindowController {
     collectionLayout.hasList = hasList
     toolbar.showsSidebarButton(hasList)
     if collectionNavigator.shownFile == nil, let first = collectionNavigator.listedIndices.first {
-      showFile(at: first)
-      presentation.announce(
-        collection.files[first].change.presentation.toolTip(
-          for: collection.files[first].path))
+      if collection.folders != nil, collection.isReceiving, !firstFileWait.isOver {
+        firstFileWait.begin { [weak self] in self?.showList(scrolling: scrolling) }
+      } else {
+        showFile(at: first)
+        presentation.announce(
+          collection.files[first].change.presentation.toolTip(
+            for: collection.files[first].path))
+      }
     }
     showPlaceholderIfNeeded()
     context.difftool?.filePosition = collectionNavigator.filePosition
