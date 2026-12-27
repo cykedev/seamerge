@@ -47,7 +47,7 @@ struct RedirectedRequestTests {
   /// The same for a file with conflict markers, whose sides the app copies.
   @Test func linkInThePathOfAFileToResolveLeavesNoCopy() async throws {
     let sandbox = try ServiceSandbox()
-    let coordinator = try sandbox.startCoordinator(recorder: WindowRecorder())
+    let coordinator = try sandbox.startCoordinator()
     let checked = sandbox.folder.appending(path: "checked", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: checked, withIntermediateDirectories: true)
     try Self.redirect(

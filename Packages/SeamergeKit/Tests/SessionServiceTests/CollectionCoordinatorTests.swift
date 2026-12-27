@@ -158,7 +158,7 @@ struct CollectionCoordinatorTests {
       at: left.deletingLastPathComponent(), withIntermediateDirectories: true)
     try Data("old\n".utf8).write(to: left)
 
-    let coordinator = try sandbox.startCoordinator(recorder: WindowRecorder())
+    let coordinator = try sandbox.startCoordinator()
 
     #expect(!FileManager.default.fileExists(atPath: left.path))
     await coordinator.finish()

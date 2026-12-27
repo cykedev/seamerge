@@ -113,10 +113,11 @@ final class ServiceSandbox {
     { [weak self] error in self?.presentedErrors.append(error) }
   }
 
-  /// A coordinator that listens at the socket of the sandbox, with `recorder` as its delegate,
-  /// and names `app` as the copy of Seamerge that runs, by default that of the main bundle.
+  /// A coordinator that listens at the socket of the sandbox, with `recorder`, which it does not
+  /// keep, as its delegate, and names `app` as the copy of Seamerge that runs, by default that
+  /// of the main bundle.
   func startCoordinator(
-    recorder: WindowRecorder, app: SeamergeCopy? = SeamergeCopy(appIn: .main)
+    recorder: WindowRecorder? = nil, app: SeamergeCopy? = SeamergeCopy(appIn: .main)
   ) throws -> SessionCoordinator {
     let coordinator = SessionCoordinator(
       socketURL: socketURL, clientRequirement: clientRequirement, cache: collectionCache,
