@@ -57,6 +57,14 @@ final class SessionSyntax {
   /// The text of the result that changed while it was being lexed, to lex once that is over.
   private var resultTextToLex: String?
 
+  /// Whether some file or the result is still being lexed with the text it has now.
+  ///
+  /// A lexing that was cancelled does not count, although it goes on to its end. Internal for
+  /// the tests, which measure the memory of the window once its lexing holds none.
+  var isLexing: Bool {
+    resultLexing != nil || sources.values.contains { $0.lexing != nil }
+  }
+
   /// Colors the files of a window as `language`, or not at all.
   init(language: LanguageDescription?) {
     self.language = language

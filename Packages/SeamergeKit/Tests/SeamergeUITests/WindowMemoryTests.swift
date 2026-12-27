@@ -14,12 +14,15 @@ import Testing
 ///
 /// Each kind of window opens six times; the first two rounds make what every later one reuses,
 /// such as the fonts, the finder and the caches of TextKit. After each round the window and its
-/// parts must be gone, and each of the four rounds after the first two may leave at most three
-/// times the size of a file more memory in use. A window that stayed, with the comparisons on
-/// its steps of undo and the layout of its text, kept fifteen times the size of a file. What a
-/// closed window still leaves in a test process takes less than twice that size: the field
-/// editor of its find bar and some objects of AppKit, which in the app go once its run loop
-/// turns, but in a test process that runs none, stay.
+/// parts must be gone. Over the four rounds after the first two, the memory in use may grow by
+/// less than half a file a round, so that not even the text of one side may stay, or by less
+/// than a whole file for a window with a list of files. The lower median of the rounds must keep
+/// to it, and their sum too, but for one large block. A window that stayed, with the comparisons
+/// on its steps of undo and the layout of its text, kept fifteen times the size of a file.
+///
+/// The run loop turns as in the app meanwhile, or what AppKit autoreleases would stay as well.
+/// What a closed window still leaves are objects of AppKit: about 0.1 MB, and 0.7 MB for a
+/// window with a list of files while the display sleeps.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(2))) struct WindowMemoryTests {
   /// The lines of the files, which make each of them about 1 MB, large enough that what a window
@@ -30,7 +33,7 @@ import Testing
     let largeCase = LargeFileCase(
       name: "memory", lineCount: Self.lineCount, kind: .manySmallChanges)
     let texts = largeCase.texts()
-    try await expectEveryRoundGivesBackItsMemory(fileSize: texts.a.utf8.count) {
+    try await expectEveryRoundGivesBackItsMemory(upTo: texts.a.utf8.count / 2) {
       let session = try await Session.diff(
         old: SourceFile(bytes: Data(texts.a.utf8), label: "old.swift"),
         new: SourceFile(bytes: Data(texts.b.utf8), label: "new.swift"), mode: .windowDefault)
@@ -39,7 +42,7 @@ import Testing
       let controller = try Windows.controller(for: session, undoManager: undoManager)
       try await use(
         controller, searchingFor: largeCase.searchTexts.common, undoManager: undoManager)
-      return try close(controller)
+      return try await close(controller)
     }
   }
 
@@ -47,14 +50,14 @@ import Testing
     let largeCase = LargeFileCase(
       name: "memory", lineCount: Self.lineCount * 5, kind: .conflictingLines)
     let texts = largeCase.texts()
-    try await expectEveryRoundGivesBackItsMemory(fileSize: texts.a.utf8.count) {
+    try await expectEveryRoundGivesBackItsMemory(upTo: texts.a.utf8.count / 2) {
       let session = try await SampleMerges.merge(base: texts.base, a: texts.a, b: texts.b)
       let undoManager = UndoManager()
       undoManager.groupsByEvent = false
       let controller = try Windows.controller(for: session, undoManager: undoManager)
       try await use(
         controller, searchingFor: largeCase.searchTexts.common, undoManager: undoManager)
-      return try close(controller)
+      return try await close(controller)
     }
   }
 
@@ -71,12 +74,12 @@ import Testing
         "Sources/Order.swift", old: SampleCollections.orderOld, new: SampleCollections.orderNew,
         number: 2, count: 2, in: folder),
     ]
-    try await expectEveryRoundGivesBackItsMemory(fileSize: texts.a.utf8.count) {
+    try await expectEveryRoundGivesBackItsMemory(upTo: texts.a.utf8.count) {
       let controller = try await Windows.controller(for: FileCollection(files: files))
       try await use(controller, searchingFor: largeCase.searchTexts.common)
       controller.showFile(at: 1)
       await controller.fileLoad?.value
-      return try close(controller)
+      return try await close(controller)
     }
   }
 
@@ -92,7 +95,7 @@ import Testing
     let pair = folders.pair
     let linkFolder = folders.folder.appending(path: "links")
     let times = RoundTimes(named: "folder-memory-rounds")
-    try await expectEveryRoundGivesBackItsMemory(fileSize: texts.a.utf8.count, times: times) {
+    try await expectEveryRoundGivesBackItsMemory(upTo: texts.a.utf8.count, times: times) {
       let collection = FileCollection(
         comparer: FolderComparer(folders: pair, linkFolder: linkFolder))
       try await times.time("comparison") {
@@ -112,7 +115,7 @@ import Testing
         controller.showFile(at: 1)
         await controller.fileLoad?.value
       }
-      return try close(controller)
+      return try await close(controller)
     }
   }
 
@@ -120,7 +123,7 @@ import Testing
     let largeCase = LargeFileCase(
       name: "memory", lineCount: Self.lineCount, kind: .manySmallChanges)
     let texts = largeCase.texts()
-    try await expectEveryRoundGivesBackItsMemory(fileSize: texts.a.utf8.count) {
+    try await expectEveryRoundGivesBackItsMemory(upTo: texts.a.utf8.count / 2) {
       let session = try await WritableComparisons.diff(old: texts.a, new: texts.b)
       let undoManager = UndoManager()
       undoManager.groupsByEvent = false
@@ -130,7 +133,7 @@ import Testing
       }
       undoManager.undo()
       await controller.comparisonSwitcher.bringingBack?.value
-      return try close(controller)
+      return try await close(controller)
     }
   }
 
@@ -138,7 +141,7 @@ import Testing
     let largeCase = LargeFileCase(
       name: "memory", lineCount: Self.lineCount * 5, kind: .conflictingLines)
     let texts = largeCase.texts()
-    try await expectEveryRoundGivesBackItsMemory(fileSize: texts.a.utf8.count) {
+    try await expectEveryRoundGivesBackItsMemory(upTo: texts.a.utf8.count / 2) {
       let session = try await SampleMerges.merge(base: texts.base, a: texts.a, b: texts.b)
       let undoManager = UndoManager()
       undoManager.groupsByEvent = false
@@ -151,7 +154,7 @@ import Testing
         undoManager.endUndoGrouping()
       }
       undoManager.undo()
-      return try close(controller)
+      return try await close(controller)
     }
   }
 
@@ -196,6 +199,7 @@ import Testing
     controller.copyToRight(nil)
     await controller.comparisonSwitcher.copying?.value
     undoManager.endUndoGrouping()
+    try await waitUntilLexed(controller)
     autoreleasepool { controller.window?.contentView?.layoutSubtreeIfNeeded() }
   }
 
@@ -283,32 +287,41 @@ import Testing
   }
 
   /// Carries out `round`, which opens a window, uses it and closes it, six times, each time
-  /// expecting the window gone afterwards, and the rounds from the second on to leave less than
-  /// three times `fileSize` bytes more in use each; `times` writes down how long each round
-  /// takes.
+  /// expecting the window gone afterwards, and the memory in use to grow by less than `limit`
+  /// bytes a round after the second; `times` writes down how long each round takes.
   private func expectEveryRoundGivesBackItsMemory(
-    fileSize: Int, times: RoundTimes = RoundTimes(named: nil), _ round: () async throws -> Parts
+    upTo limit: Int, times: RoundTimes = RoundTimes(named: nil), _ round: () async throws -> Parts
   ) async throws {
+    var inUse: [Int] = []
     try await FindPasteboard.preserving {
-      var inUse: [Int] = []
-      for index in 0..<6 {
-        times.begin(round: index + 1)
-        let parts = try await round()
-        try await times.time("settle") { try await settle(until: parts, round: index + 1) }
-        inUse.append(Self.bytesInUse())
-        try times.note(bytesInUse: inUse[index])
+      try await AppRunLoop.turning {
+        for index in 0..<6 {
+          times.begin(round: index + 1)
+          let parts = try await round()
+          try await times.time("settle") { try await settle(until: parts, round: index + 1) }
+          inUse.append(Self.bytesInUse())
+          try times.note(bytesInUse: inUse[index])
+        }
       }
-      // The growth per round is the slope of the bytes in use over the rounds after the first,
-      // fitted by least squares: a window that stays raises every later round, while one round
-      // that ends with a little more in use, from work of the process the window did not make,
-      // tips it far less than it tips the difference of two rounds.
-      let growth = Self.slope(of: inUse[1...].map(Double.init))
-      let rounds = inUse.map { String(format: "%.1f", Double($0) / 1_048_576) }
-      #expect(
-        growth < Double(3 * fileSize),
-        "\(Int(growth)) bytes more in use per round with files of \(fileSize) bytes: \(rounds)")
     }
+    // One round may add more than a window keeps: a table of the system that has grown to
+    // megabytes in the tests before this one takes a larger block once it is full.
+    let growths = zip(inUse[2...], inUse[1...]).map { $0 - $1 }
+    let growth = Self.lowerMedian(of: growths)
+    let total = growths.reduce(0, +)
+    let rounds = inUse.map { String(format: "%.1f", Double($0) / 1_048_576) }
+    #expect(
+      growth < limit, "\(growth) bytes more in use per round, not below \(limit): \(rounds)")
+    let totalLimit = growths.count * limit + Self.largestBlock
+    #expect(
+      total < totalLimit, "\(total) bytes more in use in all, not below \(totalLimit): \(rounds)")
   }
+
+  /// How much one larger block of a table of the system may add to the rounds together.
+  ///
+  /// The largest such step seen after all other tests added 4.9 MB. A window that keeps 10 MB
+  /// every other time adds 20 MB, about twice what this and the rounds may add together.
+  private static let largestBlock = 6_000_000
 
   /// Lets the main actor go until the parts of the closed window of `round` are gone.
   ///
@@ -355,8 +368,8 @@ import Testing
           window.contentView?.layoutSubtreeIfNeeded()
         }
       }
-      // The test process runs no run loop of its own, which in the app fires the timer that
-      // waits for scrolling to rest and the passes of discarding once it is idle.
+      // The timer that waits for scrolling to rest and the passes of discarding, which wait
+      // until the run loop is idle, come at once here, so that every round discards alike.
       pane.textView.scrollRestTimer?.fire()
       while pane.textView.discardNextParagraphs() {}
     }
@@ -365,10 +378,21 @@ import Testing
     // it never does while the display sleeps, as when the checks run unattended. The window
     // would keep its text views however it gives them back; the indicator goes at once here.
     controller.presentation.search.finder.cancelFindIndicator()
+    try await waitUntilLexed(controller)
   }
 
-  /// Closes the window of `controller` and returns its parts.
-  private func close(_ controller: SessionWindowController) throws -> Parts {
+  /// Waits until every file that the window of `controller` shows is lexed.
+  ///
+  /// A lexing goes on to its end when its window closes or shows another text, and those of two
+  /// files hold about 10 MB until then: a round that ended meanwhile would seem to leave them.
+  private func waitUntilLexed(_ controller: SessionWindowController) async throws {
+    try await Polling.until(
+      { !controller.presentation.syntax.isLexing }, remaining: "the colors of the code")
+  }
+
+  /// Closes the window of `controller`, once its files are lexed, and returns its parts.
+  private func close(_ controller: SessionWindowController) async throws -> Parts {
+    try await waitUntilLexed(controller)
     let window = try #require(controller.window)
     let parts = Parts(
       controller: controller, window: window, collection: controller.collection,
@@ -392,17 +416,9 @@ import Testing
     return [view] + view.subviews.flatMap { descendants(of: $0) }
   }
 
-  /// The slope of the straight line that fits `values`, one after another, best by least squares.
-  private static func slope(of values: [Double]) -> Double {
-    let meanIndex = Double(values.count - 1) / 2
-    let meanValue = values.reduce(0, +) / Double(values.count)
-    var covariance = 0.0
-    var variance = 0.0
-    for (index, value) in values.enumerated() {
-      covariance += (Double(index) - meanIndex) * (value - meanValue)
-      variance += (Double(index) - meanIndex) * (Double(index) - meanIndex)
-    }
-    return covariance / variance
+  /// The value in the middle of `values`, the lower one of two.
+  private static func lowerMedian(of values: [Int]) -> Int {
+    values.sorted()[(values.count - 1) / 2]
   }
 
   /// The bytes that the process has allocated and not freed.
