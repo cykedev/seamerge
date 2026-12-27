@@ -271,4 +271,61 @@ struct ResolveCommandTests {
       await app.stop()
     }
   }
+
+  /// The repository is the one the file lies in, wherever the command runs: in no repository, or
+  /// in another one.
+  @Test(arguments: [nil, "merge"])
+  func fileOfARebaseNamedFromElsewhereKnowsTheRebase(otherRepository: String?) async throws {
+    try await withSandbox { sandbox in
+      var app = try ScriptedApp(at: sandbox.socketURL, ending: .close(.saved))
+      let file = try sandbox.makeRepository("rebase").appending(path: "notes.txt")
+      let directory = try otherRepository.map { try sandbox.makeRepository($0) }
+
+      #expect(await sandbox.run(["resolve", file.path], in: directory).exitStatus == 0)
+
+      let context = try #require(try await app.nextRequest().resolve).context
+      #expect(context.operation == .rebase)
+      #expect(context.local.role == .rebaseTarget)
+      #expect(context.remote.role == .yourCommit)
+      #expect(context.rebaseProgress?.commitNumber == 2)
+      await app.stop()
+    }
+  }
+
+  @Test func linkOutsideTheRepositoryLeadsToTheRebaseOfItsFile() async throws {
+    try await withSandbox { sandbox in
+      var app = try ScriptedApp(at: sandbox.socketURL, ending: .close(.saved))
+      let repository = try sandbox.makeRepository("rebase")
+      try FileManager.default.createSymbolicLink(
+        at: sandbox.directory.appending(path: "link.txt"),
+        withDestinationURL: repository.appending(path: "notes.txt"))
+
+      #expect(await sandbox.run(["resolve", "../link.txt"], in: repository).exitStatus == 0)
+
+      #expect(try await app.nextRequest().resolve?.context.operation == .rebase)
+      await app.stop()
+    }
+  }
+
+  /// An alias or a hook of Git may name the repository by paths that count from the folder the
+  /// command runs in, which then stays the one that Git runs in.
+  @Test func repositoryNamedByTheEnvironmentIsFoundFromTheWorkingDirectory() async throws {
+    try await withSandbox { sandbox in
+      var app = try ScriptedApp(at: sandbox.socketURL, ending: .close(.saved))
+      _ = try sandbox.makeRepository("rebase")
+      var environment = sandbox.environment
+      environment["GIT_DIR"] = "rebase/.git"
+      environment["GIT_WORK_TREE"] = "rebase"
+
+      let result = await sandbox.command().run(
+        ["resolve", "rebase/notes.txt"], standardInput: StandardInput(.nullDevice),
+        workingDirectory: sandbox.directory, environment: environment)
+
+      #expect(result.exitStatus == 0)
+      let context = try #require(try await app.nextRequest().resolve).context
+      #expect(context.operation == .rebase)
+      #expect(context.local.role == .rebaseTarget)
+      await app.stop()
+    }
+  }
 }

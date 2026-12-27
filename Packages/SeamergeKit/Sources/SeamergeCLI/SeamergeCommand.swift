@@ -103,13 +103,8 @@ public struct SeamergeCommand: Sendable {
           return CommandResult(
             exitStatus: 0, errorLine: "'\(path)' has no conflict markers. Nothing to resolve.")
         }
-        let detected = GitContext.detect(
-          workingDirectory: workingDirectory, mergedFile: file,
-          git: Git(environment: environment, timeout: gitTimeout))
         request = .resolve(
-          SessionRequest.Resolve(
-            file: file, checkedFile: try FileCheck.linkFreeFile(file),
-            context: SessionRequest.MergeContext(detected)))
+          try self.request(resolving: file, in: workingDirectory, environment: environment))
       case .diff(let diff):
         request = try self.request(for: diff, in: workingDirectory, environment: environment)
       case .patch(let arguments):
@@ -319,6 +314,21 @@ public struct SeamergeCommand: Sendable {
     } catch {
       throw .malformedConflictMarkers(error, path: path)
     }
+  }
+
+  /// The session that resolves the conflicts in `file`, which may lie in another repository than
+  /// `directory`, where the command runs, or `directory` in none.
+  private func request(
+    resolving file: URL, in directory: URL, environment: [String: String]
+  ) throws(CommandError) -> SessionRequest.Resolve {
+    let checkedFile = try FileCheck.linkFreeFile(file)
+    // Git reads the paths of a repository that the environment names from the folder it runs in.
+    let isRepositoryNamed = ["GIT_DIR", "GIT_WORK_TREE"].contains { environment[$0] != nil }
+    let detected = GitContext.detect(
+      workingDirectory: isRepositoryNamed ? directory : checkedFile.deletingLastPathComponent(),
+      mergedFile: file, git: Git(environment: environment, timeout: gitTimeout))
+    return SessionRequest.Resolve(
+      file: file, checkedFile: checkedFile, context: SessionRequest.MergeContext(detected))
   }
 
   private func request(
