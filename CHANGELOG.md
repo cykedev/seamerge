@@ -25,6 +25,7 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 
 - Seamerge no longer runs programs that a repository names in its configuration, such as filters, and no longer fetches missing objects, when it reads the repository for a merge. Versions up to 1.1.0 could do both when `git mergetool` or `seamerge merge` opened a file.
 - Names of files and arguments in messages of the `seamerge` command can no longer change the title, the colors or the screen of the terminal.
+- Seamerge copies a file of `git difftool` into its cache only if it is the very file that the `seamerge` command checked, and the command exits with 2 for a folder that it cannot read. Up to 1.1.0, another program could swap a folder in the path of a file for a link in between and so have a different file copied.
 - Resolve Manually on an empty block after a last line without a line ending gives the block a line of its own instead of joining the line above.
 - A search that finds nothing clears the marks of the search before, and VoiceOver says "No matches" each time.
 
