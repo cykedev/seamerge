@@ -15,11 +15,17 @@ import UniformTypeIdentifiers
 enum SampleImages {
   /// A folder of its own for the files of one test.
   static func folder() throws -> URL {
-    let folder = FileManager.default.temporaryDirectory.appending(
-      path: "SeamergeImages-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let folder = processFolder.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     return folder
   }
+
+  /// The folder of the process, which goes when the process exits.
+  private static let processFolder: URL = {
+    atexit { try? FileManager.default.removeItem(at: SampleImages.processFolder) }
+    return FileManager.default.temporaryDirectory.appending(
+      path: "SeamergeImages-\(UUID().uuidString)", directoryHint: .isDirectory)
+  }()
 
   /// Writes an image of `width` by `height` pixels, in sRGB with alpha, as `type` to `name` in
   /// `folder`, after `draw` drew into it; its origin lies at the bottom left.
