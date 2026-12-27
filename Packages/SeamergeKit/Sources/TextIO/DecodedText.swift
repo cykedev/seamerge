@@ -26,7 +26,7 @@ package struct DecodedText: Sendable {
 
   /// Decodes `bytes` in `encoding` and drops the encoding's byte order mark if they start with
   /// it, or returns `nil` if the bytes are not valid in `encoding`.
-  init?(bytes: Data, encoding: TextEncoding) {
+  package init?(bytes: Data, encoding: TextEncoding) {
     let byteOrderMark = encoding.byteOrderMark ?? []
     let hasByteOrderMark = !byteOrderMark.isEmpty && bytes.starts(with: byteOrderMark)
     let content = hasByteOrderMark ? bytes.dropFirst(byteOrderMark.count) : bytes
