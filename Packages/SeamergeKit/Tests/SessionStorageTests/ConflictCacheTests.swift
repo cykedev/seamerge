@@ -80,6 +80,40 @@ struct ConflictCacheTests {
     #expect(try fixture.copies.isEmpty)
   }
 
+  /// Another program may put a link into the path of a file after the helper checked it, which
+  /// is then not read; only a file that the user chose in the app may lie behind one.
+  @Test func fileBehindALinkGivesItsSidesOnlyWhereTheUserChoseIt() async throws {
+    let fixture = try Fixture()
+    let conflict = "<<<<<<< HEAD\nb\n=======\na\n>>>>>>> f\n"
+    let elsewhere = fixture.folder.appending(path: "elsewhere", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+    _ = try fixture.file("elsewhere/story.txt", conflict)
+    let checked = fixture.folder.appending(path: "checked")
+    try FileManager.default.createSymbolicLink(
+      atPath: checked.path, withDestinationPath: elsewhere.path)
+    let file = checked.appending(path: "story.txt")
+
+    await #expect(throws: ConflictCacheError.self) {
+      try await fixture.cache.keep(sidesOf: file, checkedAt: file)
+    }
+    #expect(try fixture.copies.isEmpty)
+
+    let copy = try await fixture.cache.keep(sidesOf: file)
+    #expect(copy.file == file)
+    #expect(try Self.text(at: copy.a) == "a\n")
+  }
+
+  /// The helper read the file itself, whatever other names it has, so its sides are kept.
+  @Test func fileWithAnotherNameGivesItsSides() async throws {
+    let fixture = try Fixture()
+    let file = try fixture.file("story.txt", "<<<<<<< HEAD\nb\n=======\na\n>>>>>>> f\n")
+    try FileManager.default.linkItem(at: file, to: fixture.folder.appending(path: "other.txt"))
+
+    let copy = try await fixture.cache.keep(sidesOf: file, checkedAt: file)
+
+    #expect(try Self.text(at: copy.a) == "a\n")
+  }
+
   @Test func newSidesTakeThePlacesOfTheOldOnesAndABaseComesAndGoes() async throws {
     let fixture = try Fixture()
     let file = try fixture.file("story.txt", "<<<<<<< HEAD\nb\n=======\na\n>>>>>>> f\n")

@@ -497,7 +497,8 @@ public final class SessionCoordinator {
   /// directory diff; the targets of links that the window writes go with it.
   ///
   /// The folders of `git difftool --dir-diff` name their sides as Git does, and a link of Git to
-  /// a file of the working tree stands for that file.
+  /// a file of the working tree stands for that file. Git is asked for renames only among files
+  /// that the helper opened itself, which one up to 1.1.0 does not tell.
   private func serveFolders(_ folders: SessionRequest.Folders, on connection: SessionConnection)
     async
   {
@@ -508,7 +509,8 @@ public final class SessionCoordinator {
     let linkFolder = cache.makeFolder()
     let collection = FileCollection(
       comparing: FolderPair(left: folders.left, right: folders.right), linkFolder: linkFolder,
-      workingTree: folders.isFromGit ? folders.repository : nil)
+      workingTree: folders.isFromGit ? folders.repository : nil,
+      checkedFiles: folders.checkedFiles)
     defer {
       collection.dismiss()
       cache.remove(linkFolder)
@@ -548,7 +550,8 @@ public final class SessionCoordinator {
     }
     let copy: ConflictCopy
     do {
-      copy = try await conflictCache.keep(sidesOf: resolve.file)
+      copy = try await conflictCache.keep(
+        sidesOf: resolve.file, checkedAt: resolve.checkedFile ?? resolve.file)
     } catch .unreadable(.noConflictMarkers) {
       Self.logger.notice("The file has no conflict markers by now; nothing to resolve")
       await send(.closed(.saved), on: connection)

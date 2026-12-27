@@ -1,6 +1,6 @@
-import Darwin
 import Foundation
 import GitSupport
+import MergeModel
 import os
 
 /// Asks Git which deleted files of the folders of `git difftool --dir-diff` moved to which added
@@ -11,7 +11,9 @@ import os
 /// clone, a file of its own that writes none of the bytes; only where the file system makes no
 /// clones, as across volumes, is it copied, within ``Limits/copiedBytes``. The files themselves
 /// are only read: a hard link would change the count of links and the change time of a file of
-/// the working tree, which Git and backups take for a change. Beyond the limits,
+/// the working tree, which Git and backups take for a change. Other programs can read what is
+/// gathered, so a file that the helper did not check, or that has other names, is left out and
+/// moved only if it kept its bytes, which reading it is enough to tell. Beyond the limits,
 /// the search without Git finds the files that moved with their bytes; without an answer from
 /// Git, or once the search is cancelled, no file moved. The folders go before the search
 /// returns.
@@ -48,6 +50,9 @@ struct GitRenames: RenameSearch {
   /// Runs Git.
   let git: Git
 
+  /// The files that may be placed for Git; any other moved only if it kept its bytes.
+  let checkedFiles: CheckedFiles
+
   /// The limits of a search.
   var limits = Limits()
 
@@ -81,6 +86,7 @@ struct GitRenames: RenameSearch {
     let old = folder.appending(path: "old", directoryHint: .isDirectory)
     let new = folder.appending(path: "new", directoryHint: .isDirectory)
     var outcome = Outcome()
+    var placedEveryFile = true
     for (files, side) in [(deleted, old), (added, new)] {
       for file in files {
         guard !Task.isCancelled, start.duration(to: .now) < limits.duration else {
@@ -95,8 +101,7 @@ struct GitRenames: RenameSearch {
             renames: SameBytesRenames().search(deleted: deleted, added: added).renames,
             copiedBytes: outcome.copiedBytes)
         case .failed:
-          // The file stays deleted or added.
-          break
+          placedEveryFile = false
         }
       }
     }
@@ -111,6 +116,15 @@ struct GitRenames: RenameSearch {
       }
     } catch {
       Self.logger.error("Git found no renames: \(error, privacy: .public)")
+      return outcome
+    }
+    if !placedEveryFile {
+      let paired = Set(outcome.renames.flatMap { [$0.from, $0.to] })
+      outcome.renames +=
+        SameBytesRenames().search(
+          deleted: deleted.filter { !paired.contains($0.path) },
+          added: added.filter { !paired.contains($0.path) }
+        ).renames
     }
     return outcome
   }
@@ -129,16 +143,27 @@ struct GitRenames: RenameSearch {
 
   /// Puts `file` at its path in `folder`: as a clone where the file system makes one, else as a
   /// copy of at most `bytesLeft` bytes; anything but a regular file, such as a link or a folder,
-  /// is not placed.
+  /// is not placed, nor is a file that the helper did not check or that has other names, by which
+  /// a program could pass on a file it cannot read.
   private func place(
     _ file: RenameSearchCandidate, in folder: URL, copyingAtMost bytesLeft: Int64
   ) -> Placement {
     let destination = folder.appending(path: file.path)
-    let (source, target) = (
-      file.url.path(percentEncoded: false), destination.path(percentEncoded: false)
-    )
-    var status = stat()
-    guard lstat(source, &status) == 0, status.st_mode & S_IFMT == S_IFREG else { return .failed }
+    guard let place = checkedFiles.place(of: file.url) else {
+      Self.logger.notice("Not placed, as nobody checked it: \(file.path, privacy: .public)")
+      return .failed
+    }
+    let source: LinkFreeFile
+    do {
+      source = try LinkFreeFile(at: place)
+    } catch {
+      Self.logger.notice("Cannot open \(file.path, privacy: .public): \(error, privacy: .public)")
+      return .failed
+    }
+    guard !source.hasOtherNames else {
+      Self.logger.notice("Not placed, as it has other names: \(file.path, privacy: .public)")
+      return .failed
+    }
     do {
       try FileManager.default.createDirectory(
         at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -146,17 +171,17 @@ struct GitRenames: RenameSearch {
       Self.logger.error("Cannot place \(file.path, privacy: .public): \(error, privacy: .public)")
       return .failed
     }
-    if clonefile(source, target, UInt32(CLONE_NOFOLLOW)) == 0 {
+    if source.clone(to: destination) {
       return .placed(copiedBytes: 0)
     }
-    guard Int64(status.st_size) <= bytesLeft else { return .overLimit }
+    guard source.size <= bytesLeft else { return .overLimit }
     do {
-      try FileManager.default.copyItem(at: file.url, to: destination)
+      try source.copy(to: destination)
     } catch {
       Self.logger.error("Cannot copy \(file.path, privacy: .public): \(error, privacy: .public)")
       return .failed
     }
-    return .placed(copiedBytes: Int64(status.st_size))
+    return .placed(copiedBytes: source.size)
   }
 
   private static func remove(_ folder: URL) {

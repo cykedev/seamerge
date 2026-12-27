@@ -25,6 +25,19 @@ package final class ScenarioRepository {
 
     /// The later side as Git passed it, relative to the working directory or absolute.
     package var rightAsPassed: String
+
+    /// The files that the helper opens and names: those that only one of the two folders has, or
+    /// that a link which only one has leads to.
+    package func checkedFiles() throws -> [URL] {
+      try [(left, right), (right, left)].flatMap { folder, other in
+        try FileManager.default.subpathsOfDirectory(atPath: folder.path)
+          .filter { path in
+            var status = stat()
+            return lstat(other.appending(path: path).path, &status) != 0
+          }
+          .map { folder.appending(path: $0).resolvingSymlinksInPath() }
+      }
+    }
   }
 
   /// The folder that holds the repository and the copies.
@@ -60,10 +73,12 @@ package final class ScenarioRepository {
     #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) }
   }
 
-  /// Runs `git difftool` with `arguments` and a tool that copies what Git hands it, and returns
-  /// the calls in the order Git made them; Git ends with `status`, as `--no-index` ends with 1
-  /// where the files differ.
-  package func difftool(_ arguments: [String], endingWith status: Int32 = 0) throws -> [Call] {
+  /// Runs `git difftool` with `arguments` in `directory`, by default the top of the working
+  /// tree, and a tool that copies what Git hands it, and returns the calls in the order Git made
+  /// them; Git ends with `status`, as `--no-index` ends with 1 where the files differ.
+  package func difftool(
+    _ arguments: [String], in directory: URL? = nil, endingWith status: Int32 = 0
+  ) throws -> [Call] {
     let calls = folder.appending(path: "calls-\(UUID().uuidString)", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: calls, withIntermediateDirectories: true)
     let tool = folder.appending(path: "capture.sh")
@@ -86,7 +101,7 @@ package final class ScenarioRepository {
       ])
     let result = try Self.run(
       git.executableURL, arguments: ["difftool", "-y", "-t", "capture"] + arguments,
-      environment: environment, in: repository)
+      environment: environment, in: directory ?? repository)
     try #require(result.status == status, "git difftool \(arguments): \(result.output)")
     let names = try FileManager.default.contentsOfDirectory(atPath: calls.path)
     return try names.sorted { Int($0) ?? 0 < Int($1) ?? 0 }.map { name in

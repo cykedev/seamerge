@@ -22,7 +22,7 @@ import Testing
     let call = try #require(
       try repository.difftool(["--dir-diff"] + options + ["HEAD~1", "HEAD"]).first)
 
-    let collection = await Self.compared(call, of: repository)
+    let collection = try await Self.compared(call, of: repository)
 
     let expected: [String: CollectedFile.Change] = [
       "README.md": .modified,
@@ -54,7 +54,7 @@ import Testing
       try FileManager.default.attributesOfItem(atPath: link.path)[.type] as? FileAttributeType
         == .typeSymbolicLink)
 
-    let collection = await Self.compared(call, of: repository)
+    let collection = try await Self.compared(call, of: repository)
 
     let moved = try #require(collection.files.first { $0.path == "notes/renamed.txt" })
     #expect(moved.change == .renamed(from: "notes.txt"))
@@ -78,7 +78,8 @@ import Testing
     let collection = FileCollection(
       comparing: FolderPair(left: call.left, right: call.right),
       linkFolder: repository.folder.appending(path: "links"),
-      workingTree: call.workingDirectory, git: Git(environment: ["PATH": bin.path]))
+      workingTree: call.workingDirectory, checkedFiles: try call.checkedFiles(),
+      git: Git(environment: ["PATH": bin.path]))
     collection.startComparing()
     await collection.waitUntilCompared()
 
@@ -172,12 +173,13 @@ import Testing
     let scratch = folders.folder.appending(path: "scratch", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
     let git = Git(timeout: .seconds(30))
+    let checked = CheckedFiles((deleted + added).map(\.url))
 
-    let asked = GitRenames(git: git).search(
+    let asked = GitRenames(git: git, checkedFiles: checked).search(
       deleted: deleted, added: added, scratchFolder: scratch)
     var limits = GitRenames.Limits()
     limits.fileCount = 1
-    let beyond = GitRenames(git: git, limits: limits).search(
+    let beyond = GitRenames(git: git, checkedFiles: checked, limits: limits).search(
       deleted: deleted, added: added, scratchFolder: scratch)
 
     #expect(asked.askedGit)
@@ -205,9 +207,12 @@ import Testing
     }
     let before = try Self.inode(of: outside)
 
-    let outcome = GitRenames(git: Git(timeout: .seconds(30))).search(
-      deleted: [candidate(folders.left, "link.txt"), candidate(folders.left, "lost.txt")],
-      added: [candidate(folders.right, "found.txt"), candidate(folders.right, "box")],
+    let deleted = [candidate(folders.left, "link.txt"), candidate(folders.left, "lost.txt")]
+    let added = [candidate(folders.right, "found.txt"), candidate(folders.right, "box")]
+    let outcome = GitRenames(
+      git: Git(timeout: .seconds(30)), checkedFiles: CheckedFiles((deleted + added).map(\.url))
+    ).search(
+      deleted: deleted, added: added,
       scratchFolder: folders.folder.appending(path: "scratch"))
 
     #expect(outcome.renames.isEmpty)
@@ -244,7 +249,9 @@ import Testing
     if !isCancelled {
       limits.duration = .zero
     }
-    let search = GitRenames(git: Git(timeout: .seconds(30)), limits: limits)
+    let search = GitRenames(
+      git: Git(timeout: .seconds(30)),
+      checkedFiles: CheckedFiles((deleted + added).map(\.url)), limits: limits)
     let (start, go) = AsyncStream.makeStream(of: Void.self)
 
     let task = Task.detached {
@@ -344,11 +351,12 @@ import Testing
 
   private static func compared(
     _ call: ScenarioRepository.Call, of repository: ScenarioRepository
-  ) async -> FileCollection {
+  ) async throws -> FileCollection {
     let collection = FileCollection(
       comparing: FolderPair(left: call.left, right: call.right),
       linkFolder: repository.folder.appending(path: "links"),
-      workingTree: call.workingDirectory, git: repository.git)
+      workingTree: call.workingDirectory, checkedFiles: try call.checkedFiles(),
+      git: repository.git)
     collection.startComparing()
     await collection.waitUntilCompared()
     return collection

@@ -31,13 +31,26 @@ public struct ConflictCache: Sendable {
   /// Reads the sides of the file with conflict markers at `file` and keeps a copy of each, away
   /// from the main actor.
   ///
+  /// The copies lie where other programs can read them, while the app may read more files than
+  /// the program that asked for these. So a file that the helper hands over is read at
+  /// `checkedFile`, the place where the helper read it, and only if no link has been put into
+  /// that path since. A file that the user chose in the app has no such place and may lie behind
+  /// a link.
+  ///
   /// - Throws: ``ConflictCacheError/unreadable(_:)`` with why the file gives no sides,
   ///   ``ConflictCacheError/writingFailed(reason:)`` if the copy cannot be written.
   @concurrent
-  public func keep(sidesOf file: URL) async throws(ConflictCacheError) -> ConflictCopy {
+  public func keep(
+    sidesOf file: URL, checkedAt checkedFile: URL? = nil
+  ) async throws(ConflictCacheError) -> ConflictCopy {
     let sides: ConflictFile
     do {
-      sides = try ConflictFile(contentsOf: file)
+      sides =
+        if let checkedFile {
+          try ConflictFile(bytes: Self.linkFreeBytes(of: checkedFile))
+        } else {
+          try ConflictFile(contentsOf: file)
+        }
     } catch {
       throw .unreadable(error)
     }
@@ -47,6 +60,21 @@ public struct ConflictCache: Sendable {
     } catch {
       ConflictCopy.remove(copyFolder)
       throw error
+    }
+  }
+
+  /// The bytes of the regular file at `file`, whose path leads through no link.
+  private static func linkFreeBytes(of file: URL) throws(ConflictFileError) -> Data {
+    let opened: LinkFreeFile
+    do {
+      opened = try LinkFreeFile(at: file)
+    } catch {
+      throw .unreadableFile(reason: error.reason)
+    }
+    do {
+      return try opened.contents()
+    } catch {
+      throw .unreadableFile(reason: error.localizedDescription)
     }
   }
 

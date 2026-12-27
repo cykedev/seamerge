@@ -103,16 +103,24 @@ public final class FileCollection {
   /// With `workingTree`, the folders are those of `git difftool --dir-diff` in that working
   /// tree: a link of Git to one of its files stands for that file, the sides are named as Git
   /// names them rather than after the temporary folders, and `git` tells which files moved.
-  /// In any other two folders, a file moved where a deleted and an added file alone share their
-  /// bytes.
+  /// Git gets copies of the deleted and added files, which other programs can read while it
+  /// looks at them, so only of `checkedFiles`, those that the helper opened itself. Without
+  /// them, as from a helper up to 1.1.0, and in any other two folders, a file moved where a
+  /// deleted and an added file alone share their bytes.
   public convenience init(
     comparing folders: FolderPair, linkFolder: URL, workingTree: URL? = nil,
-    git: Git = Git(timeout: .seconds(30))
+    checkedFiles: [URL]? = nil, git: Git = Git(timeout: .seconds(30))
   ) {
+    let renameSearch: any RenameSearch =
+      if workingTree != nil, let checkedFiles {
+        GitRenames(git: git, checkedFiles: CheckedFiles(checkedFiles))
+      } else {
+        SameBytesRenames()
+      }
     self.init(
       comparer: FolderComparer(
         folders: folders, linkFolder: linkFolder, workingTree: workingTree,
-        renameSearch: workingTree == nil ? SameBytesRenames() : GitRenames(git: git)))
+        renameSearch: renameSearch))
   }
 
   /// Creates a collection for two folders that compares them with `comparer` once it starts,

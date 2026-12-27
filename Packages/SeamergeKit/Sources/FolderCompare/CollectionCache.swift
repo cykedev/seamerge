@@ -8,8 +8,9 @@ import os
 /// Git and Tower delete the temporary files they hand over as soon as the call ends, which for a
 /// collection is long before its window closes; so the app copies every side that is not a file
 /// of the working tree. Only regular files are copied, up to the size of the largest file a
-/// comparison takes; any other side stays where it is. The copies go with the window, and those
-/// that a crash left behind go the next time the app starts.
+/// comparison takes, only by a path without a link, and only files without another name; any
+/// other side stays where it is. The copies go with the window, and those that a crash left
+/// behind go the next time the app starts.
 public struct CollectionCache: Sendable {
   /// The folder that holds a folder for each collection.
   public let folder: URL
@@ -42,9 +43,10 @@ public struct CollectionCache: Sendable {
   /// in `collectionFolder`; a file whose later side is the file at another path in the working
   /// tree is the working copy of a file that moved there.
   ///
-  /// - Throws: ``CollectionCacheError/notARegularFile(_:)`` or ``CollectionCacheError/tooLarge(_:)``
-  ///   for a side that is not to be copied, ``CollectionCacheError/copyFailed(_:)`` if a side
-  ///   cannot be copied.
+  /// - Throws: ``CollectionCacheError/notARegularFile(_:)``,
+  ///   ``CollectionCacheError/hasOtherNames(_:)`` or ``CollectionCacheError/tooLarge(_:)`` for a
+  ///   side that is not to be copied, ``CollectionCacheError/copyFailed(_:)`` if a side cannot be
+  ///   copied.
   @concurrent
   public func keep(
     _ file: CollectedFile, in collectionFolder: URL, workingTree: URL
@@ -78,17 +80,26 @@ public struct CollectionCache: Sendable {
     else { return url }
     // Whoever asks for a comparison names its sides, so the cache copies no more than the
     // comparison could read: no pipe it would drain, no device, no link to elsewhere.
-    var status = stat()
-    guard lstat(url.path(percentEncoded: false), &status) == 0 else {
-      Self.logger.error("Cannot read the kind of \(path): errno \(errno)")
-      throw .copyFailed(url)
+    let file: LinkFreeFile
+    do {
+      file = try LinkFreeFile(at: url)
+    } catch {
+      switch error {
+      case .notARegularFile:
+        throw .notARegularFile(url)
+      case .failed(let code):
+        Self.logger.error("Cannot open \(path): errno \(code)")
+        throw .copyFailed(url)
+      }
     }
-    guard status.st_mode & S_IFMT == S_IFREG else { throw .notARegularFile(url) }
-    guard status.st_size <= Self.largestCopiedFileSize else { throw .tooLarge(url) }
+    guard !file.hasOtherNames else { throw .hasOtherNames(url) }
+    guard file.size <= Self.largestCopiedFileSize else { throw .tooLarge(url) }
     let copy = folder.appending(path: url.lastPathComponent)
     do {
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-      try FileManager.default.copyItem(at: url, to: copy)
+      if !file.clone(to: copy) {
+        try file.copy(to: copy)
+      }
     } catch {
       Self.logger.error("Cannot keep a copy of \(path): \(error, privacy: .public)")
       throw .copyFailed(url)
