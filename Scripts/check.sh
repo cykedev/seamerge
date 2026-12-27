@@ -80,9 +80,14 @@ max_error_lines=20
 # command, which repeats the diagnostics above it, and the warnings of the
 # vendored Perforce code, which a build from scratch always prints and which
 # are accepted. Errors there are still shown.
-diagnostic_pattern='^[^[:space:]].*:[0-9]+:[0-9]+: (error|warning):|^error: |recorded an issue at'
+diagnostic_pattern='^[^[:space:]].*:[0-9]+:[0-9]+: (error|warning):|^error: '
+diagnostic_pattern+='|recorded an issue (with [0-9]+ arguments? .*)?at '
 diagnostic_pattern+='|^==[0-9]+==ERROR: [A-Za-z]+Sanitizer: |: runtime error: |^SUMMARY: [A-Za-z]+Sanitizer: '
 noise_pattern='failed with a nonzero exit code|^error: Build failed|/Vendor/.*: warning:'
+
+# What Swift Testing starts each line below an issue with: the comment of the
+# expectation, with the numbers that say how far it was missed.
+detail_mark='􀄵'
 
 # Runs one step, records its output in the log and prints its outcome. The
 # remaining arguments are the command; it runs from the repository root. A step
@@ -178,12 +183,16 @@ missing_test_summary() {
     }' "$step_log"
 }
 
-# Prints the diagnostics of the failed step without paths into the repository;
-# the log has the rest.
+# Prints the diagnostics of the failed step, each once and with the details of
+# a failed test below it, without paths into the repository; the log has the
+# rest.
 print_errors() {
   local errors count
-  errors=$(grep -E "$diagnostic_pattern" "$step_log" | grep -vE "$noise_pattern" |
-    sed "s|$root/||g" | awk '!seen[$0]++')
+  errors=$(diagnostic=$diagnostic_pattern noise=$noise_pattern detail=$detail_mark awk '
+    index($0, ENVIRON["detail"]) == 1 { if (in_issue) print; next }
+    { in_issue = 0 }
+    $0 !~ ENVIRON["diagnostic"] || $0 ~ ENVIRON["noise"] || seen[$0]++ { next }
+    { print; in_issue = / recorded an issue / }' "$step_log" | sed "s|$root/||g")
   if [ -z "$errors" ]; then
     errors=$(tail -n 5 "$step_log")
   fi
