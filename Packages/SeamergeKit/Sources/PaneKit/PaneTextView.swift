@@ -770,8 +770,10 @@ final class PaneTextView: NSTextView {
     }
   }
 
+  /// Draws `rows` again; none for an empty range, which may lie behind the last row, as that of a
+  /// block without rows at the end of the text does.
   func redraw(rows: Range<Int>) {
-    guard let textLayoutManager else { return }
+    guard !rows.isEmpty, let textLayoutManager else { return }
     let offsets = grid.paragraphOffsets(ofRows: rows)
     let documentStart = textLayoutManager.documentRange.location
     guard
