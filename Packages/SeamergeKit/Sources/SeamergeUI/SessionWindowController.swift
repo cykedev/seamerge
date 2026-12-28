@@ -77,6 +77,14 @@ public final class SessionWindowController: NSWindowController {
   /// What the window writes as its result, which makes it save and close as its kind of window.
   var writtenResult: WrittenResult
 
+  /// The file of the result as it was before the window read the files of its merge, until the
+  /// window fills and knows it by ``saving``.
+  var foundResultFile: FoundResultFile?
+
+  /// Whether the window still looks, once it shows, at whether another app changed the file of
+  /// the result while the window opened.
+  var looksAtResultFileOnceShown = false
+
   /// What the window knows about the file of the result of a merge of text; `nil` for any other
   /// window, and while a merge waits for its comparison.
   ///
@@ -661,6 +669,7 @@ public final class SessionWindowController: NSWindowController {
     super.showWindow(sender)
     askWhichSideToTakeAsItShows()
     announceRestoredWorkOnce()
+    lookAtResultFileOnceShown()
   }
 
   /// Draws the window with the theme of its display options, settings and font size.

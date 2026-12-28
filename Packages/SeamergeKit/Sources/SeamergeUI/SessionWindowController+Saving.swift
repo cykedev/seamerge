@@ -136,7 +136,8 @@ extension SessionWindowController {
     guard let choice = asked else { return false }
     switch choice {
     case .save:
-      guard await save() else { return false }
+      // Saving can close the window itself, when another app resolved the file meanwhile.
+      guard await save() else { return hasFinished }
       finish(.saved)
     case .discard:
       finish(.cancelled)
@@ -312,9 +313,12 @@ extension SessionWindowController {
   /// at `url` if another app changed it since the window saw it last, and tells whether it
   /// reloaded it; then there is nothing left to write, and saving has not happened.
   ///
+  /// A file with conflict markers has its markers read anew, as when the window offers it.
+  ///
   /// The window watches the file, but while it saves, it looks at changes only afterwards; this
   /// look before writing keeps a change of another app from being overwritten unseen.
   private func resultFileChangedAndReloaded(_ url: URL, in window: NSWindow) async -> Bool {
+    guard context.conflictFile == nil else { return await reloadChangedConflictFile() }
     guard var saving,
       let bytes = FileManager.default.contents(atPath: url.path(percentEncoded: false)),
       bytes != saving.diskBytes

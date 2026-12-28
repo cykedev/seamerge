@@ -15,6 +15,16 @@ extension SessionWindowController {
     diskWatch.watch(urls)
   }
 
+  /// Asks about the file of the result if another app changed it while the window opened, once the
+  /// window shows, since it asks in a sheet.
+  func lookAtResultFileOnceShown() {
+    guard looksAtResultFileOnceShown, window?.isVisible == true else { return }
+    looksAtResultFileOnceShown = false
+    guard let saving, let url = saving.url, FoundResultFile(at: url).bytes != saving.diskBytes
+    else { return }
+    diskWatch.filesMayHaveChanged()
+  }
+
   /// Asks whether to reload the result file if another app changed it: keeping the window's
   /// version leaves it to be saved over the file, so the window counts as unsaved; reloading
   /// takes the file's text as the result, as a step of undo.

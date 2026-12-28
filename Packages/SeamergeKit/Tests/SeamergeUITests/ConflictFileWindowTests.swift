@@ -286,6 +286,77 @@ struct ConflictFileWindowTests {
     #expect(address(session.inputs.b.bytes) == address(sides.b))
   }
 
+  /// Another app may change the file after its sides were read and before the window fills.
+  ///
+  /// Save asks about the change even if it comes before the window has offered to reload the
+  /// file: only keeping the window's version writes over it, and Reload reads the markers anew.
+  @Test(arguments: [false, true])
+  func savingAsksAboutAFileThatChangedWhileTheWindowOpened(reloads: Bool) async throws {
+    let fixture = try await Fixture(Self.conflicts(2))
+    let session = try await Fixture.session(of: fixture.file)
+    let found = FoundResultFile(at: fixture.file)
+    let changed = "a new first line\n" + Self.conflicts(2)
+    try Data(changed.utf8).write(to: fixture.file)
+    let prompts = PromptRecorder()
+    prompts.reloadsChangedResult = reloads
+    let controller = try Windows.controller(
+      for: session, content: .pending(PendingComparison { .success(session) }, keepingWorkIn: nil),
+      context: SessionContext(resultURL: fixture.file, conflictFile: fixture.file),
+      prompts: prompts)
+    controller.foundResultFile = found
+    await controller.phase.filling?.value
+    #expect(controller.foundResultFile == nil, "The window holds these bytes only once")
+    controller.perform(.resolveAllWithA)
+    controller.endEvent()
+
+    #expect(await controller.save() == !reloads)
+
+    #expect(prompts.questions == ["reload changed story.txt"])
+    let result = "line 1\ntheirs 1\nline 2\ntheirs 2\nend\n"
+    #expect(try fixture.text == (reloads ? changed : result))
+    #expect(
+      controller.presentation.result?.text == (reloads ? "a new first line\n" : "") + result)
+    #expect(controller.presentation.result?.document.openConflictCount == 0)
+    #expect(
+      controller.presentation.changes.session.inputs.a.text
+        == (reloads ? "a new first line\n" : "") + result)
+    controller.cancel()
+    fixture.controller.cancel()
+  }
+
+  /// The window offers to reload the file once it shows, since it asks in a sheet, and not
+  /// before; one that no app changed asks nothing.
+  @Test(arguments: [false, true])
+  func fileThatChangedWhileTheWindowOpenedIsAskedAboutOnceItShows(changes: Bool) async throws {
+    let fixture = try await Fixture(Self.conflicts(1))
+    let session = try await Fixture.session(of: fixture.file)
+    let found = FoundResultFile(at: fixture.file)
+    if changes {
+      try Data("other\n".utf8).write(to: fixture.file)
+    }
+    let prompts = PromptRecorder()
+    let controller = try Windows.controller(
+      for: session, content: .pending(PendingComparison { .success(session) }, keepingWorkIn: nil),
+      context: SessionContext(resultURL: fixture.file, conflictFile: fixture.file),
+      prompts: prompts)
+    controller.foundResultFile = found
+    await controller.phase.filling?.value
+    #expect(controller.looksAtResultFileOnceShown)
+    #expect(prompts.questions.isEmpty)
+
+    controller.showWindow(nil)
+
+    #expect(!controller.looksAtResultFileOnceShown)
+    if changes {
+      try await Polling.until(
+        { !prompts.questions.isEmpty }, remaining: "the question about the file")
+    }
+    await controller.diskWatch.reloadChangedFiles()
+    #expect(prompts.questions == (changes ? ["reload changed story.txt"] : []))
+    controller.cancel()
+    fixture.controller.cancel()
+  }
+
   /// Declining to lose a decision keeps the window as it was.
   @Test func reloadThatWouldLoseADecisionAndIsDeclinedChangesNothing() async throws {
     let fixture = try await Fixture(
@@ -321,6 +392,25 @@ struct ConflictFileWindowTests {
         "reload changed story.txt", "close story.txt without conflicts",
       ])
     #expect(fixture.outcomes == [.saved])
+  }
+
+  /// Saving as the window closes can end with the window closed and nothing saved.
+  ///
+  /// Another app resolved the file meanwhile. That counts as closed, so that the app goes on to
+  /// quit.
+  @Test func closingGoesOnWhenTheFileToSaveTurnsOutResolved() async throws {
+    let fixture = try await Fixture(Self.conflicts(1))
+    fixture.controller.perform(.resolveAllWithA)
+    fixture.controller.endEvent()
+    fixture.prompts.unsavedChangesChoice = .save
+    fixture.prompts.reloadsChangedResult = true
+    fixture.prompts.closesWithoutConflicts = true
+    try Data("resolved elsewhere\n".utf8).write(to: fixture.file)
+
+    #expect(await fixture.controller.closeAskingFirst(asTheAppQuits: true))
+
+    #expect(fixture.controller.hasFinished)
+    #expect(try fixture.text == "resolved elsewhere\n")
   }
 
   @Test func fileWithBrokenMarkersAfterAChangeSaysWhereAndKeepsTheWindow() async throws {

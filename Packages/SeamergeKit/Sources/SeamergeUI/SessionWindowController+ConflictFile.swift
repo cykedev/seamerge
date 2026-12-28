@@ -14,17 +14,20 @@ extension SessionWindowController {
   /// window, which then counts as saved, since there is nothing left to resolve; one whose
   /// markers are broken says so. Either way, a window kept open counts as unsaved, as does one
   /// whose user keeps the window's version: Save writes it over the file.
-  func reloadChangedConflictFile() async {
+  ///
+  /// Tells whether the user chose to reload, after which a save under way has nothing to write.
+  @discardableResult
+  func reloadChangedConflictFile() async -> Bool {
     guard var saving, let url = saving.url, let file = context.conflictFile, let window,
       let bytes = FileManager.default.contents(atPath: url.path(percentEncoded: false)),
       bytes != saving.diskBytes
-    else { return }
+    else { return false }
     saving.diskBytes = bytes
     saving.saved = nil
     self.saving = saving
     defer { stateDidChange() }
     let name = url.lastPathComponent
-    guard await prompts.confirmReloadingChangedFile(name, in: window) else { return }
+    guard await prompts.confirmReloadingChangedFile(name, in: window) else { return false }
     let sides: ConflictFile
     switch await Self.sides(of: bytes) {
     case .success(let read):
@@ -34,15 +37,16 @@ extension SessionWindowController {
         finish(.saved)
         close()
       }
-      return
+      return true
     case .failure(let error):
       if case .malformedMarkers(let markup) = error {
         await prompts.reportFailedReading(
           SessionLoadingError.malformedConflictMarkers(url, markup), in: window)
       }
-      return
+      return true
     }
     await reloadSides(sides, of: file)
+    return true
   }
 
   /// Compares `sides`, which `file` holds now, in place of those the window shows, as one step

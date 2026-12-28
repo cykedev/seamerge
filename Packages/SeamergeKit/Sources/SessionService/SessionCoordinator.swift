@@ -279,14 +279,13 @@ public final class SessionCoordinator {
   ///   the file is not remembered as opened.
   private func openConflicts(in file: URL) async throws(SessionLoadingError) {
     guard !isFinishing else { throw .comparisonFailed }
-    async let detected = GitContext.detect(
+    let (sides, bytes) = try await Self.sides(of: file)
+    var git = await GitContext.detect(
       forConflictsIn: file, findGit: findGit, within: contextTimeLimit)
-    let sides = try await Self.sides(of: file)
-    var git = await detected
     git.hasCommonAncestor = sides.base != nil
     let controller = try await SessionWindowController.openMerge(
       base: sides.base, a: sides.a, b: sides.b, mode: settings.comparisonMode,
-      context: SessionContext(resultURL: file, git: git, conflictFile: file),
+      context: SessionContext(resultURL: file, git: git, conflictFile: file), resultBytes: bytes,
       undoManager: UndoManager(), settings: settings, workStore: workStore)
     guard !isFinishing else {
       controller.cancel()
@@ -296,12 +295,13 @@ public final class SessionCoordinator {
   }
 
   /// The sides of the file with conflict markers at `file`, read at `checkedFile` if the helper
-  /// read it there, each with its bytes and named after the file.
+  /// read it there, each with its bytes and named after the file, with the bytes of the file they
+  /// were read from.
   ///
   /// - Throws: Why the file gives no sides.
   private static func sides(
     of file: URL, checkedAt checkedFile: URL? = nil
-  ) async throws(SessionLoadingError) -> Session.Inputs<SessionFile> {
+  ) async throws(SessionLoadingError) -> (files: Session.Inputs<SessionFile>, bytes: Data) {
     let conflicts: ConflictFile
     do {
       conflicts = try await ConflictFile.read(file, checkedAt: checkedFile)
@@ -311,8 +311,10 @@ public final class SessionCoordinator {
     let side = { (bytes: Data) in
       SessionFile(url: file, label: file.lastPathComponent, contents: bytes)
     }
-    return Session.Inputs(
-      base: conflicts.base.map(side), a: side(conflicts.a), b: side(conflicts.b))
+    return (
+      Session.Inputs(base: conflicts.base.map(side), a: side(conflicts.a), b: side(conflicts.b)),
+      conflicts.bytes
+    )
   }
 
   /// Serves the request of one helper until its window closes or the helper goes away.
@@ -714,17 +716,19 @@ public final class SessionCoordinator {
   private static func makeWindow(
     for resolve: SessionRequest.Resolve, settings: UserSettings, workStore: MergeWorkStore
   ) async throws(SessionLoadingError) -> SessionWindowController {
-    let sides = try await sides(of: resolve.file, checkedAt: resolve.checkedFile ?? resolve.file)
+    let (sides, bytes) = try await sides(
+      of: resolve.file, checkedAt: resolve.checkedFile ?? resolve.file)
     return try await makeMergeWindow(
       of: sides, into: resolve.file,
       context: SessionContext(
         resultURL: resolve.file,
         git: GitContext(resolve.context, hasCommonAncestor: sides.base != nil),
         waitingCaller: .commandLine, conflictFile: resolve.file),
-      settings: settings, workStore: workStore)
+      resultBytes: bytes, settings: settings, workStore: workStore)
   }
 
-  /// Opens a window for the merge of `files` into `output`, which `context` describes.
+  /// Opens a window for the merge of `files` into `output`, which `context` describes and which
+  /// held `resultBytes` if the files were read from it.
   ///
   /// The merge of a file that is not text gets a window that takes one side as a whole: of images
   /// it shows them, else it asks which side.
@@ -732,12 +736,13 @@ public final class SessionCoordinator {
   /// - Throws: Why the files cannot be opened.
   private static func makeMergeWindow(
     of files: Session.Inputs<SessionFile>, into output: URL, context: SessionContext,
-    settings: UserSettings, workStore: MergeWorkStore
+    resultBytes: Data? = nil, settings: UserSettings, workStore: MergeWorkStore
   ) async throws(SessionLoadingError) -> SessionWindowController {
     do {
       return try await SessionWindowController.openMerge(
         base: files.base, a: files.a, b: files.b, mode: settings.comparisonMode, context: context,
-        undoManager: UndoManager(), settings: settings, workStore: workStore)
+        resultBytes: resultBytes, undoManager: UndoManager(), settings: settings,
+        workStore: workStore)
     } catch .binaryFile {
       logger.notice("Opening the merge of a binary file, which takes a side as a whole")
       return try await SessionWindowController(

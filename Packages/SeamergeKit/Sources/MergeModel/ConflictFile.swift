@@ -12,6 +12,9 @@ import TextIO
 /// endings of the file; the line breaks of the markers are dropped. Reading the same file gives
 /// the same bytes of each side every time.
 public struct ConflictFile: Sendable {
+  /// The bytes of the file that the sides were read from, which tell whether it changed since.
+  public let bytes: Data
+
   /// The other side, which Git calls `REMOTE`: the lines after `=======`.
   public let a: Data
 
@@ -32,6 +35,7 @@ public struct ConflictFile: Sendable {
   ///   files included; ``ConflictFileError/malformedMarkers(_:)`` with the line and the problem
   ///   if the markers do not set apart whole conflicts.
   public init(bytes: Data) throws(ConflictFileError) {
+    self.bytes = bytes
     guard case .text(let text) = LoadedFile(bytes: bytes).content else { throw .noConflictMarkers }
     let read = text.utf8.withUnsafeBytes { raw -> Result<Sides, ConflictFileError> in
       let utf8 = raw.bindMemory(to: UInt8.self)
@@ -53,7 +57,10 @@ public struct ConflictFile: Sendable {
     conflictCount = sides.conflictCount
   }
 
-  /// Reads the sides of the file at `url`, which is memory-mapped where that is safe.
+  /// Reads the sides of the file at `url`.
+  ///
+  /// The file is read rather than mapped into memory, so that ``bytes`` stay what they were when
+  /// another program writes into the file.
   ///
   /// Reading takes time in proportion to the size of the file, so it is best done off the main
   /// thread.
@@ -63,7 +70,7 @@ public struct ConflictFile: Sendable {
   public init(contentsOf url: URL) throws(ConflictFileError) {
     let bytes: Data
     do {
-      bytes = try Data(contentsOf: url, options: .mappedIfSafe)
+      bytes = try Data(contentsOf: url)
     } catch {
       throw .unreadableFile(reason: error.localizedDescription)
     }

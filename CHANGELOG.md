@@ -2,6 +2,13 @@
 
 All notable changes to Seamerge are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- When you open a file with conflict markers, Seamerge no longer writes the versions between the markers into its cache. In 1.2.0, they lay there while the window was open, where other programs of the same user could read them, including programs that macOS does not let into the folder of the file, such as Documents. Seamerge removes copies that a crash of 1.2.0 left behind the next time it starts. Merges that you began in 1.2.0 go on where you left them.
+- If another program changes the file that a merge of text saves into while the window still opens, Seamerge now asks whether to reload it, and Save no longer writes over the change without asking. When you save a file with conflict markers and choose **Reload** in that question, Seamerge reads the markers of the changed file; before, it took the whole text, markers included, as the finished result.
+
 ## [1.2.0] - 2026-12-28
 
 ### Added

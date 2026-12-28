@@ -21,33 +21,37 @@ extension SessionWindowController {
   /// merges in the comparison mode of the work and puts the work back as it opens, as a step of
   /// undo that takes it back to the merge as loaded.
   ///
+  /// The window asks about the file of the result if another app changed it while the window
+  /// opened. It knows the file as it was before it read the sides, or where these were read from
+  /// that very file, by `resultBytes`, the bytes they were read from.
+  ///
   /// - Throws: ``SessionLoadingError`` with the file that cannot be read or is not text, or why
   ///   the files cannot be merged if that is known before the window opens;
   ///   ``SessionLoadingError/imageMergeWithoutResult`` for images, which only a merge with a
   ///   result can take a side of.
   public static func openMerge(
     base: SessionFile?, a: SessionFile, b: SessionFile, mode: ComparisonMode,
-    context: SessionContext, undoManager: UndoManager, settings: UserSettings,
-    workStore: MergeWorkStore
+    context: SessionContext, resultBytes: Data? = nil, undoManager: UndoManager,
+    settings: UserSettings, workStore: MergeWorkStore
   ) async throws(SessionLoadingError) -> SessionWindowController {
     try await openMerge(
-      base: base, a: a, b: b, mode: mode, context: context, undoManager: undoManager,
-      settings: settings, workKeeper: MergeWorkKeeper(store: workStore))
+      base: base, a: a, b: b, mode: mode, context: context, resultBytes: resultBytes,
+      undoManager: undoManager, settings: settings, workKeeper: MergeWorkKeeper(store: workStore))
   }
 
   /// Opens a window for the merge of `a` and `b`, with `base` if there is one, as
-  /// ``openMerge(base:a:b:mode:context:undoManager:settings:workStore:)`` does, whose work
-  /// `workKeeper` keeps.
+  /// ``openMerge(base:a:b:mode:context:resultBytes:undoManager:settings:workStore:)`` does,
+  /// whose work `workKeeper` keeps.
   static func openMerge(
     base: SessionFile?, a: SessionFile, b: SessionFile, mode: ComparisonMode,
-    context: SessionContext, undoManager: UndoManager, settings: UserSettings,
-    workKeeper: MergeWorkKeeper
+    context: SessionContext, resultBytes: Data? = nil, undoManager: UndoManager,
+    settings: UserSettings, workKeeper: MergeWorkKeeper
   ) async throws(SessionLoadingError) -> SessionWindowController {
     let files = Session.Inputs(base: base, a: a, b: b)
     do {
       return try await open(
-        files, kind: .merge, mode: mode, context: context, undoManager: undoManager,
-        settings: settings, workKeeper: workKeeper
+        files, kind: .merge, mode: mode, context: context, resultBytes: resultBytes,
+        undoManager: undoManager, settings: settings, workKeeper: workKeeper
       ) { read, mode throws(SessionLoadingError) in
         do throws(MergeModelError) {
           return try await Session.merge(
@@ -116,16 +120,24 @@ extension SessionWindowController {
   /// With a `workKeeper`, the window keeps its work; if the store of the keeper holds work of
   /// the files read, `compare` gets the comparison mode of the work in place of `mode`, and the
   /// window puts the work back once it is filled.
+  ///
+  /// The window knows the file of the result by `resultBytes`, or without them, as it is before
+  /// the files are read.
   static func open(
     _ files: Session.Inputs<SessionFile>, kind: Session.Kind, mode: ComparisonMode,
-    context: SessionContext, undoManager: UndoManager, settings: UserSettings,
-    waitingAtMost wait: TimeInterval = comparisonWait, workKeeper: MergeWorkKeeper? = nil,
+    context: SessionContext, resultBytes: Data? = nil, undoManager: UndoManager,
+    settings: UserSettings, waitingAtMost wait: TimeInterval = comparisonWait,
+    workKeeper: MergeWorkKeeper? = nil,
     compare:
       @escaping @Sendable (Session.Inputs<SourceFile>, ComparisonMode)
       async throws(SessionLoadingError) -> Session
   ) async throws(SessionLoadingError) -> SessionWindowController {
     let start = ContinuousClock.now
     let readSince = Date()
+    var resultFile = resultBytes.map(FoundResultFile.init(bytes:))
+    if resultFile == nil, let url = context.resultURL {
+      resultFile = await FoundResultFile.read(at: url)
+    }
     let read = try await Session.read(files)
     let earlierWork = workKeeper?.lookUpEarlierWork(of: read)
     // The comparison may end while the window is made, before anyone can wait for it. It runs
@@ -147,6 +159,7 @@ extension SessionWindowController {
       session: try await emptySession(of: files, kind: kind, mode: mode),
       content: .pending(comparison, keepingWorkIn: workKeeper), context: context,
       undoManager: undoManager, settings: settings, environment: .standard)
+    controller.foundResultFile = resultFile
     controller.diskWatch.lookIfModified(since: readSince)
     var outcome = arrived.withLock { $0 }
     let waited = (ContinuousClock.now - start) / .seconds(1)
@@ -274,6 +287,8 @@ extension SessionWindowController {
   /// A window that closed meanwhile shows nothing and makes nothing ready.
   private func fill(with outcome: Result<Session, SessionLoadingError>) async {
     guard !hasFinished else { return }
+    let found = foundResultFile
+    foundResultFile = nil
     // What the window says once the files cannot be compared, which VoiceOver hears as well.
     var failure: String?
     var unavailable: UnavailableComparison?
@@ -288,7 +303,7 @@ extension SessionWindowController {
       fadeInTheLines()
       presentation.showLoaded(prepared)
       saving = presentation.result.map {
-        ResultSaving(result: $0, session: session, url: context.resultURL)
+        ResultSaving(result: $0, session: session, url: context.resultURL, found: found)
       }
       detectedLanguage = SessionSyntax.language(of: session, context: context)
       syntaxPath = SessionSyntax.path(of: session, context: context)
@@ -326,6 +341,10 @@ extension SessionWindowController {
     watchFiles()
     stateDidChange()
     diskWatch.lookAgainIfAsked()
+    if found != nil {
+      looksAtResultFileOnceShown = true
+      lookAtResultFileOnceShown()
+    }
     followIgnoreRules()
     // A window that fills before it shows says nothing: VoiceOver reads it as it appears, and
     // hears of earlier work once it shows.

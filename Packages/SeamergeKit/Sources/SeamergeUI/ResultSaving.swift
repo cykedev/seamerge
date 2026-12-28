@@ -20,16 +20,43 @@ struct ResultSaving {
 
   /// The saving of the result of `session`, which goes to `url` if there is one; a result
   /// without one counts as saved as it was loaded, like a new document.
-  init(result: ResultState, session: Session, url: URL?) {
+  ///
+  /// The window knows the file at `url` as `found`, or without one, as it is now.
+  init(result: ResultState, session: Session, url: URL?, found: FoundResultFile? = nil) {
     format = ResultFormat(resultOf: session)
     self.url = url
     saved = url == nil ? SavedResult(result, session: session, format: format) : nil
-    diskBytes = url.flatMap { FileManager.default.contents(atPath: $0.path(percentEncoded: false)) }
+    diskBytes = (found ?? url.map(FoundResultFile.init(at:)))?.bytes
   }
 
   /// Whether `result` of `session` differs from what was saved last.
   func isEdited(_ result: ResultState, session: Session) -> Bool {
     saved != SavedResult(result, session: session, format: format)
+  }
+}
+
+/// The file that a merge saves into as it was before the window read the files of the merge.
+///
+/// Reading and comparing them takes a moment, in which another app may write the file. What the
+/// window found before tells that change, which it would otherwise take as known and save over.
+struct FoundResultFile {
+  /// The bytes of the file, or `nil` if there was none.
+  let bytes: Data?
+
+  /// The file that holds `bytes`.
+  init(bytes: Data) {
+    self.bytes = bytes
+  }
+
+  /// The file at `url` as it is now.
+  init(at url: URL) {
+    bytes = FileManager.default.contents(atPath: url.path(percentEncoded: false))
+  }
+
+  /// The file at `url` as it is now, read away from the main actor.
+  @concurrent
+  static func read(at url: URL) async -> FoundResultFile {
+    FoundResultFile(at: url)
   }
 }
 
