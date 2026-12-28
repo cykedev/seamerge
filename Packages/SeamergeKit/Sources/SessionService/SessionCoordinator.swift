@@ -226,8 +226,8 @@ public final class SessionCoordinator {
       if let base = comparison.base {
         try await SessionWindowController.openMerge(
           base: file(base), a: file(comparison.left), b: file(comparison.right),
-          mode: settings.comparisonMode, context: SessionContext(), undoManager: UndoManager(),
-          settings: settings, workStore: workStore)
+          mode: settings.comparisonMode, context: SessionContext(), resultFile: nil,
+          undoManager: UndoManager(), settings: settings, workStore: workStore)
       } else {
         try await SessionWindowController.openDiff(
           old: file(comparison.left), new: file(comparison.right), mode: settings.comparisonMode,
@@ -285,8 +285,9 @@ public final class SessionCoordinator {
     git.hasCommonAncestor = sides.base != nil
     let controller = try await SessionWindowController.openMerge(
       base: sides.base, a: sides.a, b: sides.b, mode: settings.comparisonMode,
-      context: SessionContext(resultURL: file, git: git, conflictFile: file), resultBytes: bytes,
-      undoManager: UndoManager(), settings: settings, workStore: workStore)
+      context: SessionContext(resultURL: file, git: git, conflictFile: file),
+      resultFile: FoundResultFile(bytes: bytes), undoManager: UndoManager(), settings: settings,
+      workStore: workStore)
     guard !isFinishing else {
       controller.cancel()
       throw .comparisonFailed
@@ -689,7 +690,7 @@ public final class SessionCoordinator {
           resultURL: merge.output,
           git: GitContext(merge.context, hasCommonAncestor: merge.base != nil),
           waitingCaller: merge.isRunByGit ? .git : .commandLine),
-        settings: settings, workStore: workStore)
+        resultFile: await .read(at: merge.output), settings: settings, workStore: workStore)
     case .diff(let diff):
       let file = { (url: URL, label: String?) in
         SessionFile(url: url, label: label ?? diff.displayPath ?? url.lastPathComponent)
@@ -724,11 +725,11 @@ public final class SessionCoordinator {
         resultURL: resolve.file,
         git: GitContext(resolve.context, hasCommonAncestor: sides.base != nil),
         waitingCaller: .commandLine, conflictFile: resolve.file),
-      resultBytes: bytes, settings: settings, workStore: workStore)
+      resultFile: FoundResultFile(bytes: bytes), settings: settings, workStore: workStore)
   }
 
-  /// Opens a window for the merge of `files` into `output`, which `context` describes and which
-  /// held `resultBytes` if the files were read from it.
+  /// Opens a window for the merge of `files`, which `context` describes, into `output`, which was
+  /// as `resultFile` before the files were read or as they were read from it.
   ///
   /// The merge of a file that is not text gets a window that takes one side as a whole: of images
   /// it shows them, else it asks which side.
@@ -736,17 +737,18 @@ public final class SessionCoordinator {
   /// - Throws: Why the files cannot be opened.
   private static func makeMergeWindow(
     of files: Session.Inputs<SessionFile>, into output: URL, context: SessionContext,
-    resultBytes: Data? = nil, settings: UserSettings, workStore: MergeWorkStore
+    resultFile: FoundResultFile, settings: UserSettings, workStore: MergeWorkStore
   ) async throws(SessionLoadingError) -> SessionWindowController {
     do {
       return try await SessionWindowController.openMerge(
         base: files.base, a: files.a, b: files.b, mode: settings.comparisonMode, context: context,
-        resultBytes: resultBytes, undoManager: UndoManager(), settings: settings,
+        resultFile: resultFile, undoManager: UndoManager(), settings: settings,
         workStore: workStore)
     } catch .binaryFile {
       logger.notice("Opening the merge of a binary file, which takes a side as a whole")
       return try await SessionWindowController(
-        binaryMerge: BinaryMerge(base: files.base, a: files.a, b: files.b, output: output),
+        binaryMerge: await BinaryMerge(
+          base: files.base, a: files.a, b: files.b, output: output, found: resultFile),
         context: context, undoManager: UndoManager(), settings: settings)
     }
   }

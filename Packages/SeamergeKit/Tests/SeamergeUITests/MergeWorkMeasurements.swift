@@ -207,7 +207,8 @@ struct MergeWorkMeasurements {
       try await LargeFileRun.measureOpening {
         try await SessionWindowController.openMerge(
           base: files["base"], a: a, b: b, mode: .windowDefault, context: SessionContext(),
-          undoManager: UndoManager(), settings: .private(), workKeeper: work.keeper())
+          resultFile: nil, undoManager: UndoManager(), settings: .private(),
+          workKeeper: work.keeper())
       }
     }
     func note(_ opening: LargeFileRun.Opening, as metric: String) {

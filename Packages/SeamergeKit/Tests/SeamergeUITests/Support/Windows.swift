@@ -309,8 +309,12 @@ final class PromptRecorder: SessionPrompts {
   /// Whether to save the chosen image over a file that another app changed.
   var overwritesChangedFile = false
 
+  /// What happens while the window asks whether to save over a file that another app changed.
+  var whileAskingToOverwriteChangedFile: @MainActor () async -> Void = {}
+
   func confirmOverwritingChangedFile(_ name: String, in window: NSWindow) async -> Bool {
     questions.append("overwrite changed \(name)")
+    await whileAskingToOverwriteChangedFile()
     return overwritesChangedFile
   }
 
@@ -388,10 +392,14 @@ final class PromptRecorder: SessionPrompts {
   /// file unresolved.
   var binaryChoices: [Side?] = []
 
+  /// What happens while the window asks which side of a binary file to take.
+  var whileChoosingSide: @MainActor () async -> Void = {}
+
   func chooseSide(ofBinaryFile name: String, a: String, b: String, in window: NSWindow) async
     -> Side?
   {
     questions.append("binary \(name): use \(b) or \(a)")
+    await whileChoosingSide()
     return binaryChoices.isEmpty ? nil : binaryChoices.removeFirst()
   }
 

@@ -58,7 +58,7 @@ protocol SessionPrompts: AnyObject {
   ) async -> Bool
 
   /// Tells that another app changed the file `name`, to which the window would write the chosen
-  /// image, and asks whether to save over it.
+  /// side of a merge of images or of another binary file, and asks whether to save over it.
   func confirmOverwritingChangedFile(_ name: String, in window: NSWindow) async -> Bool
 
   /// Tells that `encoding` cannot hold the result of `name` and asks whether to save it in UTF-8.
@@ -324,7 +324,7 @@ final class SessionSheets: SessionPrompts {
       == .alertFirstButtonReturn
   }
 
-  /// The sheet before the chosen image is saved over a file that another app changed, as
+  /// The sheet before the chosen side is saved over a file that another app changed, as
   /// ``confirmOverwritingChangedFile(_:in:)`` shows it: Keep My Version, the default, as when
   /// another app changed the file of a result of text, and Don’t Save.
   static func overwritingChangedFileAlert(_ name: String) -> NSAlert {
@@ -334,8 +334,9 @@ final class SessionSheets: SessionPrompts {
       comment: "Sheet: another app changed the file the result is saved to.")
     alert.informativeText = String(
       localized:
-        "Keep your version to save the chosen image over it, or don’t save to leave the file as it is.",
-      bundle: .module, comment: "Sheet: another app changed the file a merge of images writes.")
+        "Keep your version to save the side you chose over it, or don’t save to leave the file as it is.",
+      bundle: .module,
+      comment: "Sheet: another app changed the file a merge of images or of a binary file writes.")
     alert.addButton(
       withTitle: String(
         localized: "Keep My Version", bundle: .module,

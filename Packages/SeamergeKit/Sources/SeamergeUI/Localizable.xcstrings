@@ -1587,8 +1587,8 @@
     "Keep your version to save over it later, or reload the file as it is now. You can undo reloading." : {
       "comment" : "Sheet: another app changed the result file; the choices."
     },
-    "Keep your version to save the chosen image over it, or don’t save to leave the file as it is." : {
-      "comment" : "Sheet: another app changed the file a merge of images writes."
+    "Keep your version to save the side you chose over it, or don’t save to leave the file as it is." : {
+      "comment" : "Sheet: another app changed the file a merge of images or of a binary file writes."
     },
     "Keyboard Shortcuts" : {
       "comment" : "Title of the window of all keyboard shortcuts."

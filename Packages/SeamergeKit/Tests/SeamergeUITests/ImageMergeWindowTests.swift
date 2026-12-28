@@ -176,17 +176,123 @@ import UniformTypeIdentifiers
     #expect(prompts.questions == ["overwrite changed AppIcon.png"])
     #expect(try Self.bytes(files.output) == changed && controller.hasUnsavedChanges)
 
-    // Asked once: the window knows these bytes now and writes over them.
-    #expect(await controller.saveChosenImage())
-    #expect(prompts.questions == ["overwrite changed AppIcon.png"])
-    #expect(try Self.bytes(files.output) == Self.bytes(files.a))
+    // Declining is no consent for the next time: the change is still there and asked about.
+    #expect(!(await controller.saveChosenImage()))
+    #expect(prompts.questions.count == 2)
+    #expect(try Self.bytes(files.output) == changed)
 
-    try changed.write(to: files.output)
-    controller.perform(.useB)
     prompts.overwritesChangedFile = true
     #expect(await controller.saveChosenImage())
+    #expect(prompts.questions.count == 3)
+    #expect(try Self.bytes(files.output) == Self.bytes(files.a))
+
+    // What the window wrote itself is no change.
+    controller.perform(.useB)
+    #expect(await controller.saveChosenImage())
+    #expect(prompts.questions.count == 3)
     #expect(try Self.bytes(files.output) == Self.bytes(files.b))
     #expect(outcomes.reported.isEmpty)
+  }
+
+  /// The window knows the file as it was before it read the sides, not as it is once it opens.
+  @Test func aFileChangedWhileTheWindowOpensIsSavedOverOnlyAfterAsking() async throws {
+    let prompts = PromptRecorder()
+    let files = try ImageMerges.write(in: try SampleImages.folder())
+    let changed = Data("changed by another app".utf8)
+    let controller = try await ImageMerges.controller(files, prompts: prompts) {
+      try changed.write(to: files.output)
+    }
+    defer { controller.window?.close() }
+    controller.perform(.useA)
+
+    #expect(!(await controller.saveChosenImage()))
+
+    #expect(prompts.questions == ["overwrite changed AppIcon.png"])
+    #expect(try Self.bytes(files.output) == changed)
+  }
+
+  /// Closing waits for the save under way, which reads the file before it writes: the window
+  /// closes with the image written and reports it as saved.
+  @Test func closingWhileTheImageIsSavedClosesOnceItIsSaved() async throws {
+    let (controller, files, _, outcomes) = try await Self.window()
+    controller.perform(.useA)
+    var closing: Task<Bool, Never>?
+    let saving = Task { await controller.saveChosenImage() }
+    while controller.saves.state != .writing {
+      await Task.yield()
+    }
+    let window = try #require(controller.window)
+    #expect(!controller.windowShouldClose(window))
+    closing = Task { await controller.closeAskingFirst() }
+
+    #expect(await saving.value)
+    #expect(await closing?.value == true)
+
+    #expect(outcomes.are(.saved))
+    #expect(try Self.bytes(files.output) == Self.bytes(files.a))
+  }
+
+  /// A window that the app closes as it quits has reported the merge as cancelled, so the save
+  /// under way writes nothing any more.
+  @Test func quittingBeforeTheImageIsWrittenLeavesTheFile() async throws {
+    let (controller, files, _, outcomes) = try await Self.window()
+    let before = try Self.bytes(files.output)
+    controller.perform(.useA)
+    let saving = Task { await controller.saveChosenImage() }
+    while controller.saves.state != .writing {
+      await Task.yield()
+    }
+
+    controller.closeAsTheAppQuits()
+
+    #expect(await !saving.value)
+    #expect(outcomes.are(.cancelled))
+    #expect(try Self.bytes(files.output) == before)
+  }
+
+  /// An answer is about the file as it was when the window asked.
+  @Test func aFurtherChangeWhileTheWindowAsksIsAskedAboutAsWell() async throws {
+    let prompts = PromptRecorder()
+    let (controller, files, _, _) = try await Self.window(prompts: prompts)
+    defer { controller.window?.close() }
+    controller.perform(.useA)
+    try Data("changed by another app".utf8).write(to: files.output)
+    let changedAgain = Data("changed once more".utf8)
+    prompts.overwritesChangedFile = true
+    prompts.whileAskingToOverwriteChangedFile = {
+      guard prompts.questions.count == 1 else {
+        prompts.overwritesChangedFile = false
+        return
+      }
+      #expect(throws: Never.self) { try changedAgain.write(to: files.output) }
+    }
+
+    #expect(!(await controller.saveChosenImage()))
+
+    #expect(prompts.questions == Array(repeating: "overwrite changed AppIcon.png", count: 2))
+    #expect(try Self.bytes(files.output) == changedAgain)
+  }
+
+  /// There is nothing to save over where the merge names a file that does not exist yet, or one
+  /// that went while the window was open.
+  @Test(arguments: [false, true])
+  func aMissingFileIsWrittenWithoutAsking(goesWhileOpen: Bool) async throws {
+    let prompts = PromptRecorder()
+    let files = try ImageMerges.write(in: try SampleImages.folder())
+    if !goesWhileOpen {
+      try FileManager.default.removeItem(at: files.output)
+    }
+    let controller = try await ImageMerges.controller(files, prompts: prompts)
+    defer { controller.window?.close() }
+    if goesWhileOpen {
+      try FileManager.default.removeItem(at: files.output)
+    }
+    controller.perform(.useA)
+
+    #expect(await controller.saveChosenImage())
+
+    #expect(prompts.questions.isEmpty)
+    #expect(try Self.bytes(files.output) == Self.bytes(files.a))
   }
 
   @Test func undoResetAndRedoTakeTheChoiceBackAndForth() async throws {
@@ -428,9 +534,10 @@ import UniformTypeIdentifiers
     let files = try ImageMerges.write(in: folder)
     let other = folder.appending(path: "data.bin")
     try Data([0, 1, 2, 3]).write(to: other)
-    let merge = BinaryMerge(
-      base: files.merge.base, a: SessionFile(url: other, label: "AppIcon.png"), b: files.merge.b,
-      output: files.output)
+    let ofImages = await files.merge
+    let merge = await BinaryMerge(
+      base: ofImages.base, a: SessionFile(url: other, label: "AppIcon.png"), b: ofImages.b,
+      output: files.output, found: FoundResultFile(at: files.output))
     let controller = try await SessionWindowController(
       binaryMerge: merge, context: SessionContext(resultURL: files.output, waitingCaller: .git),
       undoManager: UndoManager(), settings: .private())
@@ -439,7 +546,7 @@ import UniformTypeIdentifiers
     #expect(controller.phase.images == nil)
 
     let images = try await SessionWindowController(
-      binaryMerge: files.merge,
+      binaryMerge: ofImages,
       context: SessionContext(resultURL: files.output, waitingCaller: .git),
       undoManager: UndoManager(), settings: .private())
     defer { images.window?.close() }

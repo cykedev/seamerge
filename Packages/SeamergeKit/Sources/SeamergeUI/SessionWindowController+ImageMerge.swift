@@ -99,15 +99,8 @@ extension SessionWindowController {
   private func writeChosenImage() async -> Bool {
     guard let merge = imageMerge?.merge, let role = imageMerge?.chosen, let window, !hasFinished
     else { return false }
-    let onDisk = await FileStamp.read(merge.output)
-    if imageMerge?.outputStamp?.isSame(as: onDisk) != true {
-      // Asked once: the window knows the file as it is now, whether it saves over it or not.
-      imageMerge?.outputStamp = onDisk
-      guard await prompts.confirmOverwritingChangedFile(merge.name, in: window) else {
-        stateDidChange()
-        return false
-      }
-    }
+    var known = imageMerge?.outputStamp
+    guard await canWriteOutput(of: merge, knownAs: &known, in: window) else { return false }
     let written: FileStamp?
     switch await Self.write(role, of: merge) {
     case .success(let stamp):
@@ -125,31 +118,19 @@ extension SessionWindowController {
     return true
   }
 
-  /// Adds the digest of the bytes of the file that Git reads to the stamp the window took as it
-  /// opened, computed away from the main actor, unless the file changed meanwhile.
-  func stampTheFileThatGitReads() {
-    guard let url = imageMerge?.merge.output else { return }
-    Task { [weak self] in
-      let stamp = await FileStamp.read(url)
-      guard let self, let stamp, let known = imageMerge?.outputStamp,
-        known.size == stamp.size, known.modified == stamp.modified
-      else { return }
-      imageMerge?.outputStamp = stamp
-    }
-  }
-
   /// Writes the file of `role` of `merge` to the file that Git reads, away from the main actor,
   /// and returns the stamp of what it wrote, or why it could not.
   @concurrent
   private static func write(_ role: Role, of merge: BinaryMerge) async -> Result<
     FileStamp?, any Error
   > {
+    var stamp: FileStamp?
     do {
-      try merge.take(role)
+      try merge.take(role) { stamp = FileStamp(at: $0) }
     } catch {
       return .failure(error)
     }
-    return .success(await FileStamp.read(merge.output))
+    return .success(stamp)
   }
 
   /// Closes the window, after asking first while the chosen file is not written, and tells

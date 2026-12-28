@@ -16,13 +16,16 @@ enum ImageMerges {
     let b: URL
     let output: URL
 
-    /// The merge of the files, named after the output, as Git names the sides.
+    /// The merge of the files, named after the output, as Git names the sides, into the output
+    /// as it is now.
     var merge: BinaryMerge {
-      let label = output.lastPathComponent
-      return BinaryMerge(
-        base: base.map { SessionFile(url: $0, label: label) },
-        a: SessionFile(url: a, label: label), b: SessionFile(url: b, label: label),
-        output: output)
+      get async {
+        let label = output.lastPathComponent
+        return await BinaryMerge(
+          base: base.map { SessionFile(url: $0, label: label) },
+          a: SessionFile(url: a, label: label), b: SessionFile(url: b, label: label),
+          output: output, found: FoundResultFile(at: output))
+      }
     }
   }
 
@@ -82,17 +85,20 @@ enum ImageMerges {
 
   /// The controller of the window that merges `files`, as `git mergetool` opens it during a
   /// merge of `feature` into `main`, laid out at its standard size without a screen, with
-  /// `options`, `prompts` and `settings`, in `window`.
+  /// `options`, `prompts` and `settings`, in `window`; once the sides are read and before the
+  /// window is made, `change` may write as another app does.
   @MainActor
   static func controller(
     _ files: Files, options: DisplayOptions = DisplayOptions(reducesMotion: true),
     prompts: PromptRecorder = PromptRecorder(), settings: UserSettings = .exactImages(),
-    undoManager: UndoManager = UndoManager(), window: SessionWindow = SessionWindow()
+    undoManager: UndoManager = UndoManager(), window: SessionWindow = SessionWindow(),
+    change: () throws -> Void = {}
   ) async throws -> SessionWindowController {
     WindowAnimations.turnOff()
     TransparentWindows.turnOn()
-    let merge = files.merge
+    let merge = await files.merge
     let sides = try #require(await ImageSides.read(merge))
+    try change()
     let git = GitContext(
       operation: .merge, remote: MergeSide(name: .reference("feature")),
       local: MergeSide(name: .reference("main")), hasCommonAncestor: files.base != nil)

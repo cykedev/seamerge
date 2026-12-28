@@ -212,6 +212,8 @@ struct SheetKeyTests {
     #expect(!(try await answer(pressing: .commandD, to: ask)))
     let texts = try await texts(of: ask)
     #expect(texts.contains("“logo.png” was changed by another app."))
+    // The sheet also stands before a side of any other binary file is written.
+    #expect(!texts.contains { $0.contains("image") })
     #expect(texts.suffix(2) == ["Keep My Version", "Don’t Save"])
   }
 

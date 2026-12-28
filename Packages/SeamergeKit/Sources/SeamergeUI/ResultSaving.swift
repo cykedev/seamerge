@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import MergeModel
 
 /// What a window knows about the file of its result: how it is written, where it goes, and what
@@ -39,12 +39,12 @@ struct ResultSaving {
 ///
 /// Reading and comparing them takes a moment, in which another app may write the file. What the
 /// window found before tells that change, which it would otherwise take as known and save over.
-struct FoundResultFile {
+public struct FoundResultFile: Sendable {
   /// The bytes of the file, or `nil` if there was none.
   let bytes: Data?
 
   /// The file that holds `bytes`.
-  init(bytes: Data) {
+  public init(bytes: Data) {
     self.bytes = bytes
   }
 
@@ -55,7 +55,7 @@ struct FoundResultFile {
 
   /// The file at `url` as it is now, read away from the main actor.
   @concurrent
-  static func read(at url: URL) async -> FoundResultFile {
+  public static func read(at url: URL) async -> FoundResultFile {
     FoundResultFile(at: url)
   }
 }

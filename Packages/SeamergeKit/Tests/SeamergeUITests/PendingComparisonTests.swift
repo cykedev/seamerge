@@ -337,7 +337,8 @@ import Testing
       _ = try await SessionWindowController.openMerge(
         base: nil, a: SessionFile(url: try files.file("a.txt"), label: "a"),
         b: SessionFile(url: image, label: "b"), mode: .windowDefault,
-        context: SessionContext(), undoManager: UndoManager(), settings: .private(),
+        context: SessionContext(), resultFile: nil, undoManager: UndoManager(),
+        settings: .private(),
         workStore: work.store)
     }
     #expect(try work.fileNames.isEmpty)

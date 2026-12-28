@@ -17,12 +17,20 @@ public struct BinaryMerge: Sendable {
   /// The file that Git reads the result from.
   public let output: URL
 
-  /// Describes the merge of `a` and `b`, changed from `base` if they have one, into `output`.
-  public init(base: SessionFile? = nil, a: SessionFile, b: SessionFile, output: URL) {
+  /// The stamp of the file at ``output`` as it was before the files of the merge were read, or
+  /// `nil` if there was none.
+  let outputStamp: FileStamp?
+
+  /// Describes the merge of `a` and `b`, changed from `base` if they have one, into `output`,
+  /// which was as `found` before these files were read.
+  public init(
+    base: SessionFile? = nil, a: SessionFile, b: SessionFile, output: URL, found: FoundResultFile
+  ) async {
     self.base = base
     self.a = a
     self.b = b
     self.output = output
+    outputStamp = await FileStamp.of(found)
   }
 
   /// A comparison of the two sides without their contents, which gives the window its headers.
@@ -58,25 +66,19 @@ public struct BinaryMerge: Sendable {
     output.lastPathComponent
   }
 
-  /// Writes the bytes of the file of `side` to ``output``.
+  /// Writes the bytes of the file of `role`, a side or the base, to ``output``.
   ///
   /// The output is replaced atomically, so that a failure leaves it as it was, and keeps its
   /// permissions.
   ///
-  /// - Throws: The error of the file system if the side cannot be read or the output cannot be
-  ///   written.
-  func take(_ side: Side) throws {
-    try take(side.role)
-  }
-
-  /// Writes the bytes of the file of `role`, a side or the base, to ``output``, atomically and
-  /// with its permissions, as taking a side does.
+  /// The file to put in place of the output is complete before it goes there; `inspect` gets its
+  /// location then, to tell later what this wrote from what another app writes after it.
   ///
   /// - Precondition: The merge has a file for `role`.
   ///
   /// - Throws: The error of the file system if the file cannot be read or the output cannot be
   ///   written.
-  func take(_ role: Role) throws {
+  func take(_ role: Role, inspecting inspect: (URL) -> Void = { _ in }) throws {
     let file =
       switch role {
       case .a: a
@@ -88,12 +90,13 @@ public struct BinaryMerge: Sendable {
       // the merge has.
       preconditionFailure("Only a file of the merge can be taken")
     }
-    if let contents = file.contents {
-      try FileReplacement.replace(output, with: contents)
-    } else {
-      try FileReplacement.replace(output) {
-        try FileManager.default.copyItem(at: file.url, to: $0)
+    try FileReplacement.replace(output) { replacement in
+      if let contents = file.contents {
+        try contents.write(to: replacement)
+      } else {
+        try FileManager.default.copyItem(at: file.url, to: replacement)
       }
+      inspect(replacement)
     }
   }
 }

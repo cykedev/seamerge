@@ -582,7 +582,8 @@ import UniformTypeIdentifiers
     await #expect(throws: SessionLoadingError.imageMergeWithoutResult) {
       _ = try await SessionWindowController.openMerge(
         base: try file(files.base), a: try file(files.a), b: try file(files.b),
-        mode: .windowDefault, context: SessionContext(), undoManager: UndoManager(),
+        mode: .windowDefault, context: SessionContext(), resultFile: nil,
+        undoManager: UndoManager(),
         settings: .private(), workStore: work.store)
     }
     let error = SessionLoadingError.imageMergeWithoutResult
@@ -596,7 +597,8 @@ import UniformTypeIdentifiers
       _ = try await SessionWindowController.openMerge(
         base: try file(files.base), a: try file(files.a), b: try file(files.b),
         mode: .windowDefault, context: SessionContext(resultURL: files.output),
-        undoManager: UndoManager(), settings: .private(), workStore: work.store)
+        resultFile: FoundResultFile(at: files.output), undoManager: UndoManager(),
+        settings: .private(), workStore: work.store)
     }
     #expect(Self.isBinaryFile(fromGit))
     // A text file beside images is no merge of images.
@@ -605,7 +607,8 @@ import UniformTypeIdentifiers
     let withText = await #expect(throws: SessionLoadingError.self) {
       _ = try await SessionWindowController.openMerge(
         base: SessionFile(url: text, label: label), a: try file(files.a), b: try file(files.b),
-        mode: .windowDefault, context: SessionContext(), undoManager: UndoManager(),
+        mode: .windowDefault, context: SessionContext(), resultFile: nil,
+        undoManager: UndoManager(),
         settings: .private(), workStore: work.store)
     }
     #expect(Self.isBinaryFile(withText))

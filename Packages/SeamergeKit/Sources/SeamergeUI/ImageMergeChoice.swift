@@ -17,15 +17,14 @@ struct ImageMergeChoice {
   /// The file whose bytes were written last, or `nil` before the first time.
   private(set) var written: Role?
 
-  /// The stamp of the file that Git reads as the window knows it: as it found, wrote or let
-  /// stand it last, which tells a change by another app from its own writing.
-  var outputStamp: FileStamp?
+  /// The stamp of the file that Git reads as the window found or wrote it last, which tells a
+  /// change by another app from its own writing.
+  private(set) var outputStamp: FileStamp?
 
-  /// The merge of `merge`, its conflict open, with the size and date of the file that Git reads
-  /// as it is now; the digest of its bytes follows away from the main actor.
+  /// The merge of `merge`, its conflict open.
   init(merge: BinaryMerge) {
     self.merge = merge
-    outputStamp = FileStamp.quick(merge.output)
+    outputStamp = merge.outputStamp
   }
 
   /// The files that can be chosen, from left to right: A, the base if the merge has one, and B.

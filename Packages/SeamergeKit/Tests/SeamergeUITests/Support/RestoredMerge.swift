@@ -50,7 +50,8 @@ final class RestoredMerge {
     controller = try await SessionWindowController.openMerge(
       base: base, a: a, b: b, mode: .windowDefault,
       context: SessionContext(resultURL: resultURL, waitingCaller: waitingCaller),
-      undoManager: undoManager, settings: .private(), workKeeper: merge.work.keeper())
+      resultFile: resultURL.map(FoundResultFile.init(at:)), undoManager: undoManager,
+      settings: .private(), workKeeper: merge.work.keeper())
     controller.presentation.announce = { [weak self] in self?.announcements.append($0) }
     controller.onFinish = { [weak self] _ in
       guard let self else { return }

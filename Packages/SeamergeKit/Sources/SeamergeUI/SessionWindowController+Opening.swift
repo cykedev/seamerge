@@ -22,8 +22,9 @@ extension SessionWindowController {
   /// undo that takes it back to the merge as loaded.
   ///
   /// The window asks about the file of the result if another app changed it while the window
-  /// opened. It knows the file as it was before it read the sides, or where these were read from
-  /// that very file, by `resultBytes`, the bytes they were read from.
+  /// opened. It knows the file by `resultFile`, as it was before the sides are read, or where
+  /// these were read from that very file, by the bytes they were read from; `nil` for a merge
+  /// without such a file.
   ///
   /// - Throws: ``SessionLoadingError`` with the file that cannot be read or is not text, or why
   ///   the files cannot be merged if that is known before the window opens;
@@ -31,26 +32,26 @@ extension SessionWindowController {
   ///   result can take a side of.
   public static func openMerge(
     base: SessionFile?, a: SessionFile, b: SessionFile, mode: ComparisonMode,
-    context: SessionContext, resultBytes: Data? = nil, undoManager: UndoManager,
+    context: SessionContext, resultFile: FoundResultFile?, undoManager: UndoManager,
     settings: UserSettings, workStore: MergeWorkStore
   ) async throws(SessionLoadingError) -> SessionWindowController {
     try await openMerge(
-      base: base, a: a, b: b, mode: mode, context: context, resultBytes: resultBytes,
+      base: base, a: a, b: b, mode: mode, context: context, resultFile: resultFile,
       undoManager: undoManager, settings: settings, workKeeper: MergeWorkKeeper(store: workStore))
   }
 
   /// Opens a window for the merge of `a` and `b`, with `base` if there is one, as
-  /// ``openMerge(base:a:b:mode:context:resultBytes:undoManager:settings:workStore:)`` does,
+  /// ``openMerge(base:a:b:mode:context:resultFile:undoManager:settings:workStore:)`` does,
   /// whose work `workKeeper` keeps.
   static func openMerge(
     base: SessionFile?, a: SessionFile, b: SessionFile, mode: ComparisonMode,
-    context: SessionContext, resultBytes: Data? = nil, undoManager: UndoManager,
+    context: SessionContext, resultFile: FoundResultFile?, undoManager: UndoManager,
     settings: UserSettings, workKeeper: MergeWorkKeeper
   ) async throws(SessionLoadingError) -> SessionWindowController {
     let files = Session.Inputs(base: base, a: a, b: b)
     do {
       return try await open(
-        files, kind: .merge, mode: mode, context: context, resultBytes: resultBytes,
+        files, kind: .merge, mode: mode, context: context, resultFile: resultFile,
         undoManager: undoManager, settings: settings, workKeeper: workKeeper
       ) { read, mode throws(SessionLoadingError) in
         do throws(MergeModelError) {
@@ -121,11 +122,11 @@ extension SessionWindowController {
   /// the files read, `compare` gets the comparison mode of the work in place of `mode`, and the
   /// window puts the work back once it is filled.
   ///
-  /// The window knows the file of the result by `resultBytes`, or without them, as it is before
-  /// the files are read.
+  /// The window knows the file of the result, if the context names one, by `resultFile`, as it
+  /// was before the files are read.
   static func open(
     _ files: Session.Inputs<SessionFile>, kind: Session.Kind, mode: ComparisonMode,
-    context: SessionContext, resultBytes: Data? = nil, undoManager: UndoManager,
+    context: SessionContext, resultFile: FoundResultFile? = nil, undoManager: UndoManager,
     settings: UserSettings, waitingAtMost wait: TimeInterval = comparisonWait,
     workKeeper: MergeWorkKeeper? = nil,
     compare:
@@ -134,10 +135,6 @@ extension SessionWindowController {
   ) async throws(SessionLoadingError) -> SessionWindowController {
     let start = ContinuousClock.now
     let readSince = Date()
-    var resultFile = resultBytes.map(FoundResultFile.init(bytes:))
-    if resultFile == nil, let url = context.resultURL {
-      resultFile = await FoundResultFile.read(at: url)
-    }
     let read = try await Session.read(files)
     let earlierWork = workKeeper?.lookUpEarlierWork(of: read)
     // The comparison may end while the window is made, before anyone can wait for it. It runs

@@ -384,9 +384,9 @@ struct BinaryMergeTests {
     let output = folder.appending(path: "logo.png")
     try Data([0x89, 0x50, 0, 3]).write(to: output)
     try FileManager.default.setAttributes([.posixPermissions: 0o640], ofItemAtPath: output.path)
-    let merge = BinaryMerge(
+    let merge = await BinaryMerge(
       a: SessionFile(url: a, label: "logo.png"), b: SessionFile(url: b, label: "logo.png"),
-      output: output)
+      output: output, found: FoundResultFile(at: output))
     let git = GitContext(
       remote: MergeSide(name: .reference("feature")), local: MergeSide(name: .reference("main")))
     let session = try await merge.emptySession()
@@ -422,6 +422,148 @@ struct BinaryMergeTests {
     #expect(outcomes.count == 1 && { if case .saved = outcomes[0] { true } else { false } }())
   }
 
+  /// Another app may write the file while the window opens or its sheet waits for an answer: the
+  /// side is written over that change only after asking, and declining leads back to the sides.
+  @Test(arguments: [false, true])
+  func sideIsWrittenOverAChangeByAnotherAppOnlyAfterAsking(overwrites: Bool) async throws {
+    let folder = try temporaryFolder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+    let prompts = PromptRecorder()
+    prompts.binaryChoices = [.b, nil]
+    prompts.overwritesChangedFile = overwrites
+    let (controller, merge) = try await window(prompts, folder: folder)
+    var outcomes: [SessionOutcome] = []
+    controller.onFinish = { outcomes.append($0) }
+    let changed = Data([0, 9, 9])
+    try changed.write(to: merge.output)
+
+    await controller.askWhichSideToTake()
+
+    let asked = ["binary logo.png: use main or feature", "overwrite changed logo.png"]
+    #expect(prompts.questions == asked + (overwrites ? [] : [asked[0]]))
+    #expect(
+      try Data(contentsOf: merge.output) == (overwrites ? Data([0x89, 0x50, 0, 2]) : changed))
+    #expect(outcomes == [overwrites ? .saved : .cancelled])
+  }
+
+  /// A window that closes before the side is written reports the merge as cancelled, so the file
+  /// stays as it is.
+  ///
+  /// The window reads the file between the choice and the writing.
+  @Test func closingBeforeTheSideIsWrittenLeavesTheFile() async throws {
+    let folder = try temporaryFolder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+    let prompts = PromptRecorder()
+    prompts.binaryChoices = [.b]
+    let (controller, merge) = try await window(prompts, folder: folder)
+    let before = try Data(contentsOf: merge.output)
+    var outcomes: [SessionOutcome] = []
+    controller.onFinish = { outcomes.append($0) }
+    prompts.whileChoosingSide = { [weak controller] in
+      Task { controller?.window?.performClose(nil) }
+    }
+
+    await controller.askWhichSideToTake()
+
+    #expect(outcomes == [.cancelled])
+    #expect(try Data(contentsOf: merge.output) == before)
+  }
+
+  /// A file that cannot be read any more may hold anything: it counts as changed, not as missing.
+  @Test func sideIsWrittenOverAFileThatCannotBeReadOnlyAfterAsking() async throws {
+    let folder = try temporaryFolder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+    let prompts = PromptRecorder()
+    prompts.binaryChoices = [.b, nil]
+    let (controller, merge) = try await window(prompts, folder: folder)
+    try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: merge.output.path)
+
+    await controller.askWhichSideToTake()
+
+    #expect(prompts.questions.contains("overwrite changed logo.png"))
+  }
+
+  /// Declining to save over a change is no consent for the next side the user takes.
+  @Test func decliningIsAskedAboutAgainWithTheNextSide() async throws {
+    let folder = try temporaryFolder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+    let prompts = PromptRecorder()
+    prompts.binaryChoices = [.b, .b, .a, nil]
+    let (controller, merge) = try await window(prompts, folder: folder)
+    let changed = Data([0, 9, 9])
+    try changed.write(to: merge.output)
+
+    await controller.askWhichSideToTake()
+
+    #expect(prompts.questions.filter { $0 == "overwrite changed logo.png" }.count == 3)
+    #expect(try Data(contentsOf: merge.output) == changed)
+  }
+
+  /// The merge knows the file as it was found before the sides were read, not as it is once the
+  /// window is made.
+  @Test func changeSinceTheFileWasFoundIsAskedAbout() async throws {
+    let folder = try temporaryFolder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+    let output = folder.appending(path: "logo.png")
+    try Data([0, 3]).write(to: output)
+    let found = FoundResultFile(at: output)
+    let changed = Data([0, 9])
+    try changed.write(to: output)
+    let side = { (byte: UInt8) in
+      SessionFile(url: output, label: "logo.png", contents: Data([0, byte]))
+    }
+    let merge = await BinaryMerge(a: side(1), b: side(2), output: output, found: found)
+    let prompts = PromptRecorder()
+    prompts.binaryChoices = [.b, nil]
+    let controller = SessionWindowController(
+      session: try await merge.emptySession(), content: .binaryMerge(merge),
+      context: SessionContext(resultURL: output), undoManager: UndoManager(),
+      settings: .private(), environment: .recording(prompts: prompts))
+
+    await controller.askWhichSideToTake()
+
+    #expect(prompts.questions.contains("overwrite changed logo.png"))
+    #expect(try Data(contentsOf: output) == changed)
+  }
+
+  @Test func furtherChangeWhileTheWindowAsksAboutOneIsAskedAboutAsWell() async throws {
+    let folder = try temporaryFolder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+    let prompts = PromptRecorder()
+    prompts.binaryChoices = [.b, nil]
+    prompts.overwritesChangedFile = true
+    let (controller, merge) = try await window(prompts, folder: folder)
+    try Data([0, 9]).write(to: merge.output)
+    let changedAgain = Data([0, 9, 9])
+    prompts.whileAskingToOverwriteChangedFile = {
+      guard prompts.questions.count == 2 else {
+        prompts.overwritesChangedFile = false
+        return
+      }
+      #expect(throws: Never.self) { try changedAgain.write(to: merge.output) }
+    }
+
+    await controller.askWhichSideToTake()
+
+    #expect(prompts.questions.filter { $0 == "overwrite changed logo.png" }.count == 2)
+    #expect(try Data(contentsOf: merge.output) == changedAgain)
+  }
+
+  /// There is nothing to save over in a file that does not exist.
+  @Test func sideIsWrittenIntoAMissingFileWithoutAsking() async throws {
+    let folder = try temporaryFolder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+    let prompts = PromptRecorder()
+    prompts.binaryChoices = [.b]
+    let (controller, merge) = try await window(prompts, folder: folder)
+    try FileManager.default.removeItem(at: merge.output)
+
+    await controller.askWhichSideToTake()
+
+    #expect(prompts.questions == ["binary logo.png: use main or feature"])
+    #expect(try Data(contentsOf: merge.output) == Data([0x89, 0x50, 0, 2]))
+  }
+
   /// A side of a file with conflict markers comes with its bytes, which taking it writes into
   /// that file.
   @Test func takingASideThatLiesInNoFileWritesItsBytes() async throws {
@@ -432,11 +574,12 @@ struct BinaryMergeTests {
     let side = { (bytes: [UInt8]) in
       SessionFile(url: output, label: "story.txt", contents: Data(bytes))
     }
-    let merge = BinaryMerge(a: side([0, 1]), b: side([0, 2]), output: output)
+    let merge = await BinaryMerge(
+      a: side([0, 1]), b: side([0, 2]), output: output, found: FoundResultFile(at: output))
 
     #expect(await ImageSides.read(merge) == nil)
     #expect(try await merge.emptyMerge().inputs.values.allSatisfy { $0.url == nil })
-    try merge.take(Side.b)
+    try merge.take(.b)
 
     #expect(try Data(contentsOf: output) == Data([0, 2]))
     #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["story.txt"])
@@ -455,7 +598,9 @@ struct BinaryMergeTests {
     }
 
     let images = await ImageSides.read(
-      BinaryMerge(a: try side(files.a), b: try side(files.b), output: text))
+      await BinaryMerge(
+        a: try side(files.a), b: try side(files.b), output: text,
+        found: FoundResultFile(at: text)))
     #expect(images != nil)
   }
 
