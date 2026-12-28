@@ -190,6 +190,16 @@ final class FileListViewController: NSViewController {
     ])
     self.statusHeight = statusHeight
     view = container
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(clipViewBoundsDidChange(_:)),
+      name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
+  }
+
+  /// Has the headings of folders in view look whether rows scroll beneath them now.
+  @objc private func clipViewBoundsDidChange(_ notification: Notification) {
+    tableView.enumerateAvailableRowViews { row, _ in
+      (row as? FolderHeadingRowView)?.listDidScroll()
+    }
   }
 
   /// Shows `groups` of `files` with the file at `selection` of them selected, or none.
@@ -398,8 +408,11 @@ extension FileListViewController: NSTableViewDataSource, NSTableViewDelegate {
 
   func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
     guard case .heading = rows[row] else { return nil }
-    return tableView.makeView(withIdentifier: FolderHeadingRowView.identifier, owner: self)
+    let heading =
+      tableView.makeView(withIdentifier: FolderHeadingRowView.identifier, owner: self)
       as? FolderHeadingRowView ?? FolderHeadingRowView()
+    heading.table = tableView
+    return heading
   }
 
   func tableViewSelectionDidChange(_ notification: Notification) {

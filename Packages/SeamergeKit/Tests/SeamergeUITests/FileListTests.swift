@@ -188,6 +188,41 @@ import Testing
     #expect(try color(inPlace).alphaComponent == 0)
   }
 
+  @Test func headingThatBeginsTheListHasNoBackgroundUntilRowsScrollBeneathIt() async throws {
+    let collection = FileCollection(
+      files: try SampleCollections.many(80, in: try SampleCollections.folder()))
+    let controller = try await Windows.controller(for: collection)
+    defer { controller.window?.close() }
+    let table = try #require(controller.collectionLayout?.fileList.tableView)
+    let window = try #require(controller.window)
+    let inset = table.enclosingScrollView?.contentInsets.top ?? 0
+    let heading = try #require(
+      table.rowView(atRow: 0, makeIfNecessary: false) as? FolderHeadingRowView)
+    let scroll = { (y: CGFloat) in
+      table.scroll(CGPoint(x: 0, y: y - inset))
+      window.contentView?.layoutSubtreeIfNeeded()
+    }
+    // Draws the row and tells how opaque it is at its end, where the heading has no text.
+    let drawnOpacity = { () throws -> CGFloat in
+      let bitmap = try #require(heading.bitmapImageRepForCachingDisplay(in: heading.bounds))
+      heading.cacheDisplay(in: heading.bounds, to: bitmap)
+      heading.needsDisplay = false
+      return try #require(
+        bitmap.colorAt(x: bitmap.pixelsWide - 4, y: bitmap.pixelsHigh / 2)
+      ).alphaComponent
+    }
+
+    scroll(0)
+    try #require(heading.isFloating, "The table takes the first heading as staying at the top")
+    #expect(try drawnOpacity() == 0)
+    scroll(60)
+    #expect(heading.needsDisplay)
+    #expect(try drawnOpacity() == 1)
+    scroll(0)
+    #expect(heading.needsDisplay)
+    #expect(try drawnOpacity() == 0)
+  }
+
   @Test func headingRowIsDrawnAgainWheneverItBeginsOrStopsToStayAtTheTop() async throws {
     let collection = FileCollection(
       files: try SampleCollections.many(80, in: try SampleCollections.folder()))

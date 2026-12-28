@@ -158,12 +158,18 @@ final class FolderHeadingCell: NSTableCellView {
   }
 }
 
-/// The row of the heading of a folder, which has the window background beneath it while it
-/// stays at the top of the list, so that the rows scrolling beneath it do not show through it;
-/// in its place it lets the sidebar show through as every row does.
+/// The row of the heading of a folder, which has the window background beneath it while rows
+/// scroll beneath it at the top of the list, so that they do not show through it; otherwise it
+/// lets the sidebar show through as every row does.
 @MainActor
 final class FolderHeadingRowView: NSTableRowView {
   static let identifier = NSUserInterfaceItemIdentifier("FolderHeadingRowView")
+
+  /// The list of the row, in whose view a row that stays at the top does not lie.
+  weak var table: NSTableView?
+
+  /// Whether the row was drawn on the window background last.
+  private var hasBackground = false
 
   init() {
     super.init(frame: .zero)
@@ -174,8 +180,28 @@ final class FolderHeadingRowView: NSTableRowView {
     nil
   }
 
+  /// Draws the row again if rows began or stopped to scroll beneath it since it was drawn.
+  func listDidScroll() {
+    if liesOverRows != hasBackground {
+      needsDisplay = true
+    }
+  }
+
+  /// Whether another row lies beneath this one, which stays at the top of the list.
+  ///
+  /// A heading that begins the list counts as staying at the top even before the list scrolls,
+  /// when nothing lies beneath it yet.
+  var liesOverRows: Bool {
+    guard isFloating, let table, let scrollView = table.enclosingScrollView else { return false }
+    let next = table.row(for: self) + 1
+    guard next > 0, next < table.numberOfRows else { return false }
+    let top = scrollView.contentView.bounds.minY + scrollView.contentInsets.top
+    return top + bounds.height > table.rect(ofRow: next).minY
+  }
+
   override func drawBackground(in dirtyRect: NSRect) {
-    guard isFloating else { return }
+    hasBackground = liesOverRows
+    guard hasBackground else { return }
     NSColor.windowBackgroundColor.setFill()
     dirtyRect.fill()
   }

@@ -156,8 +156,10 @@ enum Rendering {
       let isFloating = { (part: NSView) in floating.contains { part.isDescendant(of: $0) } }
       draw(buttons + parts.filter { !isFloating($0) }, of: frameView)
       for row in floating where !row.isHiddenOrHasHiddenAncestor {
-        context.cgContext.setFillColor(background)
-        context.cgContext.fill(row.convert(row.bounds, to: frameView))
+        if (row as? FolderHeadingRowView)?.liesOverRows != false {
+          context.cgContext.setFillColor(background)
+          context.cgContext.fill(row.convert(row.bounds, to: frameView))
+        }
         draw(parts.filter { $0.isDescendant(of: row) }, of: frameView)
       }
     }
