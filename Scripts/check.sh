@@ -11,7 +11,8 @@
 #
 # Prints one line per step and the errors of failed steps. The full output of
 # every step is in .build/check.log. Exits with 0 when every step passed and
-# with 1 otherwise.
+# with 1 otherwise. A full check of a commit without other changes is recorded
+# when it passes, and Scripts/release-ready.sh does not repeat it.
 #
 # Checks take turns: one in a checkout holds it until it ends, and the steps
 # that run tests on one machine wait for each other. A check that has to wait
@@ -61,6 +62,11 @@ take_lock() {
 
 exec 8>> "$checkout_lock" || exit 1
 take_lock 8 "in this checkout" || exit 1
+
+# The commit this check is about, if the working tree has no other changes.
+. Scripts/Support/check-record.sh
+tree=""
+$quick || tree=$(checked_tree) || tree=""
 
 # Each run writes into a directory of its own and replaces the log only when it
 # ends, so that two runs at the same time neither delete nor mix their files.
@@ -383,8 +389,11 @@ if [ -d App ]; then
 fi
 
 if [ "$failed" -eq 0 ]; then
+  # Files may have changed while the check ran; then it says nothing about the commit.
+  [ -n "$tree" ] && [ "$(checked_tree)" = "$tree" ] && record_check "$tree"
   echo "check passed: $total steps (log: $log)"
   exit 0
 fi
+[ -n "$tree" ] && forget_check "$tree"
 echo "check failed: $failed of $total steps (log: $log)"
 exit 1

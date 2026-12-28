@@ -15,7 +15,7 @@ Settings are not part of the interface, but an update within 1.x reads them as a
 
 - [ ] `Scripts/check.sh` exits with 0 on the commit that is about to be released. The output is the record for the release notes.
 - [ ] `CHANGELOG.md` has a section for the version, in the format of Keep a Changelog, with the headings Added, Changed, Fixed and Removed. Every entry describes something that is in the release, and it is written for people who use Seamerge, not per commit.
-- [ ] `Scripts/release-ready.sh` exits with 0. It checks the changelog section and the upstream branch.
+- [ ] `Scripts/release-ready.sh` exits with 0. It checks the changelog section and the upstream branch, and it runs `Scripts/check.sh` unless that has already passed for the same files with the same Xcode and macOS.
 - [ ] `SEAMERGE_VERSION` in `App/Config/Version.xcconfig` holds the version, and `CURRENT_PROJECT_VERSION` is one higher than in the previous release. Sparkle compares this build number, so it must rise with every release and never reset.
 - [ ] Interface tests pass and no line of the interface changed without a major version.
 

@@ -10,8 +10,10 @@
 # without build metadata such as +dev; CHANGELOG.md has a section for the
 # version; the tag exists neither here nor on the remote; the working tree is
 # clean; the commit is on the remote branch the current branch tracks; and
-# Scripts/check.sh passes for this commit. The script changes nothing: it
-# stops at the first failed check, or prints the commands and stops.
+# Scripts/check.sh passes for this commit. If it has already passed for the same
+# files with the same Xcode and macOS, it does not run again; to check anew, run
+# Scripts/check.sh first. The script changes nothing: it stops at the first
+# failed check, or prints the commands and stops.
 
 set -euo pipefail
 
@@ -22,6 +24,7 @@ fi
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
+. Scripts/Support/check-record.sh
 
 fail() {
   echo "not ready: $1" >&2
@@ -58,9 +61,13 @@ git fetch --quiet "$remote" || fail "the remote $remote cannot be reached"
 git merge-base --is-ancestor HEAD "$upstream" || fail "the commit is not on $upstream"
 echo "ok  the commit is on $upstream"
 
-echo "Running Scripts/check.sh for $(git rev-parse --short HEAD)…"
-Scripts/check.sh || fail "Scripts/check.sh failed"
-[ -z "$(git status --porcelain)" ] || fail "Scripts/check.sh changed the working tree"
+if passed=$(check_passed_at "$(git rev-parse 'HEAD^{tree}')"); then
+  echo "ok  Scripts/check.sh passed for $(git rev-parse --short HEAD) on $passed"
+else
+  echo "Running Scripts/check.sh for $(git rev-parse --short HEAD)…"
+  Scripts/check.sh || fail "Scripts/check.sh failed"
+  [ -z "$(git status --porcelain)" ] || fail "Scripts/check.sh changed the working tree"
+fi
 
 cat << EOF
 
