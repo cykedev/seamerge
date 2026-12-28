@@ -85,11 +85,12 @@ extension Theme {
   }
 
   /// The color of the invisible characters: quiet beside the code, yet legible on every tint and
-  /// within a selection.
-  package var invisibleCharacterColor: NSColor {
-    color { appearance, nsAppearance in
-      NSColor.labelColor.resolved(in: nsAppearance)
-        .withAlphaComponent(Palette.invisibleCharacterOpacity[appearance])
+  /// within a selection, for which those of the current block are a step stronger.
+  package func invisibleCharacterColor(isCurrent: Bool) -> NSColor {
+    let values =
+      isCurrent ? Palette.currentInvisibleCharacterOpacity : Palette.invisibleCharacterOpacity
+    return color { appearance, nsAppearance in
+      NSColor.labelColor.resolved(in: nsAppearance).withAlphaComponent(values[appearance])
     }
   }
 
@@ -312,9 +313,9 @@ extension Theme {
   package func rowFill(for style: BlockStyle, isFiller: Bool, isCurrent: Bool) -> NSColor? {
     guard let tint = tint(for: style) ?? (isCurrent ? .quiet : nil) else { return nil }
     return color { appearance, nsAppearance in
-      let factor = Self.rowFactor(isFiller: isFiller, isCurrent: isCurrent, in: appearance)
-      return tint.color(appearance, nsAppearance)
-        .withAlphaComponent(tint.rowOpacity(appearance) * factor)
+      let factor = tint.rowFactor(isCurrent: isCurrent, in: appearance)
+      return tint.color(appearance, nsAppearance).withAlphaComponent(
+        tint.rowOpacity(appearance) * factor * (isFiller ? Palette.fillerFactor : 1))
     }
   }
 
@@ -360,14 +361,16 @@ extension Theme {
   /// The fill behind a changed run within a line of a block of `style`, drawn over the row fill,
   /// or `nil` if such runs are not highlighted.
   ///
-  /// Together with the row fill of a line, current or not, the run reaches the run opacity of
-  /// the palette, so that text on it stays legible in the current block too.
+  /// Together with the row fill of a line, the run reaches the run opacity of the palette. In the
+  /// current block, whose rows are tinted more strongly, that is higher, so that the run stands
+  /// out from its row at least as clearly as in any other block.
   package func runFill(for style: BlockStyle, isCurrent: Bool) -> NSColor? {
     guard let tint = tint(for: style), tint.highlightsRuns else { return nil }
     return color { appearance, nsAppearance in
-      let factor = Self.rowFactor(isFiller: false, isCurrent: isCurrent, in: appearance)
+      let factor = tint.rowFactor(isCurrent: isCurrent, in: appearance)
+      let run = tint.runOpacity(isCurrent: isCurrent, in: appearance)
       let row = tint.rowOpacity(appearance) * factor
-      let overlay = max(Palette.runOpacity[appearance] - row, 0) / (1 - row)
+      let overlay = max(run - row, 0) / (1 - row)
       return tint.color(appearance, nsAppearance).withAlphaComponent(overlay)
     }
   }
@@ -393,13 +396,6 @@ extension Theme {
     return NSColor(name: nil) { appearance in
       resolve(PaletteAppearance(appearance, increasesContrast: increasesContrast), appearance)
     }
-  }
-
-  private static func rowFactor(
-    isFiller: Bool, isCurrent: Bool, in appearance: PaletteAppearance
-  ) -> CGFloat {
-    (isCurrent ? Palette.currentBlockFactor : Palette.otherBlockFactor[appearance])
-      * (isFiller ? Palette.fillerFactor : 1)
   }
 
   /// The tint that a style stands for.
@@ -481,6 +477,24 @@ private enum Tint {
     case .quiet: Palette.quietOpacity[appearance]
     case .handwritten: Palette.handwrittenOpacity[appearance]
     }
+  }
+
+  /// How much more strongly the rows of the current block are tinted, or how much more weakly
+  /// those of every other one.
+  func rowFactor(isCurrent: Bool, in appearance: PaletteAppearance) -> CGFloat {
+    guard isCurrent else { return Palette.otherBlockFactor[appearance] }
+    return switch self {
+    case .role(.base): Palette.currentBaseBlockFactor[appearance]
+    case .role, .combined: Palette.currentBlockFactor[appearance]
+    case .openConflict, .quiet, .handwritten: Palette.currentFaintBlockFactor
+    }
+  }
+
+  /// The opacity that a changed run within the rows adds up to, row tint included.
+  func runOpacity(isCurrent: Bool, in appearance: PaletteAppearance) -> CGFloat {
+    guard isCurrent else { return Palette.runOpacity[appearance] }
+    if case .role(.base) = self { return Palette.currentBaseRunOpacity[appearance] }
+    return Palette.currentRunOpacity[appearance]
   }
 
   /// Whether changed runs within the rows are highlighted: on the rows of a side, not on neutral

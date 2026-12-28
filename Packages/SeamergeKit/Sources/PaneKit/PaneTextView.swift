@@ -813,13 +813,18 @@ final class PaneTextView: NSTextView {
   /// background; the screen lines below its text, where the row wraps less than in a pane it
   /// lines up with, are as quiet as a filler row.
   func shading(atRow row: Int) -> RowShading {
-    let blockIndex = content.blockIndex(atRow: row)
-    let isCurrent = blockIndex != nil && blockIndex == currentBlock
+    let isCurrent = isInCurrentBlock(row: row)
     let style = style(ofRow: row)
     return RowShading(
       fill: theme.rowFill(for: style, isFiller: content.isFiller(row: row), isCurrent: isCurrent),
       paddingFill: theme.rowFill(for: style, isFiller: true, isCurrent: isCurrent),
       edges: edges(atRow: row), style: style)
+  }
+
+  /// Whether `row` belongs to the current block.
+  private func isInCurrentBlock(row: Int) -> Bool {
+    let block = content.blockIndex(atRow: row)
+    return block != nil && block == currentBlock
   }
 
   /// The number of screen lines that the text of `row` takes at the width of the pane.
@@ -1088,7 +1093,8 @@ extension PaneTextView: RowPainter {
     guard showsInvisibles || !content.ignoredDifferencePlaces.isEmpty else { return nil }
     return RowLayoutFragment.Invisibles(
       lineEndings: showsInvisibles ? Array(content.lineEndings[rows]) : nil,
-      places: content.ignoredDifferencePlaces, color: theme.invisibleCharacterColor,
+      places: content.ignoredDifferencePlaces,
+      color: theme.invisibleCharacterColor(isCurrent: rows.contains(where: isInCurrentBlock)),
       placeColor: theme.ignoredDifferenceSymbolColor, baseline: theme.baseline)
   }
 }

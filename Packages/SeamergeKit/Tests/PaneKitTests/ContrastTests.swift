@@ -72,30 +72,90 @@ import Testing
     try Rendering.writeText(lines.joined(separator: "\n"), named: "seam-contrast")
   }
 
+  /// The words that differ stand out from their row in the current block at least as clearly as
+  /// in every other block, on every pane that marks them.
+  @Test(arguments: Look.all)
+  func changedRunsStandOutInTheCurrentBlockAsInOthers(look: Look) throws {
+    let theme = Theme(increasesContrast: look.increasesContrast)
+    let resolve = { (color: NSColor?) in Contrast.resolve(color, in: look.appearance) }
+    let ground = Contrast.over(resolve(.textBackgroundColor), .white)
+    var lines: [String] = []
+    for style in Self.styles where theme.runFill(for: style, isCurrent: true) != nil {
+      let ratios = [true, false].map { isCurrent in
+        let row = Contrast.over(
+          resolve(theme.rowFill(for: style, isFiller: false, isCurrent: isCurrent)), ground)
+        let run = Contrast.over(resolve(theme.runFill(for: style, isCurrent: isCurrent)), row)
+        return Contrast.ratio(run, row)
+      }
+      let words = ratios.map { String(format: "%.3f", $0) }
+      lines.append("\(style): current \(words[0]), others \(words[1])")
+      #expect(ratios[0] >= ratios[1], "\(look.name) \(lines.last ?? "")")
+    }
+    #expect(lines.count == 6, "Every style of a side, of the base and of both sides")
+    try Rendering.writeText(
+      lines.joined(separator: "\n"), named: "changed-run-contrast-\(look.name)")
+  }
+
+  /// The rows of the current block stand apart from those of every other block by at least
+  /// 1.15:1, beside the filled cells of its line numbers.
+  @Test(arguments: Look.all)
+  func rowsOfTheCurrentBlockStandApartFromOthers(look: Look) {
+    let theme = Theme(increasesContrast: look.increasesContrast)
+    let resolve = { (color: NSColor?) in Contrast.resolve(color, in: look.appearance) }
+    let ground = Contrast.over(resolve(.textBackgroundColor), .white)
+    for style in Self.styles where theme.runFill(for: style, isCurrent: true) != nil {
+      let rows = [true, false].map {
+        Contrast.over(resolve(theme.rowFill(for: style, isFiller: false, isCurrent: $0)), ground)
+      }
+      let ratio = Contrast.ratio(rows[0], rows[1])
+      #expect(ratio >= 1.15, "\(look.name) \(style): \(String(format: "%.2f", ratio))")
+    }
+  }
+
+  /// With increased contrast, the rows of the current block stand apart from those of others more
+  /// clearly than without.
+  @Test(arguments: [Look.all[0], Look.all[1]])
+  func increasedContrastSetsTheCurrentBlockFurtherApart(look: Look) {
+    let resolve = { (color: NSColor?) in Contrast.resolve(color, in: look.appearance) }
+    let ground = Contrast.over(resolve(.textBackgroundColor), .white)
+    for style in Self.styles where Theme().runFill(for: style, isCurrent: true) != nil {
+      let ratios = [false, true].map { increasesContrast in
+        let theme = Theme(increasesContrast: increasesContrast)
+        let rows = [true, false].map {
+          Contrast.over(resolve(theme.rowFill(for: style, isFiller: false, isCurrent: $0)), ground)
+        }
+        return Contrast.ratio(rows[0], rows[1])
+      }
+      #expect(ratios[1] > ratios[0], "\(look.name) \(style): \(ratios)")
+    }
+  }
+
   /// The cells of the current block without focus stand apart from the stronger tint of the
-  /// rows beside them by at least 1.4:1, so that the cell reads as a step of its own.
+  /// rows beside them, so that the cell reads as a step of its own: by at least 1.4:1 in light
+  /// appearances and 1.25:1 in dark ones, where the cell lies between that tint and the text
+  /// background and has to stand apart from that as well, by at least 1.2:1.
   ///
-  /// Two cells in dark appearances fall short: the open conflict, whose cell would fall below
-  /// the text background if it were darker, and text typed by hand with increased contrast,
-  /// whose gray cell would leave the numbers below 4.5:1 if it were lighter.
+  /// Only the cell of an open conflict in dark appearances does not stand apart from the
+  /// background: a red as light as that would be too close to the tint beside it.
   @Test(arguments: Look.all)
   func cellsWithoutFocusStandApartFromTheTintBesideThem(look: Look) {
     let theme = Theme(increasesContrast: look.increasesContrast)
     let resolve = { (color: NSColor?) in Contrast.resolve(color, in: look.appearance) }
     let ground = Contrast.over(resolve(.textBackgroundColor), .white)
-    let shortfalls: [String: CGFloat] = [
-      "dark \(BlockStyle.tinted(.conflict))": 1.35,
-      "dark-increased-contrast \(BlockStyle.handwritten)": 1.35,
-    ]
+    let minimum: CGFloat = look.appearanceName == .darkAqua ? 1.25 : 1.4
     for style in Self.styles {
       let cell = Contrast.over(
         resolve(theme.currentCellFill(for: style, isEmphasized: false)), ground)
       let tint = Contrast.over(
         resolve(theme.rowFill(for: style, isFiller: false, isCurrent: true)), ground)
-      let minimum = shortfalls["\(look.name) \(style)"] ?? 1.4
       #expect(
         Contrast.ratio(cell, tint) >= minimum,
         "\(style): \(String(format: "%.2f", Contrast.ratio(cell, tint))) < \(minimum)")
+      if style != .tinted(.conflict) || look.appearanceName != .darkAqua {
+        #expect(
+          Contrast.ratio(cell, ground) >= 1.2,
+          "\(style) on the background: \(String(format: "%.2f", Contrast.ratio(cell, ground)))")
+      }
     }
   }
 
@@ -220,14 +280,16 @@ import Testing
           pairs.append(
             Pair(
               description: "invisible character on \(surfaceName) of \(place)",
-              foreground: Contrast.over(resolve(theme.invisibleCharacterColor), surface),
+              foreground: Contrast.over(
+                resolve(theme.invisibleCharacterColor(isCurrent: isCurrent)), surface),
               surface: surface, minimum: Self.sign))
         }
-        // Marks of removed text stand on any surface of a side's text, with a seam of
-        // background color around them that keeps them apart from a selection.
+        // Marks of removed text stand on any surface of a side's text, with a seam of background
+        // color around them that keeps them apart from a selection, and in the current block from
+        // the stronger fill of a changed run.
         if case .tinted(let role) = style, role == .a || role == .b {
           let mark = Contrast.over(resolve(theme.markerColor(for: style)), ground)
-          for (surfaceName, surface) in surfaces.prefix(2) {
+          for (surfaceName, surface) in surfaces.prefix(isCurrent ? 1 : 2) {
             pairs.append(
               Pair(
                 description: "removal mark on \(surfaceName) of \(place)", foreground: mark,

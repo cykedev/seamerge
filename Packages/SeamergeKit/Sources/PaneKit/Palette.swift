@@ -93,9 +93,9 @@ enum Palette {
   ///
   /// In light appearances the step is a stronger tint; in dark ones it is darker and more
   /// saturated than the tint, so that numbers in the label color keep at least 4.5:1. Each cell
-  /// stands apart from the stronger tint of the current block beside it by about 1.5:1, the cell
-  /// of an open conflict in dark appearances less, since a darker red would fall below the text
-  /// background.
+  /// stands apart from the stronger tint of the current block beside it by about 1.5:1, in dark
+  /// appearances by at least 1.25:1, between that tint and the text background; the cell of an open
+  /// conflict in dark appearances is as dark as the background.
   static func currentCell(of role: ColorRole) -> AppearanceValues<UInt32> {
     switch role {
     case .a:
@@ -146,6 +146,18 @@ enum Palette {
   static let runOpacity = AppearanceValues<CGFloat>(
     light: 0.36, dark: 0.40, lightHighContrast: 0.44, darkHighContrast: 0.42)
 
+  /// The opacity that a changed run within a line of the current block adds up to, row tint
+  /// included: as far above the stronger tint of its row as the runs of other blocks are above
+  /// theirs, so that the words that differ show there at least as clearly.
+  static let currentRunOpacity = AppearanceValues<CGFloat>(
+    light: 0.50, dark: 0.52, lightHighContrast: 0.62, darkHighContrast: 0.60)
+
+  /// The opacity that a changed run within a line of the current block adds up to in the color of
+  /// the base: with increased contrast in dark appearances less than in the other colors, since
+  /// text on the bright yellow would fall below 4.5:1.
+  static let currentBaseRunOpacity = AppearanceValues<CGFloat>(
+    light: 0.50, dark: 0.52, lightHighContrast: 0.62, darkHighContrast: 0.54)
+
   /// The strength of the base tint, relative to the row tint: full in light appearances, quieter
   /// in dark ones, where even a warm yellow stands out more than the blue and green of the sides.
   static let baseStrength = AppearanceValues<CGFloat>(
@@ -179,8 +191,22 @@ enum Palette {
   static let neutralBoundaryOpacity = AppearanceValues<CGFloat>(
     light: 0.6, dark: 0.6, lightHighContrast: 0.75, darkHighContrast: 0.75)
 
-  /// How much stronger the rows of the current block are tinted.
-  static let currentBlockFactor: CGFloat = 1.5
+  /// How much stronger the rows of the current block are tinted in the color of a side or of
+  /// both sides.
+  ///
+  /// Dark appearances take a smaller step: the changed runs stand out from the rows by getting
+  /// lighter, and text on them would fall below 4.5:1 if they started from a lighter row. With
+  /// increased contrast, the step is larger than without.
+  static let currentBlockFactor = AppearanceValues<CGFloat>(
+    light: 1.5, dark: 1.2, lightHighContrast: 1.5, darkHighContrast: 1.35)
+
+  /// How much stronger the rows of the current block are tinted in the color of the base.
+  static let currentBaseBlockFactor = AppearanceValues<CGFloat>(
+    light: 1.5, dark: 1.2, lightHighContrast: 1.5, darkHighContrast: 1.2)
+
+  /// How much stronger the rows of the current block are tinted in the red of an open conflict
+  /// or a neutral tone, which are faint enough in dark appearances for the larger step.
+  static let currentFaintBlockFactor: CGFloat = 1.5
 
   /// How much weaker the rows of every other block are tinted.
   ///
@@ -231,6 +257,11 @@ enum Palette {
   /// The opacity of the label color for the invisible characters.
   static let invisibleCharacterOpacity = AppearanceValues<CGFloat>(
     light: 0.46, dark: 0.53, lightHighContrast: 0.60, darkHighContrast: 0.60)
+
+  /// The opacity of the label color for the invisible characters of the current block, whose
+  /// changed runs are the strongest fill of a pane: at least 3:1 there too.
+  static let currentInvisibleCharacterOpacity = AppearanceValues<CGFloat>(
+    light: 0.50, dark: 0.66, lightHighContrast: 0.60, darkHighContrast: 0.72)
 
   /// The opacity of the label color for the outline of a match of the search: at least 3:1
   /// against every row tint, as a mark that says something.
