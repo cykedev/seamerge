@@ -249,6 +249,18 @@ struct ReloadedResultTests {
     #expect(fixture.prompts.questions.count == questionCount)
   }
 
+  /// Save As over the very file that the caller reads is the window's own writing.
+  @Test func savingAsTheResultFileIsNoChangeByAnotherApp() async throws {
+    let fixture = try await Fixture(waitingCaller: .git)
+    fixture.prompts.destination = fixture.resultURL
+
+    #expect(await fixture.controller.save(choosingPlace: true))
+    await fixture.controller.diskWatch.reloadChangedFiles()
+    #expect(await fixture.controller.save())
+
+    #expect(fixture.prompts.questions == ["where to save result.txt"])
+  }
+
   @Test func sourceReloadedOnItsOwnAfterSavingLeavesTheMergeUnsaved() async throws {
     let fixture = try await Fixture(waitingCaller: .git)
     #expect(await fixture.controller.save())

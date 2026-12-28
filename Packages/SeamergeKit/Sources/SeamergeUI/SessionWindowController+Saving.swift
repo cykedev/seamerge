@@ -235,6 +235,9 @@ extension SessionWindowController {
       if !isExport {
         current.url = url
         current.saved = SavedResult(result, session: session, format: saving.format)
+      }
+      // An export may go to the very file that the caller reads.
+      if url == current.url {
         current.diskBytes = bytes
       }
       self.saving = current
