@@ -6,6 +6,7 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 
 ### Fixed
 
+- A merge in which one side deleted the last lines of the file no longer makes Seamerge quit unexpectedly as it opens, or as you go to that change. The same happened after a decision that left nothing of a conflict in the last lines, such as **Use None**, once you went on to another change.
 - When you open a file with conflict markers, Seamerge no longer writes the versions between the markers into its cache. In 1.2.0, they lay there while the window was open, where other programs of the same user could read them, including programs that macOS does not let into the folder of the file, such as Documents. Seamerge removes copies that a crash of 1.2.0 left behind the next time it starts. Merges that you began in 1.2.0 go on where you left them.
 - If another program changes the file that a merge saves into while the window still opens, Seamerge now notices: in a merge of text it asks whether to reload the file, and no merge writes over the change without asking. When you save a file with conflict markers and choose **Reload** in that question, Seamerge reads the markers of the changed file; before, it took the whole text, markers included, as the finished result.
 - When you take one side of a binary file, or save a merge of images, Seamerge asks first if another program has changed the file since the window opened. A binary file was written over without a question before. After **Don’t Save**, saving again asks again instead of writing over the change.
@@ -13,6 +14,10 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 - When another program resolves a file with conflict markers that you have open, or changes it after you saved it, **Reload** now shows its text as the result, as one step you can undo. Before, Seamerge only offered to close the window.
 - **Reload** of a result file now takes its line endings, byte order mark and encoding along with its text. Before, the next save wrote the file in its old format again.
 - **Save As…** over the file that Git waits for no longer makes Seamerge ask about a change by another program.
+- The words that differ are now easy to see in the current change as well, in light and dark looks and with increased contrast. Before, their highlight nearly vanished in the stronger tint of the change you were at, most of all in dark looks.
+- Undo and Redo in a merge now show what they change: if it is out of view, the result scrolls there, and the panes above follow. If some of it is in view, nothing moves. The change they affect becomes the current one, so that Use B after an undone Use A decides the same conflict; before, it decided the next one.
+- The sidebar takes its width back when you make a small window larger again. Before, it could stay narrow after you had chosen a file there, with the names of files cut off.
+- A folder at the start of the list of files no longer stands on a bright bar before you scroll the list.
 
 ## [1.2.0] - 2026-12-28
 
