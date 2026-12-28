@@ -65,6 +65,26 @@ import Testing
     #expect(controller.firstFileWait.waiting == nil)
   }
 
+  /// Files that come above those listed first do not push the list down while the window shows
+  /// no file yet: it opens with the first file in full view below the heading of its folder.
+  @Test func listStandsAtItsTopWhenTheFirstFileShows() async throws {
+    let (controller, collection) = try await Self.folderWindow {
+      try await Task.sleep(for: .seconds(600))
+    }
+    defer { controller.window?.close() }
+    let table = try #require(controller.collectionLayout?.fileList.tableView)
+    let scrollView = try #require(table.enclosingScrollView)
+
+    collection.take(.listed(try (10..<50).map { try Self.added("module1/\($0).txt") }, waiting: 4))
+    collection.take(.compared(try (0..<4).map { try Self.added("module0/\($0).txt") }))
+    collection.take(.finished)
+
+    #expect(controller.collectionNavigator?.shownFile?.path == "module0/0.txt")
+    #expect(table.selectedRow == 1)
+    let top = scrollView.contentView.bounds.minY + scrollView.contentInsets.top
+    #expect(table.rect(ofRow: 0).minY == top, "The list stands at its top")
+  }
+
   /// A long comparison does not keep the window empty: after a moment it shows the first file
   /// known by then, and stays there.
   @Test func firstFileKnownShowsWhereTheComparisonTakesLong() async throws {

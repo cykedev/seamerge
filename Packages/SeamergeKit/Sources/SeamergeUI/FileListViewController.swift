@@ -196,7 +196,8 @@ final class FileListViewController: NSViewController {
   ///
   /// With `scrolling`, the selected row comes into view. Without it, the list keeps the selected
   /// row where it stands, or else the first file in view, so that files that come above it do
-  /// not move what the user looks at.
+  /// not move what the user looks at. A list without a selection that stands at its top stays
+  /// there.
   func show(
     _ groups: FileGroups, of files: [CollectedFile], selecting selection: Int?, scrolling: Bool
   ) {
@@ -274,14 +275,15 @@ final class FileListViewController: NSViewController {
 
   /// The file whose row the list keeps in place as it shows other files, and how far the top of
   /// that row stands below the top of what is in view: the selected file if it is in view, else
-  /// the first file in view.
+  /// the first file in view; `nil` if no file is selected and the list stands at its top.
   private func rowInView() -> (path: String, offset: CGFloat)? {
     guard let clipView = tableView.enclosingScrollView?.contentView, !rows.isEmpty else {
       return nil
     }
     let visible = clipView.bounds
-    let inView = tableView.rows(in: visible)
     let selected = tableView.selectedRow
+    if selected < 0, visible.minY + clipView.contentInsets.top <= 0 { return nil }
+    let inView = tableView.rows(in: visible)
     let row =
       inView.contains(selected) && selected >= 0
       ? selected
