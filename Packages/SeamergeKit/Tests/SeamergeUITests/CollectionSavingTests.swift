@@ -359,6 +359,30 @@ struct CollectionSavingTests {
     #expect(fixture.controller.presentation.headers[.b]?.isEdited == true)
   }
 
+  /// Choosing to reload is no consent to write the copies over the file the next time.
+  ///
+  /// The older side of a file that is not in view is no text any more, so the window keeps the
+  /// copies.
+  @Test func sideOfAKeptFileThatCannotBeReloadedIsNotSavedOver() async throws {
+    let fixture = try await Fixture()
+    try await fixture.show(Self.service)
+    await fixture.copyFirstChange(toRight: true)
+    await fixture.copyFirstChange(toRight: false)
+    try await fixture.show("VERSION")
+    let binary = Data([0, 1, 2])
+    try binary.write(to: fixture.folders.left.appending(path: Self.service))
+    fixture.prompts.reloadsChangedResult = true
+
+    #expect(await !fixture.controller.saveChangedFiles())
+    #expect(await !fixture.controller.saveChangedFiles())
+
+    #expect(
+      fixture.prompts.questions
+        == Array(repeating: "reload changed OrderService.swift", count: 2))
+    #expect(try fixture.left(Self.service) == binary)
+    #expect(fixture.markedPaths == [Self.service])
+  }
+
   @Test func sideReloadedAfterGoingToAnotherFileWhileSavingIsTheFileOnDisk() async throws {
     let fixture = try await Fixture()
     try await fixture.show(Self.service)

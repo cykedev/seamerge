@@ -192,9 +192,11 @@ final class ChangedSides {
   /// after it are not written. If another app changed a file since the window read it, the
   /// delegate asks whether to keep the window's version or to reload the file, after which
   /// nothing more is written; without an answer, nothing more is written either, so that the
-  /// change of the other app is never overwritten unasked. A file whose encoding could not hold
-  /// the copied text holds it in UTF-8, which the delegate offers first. Only the files that the
-  /// window decided writable are among them, never a copy of Git.
+  /// change of the other app is never overwritten unasked. An answer is about the file as it was
+  /// when the delegate asked: one that changed again meanwhile, or while the delegate offered
+  /// UTF-8, is asked about again. A file whose encoding could not hold the copied text holds it in
+  /// UTF-8, which the delegate offers first. Only the files that the window decided writable are
+  /// among them, never a copy of Git.
   ///
   /// The files are written as they are when writing begins, away from the main actor, while the
   /// user goes on working: a change copied meanwhile counts as unsaved. Once a file is written,
@@ -215,35 +217,19 @@ final class ChangedSides {
         Self.logger.fault("A changed file has no location: \(name, privacy: .public)")
         return writing
       }
-      if let changed = FileManager.default.contents(atPath: url.path(percentEncoded: false)),
-        changed != filesOnDisk[url]
-      {
-        guard let reloads = await delegate?.changedSides(self, shouldReload: name) else {
-          Self.logger.fault(
-            "Not saving \(name, privacy: .public), changed by another app, without an answer")
-          return writing
+      switch await askBeforeWriting(file, named: name, to: url) {
+      case .write:
+        break
+      case .stop:
+        return writing
+      case .reload(let reloaded):
+        if keptAt == nil, collectionNavigator?.shownFile?.path == shownPath {
+          await reloadShown(reloaded)
+        } else {
+          await reloadKept(reloaded, at: keptAt ?? shownPath)
+          writing.reloadsKeptChanges = true
         }
-        // Only an answer makes the version of the other app known: without one, the next save
-        // asks again rather than writing over it.
-        filesOnDisk.note(changed, at: url)
-        diskWatch.remember(changed, at: url)
-        guard !reloads else {
-          let isShown = keptAt == nil && collectionNavigator?.shownFile?.path == shownPath
-          let reloaded = SourceFile(bytes: changed, label: file.label, url: url)
-          if isShown {
-            await reloadShown(reloaded)
-          } else {
-            await reloadKept(reloaded, at: keptAt ?? shownPath)
-            writing.reloadsKeptChanges = true
-          }
-          return writing
-        }
-      }
-      if file.encoding == .utf8, let known = filesOnDisk[url],
-        let encoding = await Self.encoding(of: known), encoding != .utf8
-      {
-        guard await delegate?.changedSides(self, shouldWriteInUTF8: name, in: encoding) ?? false
-        else { return writing }
+        return writing
       }
       do {
         try await Self.replace(url, with: file.bytes)
@@ -262,6 +248,56 @@ final class ChangedSides {
     }
     writing.isComplete = true
     return writing
+  }
+
+  /// What the answers to the questions before a file is written lead to.
+  private enum Answer {
+    /// The file is written.
+    case write
+
+    /// Nothing more is written.
+    case stop
+
+    /// The file is taken as another app wrote it, and nothing more is written.
+    case reload(SourceFile)
+  }
+
+  /// Asks the delegate what there is to ask before `file`, called `name`, is written to `url`:
+  /// about a change of another app and about UTF-8.
+  ///
+  /// The last thing before writing is a look at the file, after every answer and everything else
+  /// that takes a moment.
+  ///
+  /// Only keeping the window's version makes that of the other app known, or later reloading it:
+  /// without an answer, or if it cannot be reloaded, the next save asks again.
+  private func askBeforeWriting(
+    _ file: SourceFile, named name: String, to url: URL
+  ) async -> Answer {
+    var offersUTF8 = file.encoding == .utf8
+    while true {
+      if let changed = FileManager.default.contents(atPath: url.path(percentEncoded: false)),
+        changed != filesOnDisk[url]
+      {
+        guard let reloads = await delegate?.changedSides(self, shouldReload: name) else {
+          Self.logger.fault(
+            "Not saving \(name, privacy: .public), changed by another app, without an answer")
+          return .stop
+        }
+        diskWatch.remember(changed, at: url)
+        guard !reloads else {
+          return .reload(SourceFile(bytes: changed, label: file.label, url: url))
+        }
+        filesOnDisk.note(changed, at: url)
+        continue
+      }
+      guard offersUTF8 else { return .write }
+      offersUTF8 = false
+      guard let known = filesOnDisk[url], let encoding = await Self.encoding(of: known),
+        encoding != .utf8
+      else { continue }
+      guard await delegate?.changedSides(self, shouldWriteInUTF8: name, in: encoding) ?? false
+      else { return .stop }
+    }
   }
 
   /// The encoding of `bytes`, or `nil` if they are not text, recognized away from the main actor.
@@ -299,7 +335,9 @@ final class ChangedSides {
       let side = Side.allCases.first(where: { kept.session.inputs[$0].url == reloaded.url }),
       kept.sides.count > 1
     {
-      await collectionNavigator.reload(side, ofChangesAt: path, with: reloaded)
+      if await collectionNavigator.reload(side, ofChangesAt: path, with: reloaded) {
+        noteOnDisk([reloaded])
+      }
     } else {
       collectionNavigator.forgetChanges(at: path)
       if path == collectionNavigator.shownFile?.path {

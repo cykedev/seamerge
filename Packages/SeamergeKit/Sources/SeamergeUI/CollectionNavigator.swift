@@ -433,9 +433,10 @@ final class CollectionNavigator {
   ///
   /// Should the files no longer compare, the navigator keeps the changes as they were, so that
   /// nothing of the user's is lost; saving then asks about the changed side again. Nor does it
-  /// replace other changes that the window kept of the file meanwhile.
-  func reload(_ side: Side, ofChangesAt path: String, with reloaded: SourceFile) async {
-    guard let kept = changedFiles[path] else { return }
+  /// replace other changes that the window kept of the file meanwhile. Tells whether it took the
+  /// file.
+  func reload(_ side: Side, ofChangesAt path: String, with reloaded: SourceFile) async -> Bool {
+    guard let kept = changedFiles[path] else { return false }
     let session = kept.session
     let compared: Session
     do {
@@ -446,13 +447,16 @@ final class CollectionNavigator {
     } catch {
       Self.logger.error(
         "Cannot compare \(path, privacy: .public) after reloading: \(error, privacy: .public)")
-      return
+      return false
     }
     // The window may have shown, saved or reloaded the file meanwhile, or kept other copies.
-    guard let current = changedFiles[path], current.holdsTheSameChanges(as: kept) else { return }
+    guard let current = changedFiles[path], current.holdsTheSameChanges(as: kept) else {
+      return false
+    }
     var sides = kept.sides
     sides.remove(side)
     keepChanges(ChangedComparison(session: compared, sides: sides), at: path)
+    return true
   }
 
   /// Hands the window the changes of the file in view, which it holds itself from now on.

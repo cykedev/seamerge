@@ -40,6 +40,92 @@ struct SavingUnderWayTests {
     return fixture
   }
 
+  /// Has another app write `change` into the file at `url` while `prompts` asks about the change
+  /// before, which the window's version is kept over; the question after it reloads the file.
+  private static func write(_ change: Data, to url: URL, whileAskingFirst prompts: PromptRecorder) {
+    prompts.whileAskingToReloadChangedFile = {
+      guard prompts.questions.count == 1 else {
+        prompts.reloadsChangedResult = true
+        return
+      }
+      #expect(throws: Never.self) { try change.write(to: url) }
+    }
+  }
+
+  /// An answer is about the file as it was when the window asked.
+  @Test func furtherChangeOfACopiedFileWhileTheWindowAsksIsAskedAboutAsWell() async throws {
+    let fixture = try await Self.comparison()
+    let changedAgain = Data("written once more\n".utf8)
+    Self.write(changedAgain, to: fixture.right, whileAskingFirst: fixture.prompts)
+
+    #expect(await !fixture.controller.saveChangedFiles())
+
+    #expect(fixture.prompts.questions == Array(repeating: "reload changed right.txt", count: 2))
+    #expect(try fixture.bytes(of: fixture.right) == changedAgain)
+    #expect(fixture.shown(.b) == changedAgain)
+  }
+
+  @Test func changeOfACopiedFileWhileUTF8IsOfferedIsAskedAbout() async throws {
+    let quoted = "\u{201C}a\u{201D}\n"
+    let fixture = try await ComparisonSavingTests.Fixture(
+      old: Data("\(quoted)\u{2713} done\n".utf8),
+      new: try #require("\(quoted)old\n".data(using: .windowsCP1252)))
+    await fixture.copy(.copyToRight)
+    let changed = Data("written by another app\n".utf8)
+    fixture.prompts.savesAsUTF8 = true
+    fixture.prompts.reloadsChangedResult = true
+    fixture.prompts.whileOfferingUTF8 = { [right = fixture.right] in
+      #expect(throws: Never.self) { try changed.write(to: right) }
+    }
+
+    #expect(await !fixture.controller.saveChangedFiles())
+
+    #expect(
+      fixture.prompts.questions == [
+        "save right.txt as UTF-8 instead of Windows 1252", "reload changed right.txt",
+      ])
+    #expect(try fixture.bytes(of: fixture.right) == changed)
+    #expect(fixture.shown(.b) == changed)
+  }
+
+  /// The encoding of the file on disk is worked out away from the main actor before the last look
+  /// at the file, not after it.
+  @Test func changeOfACopiedFileWhileItsEncodingIsRecognizedIsAskedAbout() async throws {
+    let fixture = try await Self.comparison()
+    let changedAgain = Data("written once more\n".utf8)
+    fixture.prompts.whileAskingToReloadChangedFile = {
+      [right = fixture.right, prompts = fixture.prompts] in
+      guard prompts.questions.count == 1 else {
+        prompts.reloadsChangedResult = true
+        return
+      }
+      Task { #expect(throws: Never.self) { try changedAgain.write(to: right) } }
+    }
+
+    #expect(await !fixture.controller.saveChangedFiles())
+
+    #expect(fixture.prompts.questions == Array(repeating: "reload changed right.txt", count: 2))
+    #expect(try fixture.bytes(of: fixture.right) == changedAgain)
+  }
+
+  /// Choosing to reload a file that is no text any more is no consent to save over it the next
+  /// time.
+  @Test func copiedFileThatCannotBeReloadedIsNotSavedOver() async throws {
+    let fixture = try await Self.comparison()
+    let binary = Data([0, 1, 2])
+    try binary.write(to: fixture.right)
+    fixture.prompts.reloadsChangedResult = true
+
+    #expect(await !fixture.controller.saveChangedFiles())
+    await fixture.controller.diskWatch.reloadChangedFiles()
+    #expect(fixture.prompts.questions == ["reload changed right.txt"], "Only saving asks again")
+    #expect(await !fixture.controller.saveChangedFiles())
+
+    #expect(fixture.prompts.questions == Array(repeating: "reload changed right.txt", count: 2))
+    #expect(try fixture.bytes(of: fixture.right) == binary)
+    #expect(fixture.isEdited)
+  }
+
   @Test func typingWhileTheResultIsSavedStaysAndCountsAsUnsaved() async throws {
     let fixture = try await Self.merge()
     let controller = fixture.controller
