@@ -1,6 +1,7 @@
 import Foundation
 import MergeModel
 import PaneKit
+import TextBasics
 import os
 
 /// Editing the result: typing goes through the plans of the result document, and commands carry
@@ -13,6 +14,70 @@ extension SessionPresentation {
   ///
   /// - Precondition: `plan` was made for the result as it is.
   func carryOut(_ plan: EditPlan) -> UndoStep? {
+    carryOutInPane(plan)?.step
+  }
+
+  /// Takes `step` back, as undo or redo does, and returns the step that does it again; `nil`
+  /// for a comparison.
+  ///
+  /// With `revealing`, the result scrolls to what changed, unless some of it is in view: to the
+  /// first change of the text, or, where only the decision changed, to its block. A step over
+  /// several blocks replaces the text of each, even by the same text, so all of them count.
+  /// If the step changed a single changed block and nothing else, that block becomes the current
+  /// one, so that the next decision goes to the block the user sees; otherwise the current block
+  /// stays.
+  func takeBack(_ step: UndoStep, revealing: Bool) -> UndoStep? {
+    let before = result?.document
+    guard let (undone, edits) = carryOutInPane(step.undoPlan) else { return nil }
+    guard revealing, let before else { return undone }
+    let changed = edits.changedRanges
+    if let block = onlyBlock(changedSince: before, at: changed) {
+      setCurrentBlock(block)
+    }
+    if let resultPane = layout.resultPane, resultPane.isShown {
+      resultPane.reveal(anyOf: changed.isEmpty ? decisionRanges(changedSince: before) : changed)
+    }
+    return undone
+  }
+
+  /// The one changed block that differs from `document`, an earlier result of the same
+  /// comparison, in its decision or in its text, which changed at `places` of the result pane;
+  /// `nil` if several do, or if text outside every changed block does.
+  private func onlyBlock(
+    changedSince document: ResultDocument, at places: [Range<Int>]
+  ) -> Int? {
+    guard let result, let resultPane = layout.resultPane else { return nil }
+    // Text outside every changed block counts as `nil`.
+    var blocks: Set<Int?> = []
+    for (index, block) in result.document.session.blocks.enumerated()
+    where result.document.segments[index] != document.segments[index] {
+      blocks.insert(changes.index(of: block))
+    }
+    // Text of the same length in place of typed text leaves its segment as it was. The last
+    // character tells the block, as an edit may begin with the line break before it.
+    let shownBlocks = resultPane.content.blocks
+    for place in places where !place.isEmpty {
+      let row = result.row(ofPaneOffset: place.upperBound - 1)
+      let index = shownBlocks.partitioningIndex { $0.rows.upperBound > row }
+      let isInBlock = index < shownBlocks.count && shownBlocks[index].rows.contains(row)
+      blocks.insert(isInBlock ? index : nil)
+    }
+    return blocks.count == 1 ? blocks.first ?? nil : nil
+  }
+
+  /// The text of each changed block in the result pane that the result has decided otherwise
+  /// than `document`, an earlier result of the same comparison.
+  private func decisionRanges(changedSince document: ResultDocument) -> [Range<Int>] {
+    guard let result, let resultPane = layout.resultPane else { return [] }
+    return zip(changes.blocks, resultPane.content.blocks).compactMap { block, shown in
+      result.document.segment(for: block) == document.segment(for: block)
+        ? nil : Range(resultPane.textRange(ofRows: shown.rows))
+    }
+  }
+
+  /// Carries out `plan` as ``carryOut(_:)`` does, and returns with the step the edits of the
+  /// pane's text.
+  private func carryOutInPane(_ plan: EditPlan) -> (step: UndoStep, edits: [PaneEdit])? {
     guard let result, let resultPane = layout.resultPane else { return nil }
     pendingTyping = nil
     var text = result.resultText
@@ -29,7 +94,7 @@ extension SessionPresentation {
     resultPane.carryOut(edits)
     isCarryingOut = false
     show(ResultState(document: document, resultText: text), in: resultPane, after: edits)
-    return step
+    return (step, edits)
   }
 
   /// Tells VoiceOver `outcome`, what a command or undo did, with the open conflicts that are

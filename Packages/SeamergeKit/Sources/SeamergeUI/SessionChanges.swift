@@ -39,6 +39,11 @@ struct SessionChanges {
       uniqueKeysWithValues: blocks.enumerated().map { ($0.element.id, $0.offset) })
   }
 
+  /// The index of `block` among ``blocks``, or `nil` for unchanged lines.
+  func index(of block: Block) -> Int? {
+    blockIndices[block.id]
+  }
+
   /// The inputs that changed `block`, as the headers and the subtitle count changes.
   static func changers(of block: Block) -> Set<Role> {
     switch block.kind {

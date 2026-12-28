@@ -245,6 +245,8 @@ import Testing
       controller.endEvent()
     }
     controller.sessionUndoManager.undo()
+    // Only the first conflict had a decision to bring back, so it is the current one again.
+    let restored = try #require(controller.presentation.spokenPlace(ofBlock: 1))
     controller.perform(.resolveAllWithA)
 
     #expect(
@@ -252,7 +254,7 @@ import Testing
         "Chosen: B. 1 Conflict Left. Conflict 2 of 2, open, \(nextConflict)",
         "Chosen: B. All Conflicts Resolved",
         "Open conflict. 1 Conflict Left", "Reopen All Conflicts. 2 Conflicts Left",
-        "Undo Reopen All Conflicts. 1 Conflict Left",
+        "Undo Reopen All Conflicts. 1 Conflict Left. \(restored)",
         "Resolve All Open Conflicts with A. All Conflicts Resolved",
       ])
   }

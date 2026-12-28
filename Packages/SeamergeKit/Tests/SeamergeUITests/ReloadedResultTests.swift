@@ -1,5 +1,6 @@
 import AppKit
 import MergeModel
+import PaneKit
 import Testing
 import TextBasics
 
@@ -26,16 +27,18 @@ struct ReloadedResultTests {
     private(set) var outcomes: [SessionOutcome] = []
 
     /// A merge whose result goes to `result.txt`, which Git or a command line waits for as
-    /// `waitingCaller` says, or with no result file, as one from Compare Files, for `nil`.
-    init(waitingCaller: WaitingCaller?, hasResultFile: Bool = true, decides: Bool = true)
-      async throws
-    {
+    /// `waitingCaller` says, or with no result file, as one from Compare Files, for `nil`; with
+    /// `trailingText` at the end of each input.
+    init(
+      waitingCaller: WaitingCaller?, hasResultFile: Bool = true, decides: Bool = true,
+      trailingText: String = ""
+    ) async throws {
       let folder = FileManager.default.temporaryDirectory.appending(
         path: "ReloadedResultTests-\(UUID().uuidString)", directoryHint: .isDirectory)
       self.folder = folder
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
       for (name, text) in [("base.txt", base), ("a.txt", a), ("b.txt", b)] {
-        try Data(text.utf8).write(to: folder.appending(path: name))
+        try Data((text + trailingText).utf8).write(to: folder.appending(path: name))
       }
       let file = { (name: String) in SessionFile(url: folder.appending(path: name), label: name) }
       let session = try await Session.loadMerge(
@@ -177,6 +180,28 @@ struct ReloadedResultTests {
     #expect(await fixture.controller.closeAskingFirst())
     #expect(fixture.prompts.questions.last == "close result.txt, 0 open, Git")
     #expect(fixture.outcomes == [.cancelled])
+  }
+
+  @Test func undoAndRedoOfAReloadLeaveTheViewWhereItIs() async throws {
+    let lines = (0..<400).map { "line \($0)\n" }.joined()
+    let fixture = try await Fixture(waitingCaller: .git, decides: false, trailingText: lines)
+    fixture.controller.presentation.showAllRows()
+    let result = try fixture.controller.mergeResult
+    try await fixture.changeOnDisk(Self.external + lines)
+    #expect(fixture.openConflictCount == 0)
+    let place = CGPoint(x: 0, y: 300 * result.theme.rowHeight)
+
+    fixture.controller.presentation.setCurrentBlock(nil)
+    result.documentView.scroll(place)
+    await fixture.undo()
+    #expect(fixture.openConflictCount == 1)
+    #expect(fixture.controller.presentation.currentBlock == nil)
+    #expect(Windows.scrollOffset(of: result) == place.y)
+    result.documentView.scroll(place)
+    await fixture.redo()
+    #expect(fixture.openConflictCount == 0)
+    #expect(fixture.controller.presentation.currentBlock == nil)
+    #expect(Windows.scrollOffset(of: result) == place.y)
   }
 
   @Test func reloadAfterSavingThenSavingAgainReportsSaved() async throws {

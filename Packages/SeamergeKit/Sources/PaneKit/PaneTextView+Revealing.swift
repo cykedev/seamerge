@@ -17,6 +17,37 @@ extension PaneTextView {
     scroll(toShow: offset, withContext: true)
   }
 
+  /// Whether some of the text of `range` is in view: a whole screen line of a range of several
+  /// rows, or a character of a range within a row; for an empty range, the character after it.
+  ///
+  /// Text behind the bar of a collapsed run is not in view.
+  func showsSome(of range: Range<Int>) -> Bool {
+    guard let visible = enclosingScrollView?.contentView.bounds else { return false }
+    let last = max(range.lowerBound, range.upperBound - 1)
+    let rows = grid.row(containingOffset: range.lowerBound)...grid.row(containingOffset: last)
+    let run = displayRows.runIndex(containingRow: rows.lowerBound)
+    guard run == nil || run != displayRows.runIndex(containingRow: rows.upperBound) else {
+      return false
+    }
+    func isInView(_ lines: ClosedRange<Int>) -> Bool {
+      let top = max(CGFloat(lines.lowerBound) * theme.rowHeight, visible.minY)
+      let firstWhole = (top / theme.rowHeight).rounded(.up)
+      return firstWhole <= CGFloat(lines.upperBound)
+        && (firstWhole + 1) * theme.rowHeight <= visible.maxY
+    }
+    let lines = displayRows.lines(ofRows: Range(rows))
+    guard isInView(lines.lowerBound...lines.upperBound - 1) else { return false }
+    guard rows.count == 1 else { return true }
+    let start = position(ofOffset: range.lowerBound)
+    let end = position(ofOffset: last)
+    guard isInView(lines.lowerBound + start.line...lines.lowerBound + end.line) else {
+      return false
+    }
+    return start.line != end.line
+      || min(end.x + theme.characterWidth, visible.maxX) - max(start.x, visible.minX)
+        >= theme.characterWidth
+  }
+
   /// Brings a range into view: the selection that the user moves in this view by as little as it
   /// takes, as in any text view, and any other range the way a jump does.
   override func scrollRangeToVisible(_ range: NSRange) {

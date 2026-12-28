@@ -40,6 +40,56 @@ import Testing
     _ = provider
   }
 
+  @Test func rangesOutOfViewBringTheFirstOfThemIntoView() throws {
+    let (pane, window, provider) = Self.pane(changeAtColumn: 0)
+    defer { window.close() }
+    pane.reveal(anyOf: [Self.range(ofRow: 700), Self.range(ofRow: 400)])
+    let visible = pane.documentView.visibleRect
+    #expect(visible.minY == (400 * pane.theme.rowHeight - 0.25 * visible.height).rounded())
+    _ = provider
+  }
+
+  @Test(arguments: [400, 700])
+  func oneOfTheRangesInViewIsEnoughToMoveNothing(row: Int) throws {
+    let (pane, window, provider) = Self.pane(changeAtColumn: 0)
+    defer { window.close() }
+    pane.documentView.scroll(CGPoint(x: 0, y: CGFloat(row - 2) * pane.theme.rowHeight + 3))
+    let origin = pane.documentView.visibleRect.origin
+    pane.reveal(anyOf: [Self.range(ofRow: 700), Self.range(ofRow: 400)])
+    #expect(pane.documentView.visibleRect.origin == origin)
+    _ = provider
+  }
+
+  @Test func rowsThatReachIntoViewMoveNothing() throws {
+    let (pane, window, provider) = Self.pane(changeAtColumn: 0)
+    defer { window.close() }
+    pane.documentView.scroll(CGPoint(x: 0, y: 500 * pane.theme.rowHeight))
+    let origin = pane.documentView.visibleRect.origin
+    let rows = Self.range(ofRow: 300).lowerBound..<Self.range(ofRow: 501).upperBound
+    pane.reveal(anyOf: [rows])
+    #expect(pane.documentView.visibleRect.origin == origin)
+    // A row of which only a part is in view is not enough.
+    pane.reveal(anyOf: [rows.lowerBound..<Self.range(ofRow: 499).upperBound])
+    #expect(pane.documentView.visibleRect.minY < origin.y)
+    _ = provider
+  }
+
+  @Test func placeBesideTheVisiblePartOfItsRowComesIntoView() throws {
+    let (pane, window, provider) = Self.pane(changeAtColumn: 0)
+    defer { window.close() }
+    pane.documentView.scroll(CGPoint(x: 0, y: 400 * pane.theme.rowHeight))
+    let origin = pane.documentView.visibleRect.origin
+    let start = Self.range(ofRow: 402).lowerBound
+    pane.reveal(anyOf: [start + 3..<start + 3])
+    #expect(pane.documentView.visibleRect.origin == origin)
+    pane.reveal(anyOf: [start + 200..<start + 200])
+    let visible = pane.documentView.visibleRect
+    let x = Self.textInset + 200 * Self.characterWidth(pane.theme)
+    #expect(visible.minX <= x && x <= visible.maxX)
+    #expect(visible.minY == origin.y)
+    _ = provider
+  }
+
   @Test func findResultComesIntoViewLikeAJump() throws {
     let (pane, window, provider) = Self.pane(changeAtColumn: 150)
     defer { window.close() }
@@ -186,6 +236,11 @@ import Testing
   private static let length = 300
 
   private static let textInset: CGFloat = 12
+
+  /// The text of `row` with its line feed.
+  private static func range(ofRow row: Int) -> Range<Int> {
+    CodeRows.start(ofRow: row, length: length)..<CodeRows.start(ofRow: row + 1, length: length)
+  }
 
   /// A pane of 1 000 long rows whose block at row 600 changes the text from `changeAtColumn`.
   private static func pane(changeAtColumn column: Int) -> (PaneView, NSWindow, FixedHighlights) {

@@ -317,6 +317,15 @@ package final class PaneView: NSView {
     textView.reveal(offset: textView.firstChangeOffset(ofBlock: block))
   }
 
+  /// Scrolls the pane, and the panes coupled with it, so that the first of `ranges` of its text
+  /// comes into view with some text before it, unless some of any of them is in view already.
+  package func reveal(anyOf ranges: [Range<Int>]) {
+    guard let first = ranges.map(\.lowerBound).min(),
+      !ranges.contains(where: textView.showsSome(of:))
+    else { return }
+    textView.reveal(offset: first)
+  }
+
   /// The row and block at `point`, in the pane's coordinates.
   ///
   /// On the bar of a collapsed run, the row is the first one that the run hides.

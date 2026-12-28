@@ -96,10 +96,12 @@ extension SessionWindowController {
     guard let result = presentation.result else { return }
     let name = Self.reloadName
     sessionUndoManager.beginUndoGrouping()
-    resultUndo.carryOut(result.document.planResolvingOpenConflicts(with: []), named: name)
+    resultUndo.carryOut(
+      result.document.planResolvingOpenConflicts(with: []), named: name, isRevealed: false)
     if let result = presentation.result {
       let replacement = TextReplacement(range: 0..<result.text.utf16.count, text: text)
-      resultUndo.carryOut(result.document.plan(for: replacement), named: name)
+      resultUndo.carryOut(
+        result.document.plan(for: replacement), named: name, isRevealed: false)
     }
     if let saving {
       setResultFormat(saving.format.adopting(formatOf: file), named: name)
