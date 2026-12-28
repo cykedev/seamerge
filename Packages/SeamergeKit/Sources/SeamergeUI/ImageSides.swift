@@ -133,14 +133,20 @@ struct ImageSides: Sendable {
   /// Reads `file` as an image; a file in which ImageIO finds no type of image from its first
   /// bytes is not read in full.
   private static func read(_ file: SessionFile) -> Content {
-    if FileOrigin(url: file.url) == .missing { return .missing }
+    if file.contents == nil, FileOrigin(url: file.url) == .missing { return .missing }
     let options = [kCGImageSourceShouldCache: false] as CFDictionary
-    guard let source = CGImageSourceCreateWithURL(file.url as CFURL, options),
+    let source =
+      if let contents = file.contents {
+        CGImageSourceCreateWithData(contents as CFData, options)
+      } else {
+        CGImageSourceCreateWithURL(file.url as CFURL, options)
+      }
+    guard let source,
       CGImageSourceGetType(source) != nil
     else { return .other }
     let loaded: LoadedFile
     do {
-      loaded = try LoadedFile(contentsOf: file.url)
+      loaded = try file.contents.map { LoadedFile(bytes: $0) } ?? LoadedFile(contentsOf: file.url)
     } catch {
       logger.error(
         "Cannot read \(file.url.path(percentEncoded: false)): \(String(describing: error))")

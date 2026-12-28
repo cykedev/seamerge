@@ -205,7 +205,7 @@ extension SessionWindowController {
   static func emptySession(
     of files: Session.Inputs<SessionFile>, kind: Session.Kind, mode: ComparisonMode
   ) async throws(SessionLoadingError) -> Session {
-    let empty = files.mapValues { SourceFile(bytes: Data(), label: $0.label, url: $0.url) }
+    let empty = files.mapValues { SourceFile(bytes: Data(), label: $0.label, url: $0.location) }
     do {
       switch kind {
       case .merge:
@@ -295,9 +295,10 @@ extension SessionWindowController {
       presentation.colorSyntax(as: syntaxLanguage)
     case .failure(let reason):
       let session = presentation.changes.session
-      guard let old = Self.file(session.inputs.a), let new = Self.file(session.inputs.b) else {
-        return
-      }
+      // A side that lies in no file of its own is named by the file the merge saves into.
+      guard let old = Self.file(session.inputs.a, orAt: context.resultURL),
+        let new = Self.file(session.inputs.b, orAt: context.resultURL)
+      else { return }
       let comparison = UnavailableComparison(old: old, new: new, reason: reason)
       unavailable = comparison
       let title =
@@ -351,9 +352,10 @@ extension SessionWindowController {
     )
   }
 
-  /// The file of the window that `file` of the session without lines names, if it has a path.
-  static func file(_ file: SourceFile) -> SessionFile? {
-    file.url.map { SessionFile(url: $0, label: file.label) }
+  /// The file of the window that `file` of the session without lines names, at its path, or at
+  /// `place` if it has none; `nil` without either.
+  static func file(_ file: SourceFile, orAt place: URL? = nil) -> SessionFile? {
+    (file.url ?? place).map { SessionFile(url: $0, label: file.label) }
   }
 
   /// Lets the lines fade in where the empty panes stood, unless movement is reduced or the

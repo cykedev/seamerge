@@ -422,6 +422,43 @@ struct BinaryMergeTests {
     #expect(outcomes.count == 1 && { if case .saved = outcomes[0] { true } else { false } }())
   }
 
+  /// A side of a file with conflict markers comes with its bytes, which taking it writes into
+  /// that file.
+  @Test func takingASideThatLiesInNoFileWritesItsBytes() async throws {
+    let folder = try temporaryFolder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+    let output = folder.appending(path: "story.txt")
+    try Data("<<<<<<< a\n".utf8).write(to: output)
+    let side = { (bytes: [UInt8]) in
+      SessionFile(url: output, label: "story.txt", contents: Data(bytes))
+    }
+    let merge = BinaryMerge(a: side([0, 1]), b: side([0, 2]), output: output)
+
+    #expect(await ImageSides.read(merge) == nil)
+    #expect(try await merge.emptyMerge().inputs.values.allSatisfy { $0.url == nil })
+    try merge.take(Side.b)
+
+    #expect(try Data(contentsOf: output) == Data([0, 2]))
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["story.txt"])
+  }
+
+  /// Whether a side that comes with its bytes is an image is told from these, not from the file
+  /// it was taken from.
+  @Test func sidesThatLieInNoFileAreImagesByTheirBytes() async throws {
+    let folder = try temporaryFolder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+    let files = try ImageMerges.write(withBase: false, in: folder)
+    let text = folder.appending(path: "story.txt")
+    try Data("text\n".utf8).write(to: text)
+    let side = { (image: URL) in
+      SessionFile(url: text, label: "story.txt", contents: try Data(contentsOf: image))
+    }
+
+    let images = await ImageSides.read(
+      BinaryMerge(a: try side(files.a), b: try side(files.b), output: text))
+    #expect(images != nil)
+  }
+
   /// The two sides differ, but not line by line: the subtitle counts no changes, and VoiceOver
   /// reads the title alone.
   @Test func sidesThatDifferCountNoChanges() async throws {

@@ -44,7 +44,7 @@ public struct BinaryMerge: Sendable {
   /// - Throws: ``SessionLoadingError/comparisonFailed`` if even that fails.
   func emptyMerge() async throws(SessionLoadingError) -> Session {
     func empty(_ file: SessionFile) -> SourceFile {
-      SourceFile(bytes: Data(), label: file.label, url: file.url)
+      SourceFile(bytes: Data(), label: file.label, url: file.location)
     }
     do {
       return try await Session.merge(base: base.map(empty), a: empty(a), b: empty(b))
@@ -83,12 +83,18 @@ public struct BinaryMerge: Sendable {
       case .b: b
       case .base: base
       }
-    guard let source = file?.url else {
+    guard let file else {
       // A role names the base too, which a merge may lack; the window offers only the files
       // the merge has.
       preconditionFailure("Only a file of the merge can be taken")
     }
-    try FileReplacement.replace(output) { try FileManager.default.copyItem(at: source, to: $0) }
+    if let contents = file.contents {
+      try FileReplacement.replace(output, with: contents)
+    } else {
+      try FileReplacement.replace(output) {
+        try FileManager.default.copyItem(at: file.url, to: $0)
+      }
+    }
   }
 }
 

@@ -57,7 +57,8 @@ extension Session {
   /// Reads `file`; `/dev/null`, the missing side of a new or a deleted file, is empty, since it
   /// cannot be mapped like a file.
   ///
-  /// The side of a patch comes with the file read from it.
+  /// The side of a patch comes with the file read from it, and a side that lies in no file of its
+  /// own with its bytes, which are not copied.
   ///
   /// - Throws: ``SessionLoadingError/binaryFileInPatch(_:)`` for a side of a patch that holds no
   ///   lines, ``SessionLoadingError/unreadableFile(_:)`` for a file that cannot be read.
@@ -65,6 +66,9 @@ extension Session {
     if let side = file.patchSide {
       guard !side.isBinary else { throw .binaryFileInPatch(file.url) }
       return try read(SessionFile(url: file.url, label: file.label)).holding(side)
+    }
+    if let contents = file.contents {
+      return SourceFile(bytes: contents, label: file.label)
     }
     if FileOrigin(url: file.url) == .missing {
       return SourceFile(bytes: Data(), label: file.label, url: file.url)

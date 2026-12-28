@@ -34,6 +34,7 @@ import Testing
 
   private func waiting(
     for files: Session.Inputs<SessionFile> = files, kind: Session.Kind = .diff,
+    context: SessionContext = SessionContext(),
     options: DisplayOptions = DisplayOptions(reducesMotion: true)
   ) async throws -> Waiting {
     let (outcomes, continuation) = AsyncStream.makeStream(
@@ -45,7 +46,8 @@ import Testing
     let empty = try await SessionWindowController.emptySession(
       of: files, kind: kind, mode: .windowDefault)
     let controller = try Windows.controller(
-      for: empty, content: .pending(comparison, keepingWorkIn: nil), options: options)
+      for: empty, content: .pending(comparison, keepingWorkIn: nil), context: context,
+      options: options)
     return Waiting(controller: controller) { continuation.yield($0) }
   }
 
@@ -193,6 +195,30 @@ import Testing
     #expect(!controller.canPerform(.nextConflict))
     controller.window?.close()
     #expect(outcomes == [.cancelled])
+  }
+
+  /// The sides of a file with conflict markers lie in no files of their own; their window says so
+  /// under the name of that file all the same, and waits no longer.
+  @Test func mergeOfSidesWithoutFilesThatFailsSaysSoUnderTheNameOfTheirFile() async throws {
+    let file = URL(filePath: "/tmp/ours/Settings.swift")
+    let side = { (text: String) in
+      SessionFile(url: file, label: "Settings.swift", contents: Data(text.utf8))
+    }
+    let waiting = try await waiting(
+      for: Session.Inputs(a: side("theirs\n"), b: side("mine\n")), kind: .merge,
+      context: SessionContext(resultURL: file))
+    let controller = waiting.controller
+    controller.window?.orderFront(nil)
+    var announcements: [String] = []
+    controller.presentation.announce = { announcements.append($0) }
+    #expect(controller.presentation.changes.session.inputs.values.allSatisfy { $0.url == nil })
+
+    await waiting.fill(with: .failure(.filesTooLarge))
+
+    #expect(!controller.waitsForComparison)
+    #expect(controller.phase.unavailable?.reason == .filesTooLarge)
+    #expect(announcements == ["Seamerge can’t merge “Settings.swift”"])
+    controller.window?.close()
   }
 
   @Test func windowSaysWhyInPlaceOfTheLinesWhenTheComparisonFails() async throws {
