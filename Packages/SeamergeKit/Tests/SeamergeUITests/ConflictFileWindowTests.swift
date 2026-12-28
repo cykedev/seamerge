@@ -379,6 +379,36 @@ struct ConflictFileWindowTests {
     fixture.controller.cancel()
   }
 
+  /// Saving asks again about a change that the window does not show, rather than writing over it;
+  /// the look at the disk does not ask again.
+  ///
+  /// Another app wrote markers that are broken, or sides that would lose a decision which the
+  /// user keeps.
+  @Test(arguments: [
+    "<<<<<<< HEAD\nmine\n", "<<<<<<< HEAD\nmine, now\n=======\ntheirs\n>>>>>>> feature\nend\n",
+  ])
+  func changeThatWasNotTakenIsNotSavedOver(changed: String) async throws {
+    let fixture = try await Fixture("<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> feature\nend\n")
+    fixture.chooseA(inConflicts: [0])
+    fixture.prompts.reloadsChangedResult = true
+    try Data(changed.utf8).write(to: fixture.file)
+
+    await fixture.controller.diskWatch.reloadChangedFiles()
+    await fixture.controller.diskWatch.reloadChangedFiles()
+    let asked = fixture.prompts.questions
+    #expect(asked.count == 2)
+    #expect(await !fixture.controller.save())
+
+    #expect(fixture.prompts.questions == asked + asked)
+    #expect(try fixture.text == changed)
+    #expect(fixture.openConflictCount == 0)
+
+    fixture.prompts.reloadsChangedResult = false
+    #expect(await fixture.controller.save())
+    #expect(try fixture.text == "theirs\nend\n")
+    fixture.controller.cancel()
+  }
+
   /// Reloading a file that another app resolved takes its text as the result, as for any merge.
   ///
   /// The window shows it, and undo brings back the user's own work.

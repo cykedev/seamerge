@@ -25,31 +25,63 @@ extension SessionWindowController {
     diskWatch.filesMayHaveChanged()
   }
 
-  /// Asks whether to reload the result file if another app changed it: keeping the window's
-  /// version leaves it to be saved over the file, so the window counts as unsaved; reloading
-  /// takes the file's text as the result, as a step of undo.
+  /// Asks whether to reload the result file if another app changed it since the window saw it
+  /// last, once for every change.
   private func reloadChangedResult() async {
-    guard context.conflictFile == nil else {
-      await reloadChangedConflictFile()
-      return
-    }
-    guard var saving, let url = saving.url, let window,
-      let bytes = FileManager.default.contents(atPath: url.path(percentEncoded: false)),
-      bytes != saving.diskBytes
+    guard let saving, let url = saving.url, let window, let bytes = FoundResultFile(at: url).bytes,
+      bytes != saving.diskBytes, bytes != saving.askedBytes
     else { return }
-    saving.diskBytes = bytes
-    self.saving = saving
+    await offerToReloadResult(bytes, of: url, in: window)
+  }
+
+  /// Asks in `window` whether to reload the result file at `url`, into which another app wrote
+  /// `bytes`, and tells whether the user chose to.
+  ///
+  /// Keeping the window's version leaves it to be saved over the file, so the window counts as
+  /// unsaved. Reloading takes the file's text as the result, as a step of undo; a file with
+  /// conflict markers has its markers read anew instead. Where that is not possible, or the user
+  /// does not go through with it, the window stays as it is and asks again before it saves.
+  @discardableResult
+  func offerToReloadResult(_ bytes: Data, of url: URL, in window: NSWindow) async -> Bool {
+    // The file no longer holds what the window shows.
+    saving?.askedBytes = bytes
+    saving?.saved = nil
+    defer { stateDidChange() }
     guard await prompts.confirmReloadingChangedFile(url.lastPathComponent, in: window) else {
-      // The file no longer holds what the window shows.
-      if var saving = self.saving {
-        saving.saved = nil
-        self.saving = saving
-      }
-      stateDidChange()
-      return
+      saving?.diskBytes = bytes
+      return false
     }
-    guard let text = SourceFile(bytes: bytes, label: url.lastPathComponent).text else { return }
+    if await reloadResult(from: bytes, of: url, in: window) {
+      saving?.diskBytes = bytes
+    }
+    return true
+  }
+
+  /// Shows what `bytes`, which the result file at `url` holds, make of the merge, and tells
+  /// whether it did: the sides of their conflict markers, if the window merges a file with
+  /// markers and it still has some, else their text as the result.
+  private func reloadResult(
+    from bytes: Data, of url: URL, in window: NSWindow
+  ) async -> Bool {
+    let file = SourceFile(bytes: bytes, label: url.lastPathComponent)
+    if context.conflictFile != nil {
+      switch await Self.sides(of: bytes) {
+      case .success(let sides):
+        return await reloadSides(sides, of: url)
+      case .failure(.malformedMarkers(let markup)):
+        await prompts.reportFailedReading(.malformedConflictMarkers(url, markup), in: window)
+        return false
+      // Another app resolved the conflicts, or changed the file after the user did.
+      case .failure(.noConflictMarkers), .failure(.unreadableFile):
+        break
+      }
+    }
+    guard let text = file.text else {
+      await prompts.reportFailedReading(.binaryFile(url), in: window)
+      return false
+    }
     takeOverResult(text)
+    return true
   }
 
   /// Makes `text`, that of the result file, the result, as one step of undo: every open
@@ -59,7 +91,7 @@ extension SessionWindowController {
   /// as a document reverted to its file does, and undo takes it back to unsaved. A merge that a
   /// command waits for counts as unsaved until the user saves, even if it was saved before: the
   /// file holds what another app wrote, and only saving tells the command that the merge is done.
-  func takeOverResult(_ text: String) {
+  private func takeOverResult(_ text: String) {
     guard let result = presentation.result else { return }
     let name = Self.reloadName
     sessionUndoManager.beginUndoGrouping()

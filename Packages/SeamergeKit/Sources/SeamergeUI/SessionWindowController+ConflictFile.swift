@@ -5,60 +5,18 @@ import os
 
 /// The file with conflict markers that a merge came from: read anew when another app changes it.
 extension SessionWindowController {
-  /// Asks, as for any result file, whether to keep the window's version or to reload the file
-  /// with conflict markers if another app changed it, and on reload reads its markers anew: the
-  /// sides they set apart replace those of the window, keeping each decision that belongs to the
-  /// same block without doubt, as one step of undo.
-  ///
-  /// A file without conflicts any more, as after another app resolved them, gives its text as the
-  /// result, as any other result file does. One whose markers are broken says so, and the window
-  /// counts as unsaved, as does one whose user keeps the window's version: Save writes it over
-  /// the file.
-  ///
-  /// Tells whether the user chose to reload, after which a save under way has nothing to write.
-  @discardableResult
-  func reloadChangedConflictFile() async -> Bool {
-    guard var saving, let url = saving.url, let file = context.conflictFile, let window,
-      let bytes = FileManager.default.contents(atPath: url.path(percentEncoded: false)),
-      bytes != saving.diskBytes
-    else { return false }
-    saving.diskBytes = bytes
-    saving.saved = nil
-    self.saving = saving
-    defer { stateDidChange() }
-    let name = url.lastPathComponent
-    guard await prompts.confirmReloadingChangedFile(name, in: window) else { return false }
-    let sides: ConflictFile
-    switch await Self.sides(of: bytes) {
-    case .success(let read):
-      sides = read
-    case .failure(.noConflictMarkers):
-      if let text = SourceFile(bytes: bytes, label: name).text {
-        takeOverResult(text)
-      }
-      return true
-    case .failure(let error):
-      if case .malformedMarkers(let markup) = error {
-        await prompts.reportFailedReading(
-          SessionLoadingError.malformedConflictMarkers(url, markup), in: window)
-      }
-      return true
-    }
-    await reloadSides(sides, of: file)
-    return true
-  }
-
-  /// Compares `sides`, which `file` holds now, in place of those the window shows, as one step
-  /// of undo, after asking if decisions would be lost.
-  private func reloadSides(_ sides: ConflictFile, of file: URL) async {
+  /// Compares `sides`, which `file` holds now, in place of those the window shows, keeping each
+  /// decision that belongs to the same block without doubt, as one step of undo; tells whether it
+  /// did, which it asks about first if decisions would be lost.
+  func reloadSides(_ sides: ConflictFile, of file: URL) async -> Bool {
     let session = presentation.changes.session
     let side = { (bytes: Data, role: Role) in
       SourceFile(bytes: bytes, label: session.inputs[role]?.label ?? "")
     }
     let inputs = Session.Inputs(
       base: sides.base.map { side($0, .base) }, a: side(sides.a, .a), b: side(sides.b, .b))
-    guard let reloaded = await compare(inputs, as: session) else { return }
-    await replaceSession(with: reloaded) { count, window in
+    guard let reloaded = await compare(inputs, as: session) else { return false }
+    return await replaceSession(with: reloaded) { count, window in
       await self.prompts.confirmReloading(file.lastPathComponent, discarding: count, in: window)
     }
   }
@@ -66,7 +24,7 @@ extension SessionWindowController {
   /// The sides of the file with conflict markers that holds `bytes`, read away from the main
   /// actor.
   @concurrent
-  private static func sides(of bytes: Data) async -> Result<ConflictFile, ConflictFileError> {
+  static func sides(of bytes: Data) async -> Result<ConflictFile, ConflictFileError> {
     do throws(ConflictFileError) {
       return .success(try ConflictFile(bytes: bytes))
     } catch {

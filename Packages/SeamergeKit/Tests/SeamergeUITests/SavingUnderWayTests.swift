@@ -52,7 +52,26 @@ struct SavingUnderWayTests {
     }
   }
 
-  /// An answer is about the file as it was when the window asked.
+  /// An answer is about the file as it was when the window asked, also for a file with conflict
+  /// markers.
+  @Test(arguments: [false, true])
+  func furtherChangeOfTheResultWhileTheWindowAsksIsAskedAboutAsWell(
+    hasConflictFile: Bool
+  ) async throws {
+    let fixture = try await Self.merge()
+    if hasConflictFile {
+      fixture.controller.context.conflictFile = fixture.resultURL
+    }
+    let changedAgain = Data("edited once more\n".utf8)
+    Self.write(changedAgain, to: fixture.resultURL, whileAskingFirst: fixture.prompts)
+
+    #expect(await !fixture.controller.save())
+
+    #expect(fixture.prompts.questions == Array(repeating: "reload changed story.txt", count: 2))
+    #expect(try fixture.written == changedAgain)
+    #expect(fixture.controller.presentation.result?.text == "edited once more\n")
+  }
+
   @Test func furtherChangeOfACopiedFileWhileTheWindowAsksIsAskedAboutAsWell() async throws {
     let fixture = try await Self.comparison()
     let changedAgain = Data("written once more\n".utf8)
@@ -88,6 +107,39 @@ struct SavingUnderWayTests {
     #expect(fixture.shown(.b) == changed)
   }
 
+  /// The result is worked out away from the main actor before the last look at the file, not
+  /// after it.
+  @Test func changeWhileTheResultIsExportedIsAskedAbout() async throws {
+    let fixture = try await SavingTests.Fixture("merge")
+    fixture.prompts.openConflictsChoice = .saveWithMarkers
+    let changed = Data("edited elsewhere\n".utf8)
+    fixture.prompts.whileAskingToSaveWithOpenConflicts = { [resultURL = fixture.resultURL] in
+      Task { #expect(throws: Never.self) { try changed.write(to: resultURL) } }
+    }
+    fixture.prompts.reloadsChangedResult = true
+
+    #expect(await !fixture.controller.save())
+
+    #expect(fixture.prompts.questions.last == "reload changed story.txt")
+    #expect(try fixture.written == changed)
+  }
+
+  /// A window that the app closes as it quits has reported the merge as cancelled, so the save
+  /// under way writes nothing any more.
+  @Test func quittingWhileTheResultIsExportedLeavesTheFile() async throws {
+    let fixture = try await SavingTests.Fixture("merge")
+    fixture.prompts.openConflictsChoice = .saveWithMarkers
+    let before = try fixture.written
+    fixture.prompts.whileAskingToSaveWithOpenConflicts = { [weak controller = fixture.controller] in
+      Task { controller?.closeAsTheAppQuits() }
+    }
+
+    #expect(await !fixture.controller.save())
+
+    #expect(fixture.outcomeNames == ["cancelled"])
+    #expect(try fixture.written == before)
+  }
+
   /// The encoding of the file on disk is worked out away from the main actor before the last look
   /// at the file, not after it.
   @Test func changeOfACopiedFileWhileItsEncodingIsRecognizedIsAskedAbout() async throws {
@@ -108,8 +160,36 @@ struct SavingUnderWayTests {
     #expect(try fixture.bytes(of: fixture.right) == changedAgain)
   }
 
-  /// Choosing to reload a file that is no text any more is no consent to save over it the next
-  /// time.
+  /// Choosing to reload a file that cannot be is no consent to save over it, neither now nor the
+  /// next time.
+  ///
+  /// The file is no text any more.
+  @Test func resultFileThatCannotBeReloadedIsNotSavedOver() async throws {
+    let fixture = try await Self.merge()
+    let binary = Data([0, 1, 2])
+    try binary.write(to: fixture.resultURL)
+    fixture.prompts.reloadsChangedResult = true
+
+    #expect(await !fixture.controller.save())
+    let asked = ["reload changed story.txt", "failed reading: “story.txt” isn’t a text file."]
+    #expect(fixture.prompts.questions == asked)
+    await fixture.controller.diskWatch.reloadChangedFiles()
+    #expect(fixture.prompts.questions == asked, "Only saving asks again")
+    #expect(await !fixture.controller.save())
+
+    #expect(fixture.prompts.questions == asked + asked)
+    #expect(try fixture.written == binary)
+    #expect(fixture.controller.isResultEdited)
+
+    // Once the window has saved, the same bytes are a new change.
+    fixture.prompts.reloadsChangedResult = false
+    #expect(await fixture.controller.save())
+    let count = fixture.prompts.questions.count
+    try binary.write(to: fixture.resultURL)
+    await fixture.controller.diskWatch.reloadChangedFiles()
+    #expect(fixture.prompts.questions.count == count + 1)
+  }
+
   @Test func copiedFileThatCannotBeReloadedIsNotSavedOver() async throws {
     let fixture = try await Self.comparison()
     let binary = Data([0, 1, 2])

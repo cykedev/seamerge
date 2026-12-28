@@ -14,9 +14,20 @@ struct ResultSaving {
   /// counts as unsaved from the start, since its file holds conflict markers.
   var saved: SavedResult?
 
-  /// The bytes of the file at ``url`` as the window knows them: as it found, wrote or accepted
-  /// them last, which tells a change by another app from its own writing.
-  var diskBytes: Data?
+  /// The bytes of the file at ``url`` as the window knows them, which tell a change by another
+  /// app from its own writing; only these may be written over unasked.
+  ///
+  /// The window knows them as it found, wrote or reloaded them last, or as they were when the
+  /// user kept the window's version over them.
+  var diskBytes: Data? {
+    didSet { askedBytes = nil }
+  }
+
+  /// The bytes another app wrote that the window has asked about without an answer that settles
+  /// them, as when they could not be reloaded; `nil` once ``diskBytes`` are known anew.
+  ///
+  /// The window does not ask about them again when it looks at the file, only before it saves.
+  var askedBytes: Data?
 
   /// The saving of the result of `session`, which goes to `url` if there is one; a result
   /// without one counts as saved as it was loaded, like a new document.

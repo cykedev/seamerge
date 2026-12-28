@@ -203,22 +203,16 @@ extension SessionWindowController {
     guard var saving, let result = presentation.result else { return false }
     let session = presentation.changes.session
     let chosenFormat = saving.format
-    let labels = conflictLabels
-    var exported: String?
+    let content = await Self.exportText(
+      of: result.document, text: result.text, labels: conflictLabels)
     let bytes: Data
     writing: while true {
-      // Before writing, after every sheet: a change by another app is asked about rather than
-      // overwritten, and after reloading it the window stays open to show it.
+      // Right before writing, after every sheet: a change by another app is asked about rather
+      // than overwritten, and after reloading it the window stays open to show it.
       if url == saving.url, await resultFileChangedAndReloaded(url, in: window) {
         return false
       }
-      let content: String
-      if let exported {
-        content = exported
-      } else {
-        content = await Self.exportText(of: result.document, text: result.text, labels: labels)
-        exported = content
-      }
+      guard !hasFinished else { return false }
       switch await Self.write(content, as: saving.format, to: url) {
       case .success(let written):
         bytes = written
@@ -309,26 +303,21 @@ extension SessionWindowController {
   }
 
   /// Asks, as a document does, whether to keep the window's version or to reload the result file
-  /// at `url` if another app changed it since the window saw it last, and tells whether it
-  /// reloaded it; then there is nothing left to write, and saving has not happened.
+  /// at `url` if another app changed it since the window saw it last, and tells whether the user
+  /// chose to reload it; then there is nothing left to write, and saving has not happened.
   ///
-  /// A file with conflict markers has its markers read anew, as when the window offers it.
+  /// An answer is about the file as it was when the window asked: one that changed again
+  /// meanwhile is asked about again.
   ///
   /// The window watches the file, but while it saves, it looks at changes only afterwards; this
   /// look before writing keeps a change of another app from being overwritten unseen.
   private func resultFileChangedAndReloaded(_ url: URL, in window: NSWindow) async -> Bool {
-    guard context.conflictFile == nil else { return await reloadChangedConflictFile() }
-    guard var saving,
-      let bytes = FileManager.default.contents(atPath: url.path(percentEncoded: false)),
-      bytes != saving.diskBytes
-    else { return false }
-    saving.diskBytes = bytes
-    self.saving = saving
-    guard await prompts.confirmReloadingChangedFile(url.lastPathComponent, in: window),
-      let text = SourceFile(bytes: bytes, label: url.lastPathComponent).text
-    else { return false }
-    takeOverResult(text)
-    return true
+    while let bytes = FoundResultFile(at: url).bytes, let saving, bytes != saving.diskBytes {
+      if await offerToReloadResult(bytes, of: url, in: window) {
+        return true
+      }
+    }
+    return false
   }
 
   /// The names written after the conflict markers: those of the headers, on one line each.
