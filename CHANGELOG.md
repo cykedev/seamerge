@@ -7,7 +7,12 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 ### Fixed
 
 - When you open a file with conflict markers, Seamerge no longer writes the versions between the markers into its cache. In 1.2.0, they lay there while the window was open, where other programs of the same user could read them, including programs that macOS does not let into the folder of the file, such as Documents. Seamerge removes copies that a crash of 1.2.0 left behind the next time it starts. Merges that you began in 1.2.0 go on where you left them.
-- If another program changes the file that a merge of text saves into while the window still opens, Seamerge now asks whether to reload it, and Save no longer writes over the change without asking. When you save a file with conflict markers and choose **Reload** in that question, Seamerge reads the markers of the changed file; before, it took the whole text, markers included, as the finished result.
+- If another program changes the file that a merge saves into while the window still opens, Seamerge now notices: in a merge of text it asks whether to reload the file, and no merge writes over the change without asking. When you save a file with conflict markers and choose **Reload** in that question, Seamerge reads the markers of the changed file; before, it took the whole text, markers included, as the finished result.
+- When you take one side of a binary file, or save a merge of images, Seamerge asks first if another program has changed the file since the window opened. A binary file was written over without a question before. After **Don’t Save**, saving again asks again instead of writing over the change.
+- If another program changes a file once more while Seamerge asks whether to keep your version or to reload it, Seamerge asks about that change as well; before, **Keep My Version** wrote over it. This holds for the result of a merge and for copied changes, there also while Seamerge offers to save in UTF-8. If you choose **Reload** and the file cannot be reloaded, for example because it is no text any more, saving asks again; before, it wrote over the file.
+- When another program resolves a file with conflict markers that you have open, or changes it after you saved it, **Reload** now shows its text as the result, as one step you can undo. Before, Seamerge only offered to close the window.
+- **Reload** of a result file now takes its line endings, byte order mark and encoding along with its text. Before, the next save wrote the file in its old format again.
+- **Save As…** over the file that Git waits for no longer makes Seamerge ask about a change by another program.
 
 ## [1.2.0] - 2026-12-28
 

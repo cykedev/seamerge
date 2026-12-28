@@ -260,7 +260,7 @@ If a line of an open conflict is itself a conflict marker, such as `=======` und
 
 **Later.** A file that you open in the app joins the recent comparisons in the welcome window and in **File ▸ Open Recent**, so that a file with many conflicts can be resolved over several days. A file that `seamerge resolve` opens does not, as nothing that the `seamerge` command opens does; run the command again to go on. If the file has no conflict markers any more, or its markers are broken, a sheet says so and, for broken markers, names the line.
 
-If another app changes the file while the window is open, Seamerge asks whether to reload it; reloading reads the markers anew and keeps your decisions where the blocks are the same.
+If another app changes the file while the window is open, Seamerge asks whether to reload it; reloading reads the markers anew and keeps your decisions where the blocks are the same. If the file has no markers any more, because it was resolved elsewhere or changed after you saved it, reloading takes its text as the result. **Edit ▸ Undo** brings your own work back. Either way, the result takes over the line endings and the encoding of the file.
 
 ## Moved blocks
 
@@ -707,7 +707,7 @@ Users of version 0.2.0 have no update check, so they download version 0.3.0 once
 
 The result keeps the encoding and line endings of the file, unless you choose others in the window.
 
-If a file you compare changes on disk while the window is open, Seamerge reloads it and keeps your decisions; if some would be lost, it asks first. If the result file changes, Seamerge asks whether to keep your version or reload the file. Reloading takes the text of the file as the result, as one step you can undo. In a merge that Git or the command line waits for, a reload leaves the merge unsaved, even after an earlier save. Closing then asks again until you save, and Don’t Save leaves the file unresolved. If the file holds copied changes that are not saved, Seamerge asks first; see [Copying changes between the sides](#copying-changes-between-the-sides).
+If a file you compare changes on disk while the window is open, Seamerge reloads it and keeps your decisions; if some would be lost, it asks first. If the result file changes, Seamerge asks whether to keep your version or reload the file. Reloading takes the text of the file as the result, with its line endings and encoding, as one step you can undo. In a merge that Git or the command line waits for, a reload leaves the merge unsaved, even after an earlier save. Closing then asks again until you save, and Don’t Save leaves the file unresolved. If the file holds copied changes that are not saved, Seamerge asks first; see [Copying changes between the sides](#copying-changes-between-the-sides). A binary file, such as an image, has nothing to reload: before Seamerge writes the side you chose over a change by another app, it asks whether to **Keep My Version** or **Don’t Save**.
 
 ## Picking up an unfinished merge
 
