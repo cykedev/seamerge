@@ -110,7 +110,7 @@ struct CollectionCoordinatorTests {
     let coordinator = SessionCoordinator(
       socketURL: sandbox.socketURL, clientRequirement: sandbox.clientRequirement,
       cache: sandbox.collectionCache, keepFile: hold.keepFile, patchCache: sandbox.patchCache,
-      conflictCache: sandbox.conflictCache, settings: sandbox.settings,
+      settings: sandbox.settings,
       workStore: sandbox.workStore, presentError: sandbox.presentError)
     coordinator.delegate = recorder
     try coordinator.start()

@@ -26,6 +26,13 @@ struct ResolveFileTests {
 
     """
 
+  /// A file that is text, since the first NUL byte lies after its first 8 KiB, while both of its
+  /// sides are binary, since it lies in theirs.
+  static let withBinarySides =
+    "\(String(repeating: "one\n", count: 1000))<<<<<<< main\n"
+    + "\(String(repeating: "mine\n", count: 600))=======\n"
+    + "\(String(repeating: "yours\n", count: 500))>>>>>>> feature\n\0\n"
+
   @Test func resolvedFileIsSavedInPlaceAndTheHelperHearsItWasSaved() async throws {
     let sandbox = try ServiceSandbox()
     let recorder = WindowRecorder()
@@ -38,7 +45,10 @@ struct ResolveFileTests {
     let window = try #require(controller.window)
     #expect(window.title == "story.txt")
     #expect(window.representedURL == file)
-    #expect(try sandbox.keptConflictCopies.count == 1)
+    #expect(controller.context.waitingCaller == .commandLine)
+    #expect(controller.context.conflictFile == file)
+    #expect(try sandbox.files(containing: "theirs") == ["story.txt"])
+    #expect(try sandbox.files(containing: "mine") == ["story.txt"])
     NSApplication.shared.sendAction(
       SessionCommand.resolveAllWithA.action, to: controller, from: nil)
     NSApplication.shared.sendAction(SessionCommand.saveAndClose.action, to: controller, from: nil)
@@ -46,7 +56,6 @@ struct ResolveFileTests {
     #expect(try await reply.value == .closed(.saved))
     #expect(
       try String(contentsOf: file, encoding: .utf8) == "one\ntheirs\ntwo\ntheirs too\nthree\n")
-    #expect(try sandbox.keptConflictCopies.isEmpty)
     await coordinator.finish()
   }
 
@@ -63,7 +72,6 @@ struct ResolveFileTests {
 
     #expect(try await first.value == .closed(.cancelled))
     #expect(try String(contentsOf: file, encoding: .utf8) == Self.conflicted)
-    #expect(try sandbox.keptConflictCopies.isEmpty)
 
     let second = perform(.resolve(SessionRequest.Resolve(file: file)), at: sandbox.socketURL)
     let restored = await recorder.nextOpened()
@@ -84,7 +92,6 @@ struct ResolveFileTests {
 
     #expect(try await reply.value == .closed(.saved))
     #expect(coordinator.windowControllers.isEmpty)
-    #expect(try sandbox.keptConflictCopies.isEmpty)
     await coordinator.finish()
   }
 
@@ -98,7 +105,25 @@ struct ResolveFileTests {
 
     #expect(try await reply.value == .closed(.cancelled))
     #expect(coordinator.windowControllers.isEmpty)
-    #expect(try sandbox.keptConflictCopies.isEmpty)
+    await coordinator.finish()
+  }
+
+  /// Sides that are binary give a window that takes one of them as a whole, which none of its
+  /// files on disk hold.
+  @Test func fileWithBinarySidesOpensAndLeavesThemInNoOtherFile() async throws {
+    let sandbox = try ServiceSandbox()
+    let recorder = WindowRecorder()
+    let coordinator = try sandbox.startCoordinator(recorder: recorder)
+    let file = try sandbox.file("story.txt", Self.withBinarySides)
+    let reply = perform(.resolve(SessionRequest.Resolve(file: file)), at: sandbox.socketURL)
+
+    let controller = await recorder.nextOpened()
+    #expect(controller.window?.title == "story.txt")
+    #expect(try sandbox.files(containing: "yours") == ["story.txt"])
+    controller.close()
+
+    #expect(try await reply.value == .closed(.cancelled))
+    #expect(try String(contentsOf: file, encoding: .utf8) == Self.withBinarySides)
     await coordinator.finish()
   }
 

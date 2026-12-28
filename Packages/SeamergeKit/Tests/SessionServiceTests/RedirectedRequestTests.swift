@@ -23,7 +23,7 @@ struct RedirectedRequestTests {
     let coordinator = SessionCoordinator(
       socketURL: sandbox.socketURL, clientRequirement: sandbox.clientRequirement,
       cache: sandbox.collectionCache, keepFile: hold.keepFile, patchCache: sandbox.patchCache,
-      conflictCache: sandbox.conflictCache, settings: sandbox.settings,
+      settings: sandbox.settings,
       workStore: sandbox.workStore, presentError: sandbox.presentError)
     coordinator.delegate = recorder
     try coordinator.start()
@@ -44,8 +44,8 @@ struct RedirectedRequestTests {
     await coordinator.finish()
   }
 
-  /// The same for a file with conflict markers, whose sides the app copies.
-  @Test func linkInThePathOfAFileToResolveLeavesNoCopy() async throws {
+  /// The same for a file with conflict markers, which the app then does not read.
+  @Test func linkInThePathOfAFileToResolveOpensNothing() async throws {
     let sandbox = try ServiceSandbox()
     let coordinator = try sandbox.startCoordinator()
     let checked = sandbox.folder.appending(path: "checked", directoryHint: .isDirectory)
@@ -62,7 +62,6 @@ struct RedirectedRequestTests {
     }
 
     #expect(coordinator.windowControllers.isEmpty)
-    #expect(try sandbox.keptConflictCopies.isEmpty)
     for controller in coordinator.windowControllers {
       controller.close()
     }
@@ -83,7 +82,6 @@ struct RedirectedRequestTests {
     try await coordinator.open(
       FileComparison(resolvingConflictsIn: folder.appending(path: "a.txt")))
 
-    #expect(try sandbox.keptConflictCopies.count == 1)
     await recorder.nextOpened().close()
     await coordinator.finish()
   }

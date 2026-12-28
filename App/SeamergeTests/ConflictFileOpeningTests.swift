@@ -3,7 +3,8 @@ import SeamergeUI
 import Testing
 
 /// File > Resolve Conflicts in File… in the menu bar of the app, which opens a file with conflict
-/// markers as the merge of its sides.
+/// markers as the merge of its sides, and what the launch does with the copies of such sides that
+/// version 1.2.0 kept.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1)))
 struct ConflictFileOpeningTests {
@@ -29,6 +30,32 @@ struct ConflictFileOpeningTests {
     other.showCommandLineTool(nil)
     #expect(!other.validateMenuItem(item))
     other.welcomeWindowController?.close()
+  }
+
+  /// The launch clears out the copies that version 1.2.0 left of the sides of files with conflict
+  /// markers, but not while that version still runs and listens for the helper: its windows may
+  /// need them.
+  @Test(arguments: [false, true])
+  func launchClearsOutTheCopiesOfVersion120UnlessItStillRuns(isRunning: Bool) async throws {
+    let sandbox = try AppSandbox()
+    let copy = sandbox.folder.appending(path: "Conflicts/1/a", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: copy, withIntermediateDirectories: true)
+    try Data("theirs\n".utf8).write(to: copy.appending(path: "story.txt"))
+    try FileManager.default.setAttributes(
+      [.creationDate: Date.now.addingTimeInterval(-3600)],
+      ofItemAtPath: copy.deletingLastPathComponent().path)
+    let earlier = isRunning ? try sandbox.startCoordinator(recorder: WindowRecorder()) : nil
+    let delegate = Self.delegate(in: sandbox)
+
+    delegate.applicationDidFinishLaunching(
+      Notification(name: NSApplication.didFinishLaunchingNotification))
+    await delegate.clearingCopies?.value
+
+    #expect(
+      try sandbox.files(containing: "theirs") == (isRunning ? ["Conflicts/1/a/story.txt"] : []))
+    #expect(sandbox.presenter.errors.count == (isRunning ? 1 : 0))
+    await delegate.coordinator.finish()
+    await earlier?.finish()
   }
 
   /// The delegate of an app started by the helper in `sandbox`.

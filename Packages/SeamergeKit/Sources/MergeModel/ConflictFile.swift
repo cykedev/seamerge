@@ -70,6 +70,31 @@ public struct ConflictFile: Sendable {
     try self.init(bytes: bytes)
   }
 
+  /// Reads the sides of the file at `file`, away from the main actor and into memory alone.
+  ///
+  /// The app may read more files than the program that asks it to open one, so no side is
+  /// written to where that program could read it. A file that the helper hands over is read at
+  /// `checkedFile`, the place where the helper read it, and only if no link has been put into
+  /// that path since: once the user decides something, the work kept for the merge holds its
+  /// text. A file that the user chose in the app has no such place and may lie behind a link.
+  ///
+  /// - Throws: ``ConflictFileError`` with why the file gives no sides.
+  @concurrent
+  public static func read(
+    _ file: URL, checkedAt checkedFile: URL? = nil
+  ) async throws(ConflictFileError) -> ConflictFile {
+    guard let checkedFile else { return try ConflictFile(contentsOf: file) }
+    let bytes: Data
+    do {
+      bytes = try LinkFreeFile(at: checkedFile).contents()
+    } catch let error as LinkFreeFile.OpeningError {
+      throw .unreadableFile(reason: error.reason)
+    } catch {
+      throw .unreadableFile(reason: error.localizedDescription)
+    }
+    return try ConflictFile(bytes: bytes)
+  }
+
   /// The bytes of `utf8`, text decoded from a file in `encoding`, written in that encoding.
   private static func encode(
     _ utf8: [UInt8], as encoding: TextEncoding, withByteOrderMark: Bool

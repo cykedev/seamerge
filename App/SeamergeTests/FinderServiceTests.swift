@@ -161,6 +161,9 @@ struct FinderServiceTests {
   /// One file with conflict markers, from the service or from the Dock and Open With, opens as
   /// the merge of its sides at once, which saves into the file, and joins the recent
   /// comparisons; the welcome window does not stay behind it.
+  ///
+  /// The text of a file, which the program that opened it may not be able to read, lies in no
+  /// other file.
   @Test func oneFileWithConflictMarkersOpensAsAMergeAtOnce() async throws {
     let sandbox = try AppSandbox()
     let delegate = makeDelegate(in: sandbox)
@@ -178,7 +181,8 @@ struct FinderServiceTests {
 
     #expect(fromService.window?.representedURL == served)
     #expect(fromDock.window?.representedURL == dropped)
-    #expect(fromDock.context.conflicts != nil)
+    #expect(fromDock.context.conflictFile == dropped)
+    #expect(try sandbox.files(containing: "theirs") == ["dropped.txt", "served.txt"])
     #expect(delegate.welcomeWindowController?.window?.isVisible != true)
     #expect(
       delegate.recentComparisons.comparisons.map(\.conflictFile) == [dropped, served])

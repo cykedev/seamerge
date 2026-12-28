@@ -410,7 +410,7 @@ struct SessionCoordinatorTests {
     let recorder = WindowRecorder()
     let coordinator = SessionCoordinator(
       socketURL: sandbox.socketURL, clientRequirement: sandbox.clientRequirement,
-      patchCache: sandbox.patchCache, conflictCache: sandbox.conflictCache,
+      patchCache: sandbox.patchCache,
       settings: sandbox.settings, workStore: sandbox.workStore,
       presentError: sandbox.presentError)
     coordinator.delegate = recorder
@@ -433,7 +433,7 @@ struct SessionCoordinatorTests {
     let recorder = WindowRecorder()
     let coordinator = SessionCoordinator(
       socketURL: sandbox.socketURL, clientRequirement: sandbox.clientRequirement,
-      patchCache: sandbox.patchCache, conflictCache: sandbox.conflictCache,
+      patchCache: sandbox.patchCache,
       settings: sandbox.settings, workStore: sandbox.workStore,
       presentError: sandbox.presentError)
     coordinator.delegate = recorder
@@ -456,7 +456,7 @@ struct SessionCoordinatorTests {
     let recorder = WindowRecorder()
     let coordinator = SessionCoordinator(
       socketURL: sandbox.socketURL, clientRequirement: sandbox.clientRequirement,
-      patchCache: sandbox.patchCache, conflictCache: sandbox.conflictCache,
+      patchCache: sandbox.patchCache,
       settings: sandbox.settings, workStore: sandbox.workStore,
       presentError: sandbox.presentError)
     coordinator.delegate = recorder
@@ -475,7 +475,7 @@ struct SessionCoordinatorTests {
     let sandbox = try ServiceSandbox()
     let coordinator = SessionCoordinator(
       socketURL: sandbox.socketURL, clientRequirement: sandbox.clientRequirement,
-      patchCache: sandbox.patchCache, conflictCache: sandbox.conflictCache,
+      patchCache: sandbox.patchCache,
       settings: sandbox.settings, workStore: sandbox.workStore,
       presentError: sandbox.presentError)
     let binary = try sandbox.file("image.png", "\u{0}\u{1}PNG\u{0}")

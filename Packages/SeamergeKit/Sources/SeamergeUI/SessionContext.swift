@@ -45,20 +45,20 @@ public struct SessionContext: Sendable, Hashable {
   /// Its sides are never written, and the copy goes when the window closes.
   public var patch: PatchCopy?
 
-  /// The copy of the sides of the file with conflict markers that the window merges, if it
-  /// merges one; the result is saved into that file.
+  /// The file with conflict markers whose sides the window merges, if it merges those of one;
+  /// the result is saved into that file.
   ///
-  /// Its sides are never written, and the copy goes when the window closes. Leave Unresolved
-  /// closes such a window without saving even where no one waits for it, and a change of the
-  /// file on disk is read as new sides.
-  public var conflicts: ConflictCopy?
+  /// The sides lie in memory alone and have no files of their own. Leave Unresolved closes such
+  /// a window without saving even where no one waits for it, and a change of the file on disk is
+  /// read as new sides.
+  public var conflictFile: URL?
 
   /// Creates a context; without arguments, one that knows nothing beyond the files.
   public init(
     resultURL: URL? = nil, git: GitContext? = nil, difftool: DifftoolContext? = nil,
     waitingCaller: WaitingCaller? = nil, folders: FolderPair? = nil,
     sideLabels: SideLabels = SideLabels(), pastedTexts: [URL: PastedText] = [:],
-    patch: PatchCopy? = nil, conflicts: ConflictCopy? = nil, previousPath: String? = nil
+    patch: PatchCopy? = nil, conflictFile: URL? = nil, previousPath: String? = nil
   ) {
     self.resultURL = resultURL
     self.git = git
@@ -68,15 +68,14 @@ public struct SessionContext: Sendable, Hashable {
     self.sideLabels = sideLabels
     self.pastedTexts = pastedTexts
     self.patch = patch
-    self.conflicts = conflicts
+    self.conflictFile = conflictFile
     self.previousPath = previousPath
   }
 
-  /// Whether the file at `url` is a copy that the window made, of text pasted from the clipboard,
-  /// of a side of a patch or of a side of a file with conflict markers, which is never written
-  /// and has no place of its own to show.
+  /// Whether the file at `url` is a copy that the window made, of text pasted from the clipboard
+  /// or of a side of a patch, which is never written and has no place of its own to show.
   func holdsCopy(at url: URL) -> Bool {
-    pastedTexts[url] != nil || patch?.holds(url) == true || conflicts?.holds(url) == true
+    pastedTexts[url] != nil || patch?.holds(url) == true
   }
 }
 

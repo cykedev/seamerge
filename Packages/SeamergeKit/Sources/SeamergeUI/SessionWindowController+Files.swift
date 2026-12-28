@@ -19,7 +19,7 @@ extension SessionWindowController {
   /// version leaves it to be saved over the file, so the window counts as unsaved; reloading
   /// takes the file's text as the result, as a step of undo.
   private func reloadChangedResult() async {
-    guard context.conflicts == nil else {
+    guard context.conflictFile == nil else {
       await reloadChangedConflictFile()
       return
     }

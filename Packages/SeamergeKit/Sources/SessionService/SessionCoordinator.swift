@@ -28,10 +28,10 @@ public protocol SessionCoordinatorDelegate: AnyObject {
 /// answers `opened` once it shows, and the outcome once it closes only where the helper waits for
 /// it.
 ///
-/// A file with conflict markers gets a merge of the sides the markers set apart, of which the
-/// coordinator keeps a copy until the window closes; the window saves into the file, and the
-/// coordinator answers as for a merge. A file without markers opens nothing and ends the session
-/// as saved, since there is nothing to resolve.
+/// A file with conflict markers gets a merge of the sides the markers set apart, which lie in
+/// memory alone; the window saves into the file, and the coordinator answers as for a merge. A
+/// file without markers opens nothing and ends the session as saved, since there is nothing to
+/// resolve.
 ///
 /// A comparison that comes with its origin joins the window of the other comparisons of that
 /// origin while their collection receives files, or starts a collection with a window of its own.
@@ -62,7 +62,6 @@ public final class SessionCoordinator {
   private let cache: CollectionCache
   private let keepFile: Keeping
   private let patchCache: PatchCache
-  private let conflictCache: ConflictCache
   private let settings: UserSettings
   private let workStore: MergeWorkStore
   private let findGit: @Sendable () -> Git?
@@ -81,10 +80,9 @@ public final class SessionCoordinator {
 
   /// Creates a coordinator that listens for the helper at `socketURL` once it starts and serves
   /// only programs whose code meets `clientRequirement`, keeps the copies of the files of
-  /// collections in `cache` with `keepFile`, those of patches in `patchCache` and those of the
-  /// sides of files with conflict markers in `conflictCache`, opens windows as `settings` say,
-  /// keeps the work of merges in `workStore`, and shows what keeps a session from opening with
-  /// `presentError`.
+  /// collections in `cache` with `keepFile` and those of patches in `patchCache`, opens windows
+  /// as `settings` say, keeps the work of merges in `workStore`, and shows what keeps a session
+  /// from opening with `presentError`.
   ///
   /// Every answer to the helper names `app`, the copy of Seamerge that runs. For a file with
   /// conflict markers that no helper hands over, the app asks the `git` that `findGit` finds,
@@ -95,8 +93,8 @@ public final class SessionCoordinator {
     keepFile: @escaping Keeping = { cache, file, collectionFolder, workingTree in
       try await cache.keep(file, in: collectionFolder, workingTree: workingTree)
     },
-    patchCache: PatchCache, conflictCache: ConflictCache, settings: UserSettings,
-    workStore: MergeWorkStore, app: SeamergeCopy? = SeamergeCopy(appIn: .main),
+    patchCache: PatchCache, settings: UserSettings, workStore: MergeWorkStore,
+    app: SeamergeCopy? = SeamergeCopy(appIn: .main),
     findGit: @escaping @Sendable () -> Git? = { Git.installed() },
     contextTimeLimit: Duration = .seconds(2), presentError: @escaping (any Error) -> Void
   ) {
@@ -106,7 +104,6 @@ public final class SessionCoordinator {
     self.cache = cache
     self.keepFile = keepFile
     self.patchCache = patchCache
-    self.conflictCache = conflictCache
     self.settings = settings
     self.workStore = workStore
     self.findGit = findGit
@@ -269,9 +266,9 @@ public final class SessionCoordinator {
     collection.startComparing()
   }
 
-  /// Keeps a copy of the sides of the file with conflict markers at `file` and merges them in a
-  /// window that saves into the file, as `seamerge resolve` does, but with no one waiting for it;
-  /// returns once the window shows, and the copy goes as it closes.
+  /// Reads the sides of the file with conflict markers at `file` and merges them in a window that
+  /// saves into the file, as `seamerge resolve` does, but with no one waiting for it; returns
+  /// once the window shows.
   ///
   /// The sides are named as the helper names them: by the labels of the markers, completed by
   /// the state of the repository the file lies in, which `git` tells away from the main actor
@@ -284,32 +281,38 @@ public final class SessionCoordinator {
     guard !isFinishing else { throw .comparisonFailed }
     async let detected = GitContext.detect(
       forConflictsIn: file, findGit: findGit, within: contextTimeLimit)
-    let copy: ConflictCopy
-    do {
-      copy = try await conflictCache.keep(sidesOf: file)
-    } catch {
-      throw SessionLoadingError(error, file: file)
-    }
+    let sides = try await Self.sides(of: file)
     var git = await detected
-    git.hasCommonAncestor = copy.base != nil
-    let label = file.lastPathComponent
-    let controller: SessionWindowController
-    do {
-      controller = try await SessionWindowController.openMerge(
-        base: copy.base.map { SessionFile(url: $0, label: label) },
-        a: SessionFile(url: copy.a, label: label), b: SessionFile(url: copy.b, label: label),
-        mode: settings.comparisonMode,
-        context: SessionContext(resultURL: file, git: git, conflicts: copy),
-        undoManager: UndoManager(), settings: settings, workStore: workStore)
-    } catch {
-      copy.remove()
-      throw error
-    }
+    git.hasCommonAncestor = sides.base != nil
+    let controller = try await SessionWindowController.openMerge(
+      base: sides.base, a: sides.a, b: sides.b, mode: settings.comparisonMode,
+      context: SessionContext(resultURL: file, git: git, conflictFile: file),
+      undoManager: UndoManager(), settings: settings, workStore: workStore)
     guard !isFinishing else {
       controller.cancel()
       throw .comparisonFailed
     }
     show(controller, kind: .merge) { _ in }
+  }
+
+  /// The sides of the file with conflict markers at `file`, read at `checkedFile` if the helper
+  /// read it there, each with its bytes and named after the file.
+  ///
+  /// - Throws: Why the file gives no sides.
+  private static func sides(
+    of file: URL, checkedAt checkedFile: URL? = nil
+  ) async throws(SessionLoadingError) -> Session.Inputs<SessionFile> {
+    let conflicts: ConflictFile
+    do {
+      conflicts = try await ConflictFile.read(file, checkedAt: checkedFile)
+    } catch {
+      throw SessionLoadingError(error, file: file)
+    }
+    let side = { (bytes: Data) in
+      SessionFile(url: file, label: file.lastPathComponent, contents: bytes)
+    }
+    return Session.Inputs(
+      base: conflicts.base.map(side), a: side(conflicts.a), b: side(conflicts.b))
   }
 
   /// Serves the request of one helper until its window closes or the helper goes away.
@@ -534,9 +537,8 @@ public final class SessionCoordinator {
     ) { _ in .saved }
   }
 
-  /// Keeps a copy of the sides of the file with conflict markers that `resolve` names and merges
-  /// them in a window that saves into the file, as the merge of a request does, and answers as
-  /// for a merge.
+  /// Merges the sides of the file with conflict markers that `resolve` names in a window that
+  /// saves into the file, as the merge of a request does, and answers as for a merge.
   ///
   /// The helper has read the markers already; should the file have changed since, a file
   /// without conflicts opens nothing and ends the session as saved, and one whose markers cannot
@@ -548,29 +550,16 @@ public final class SessionCoordinator {
       await send(.rejected(.quitting), on: connection)
       return
     }
-    let copy: ConflictCopy
+    let controller: SessionWindowController
     do {
-      copy = try await conflictCache.keep(
-        sidesOf: resolve.file, checkedAt: resolve.checkedFile ?? resolve.file)
-    } catch .unreadable(.noConflictMarkers) {
+      controller = try await Self.makeWindow(
+        for: resolve, settings: settings, workStore: workStore)
+    } catch .noConflictMarkers {
       Self.logger.notice("The file has no conflict markers by now; nothing to resolve")
       await send(.closed(.saved), on: connection)
       return
     } catch {
-      Self.logger.error("Cannot keep the sides of a file: \(error, privacy: .public)")
-      presentError(SessionLoadingError(error, file: resolve.file))
-      await send(.closed(.cancelled), on: connection)
-      return
-    }
-    let merge = SessionRequest.Merge(
-      base: copy.base, local: copy.b, remote: copy.a, output: resolve.file,
-      context: resolve.context)
-    let controller: SessionWindowController
-    do {
-      controller = try await Self.makeWindow(
-        for: .merge(merge), conflicts: copy, settings: settings, workStore: workStore)
-    } catch {
-      copy.remove()
+      Self.logger.error("Cannot open a file to resolve: \(String(describing: error))")
       presentError(error)
       await send(.closed(.cancelled), on: connection)
       return
@@ -672,44 +661,33 @@ public final class SessionCoordinator {
   }
 
   /// Reads the files of `request` and opens a window for their merge or comparison, drawn and
-  /// started as `settings` say; a merge keeps its work in `workStore`, and with `conflicts`, the
-  /// copy of the sides of the file it saves into, removes the copy as the window closes.
+  /// started as `settings` say; a merge keeps its work in `workStore`.
   ///
   /// A merge knows who waits for it: Git where the command line says so, else the command line.
   /// Every side of a merge shows the name of the file it is merged into, since Git hands over
   /// temporary copies; so does every side of a comparison that Git started, unless the command
   /// line names it. Images open as images; a comparison whose files cannot be compared, such as
   /// of a PDF file, still gets a window that says why, so that a run of `git difftool` goes on
-  /// past it; the merge of a file that is not text gets a window that takes one side as a whole:
-  /// of images it shows them, else it asks which side. A merge or comparison that takes a moment
-  /// shows the headers of its files until it is ready.
+  /// past it. A merge or comparison that takes a moment shows the headers of its files until it
+  /// is ready.
   ///
   /// - Throws: Why the files of a merge cannot be opened.
   private static func makeWindow(
-    for request: WindowRequest, conflicts: ConflictCopy? = nil, settings: UserSettings,
-    workStore: MergeWorkStore
+    for request: WindowRequest, settings: UserSettings, workStore: MergeWorkStore
   ) async throws(SessionLoadingError) -> SessionWindowController {
     switch request {
     case .merge(let merge):
       let label = merge.output.lastPathComponent
-      let (a, b) = (
-        SessionFile(url: merge.remote, label: label), SessionFile(url: merge.local, label: label)
-      )
-      let context = SessionContext(
-        resultURL: merge.output,
-        git: GitContext(merge.context, hasCommonAncestor: merge.base != nil),
-        waitingCaller: merge.isRunByGit ? .git : .commandLine, conflicts: conflicts)
-      let base = merge.base.map { SessionFile(url: $0, label: label) }
-      do {
-        return try await SessionWindowController.openMerge(
-          base: base, a: a, b: b, mode: settings.comparisonMode, context: context,
-          undoManager: UndoManager(), settings: settings, workStore: workStore)
-      } catch .binaryFile {
-        Self.logger.notice("Opening the merge of a binary file, which takes a side as a whole")
-        return try await SessionWindowController(
-          binaryMerge: BinaryMerge(base: base, a: a, b: b, output: merge.output), context: context,
-          undoManager: UndoManager(), settings: settings)
-      }
+      let file = { (url: URL) in SessionFile(url: url, label: label) }
+      return try await makeMergeWindow(
+        of: Session.Inputs(
+          base: merge.base.map(file), a: file(merge.remote), b: file(merge.local)),
+        into: merge.output,
+        context: SessionContext(
+          resultURL: merge.output,
+          git: GitContext(merge.context, hasCommonAncestor: merge.base != nil),
+          waitingCaller: merge.isRunByGit ? .git : .commandLine),
+        settings: settings, workStore: workStore)
     case .diff(let diff):
       let file = { (url: URL, label: String?) in
         SessionFile(url: url, label: label ?? diff.displayPath ?? url.lastPathComponent)
@@ -728,12 +706,51 @@ public final class SessionCoordinator {
       }
     }
   }
+
+  /// Reads the sides of the file with conflict markers that `resolve` names and opens a window for
+  /// their merge, which the command line waits for.
+  ///
+  /// - Throws: Why the file gives no sides, or why they cannot be opened.
+  private static func makeWindow(
+    for resolve: SessionRequest.Resolve, settings: UserSettings, workStore: MergeWorkStore
+  ) async throws(SessionLoadingError) -> SessionWindowController {
+    let sides = try await sides(of: resolve.file, checkedAt: resolve.checkedFile ?? resolve.file)
+    return try await makeMergeWindow(
+      of: sides, into: resolve.file,
+      context: SessionContext(
+        resultURL: resolve.file,
+        git: GitContext(resolve.context, hasCommonAncestor: sides.base != nil),
+        waitingCaller: .commandLine, conflictFile: resolve.file),
+      settings: settings, workStore: workStore)
+  }
+
+  /// Opens a window for the merge of `files` into `output`, which `context` describes.
+  ///
+  /// The merge of a file that is not text gets a window that takes one side as a whole: of images
+  /// it shows them, else it asks which side.
+  ///
+  /// - Throws: Why the files cannot be opened.
+  private static func makeMergeWindow(
+    of files: Session.Inputs<SessionFile>, into output: URL, context: SessionContext,
+    settings: UserSettings, workStore: MergeWorkStore
+  ) async throws(SessionLoadingError) -> SessionWindowController {
+    do {
+      return try await SessionWindowController.openMerge(
+        base: files.base, a: files.a, b: files.b, mode: settings.comparisonMode, context: context,
+        undoManager: UndoManager(), settings: settings, workStore: workStore)
+    } catch .binaryFile {
+      logger.notice("Opening the merge of a binary file, which takes a side as a whole")
+      return try await SessionWindowController(
+        binaryMerge: BinaryMerge(base: files.base, a: files.a, b: files.b, output: output),
+        context: context, undoManager: UndoManager(), settings: settings)
+    }
+  }
 }
 
 /// A request that a window of its own serves: a merge, or a comparison of two files that belongs
 /// to no collection.
 private enum WindowRequest {
-  /// A merge, from the command line or of the sides of a file with conflict markers.
+  /// A merge of files.
   case merge(SessionRequest.Merge)
 
   /// A comparison of two files.

@@ -3,6 +3,7 @@ import GitSupport
 import MergeModel
 import SeamergeUI
 import SessionService
+import SessionStorage
 import Testing
 
 /// A file with conflict markers that the app opens itself, with no helper waiting: the merge of
@@ -36,8 +37,8 @@ struct ConflictFileOpeningTests {
     #expect(window.title == "story.txt")
     #expect(window.representedURL == file)
     #expect(controller.context.waitingCaller == nil)
+    #expect(controller.context.conflictFile == file)
     #expect(coordinator.kind(of: window) == .merge)
-    #expect(try sandbox.keptConflictCopies.count == 1)
     NSApplication.shared.sendAction(
       SessionCommand.resolveAllWithA.action, to: controller, from: nil)
     NSApplication.shared.sendAction(SessionCommand.saveAndClose.action, to: controller, from: nil)
@@ -46,7 +47,99 @@ struct ConflictFileOpeningTests {
     }
 
     #expect(try String(contentsOf: file, encoding: .utf8) == "one\ntheirs\ntwo\n")
-    #expect(try sandbox.keptConflictCopies.isEmpty)
+  }
+
+  /// The app may read files that the program which opens one with it may not, so while the window
+  /// shows, no text of the file lies in another file of the app or in the temporary folder.
+  ///
+  /// Closing the window without a decision leaves none behind either. A copy in the caches folder
+  /// of the user itself, rather than in that of the sandbox, would go unseen.
+  @Test func openingAFileLeavesItsTextInNoOtherFile() async throws {
+    let sandbox = try ServiceSandbox()
+    let recorder = WindowRecorder()
+    let coordinator = Self.coordinator(in: sandbox, recorder: recorder)
+    let (mine, theirs) = ("mine \(UUID().uuidString)", "theirs \(UUID().uuidString)")
+    let file = try sandbox.file(
+      "story.txt", "one\n<<<<<<< main\n\(mine)\n=======\n\(theirs)\n>>>>>>> feature\n")
+
+    try await coordinator.open(FileComparison(resolvingConflictsIn: file))
+    let controller = await recorder.nextOpened()
+    await Self.waitUntilFilled(controller)
+
+    for text in [mine, theirs] {
+      #expect(try sandbox.files(containing: text) == ["story.txt"])
+      #expect(try sandbox.temporaryFiles(containing: text) == [])
+    }
+    controller.close()
+    await coordinator.finish()
+    for text in [mine, theirs] {
+      #expect(try sandbox.files(containing: text) == ["story.txt"])
+      #expect(try sandbox.temporaryFiles(containing: text) == [])
+    }
+  }
+
+  /// A merge begun in version 1.2.0 goes on after the update, also once the copies of its sides
+  /// are gone.
+  ///
+  /// The kept work names the merge by the bytes of its sides alone. It is as that version wrote
+  /// it, with the first conflict decided for B.
+  @Test func mergeBegunInAnEarlierVersionGoesOnWithoutItsCopies() async throws {
+    let sandbox = try ServiceSandbox()
+    let recorder = WindowRecorder()
+    let coordinator = Self.coordinator(in: sandbox, recorder: recorder)
+    let file = try sandbox.file("story.txt", ResolveFileTests.conflicted)
+    let work = """
+      {"blocks":"76186216302c2b8c636e47077cd295f37dd08808146e65944ec97f4a4cfc9d47",\
+      "byteOrderMark":false,"currentBlock":{"bytes":[[0,0],[15,26],[13,22]],"index":3},\
+      "encoding":"utf8","formatVersion":1,\
+      "key":"8fe65e58c5ed3781859a811d7b80c9fd87a8319120a692eaecdfa6b6c6938842",\
+      "lineEnding":"lf","mode":"ignoreWhitespaceAmount","savedAt":820139920.200275,\
+      "segments":[{"length":4},\
+      {"bytes":[[0,0],[4,11],[4,9]],"length":5,"sources":["b"],"state":"chosen"},\
+      {"length":4},{},{"length":6}],"text":"one\\nmine\\ntwo\\nthree\\n"}
+      """
+    let merges = sandbox.folder.appending(path: "Merges", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: merges, withIntermediateDirectories: true)
+    try Data(work.utf8).write(
+      to: merges.appending(
+        path: "8fe65e58c5ed3781859a811d7b80c9fd87a8319120a692eaecdfa6b6c6938842.json"))
+    let cache = ConflictCache(
+      folder: sandbox.folder.appending(path: "Conflicts", directoryHint: .isDirectory))
+    let copy = sandbox.folder.appending(path: "Conflicts/1/a", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: copy, withIntermediateDirectories: true)
+    try Data("one\ntheirs\ntwo\ntheirs too\nthree\n".utf8)
+      .write(to: copy.appending(path: "story.txt"))
+    await cache.removeLeftovers(madeBefore: .now.addingTimeInterval(1))
+    try #require(try sandbox.files(containing: "theirs") == ["story.txt"])
+
+    try await coordinator.open(FileComparison(resolvingConflictsIn: file))
+    let controller = await recorder.nextOpened()
+    await Self.waitUntilFilled(controller)
+
+    #expect(try #require(controller.window).subtitle.contains("Earlier work restored"))
+    NSApplication.shared.sendAction(
+      SessionCommand.resolveAllWithA.action, to: controller, from: nil)
+    NSApplication.shared.sendAction(SessionCommand.saveAndClose.action, to: controller, from: nil)
+    while !coordinator.windowControllers.isEmpty {
+      await Task.yield()
+    }
+    #expect(
+      try String(contentsOf: file, encoding: .utf8) == "one\nmine\ntwo\ntheirs too\nthree\n")
+    #expect(try sandbox.keptWorkFiles.isEmpty)
+  }
+
+  /// A side counts as binary where the file does not, if leaving out the other side brings a NUL
+  /// byte to its front; the app says so of the file.
+  @Test func fileWithABinarySideOpensNothingAndSaysWhy() async throws {
+    let sandbox = try ServiceSandbox()
+    let recorder = WindowRecorder()
+    let coordinator = Self.coordinator(in: sandbox, recorder: recorder)
+    let file = try sandbox.file("story.txt", ResolveFileTests.withBinarySides)
+
+    await #expect(throws: SessionLoadingError.binaryFile(file)) {
+      try await coordinator.open(FileComparison(resolvingConflictsIn: file))
+    }
+    #expect(coordinator.windowControllers.isEmpty)
   }
 
   /// Outside a repository, the sides are named by the labels of the markers, as the helper names
@@ -158,7 +251,6 @@ struct ConflictFileOpeningTests {
       try await coordinator.open(FileComparison(resolvingConflictsIn: broken))
     }
     #expect(coordinator.windowControllers.isEmpty)
-    #expect(try sandbox.keptConflictCopies.isEmpty)
   }
 
   /// A coordinator in `sandbox` that tells `recorder` about its windows and asks the `git` that
@@ -171,7 +263,7 @@ struct ConflictFileOpeningTests {
   ) -> SessionCoordinator {
     let coordinator = SessionCoordinator(
       socketURL: sandbox.socketURL, clientRequirement: sandbox.clientRequirement,
-      patchCache: sandbox.patchCache, conflictCache: sandbox.conflictCache,
+      patchCache: sandbox.patchCache,
       settings: sandbox.settings, workStore: sandbox.workStore, findGit: findGit,
       contextTimeLimit: contextTimeLimit, presentError: sandbox.presentError)
     coordinator.delegate = recorder

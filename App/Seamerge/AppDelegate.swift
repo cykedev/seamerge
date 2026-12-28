@@ -88,8 +88,8 @@ final class AppDelegate: NSObject {
   /// The folder that keeps the copies of patches that windows show.
   private let patchCache: PatchCache
 
-  /// The folder that keeps the copies of the sides of files with conflict markers that windows
-  /// merge.
+  /// The folder where version 1.2.0 kept the sides of files with conflict markers, whose
+  /// leftovers the app clears out.
   private let conflictCache: ConflictCache
 
   /// The seamerge command in Terminal, whose sheet the welcome window shows.
@@ -101,12 +101,12 @@ final class AppDelegate: NSObject {
   /// recent comparisons in `defaults`, listens at `socketURL` for the helper, which must meet
   /// `clientRequirement`, keeps the copies of collected files in `collectionCache`, the work of
   /// unfinished merges in `workStore`, the copies of text pasted from `pasteboard` in
-  /// `pastedTextCache`, those of patches in `patchCache` and those of the sides of files with
-  /// conflict markers in `conflictCache`, shows alerts, hides and comes to the
-  /// front with `presenter`, sets up Git and Tower in `integrationStore`, installs the seamerge
-  /// command with `commandLineTool`, updates itself with the updater that `makeSoftwareUpdater`
-  /// makes, if it makes one, and registers its service with `updateServices` when `bundle` is in
-  /// a folder of applications.
+  /// `pastedTextCache` and those of patches in `patchCache`, clears out what version 1.2.0
+  /// left in `conflictCache`, shows alerts, hides and comes to the front with `presenter`, sets
+  /// up Git and Tower in `integrationStore`, installs the seamerge command with
+  /// `commandLineTool`, updates itself with the updater that `makeSoftwareUpdater` makes, if it
+  /// makes one, and registers its service with `updateServices` when `bundle` is in a folder of
+  /// applications.
   init(
     arguments: [String], defaults: UserDefaults, socketURL: URL, clientRequirement: String,
     collectionCache: CollectionCache = .standard, workStore: MergeWorkStore,
@@ -135,8 +135,7 @@ final class AppDelegate: NSObject {
       userGuide: UserGuide { NSWorkspace.shared.open($0) })
     coordinator = SessionCoordinator(
       socketURL: socketURL, clientRequirement: clientRequirement, cache: collectionCache,
-      patchCache: patchCache, conflictCache: conflictCache, settings: settings,
-      workStore: workStore
+      patchCache: patchCache, settings: settings, workStore: workStore
     ) {
       [weak presenter] error in
       presenter?.present(error)
@@ -299,8 +298,8 @@ extension AppDelegate: NSApplicationDelegate {
 
   /// Listens for the helper, serves the service and shows the welcome window, unless the helper,
   /// the service or files to open started the app, which show what they need; clears out expired
-  /// work of merges in the background, and the copies of pasted text and of patches that a crash
-  /// left behind.
+  /// work of merges in the background, and the copies of pasted text, of patches and, from version
+  /// 1.2.0, of the sides of files with conflict markers that a crash left behind.
   ///
   /// The service hands over its selection only once the run loop turns after the launch, so the
   /// window waits that long, and does not stand empty behind what the service opens. Only the

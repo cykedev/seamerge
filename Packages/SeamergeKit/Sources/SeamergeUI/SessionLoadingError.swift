@@ -1,5 +1,5 @@
 public import Foundation
-import MergeModel
+public import MergeModel
 public import SessionStorage
 public import TextBasics
 
@@ -50,15 +50,13 @@ public enum SessionLoadingError: LocalizedError, Equatable {
       }
   }
 
-  /// Why a window cannot merge the sides of `file`, a file with conflict markers, that the cache
-  /// could not keep, as `error` says.
-  public init(_ error: ConflictCacheError, file: URL) {
+  /// Why `file`, a file with conflict markers, gives no sides to merge, as `error` says.
+  public init(_ error: ConflictFileError, file: URL) {
     self =
       switch error {
-      case .unreadable(.unreadableFile): .unreadableFile(file)
-      case .unreadable(.noConflictMarkers): .noConflictMarkers(file)
-      case .unreadable(.malformedMarkers(let markup)): .malformedConflictMarkers(file, markup)
-      case .writingFailed: .comparisonFailed
+      case .unreadableFile: .unreadableFile(file)
+      case .noConflictMarkers: .noConflictMarkers(file)
+      case .malformedMarkers(let markup): .malformedConflictMarkers(file, markup)
       }
   }
 

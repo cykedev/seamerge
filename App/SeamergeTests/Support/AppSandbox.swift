@@ -121,9 +121,22 @@ final class AppSandbox {
     }
   }
 
-  /// Where the app in the test keeps the copies of the sides of files with conflict markers.
+  /// Where version 1.2.0 of the app would have kept the sides of files with conflict markers in
+  /// the test.
   var conflictCache: ConflictCache {
     ConflictCache(folder: folder.appending(path: "Conflicts", directoryHint: .isDirectory))
+  }
+
+  /// The paths of the files anywhere in the sandbox that hold `text`, in alphabetical order; what
+  /// the app writes outside the sandbox goes unseen.
+  func files(containing text: String) throws -> [String] {
+    try FileManager.default.subpathsOfDirectory(atPath: folder.path).filter { path in
+      let url = folder.appending(path: path)
+      guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+        return false
+      }
+      return try Data(contentsOf: url).contains(Data(text.utf8))
+    }.sorted()
   }
 
   /// Where the app in the test listens for the helper.
@@ -141,8 +154,8 @@ final class AppSandbox {
   ) throws -> SessionCoordinator {
     let coordinator = SessionCoordinator(
       socketURL: socketURL, clientRequirement: clientRequirement, cache: collectionCache,
-      patchCache: patchCache, conflictCache: conflictCache, settings: settings,
-      workStore: workStore, app: app, presentError: presentError)
+      patchCache: patchCache, settings: settings, workStore: workStore, app: app,
+      presentError: presentError)
     coordinator.delegate = recorder
     try coordinator.start()
     return coordinator

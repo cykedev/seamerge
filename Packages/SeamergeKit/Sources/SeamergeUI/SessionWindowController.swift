@@ -856,8 +856,7 @@ extension SessionWindowController {
   }
 
   /// Reports that the session ended with `outcome`, unless it was reported already, and removes
-  /// the copies of text pasted from the clipboard, of a patch and of the sides of a file with
-  /// conflict markers that the window compares.
+  /// the copies of text pasted from the clipboard and of a patch that the window compares.
   ///
   /// A merge whose work the window keeps reports it only once the work is written, or removed
   /// if the merge is finished, so that whoever waits for the window never goes on before; with
@@ -869,7 +868,6 @@ extension SessionWindowController {
       text.remove()
     }
     context.patch?.remove()
-    context.conflicts?.remove()
     let keeping = finishesMerge(outcome) ? workKeeper?.removeWork() : workKeeper?.keepNow()
     guard let keeping else {
       onFinish?(outcome)
@@ -1075,10 +1073,10 @@ extension SessionWindowController: NSUserInterfaceValidations {
       (saving != nil || changedSides.hasChangedFiles) && !comparisonSwitcher.isComparing
         && saves.state != .asking && !diskWatch.isReloading
     case .waitingCaller:
-      saving != nil && (context.waitingCaller != nil || context.conflicts != nil)
+      saving != nil && (context.waitingCaller != nil || context.conflictFile != nil)
         && saves.state == .idle
     case .ownFiles:
-      context.waitingCaller == nil && context.difftool == nil && context.conflicts == nil
+      context.waitingCaller == nil && context.difftool == nil && context.conflictFile == nil
         && !comparisonSwitcher.isComparing
     case .copy(let direction, let allChanges):
       canCopy(direction, allChanges: allChanges)

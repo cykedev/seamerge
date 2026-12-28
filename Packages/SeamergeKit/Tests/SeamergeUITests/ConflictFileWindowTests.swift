@@ -1,7 +1,6 @@
 import AppKit
 import GitSupport
 import MergeModel
-import SessionStorage
 import Testing
 import TextBasics
 
@@ -19,13 +18,11 @@ struct ConflictFileWindowTests {
     }.joined() + "end\n"
   }
 
-  /// A file with conflict markers in a temporary folder, the copy of its sides and the window
-  /// that merges them.
+  /// A file with conflict markers in a temporary folder and the window that merges its sides.
   @MainActor
   private final class Fixture {
     let folder: URL
     let file: URL
-    let cache: ConflictCache
     let prompts = PromptRecorder()
     let undoManager = UndoManager()
     private(set) var outcomes: [SessionOutcome] = []
@@ -37,27 +34,30 @@ struct ConflictFileWindowTests {
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
       file = folder.appending(path: "story.txt")
       try Data(text.utf8).write(to: file)
-      cache = ConflictCache(
-        folder: folder.appending(path: "Conflicts", directoryHint: .isDirectory))
       controller = try await Self.open(
-        file, cache: cache, waitingCaller: waitingCaller, prompts: prompts,
-        undoManager: undoManager)
+        file, waitingCaller: waitingCaller, prompts: prompts, undoManager: undoManager)
       controller.onFinish = { [weak self] in self?.outcomes.append($0) }
     }
 
     /// Opens a window for the sides of `file` as the app opens one for the command line.
     static func open(
-      _ file: URL, cache: ConflictCache, waitingCaller: WaitingCaller?, prompts: PromptRecorder,
+      _ file: URL, waitingCaller: WaitingCaller?, prompts: PromptRecorder,
       undoManager: UndoManager = UndoManager()
     ) async throws -> SessionWindowController {
-      let copy = try await cache.keep(sidesOf: file)
-      let side = { (url: URL) in SessionFile(url: url, label: file.lastPathComponent) }
-      let session = try await Session.loadMerge(
-        base: copy.base.map(side), a: side(copy.a), b: side(copy.b), mode: .windowDefault)
-      return try Windows.controller(
-        for: session,
-        context: SessionContext(resultURL: file, waitingCaller: waitingCaller, conflicts: copy),
+      try Windows.controller(
+        for: try await session(of: file),
+        context: SessionContext(resultURL: file, waitingCaller: waitingCaller, conflictFile: file),
         prompts: prompts, undoManager: undoManager)
+    }
+
+    /// The merge of the sides of `file`, which come with their bytes.
+    static func session(of file: URL) async throws -> Session {
+      let sides = try await ConflictFile.read(file)
+      let side = { (bytes: Data) in
+        SessionFile(url: file, label: file.lastPathComponent, contents: bytes)
+      }
+      return try await Session.loadMerge(
+        base: sides.base.map(side), a: side(sides.a), b: side(sides.b), mode: .windowDefault)
     }
 
     isolated deinit {
@@ -72,11 +72,11 @@ struct ConflictFileWindowTests {
       get throws { String(decoding: try Data(contentsOf: file), as: UTF8.self) }
     }
 
-    var copies: [String] {
+    /// The names of the files beside the file with conflict markers.
+    var otherFiles: [String] {
       get throws {
-        let path = cache.folder.path(percentEncoded: false)
-        guard FileManager.default.fileExists(atPath: path) else { return [] }
-        return try FileManager.default.contentsOfDirectory(atPath: path)
+        try FileManager.default.subpathsOfDirectory(atPath: folder.path)
+          .filter { $0 != file.lastPathComponent }
       }
     }
 
@@ -110,7 +110,7 @@ struct ConflictFileWindowTests {
     #expect(saved.hasPrefix("line 1\ntheirs 1\nline 2\ntheirs 2\n"), "\(saved.prefix(300))")
     fixture.controller.close()
     let reopened = try await Fixture.open(
-      fixture.file, cache: fixture.cache, waitingCaller: .commandLine, prompts: PromptRecorder())
+      fixture.file, waitingCaller: .commandLine, prompts: PromptRecorder())
     #expect(reopened.presentation.result?.document.openConflictCount == 25)
     reopened.cancel()
   }
@@ -178,7 +178,7 @@ struct ConflictFileWindowTests {
     #expect(
       try fixture.text == "line 1\ntheirs 1\nline 2\ntheirs 2\nline 3\ntheirs 3\nend\n")
     #expect(fixture.outcomes == [.saved])
-    #expect(try fixture.copies.isEmpty)
+    #expect(try fixture.otherFiles.isEmpty)
     #expect(fixture.prompts.questions.isEmpty)
   }
 
@@ -198,13 +198,13 @@ struct ConflictFileWindowTests {
 
     #expect(fixture.outcomes == [.cancelled])
     #expect(try fixture.text == original)
-    #expect(try fixture.copies.isEmpty)
+    #expect(try fixture.otherFiles.isEmpty)
   }
 
   @Test func mergeOfFilesWithoutAWaitingCommandCannotBeLeftUnresolved() async throws {
     let fixture = try await Fixture(Self.conflicts(1))
     var context = fixture.controller.context
-    context.conflicts = nil
+    context.conflictFile = nil
     context.waitingCaller = nil
     fixture.controller.context = context
 
@@ -226,18 +226,73 @@ struct ConflictFileWindowTests {
     #expect(inputs.a.text?.hasPrefix("a new first line\nline 1\ntheirs 1\n") == true)
     #expect(fixture.openConflictCount == 1)
     #expect(fixture.controller.isResultEdited)
+    #expect(try fixture.otherFiles.isEmpty)
     fixture.controller.cancel()
   }
 
-  /// Declining to lose a decision keeps the window and the copies of the sides as they were.
-  @Test func reloadThatWouldLoseADecisionAndIsDeclinedChangesNeitherWindowNorCopies()
-    async throws
-  {
+  /// The file may gain a base and lose it again while the window is open.
+  @Test func baseOfTheFileComesAndGoesWithAReload() async throws {
+    let fixture = try await Fixture("<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> f\n")
+    fixture.prompts.reloadsChangedResult = true
+    let inputs = { fixture.controller.presentation.changes.session.inputs }
+
+    try Data("<<<<<<< H\nmine\n||||||| o\nold\n=======\ntheirs\n>>>>>>> f\n".utf8)
+      .write(to: fixture.file)
+    await fixture.controller.diskWatch.reloadChangedFiles()
+    #expect(inputs().base?.text == "old\n")
+
+    try Data("<<<<<<< H\nmine 2\n=======\ntheirs\n>>>>>>> f\n".utf8).write(to: fixture.file)
+    await fixture.controller.diskWatch.reloadChangedFiles()
+    #expect(inputs().base == nil)
+    #expect(inputs().b.text == "mine 2\n")
+    #expect(try fixture.otherFiles.isEmpty)
+    fixture.controller.cancel()
+  }
+
+  /// The sides lie in no file: the window watches the file with the markers alone, no command
+  /// leads to a path that is not there, and the details of a side name the file.
+  @Test func sidesHaveNoPathOfTheirOwn() async throws {
+    let fixture = try await Fixture(
+      "<<<<<<< HEAD\nmine\n||||||| base\nold\n=======\ntheirs\n>>>>>>> feature\n")
+    let controller = fixture.controller
+    controller.watchFiles()
+
+    #expect(controller.presentation.changes.session.inputs.values.allSatisfy { $0.url == nil })
+    #expect(controller.diskWatch.watchedURLs == [fixture.file])
+    for role in [Role.base, .a, .b] {
+      #expect(controller.headerMenu(for: role) == nil)
+      #expect(controller.presentation.headers[role]?.details.location == "story.txt")
+    }
+    #expect(controller.headerMenu(for: nil)?.items.count == 2)
+    #expect(controller.fileComparison == nil)
+    #expect(!controller.canPerform(.changeFiles))
+    #expect(controller.canPerform(.openInEditor))
+    #expect(controller.editableFileURL == fixture.file)
+    #expect(controller.window?.representedURL == fixture.file)
+    controller.cancel()
+  }
+
+  /// A side is read into memory once: the merge holds the very bytes it came with, not a copy.
+  @Test func bytesOfASideAreNotCopiedAsTheyAreCompared() async throws {
+    let sides = try ConflictFile(bytes: Data(Self.conflicts(100).utf8))
+    let side = { (bytes: Data) in
+      SessionFile(url: URL(filePath: "/tmp/story.txt"), label: "story.txt", contents: bytes)
+    }
+    let session = try await Session.loadMerge(
+      base: nil, a: side(sides.a), b: side(sides.b), mode: .windowDefault)
+
+    let address = { (data: Data) in data.withUnsafeBytes { $0.baseAddress } }
+    #expect(address(session.inputs.a.bytes) == address(sides.a))
+    #expect(address(session.inputs.b.bytes) == address(sides.b))
+  }
+
+  /// Declining to lose a decision keeps the window as it was.
+  @Test func reloadThatWouldLoseADecisionAndIsDeclinedChangesNothing() async throws {
     let fixture = try await Fixture(
       "<<<<<<< HEAD\nmine\n||||||| base\nold\n=======\ntheirs\n>>>>>>> feature\nend\n")
     fixture.chooseA(inConflicts: [0])
-    let copy = try #require(fixture.controller.context.conflicts)
-    let copied = try [copy.a, try #require(copy.base), copy.b].map { try Data(contentsOf: $0) }
+    let sides = { fixture.controller.presentation.changes.session.inputs.mapValues(\.bytes) }
+    let sidesBefore = sides()
     fixture.prompts.reloadsChangedResult = true
     fixture.prompts.reloadsAnyway = false
     try Data("<<<<<<< HEAD\nmine, now\n=======\ntheirs\n>>>>>>> feature\nend\n".utf8)
@@ -247,10 +302,8 @@ struct ConflictFileWindowTests {
 
     #expect(
       fixture.prompts.questions == ["reload changed story.txt", "reload story.txt, 1 decisions"])
-    #expect(fixture.controller.context.conflicts == copy)
-    #expect(
-      try [copy.a, try #require(copy.base), copy.b].map { try Data(contentsOf: $0) } == copied)
-    #expect(fixture.controller.presentation.changes.session.inputs.base != nil)
+    #expect(sides() == sidesBefore)
+    #expect(sidesBefore.base != nil)
     #expect(fixture.openConflictCount == 0)
     fixture.controller.cancel()
   }
@@ -293,16 +346,13 @@ struct ConflictFileWindowTests {
   func mergeOfAFileWithoutABaseIsPictured(look: Look) async throws {
     let fixture = try await Fixture(Self.conflicts(3), waitingCaller: nil)
     fixture.controller.cancel()
-    let copy = try await fixture.cache.keep(sidesOf: fixture.file)
-    let side = { (url: URL) in SessionFile(url: url, label: fixture.file.lastPathComponent) }
-    let session = try await Session.loadMerge(
-      base: nil, a: side(copy.a), b: side(copy.b), mode: .windowDefault)
+    let session = try await Fixture.session(of: fixture.file)
     let git = GitContext(
       remote: MergeSide(name: .reference("feature")), local: MergeSide(name: .reference("main")),
       hasCommonAncestor: false)
     let controller = try Windows.controller(
       for: session,
-      context: SessionContext(resultURL: fixture.file, git: git, conflicts: copy),
+      context: SessionContext(resultURL: fixture.file, git: git, conflictFile: fixture.file),
       options: DisplayOptions(increasesContrast: look.increasesContrast, reducesMotion: true))
     let window = try #require(controller.window)
     Rendering.prepare(window, size: WindowMetrics.defaultContentSize, appearance: look.appearance)

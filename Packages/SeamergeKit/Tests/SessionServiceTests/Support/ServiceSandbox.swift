@@ -23,6 +23,7 @@ final class ServiceSandbox {
   let clientRequirement: String
   /// The errors the coordinator would show, in the order it showed them.
   private(set) var presentedErrors: [any Error] = []
+  private let created = Date.now
   private let suiteName = "app.eiden.seamerge.tests.\(UUID().uuidString)"
 
   init() throws {
@@ -89,19 +90,46 @@ final class ServiceSandbox {
     }
   }
 
-  /// Where the coordinator in the test keeps the copies of the sides of files with conflict
-  /// markers.
-  var conflictCache: ConflictCache {
-    ConflictCache(folder: folder.appending(path: "Conflicts", directoryHint: .isDirectory))
+  /// The paths of the files anywhere in the sandbox that hold `text`, in alphabetical order.
+  func files(containing text: String) throws -> [String] {
+    try FileManager.default.subpathsOfDirectory(atPath: folder.path).filter { path in
+      let url = folder.appending(path: path)
+      guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+        return false
+      }
+      return try Data(contentsOf: url).contains(Data(text.utf8))
+    }.sorted()
   }
 
-  /// The copies of the sides of files with conflict markers that the coordinator in the test
-  /// keeps, each in a folder of its own.
-  var keptConflictCopies: [String] {
-    get throws {
-      let url = folder.appending(path: "Conflicts", directoryHint: .isDirectory)
-      guard FileManager.default.fileExists(atPath: url.path) else { return [] }
-      return try FileManager.default.contentsOfDirectory(atPath: url.path)
+  /// The files beside the sandbox in the temporary folder of the user that hold `text`, a text
+  /// that only this test writes.
+  ///
+  /// Every program of the user fills that folder, so only what changed since the sandbox was
+  /// made is looked at: the items at the top of the folder, those within them, and of these the
+  /// files of at most a megabyte, as a test writes them. An item that goes meanwhile, or that
+  /// belongs to another program and cannot be read, is passed over.
+  func temporaryFiles(containing text: String) throws -> [URL] {
+    let keys: Set<URLResourceKey> = [
+      .contentModificationDateKey, .fileSizeKey, .isRegularFileKey,
+    ]
+    let isNew = { [created] (url: URL) in
+      let values = try? url.resourceValues(forKeys: keys)
+      return values?.contentModificationDate.map { $0 >= created } ?? false
+    }
+    let items = try FileManager.default.contentsOfDirectory(
+      at: FileManager.default.temporaryDirectory, includingPropertiesForKeys: Array(keys))
+    let changed = items.filter {
+      $0.lastPathComponent != folder.lastPathComponent && isNew($0)
+    }
+    let files = changed.flatMap { item in
+      let within = FileManager.default.enumerator(at: item, includingPropertiesForKeys: Array(keys))
+      return [item] + (within?.compactMap { $0 as? URL }.filter(isNew) ?? [])
+    }
+    return files.filter { file in
+      guard let values = try? file.resourceValues(forKeys: keys), values.isRegularFile == true,
+        values.fileSize ?? 0 <= 1 << 20, let bytes = try? Data(contentsOf: file)
+      else { return false }
+      return bytes.contains(Data(text.utf8))
     }
   }
 
@@ -121,8 +149,8 @@ final class ServiceSandbox {
   ) throws -> SessionCoordinator {
     let coordinator = SessionCoordinator(
       socketURL: socketURL, clientRequirement: clientRequirement, cache: collectionCache,
-      patchCache: patchCache, conflictCache: conflictCache, settings: settings,
-      workStore: workStore, app: app, presentError: presentError)
+      patchCache: patchCache, settings: settings, workStore: workStore, app: app,
+      presentError: presentError)
     coordinator.delegate = recorder
     try coordinator.start()
     return coordinator
