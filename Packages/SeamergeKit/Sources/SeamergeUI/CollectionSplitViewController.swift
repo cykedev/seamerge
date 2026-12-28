@@ -45,6 +45,16 @@ final class CollectionSplitViewController: NSSplitViewController {
   private let contentItem: NSSplitViewItem
   private let settings: UserSettings
 
+  /// The width that the list has where the window has room for it: that of a new window, or the
+  /// one the user gave it with the divider.
+  private var wantedSidebarWidth = WindowMetrics.sidebarWidth
+
+  /// The width that the user is giving the list, until the divider rests.
+  private var drawnSidebarWidth: CGFloat?
+
+  /// The width of the split view as it was last laid out.
+  private var laidOutWidth: CGFloat = 0
+
   /// Creates the content with `fileList` in the sidebar and `content` beside it; `settings`
   /// keep whether the user hid the sidebar.
   init(fileList: FileListViewController, content: NSViewController, settings: UserSettings) {
@@ -73,6 +83,54 @@ final class CollectionSplitViewController: NSSplitViewController {
     super.toggleSidebar(sender)
     settings.showsFileList = shows
     sidebarDidChange()
+  }
+
+  /// Notes the width that the user gives the list as the divider moves, which counts once the
+  /// divider rests: on its way to collapse the list, it passes widths that nobody wants.
+  ///
+  /// A list as wide as the panes leave it may have given way to them, which says nothing about
+  /// the width the user wants, unless it gets wider than that.
+  override func splitView(
+    _ splitView: NSSplitView, constrainSplitPosition proposedPosition: CGFloat,
+    ofSubviewAt dividerIndex: Int
+  ) -> CGFloat {
+    // The superclass does not implement this optional method of the delegate.
+    let width = max(proposedPosition, sidebarItem.minimumThickness)
+    let room = splitView.bounds.width - minimumContentWidth
+    if drawnSidebarWidth == nil {
+      // The run loop leaves its default mode for as long as the user holds the divider.
+      RunLoop.main.perform(inModes: [.default]) { [weak self] in
+        MainActor.assumeIsolated { self?.dividerDidRest() }
+      }
+    }
+    drawnSidebarWidth = width < room ? width : max(wantedSidebarWidth, room)
+    return proposedPosition
+  }
+
+  /// Takes the width that the user gave the list for the wanted one, unless the divider
+  /// collapsed the list.
+  private func dividerDidRest() {
+    guard let width = drawnSidebarWidth else { return }
+    drawnSidebarWidth = nil
+    if !sidebarItem.isCollapsed {
+      wantedSidebarWidth = width
+    }
+  }
+
+  /// Gives the list its width back as the window gets wider, up to what the panes leave it.
+  ///
+  /// The split view does so by itself, unless it has taken the width that the list has in a
+  /// small window for the wanted one, as after a click on a file there.
+  override func viewDidLayout() {
+    super.viewDidLayout()
+    dividerDidRest()
+    let width = splitView.bounds.width
+    defer { laidOutWidth = width }
+    let sidebarWidth = min(wantedSidebarWidth, width - minimumContentWidth)
+    guard width > laidOutWidth, !sidebarItem.isCollapsed,
+      sidebarItem.viewController.view.frame.width < sidebarWidth
+    else { return }
+    splitView.setPosition(sidebarWidth, ofDividerAt: 0)
   }
 
   override func splitViewDidResizeSubviews(_ notification: Notification) {

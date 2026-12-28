@@ -150,6 +150,101 @@ import Testing
     #expect(second.collectionLayout?.sidebarItem.isCollapsed == true)
   }
 
+  /// The list as wide as in a new window for `nil`, or as the user drew it.
+  ///
+  /// The split view may take the width of the list in a small window for the one the user wants,
+  /// as it does where its divider is placed there.
+  @Test(arguments: [nil, 180, 300] as [CGFloat?])
+  func listTakesItsWidthBackAfterItGaveWayInASmallWindow(drawn: CGFloat?) async throws {
+    let controller = try await Windows.controller(
+      for: FileCollection(files: try SampleCollections.commit(in: SampleCollections.folder())))
+    defer { controller.window?.close() }
+    let window = try #require(controller.window)
+    let layout = try #require(controller.collectionLayout)
+    let width = { () -> CGFloat in
+      window.layoutIfNeeded()
+      return layout.splitView.arrangedSubviews[0].frame.width
+    }
+    if let drawn {
+      layout.splitView.setPosition(drawn, ofDividerAt: 0)
+    }
+    let before = width()
+    #expect(before == drawn ?? WindowMetrics.sidebarWidth)
+
+    window.setContentSize(window.contentMinSize)
+    let small = width()
+    #expect(small < before)
+    controller.showFile(at: 1)
+    await controller.fileLoad?.value
+    layout.splitView.setPosition(small, ofDividerAt: 0)
+    #expect(width() == small)
+
+    // Little by little, as the user draws the window: never wider than the panes leave it.
+    for step in stride(from: window.contentMinSize.width, through: 1280, by: 40) {
+      window.setContentSize(CGSize(width: step, height: 800))
+      let room = step - layout.minimumContentWidth
+      #expect(width() == min(before, room), "at \(step)")
+    }
+  }
+
+  @Test func widthThatTheUserGivesTheListStays() async throws {
+    let controller = try await Windows.controller(
+      for: FileCollection(files: try SampleCollections.commit(in: SampleCollections.folder())))
+    defer { controller.window?.close() }
+    let window = try #require(controller.window)
+    let layout = try #require(controller.collectionLayout)
+    let draw = { (width: CGFloat) -> CGFloat in
+      layout.splitView.setPosition(width, ofDividerAt: 0)
+      window.layoutIfNeeded()
+      return layout.splitView.arrangedSubviews[0].frame.width
+    }
+    let resize = { (width: CGFloat) -> CGFloat in
+      window.setContentSize(CGSize(width: width, height: 600))
+      window.layoutIfNeeded()
+      return layout.splitView.arrangedSubviews[0].frame.width
+    }
+    _ = resize(1000)
+    #expect(draw(300) == 300)
+    #expect(resize(1200) == 300)
+    // Narrower again, in a window that has room and in one that has just enough.
+    #expect(draw(170) == 170)
+    #expect(resize(1300) == 170)
+    #expect(resize(820) == 170)
+    #expect(resize(1300) == 170)
+  }
+
+  /// A list that the user collapsed with the divider comes back as wide as it was before, also
+  /// after it gave way in a small window.
+  @Test func collapsingTheListWithTheDividerKeepsItsWidth() async throws {
+    let controller = try await Windows.controller(
+      for: FileCollection(files: try SampleCollections.commit(in: SampleCollections.folder())))
+    defer { controller.window?.close() }
+    let window = try #require(controller.window)
+    let layout = try #require(controller.collectionLayout)
+    let resize = { (size: CGSize) in
+      window.setContentSize(size)
+      window.layoutIfNeeded()
+    }
+    layout.splitView.setPosition(300, ofDividerAt: 0)
+    controller.endEvent()
+
+    // The divider passes the narrow widths on its way.
+    for position in [240, 170, 0] as [CGFloat] {
+      layout.splitView.setPosition(position, ofDividerAt: 0)
+    }
+    controller.endEvent()
+    try #require(layout.sidebarItem.isCollapsed)
+    layout.sidebarItem.isCollapsed = false
+    window.layoutIfNeeded()
+
+    // A small window whose list the split view takes to be as wide as wanted.
+    resize(window.contentMinSize)
+    layout.splitView.setPosition(WindowMetrics.minimumSidebarWidth, ofDividerAt: 0)
+    controller.endEvent()
+    resize(WindowMetrics.defaultContentSize)
+    #expect(layout.splitView.arrangedSubviews[0].frame.width == 300)
+  }
+
   @Test func rowsNameTheFileItsFolderAndWhatHappened() async throws {
     let collection = FileCollection(
       files: try SampleCollections.commit(in: try SampleCollections.folder()))
