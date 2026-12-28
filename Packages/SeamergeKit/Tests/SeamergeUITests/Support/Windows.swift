@@ -362,14 +362,6 @@ final class PromptRecorder: SessionPrompts {
   /// What happens while the window asks whether to reload although decisions would be lost.
   var whileAskingToReload: @MainActor () async -> Void = {}
 
-  /// Whether to close the window of a file whose conflicts another app resolved.
-  var closesWithoutConflicts = false
-
-  func confirmClosingWithoutConflicts(_ name: String, in window: NSWindow) async -> Bool {
-    questions.append("close \(name) without conflicts")
-    return closesWithoutConflicts
-  }
-
   func reportFailedReading(_ error: SessionLoadingError, in window: NSWindow) async {
     questions.append("failed reading: \(error.errorDescription ?? "")")
   }

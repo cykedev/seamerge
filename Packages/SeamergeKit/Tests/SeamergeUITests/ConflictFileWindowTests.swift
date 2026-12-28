@@ -379,38 +379,77 @@ struct ConflictFileWindowTests {
     fixture.controller.cancel()
   }
 
-  @Test func fileWhoseConflictsAnotherAppResolvedOffersToClose() async throws {
-    let fixture = try await Fixture(Self.conflicts(1))
+  /// Reloading a file that another app resolved takes its text as the result, as for any merge.
+  ///
+  /// The window shows it, and undo brings back the user's own work.
+  @Test(arguments: [nil, WaitingCaller.commandLine])
+  func fileWhoseConflictsAnotherAppResolvedGivesTheResult(caller: WaitingCaller?) async throws {
+    let fixture = try await Fixture(Self.conflicts(2), waitingCaller: caller)
+    fixture.chooseA(inConflicts: [0])
+    let before = fixture.controller.presentation.result?.text
     fixture.prompts.reloadsChangedResult = true
-    fixture.prompts.closesWithoutConflicts = true
-    try Data("line 1\ntheirs 1\nend\n".utf8).write(to: fixture.file)
+    let resolved = "line 1\nresolved elsewhere\nend\n"
+    try Data(resolved.utf8).write(to: fixture.file)
 
     await fixture.controller.diskWatch.reloadChangedFiles()
 
-    #expect(
-      fixture.prompts.questions == [
-        "reload changed story.txt", "close story.txt without conflicts",
-      ])
-    #expect(fixture.outcomes == [.saved])
+    #expect(fixture.prompts.questions == ["reload changed story.txt"])
+    #expect(fixture.controller.presentation.result?.text == resolved)
+    #expect(fixture.openConflictCount == 0)
+    // Only saving tells a command that waits that the merge is done.
+    #expect(fixture.controller.isResultEdited == (caller != nil))
+    #expect(fixture.outcomes.isEmpty)
+
+    fixture.controller.endEvent()
+    fixture.undoManager.undo()
+    await fixture.controller.comparisonSwitcher.bringingBack?.value
+    #expect(fixture.controller.presentation.result?.text == before)
+    #expect(fixture.openConflictCount == 1)
+    #expect(fixture.controller.isResultEdited)
+    fixture.controller.cancel()
   }
 
-  /// Saving as the window closes can end with the window closed and nothing saved.
-  ///
-  /// Another app resolved the file meanwhile. That counts as closed, so that the app goes on to
-  /// quit.
-  @Test func closingGoesOnWhenTheFileToSaveTurnsOutResolved() async throws {
+  /// The user has resolved and saved the file, and a formatter writes it: its text shows in the
+  /// window, whether the window looks at the file or the user saves once more.
+  @Test(arguments: [false, true])
+  func savedFileThatAnotherAppChangesShowsTheChange(asItSaves: Bool) async throws {
+    let fixture = try await Fixture(Self.conflicts(1), waitingCaller: nil)
+    fixture.controller.perform(.resolveAllWithA)
+    fixture.controller.endEvent()
+    #expect(await fixture.controller.save())
+    fixture.prompts.reloadsChangedResult = true
+    let formatted = "line 1\n  theirs 1\nend\n"
+    try Data(formatted.utf8).write(to: fixture.file)
+
+    if asItSaves {
+      #expect(await !fixture.controller.save())
+    } else {
+      await fixture.controller.diskWatch.reloadChangedFiles()
+    }
+
+    #expect(fixture.prompts.questions == ["reload changed story.txt"])
+    #expect(fixture.controller.presentation.result?.text == formatted)
+    #expect(!fixture.controller.isResultEdited)
+    #expect(try fixture.text == formatted)
+    fixture.controller.cancel()
+  }
+
+  /// Quitting with Save and then Reload stops: the window stays open to show what another app
+  /// wrote.
+  @Test func quittingStopsToShowTheFileThatAnotherAppResolved() async throws {
     let fixture = try await Fixture(Self.conflicts(1))
     fixture.controller.perform(.resolveAllWithA)
     fixture.controller.endEvent()
     fixture.prompts.unsavedChangesChoice = .save
     fixture.prompts.reloadsChangedResult = true
-    fixture.prompts.closesWithoutConflicts = true
     try Data("resolved elsewhere\n".utf8).write(to: fixture.file)
 
-    #expect(await fixture.controller.closeAskingFirst(asTheAppQuits: true))
+    #expect(await !fixture.controller.closeAskingFirst(asTheAppQuits: true))
 
-    #expect(fixture.controller.hasFinished)
+    #expect(!fixture.controller.hasFinished)
+    #expect(fixture.controller.presentation.result?.text == "resolved elsewhere\n")
     #expect(try fixture.text == "resolved elsewhere\n")
+    fixture.controller.cancel()
   }
 
   @Test func fileWithBrokenMarkersAfterAChangeSaysWhereAndKeepsTheWindow() async throws {
@@ -470,7 +509,6 @@ struct ConflictFileWindowTests {
         "closing",
         SessionSheets.closingAlert("Login.swift", openConflictCount: 2, caller: .commandLine)
       ),
-      ("without-conflicts", SessionSheets.withoutConflictsAlert("Login.swift")),
       (
         "broken-markers",
         SessionSheets.failedReadingAlert(

@@ -12,9 +12,6 @@
         }
       }
     },
-    "“%@” has no conflict markers anymore." : {
-      "comment" : "Sheet: another app resolved the conflicts of the file that the window merges."
-    },
     "“%@” has no conflict markers." : {
       "comment" : "Alert: a file to resolve holds no conflict markers."
     },
@@ -868,9 +865,6 @@
         }
       }
     },
-    "Close" : {
-      "comment" : "Button: close the window of a file whose conflicts were resolved elsewhere."
-    },
     "Close and compare no more files of this run" : {
       "comment" : "Help tag of File > Skip Remaining Files."
     },
@@ -1577,9 +1571,6 @@
     },
     "Its conflicts are resolved already, or it never had any." : {
       "comment" : "Alert: why a file to resolve holds no conflict markers."
-    },
-    "Its conflicts were resolved elsewhere. Close the window, or keep your version to save it over the file later." : {
-      "comment" : "Sheet: the file of the window has no conflicts any more; the choices."
     },
     "Keep My Version" : {
       "comment" : "Button: keep the result of the window and ignore the change on disk."

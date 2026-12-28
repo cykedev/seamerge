@@ -74,10 +74,6 @@ protocol SessionPrompts: AnyObject {
   /// not saved, and asks whether to reload it rather than keep the window's version.
   func confirmReloadingChangedFile(_ name: String, in window: NSWindow) async -> Bool
 
-  /// Tells that the file with conflict markers `name`, which another app changed, has no
-  /// conflicts any more, and asks whether to close the window, which tells whether to.
-  func confirmClosingWithoutConflicts(_ name: String, in window: NSWindow) async -> Bool
-
   /// Tells why the window cannot read a file it was asked to reload, as `error` says.
   func reportFailedReading(_ error: SessionLoadingError, in window: NSWindow) async
 
@@ -457,30 +453,6 @@ final class SessionSheets: SessionPrompts {
     alert.addButton(withTitle: Self.keepMyVersionTitle)
     alert.addButton(withTitle: Self.reloadTitle)
     return await Self.present(alert, in: window) == .alertSecondButtonReturn
-  }
-
-  func confirmClosingWithoutConflicts(_ name: String, in window: NSWindow) async -> Bool {
-    await Self.present(Self.withoutConflictsAlert(name), in: window) == .alertFirstButtonReturn
-  }
-
-  /// The sheet that tells that the file with conflict markers `name` has no conflicts any more,
-  /// as ``confirmClosingWithoutConflicts(_:in:)`` shows it: Close, and Keep My Version.
-  static func withoutConflictsAlert(_ name: String) -> NSAlert {
-    let alert = NSAlert()
-    alert.messageText = String(
-      localized: "“\(name)” has no conflict markers anymore.", bundle: .module,
-      comment: "Sheet: another app resolved the conflicts of the file that the window merges.")
-    alert.informativeText = String(
-      localized:
-        "Its conflicts were resolved elsewhere. Close the window, or keep your version to save it over the file later.",
-      bundle: .module,
-      comment: "Sheet: the file of the window has no conflicts any more; the choices.")
-    alert.addButton(
-      withTitle: String(
-        localized: "Close", bundle: .module,
-        comment: "Button: close the window of a file whose conflicts were resolved elsewhere."))
-    alert.addButton(withTitle: Self.keepMyVersionTitle)
-    return alert
   }
 
   func reportFailedReading(_ error: SessionLoadingError, in window: NSWindow) async {

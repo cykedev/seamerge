@@ -10,10 +10,10 @@ extension SessionWindowController {
   /// sides they set apart replace those of the window, keeping each decision that belongs to the
   /// same block without doubt, as one step of undo.
   ///
-  /// A file without conflicts any more, as after another app resolved them, offers to close the
-  /// window, which then counts as saved, since there is nothing left to resolve; one whose
-  /// markers are broken says so. Either way, a window kept open counts as unsaved, as does one
-  /// whose user keeps the window's version: Save writes it over the file.
+  /// A file without conflicts any more, as after another app resolved them, gives its text as the
+  /// result, as any other result file does. One whose markers are broken says so, and the window
+  /// counts as unsaved, as does one whose user keeps the window's version: Save writes it over
+  /// the file.
   ///
   /// Tells whether the user chose to reload, after which a save under way has nothing to write.
   @discardableResult
@@ -33,9 +33,8 @@ extension SessionWindowController {
     case .success(let read):
       sides = read
     case .failure(.noConflictMarkers):
-      if await prompts.confirmClosingWithoutConflicts(name, in: window) {
-        finish(.saved)
-        close()
+      if let text = SourceFile(bytes: bytes, label: name).text {
+        takeOverResult(text)
       }
       return true
     case .failure(let error):

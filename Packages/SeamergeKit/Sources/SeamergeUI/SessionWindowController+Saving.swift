@@ -136,8 +136,7 @@ extension SessionWindowController {
     guard let choice = asked else { return false }
     switch choice {
     case .save:
-      // Saving can close the window itself, when another app resolved the file meanwhile.
-      guard await save() else { return hasFinished }
+      guard await save() else { return false }
       finish(.saved)
     case .discard:
       finish(.cancelled)
