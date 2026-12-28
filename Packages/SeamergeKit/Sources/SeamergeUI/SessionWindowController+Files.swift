@@ -67,7 +67,7 @@ extension SessionWindowController {
     if context.conflictFile != nil {
       switch await Self.sides(of: bytes) {
       case .success(let sides):
-        return await reloadSides(sides, of: url)
+        return await reloadSides(sides, of: url, format: saving?.format.adopting(formatOf: file))
       case .failure(.malformedMarkers(let markup)):
         await prompts.reportFailedReading(.malformedConflictMarkers(url, markup), in: window)
         return false
@@ -80,18 +80,19 @@ extension SessionWindowController {
       await prompts.reportFailedReading(.binaryFile(url), in: window)
       return false
     }
-    takeOverResult(text)
+    takeOverResult(text, of: file)
     return true
   }
 
-  /// Makes `text`, that of the result file, the result, as one step of undo: every open
-  /// conflict is resolved, and the text replaces the whole result as if typed.
+  /// Makes `text`, that of the result file `file`, the result, as one step of undo: every open
+  /// conflict is resolved, the text replaces the whole result as if typed, and the result is
+  /// written as the file is from now on.
   ///
   /// The window then shows what the file holds. A merge that no one waits for counts as saved,
   /// as a document reverted to its file does, and undo takes it back to unsaved. A merge that a
   /// command waits for counts as unsaved until the user saves, even if it was saved before: the
   /// file holds what another app wrote, and only saving tells the command that the merge is done.
-  private func takeOverResult(_ text: String) {
+  private func takeOverResult(_ text: String, of file: SourceFile) {
     guard let result = presentation.result else { return }
     let name = Self.reloadName
     sessionUndoManager.beginUndoGrouping()
@@ -99,6 +100,9 @@ extension SessionWindowController {
     if let result = presentation.result {
       let replacement = TextReplacement(range: 0..<result.text.utf16.count, text: text)
       resultUndo.carryOut(result.document.plan(for: replacement), named: name)
+    }
+    if let saving {
+      setResultFormat(saving.format.adopting(formatOf: file), named: name)
     }
     sessionUndoManager.endUndoGrouping()
     if var saving, let result = presentation.result {
@@ -208,10 +212,12 @@ extension SessionWindowController {
   /// decision that belongs to the same block without doubt, as one step of undo; tells whether
   /// it did.
   ///
-  /// If decisions would be lost, `ask` asks first with their number.
+  /// If decisions would be lost, `ask` asks first with their number. With a `format`, the result
+  /// is written in it from now on, which belongs to the same step.
   @discardableResult
   func replaceSession(
-    with session: Session, askingWith ask: (Int, NSWindow) async -> Bool
+    with session: Session, format: ResultFormat? = nil,
+    askingWith ask: (Int, NSWindow) async -> Bool
   ) async -> Bool {
     guard let window else { return false }
     guard presentation.result != nil else {
@@ -230,6 +236,10 @@ extension SessionWindowController {
       let prepared = await prepared(.merge(reload.result))
       guard isShowing(result) else { continue }
       show(prepared, named: Self.reloadName)
+      if let format {
+        // Both steps go into the group of undo of this event.
+        setResultFormat(format, named: Self.reloadName)
+      }
       return true
     }
     return false

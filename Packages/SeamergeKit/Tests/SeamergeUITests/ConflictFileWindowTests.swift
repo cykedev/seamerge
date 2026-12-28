@@ -230,6 +230,38 @@ struct ConflictFileWindowTests {
     fixture.controller.cancel()
   }
 
+  /// Reading the markers anew takes the line endings and the byte order mark of the file along,
+  /// in the same step of undo as the sides.
+  @Test func reloadedFileWithMarkersKeepsTheFormatAnotherAppGaveIt() async throws {
+    let fixture = try await Fixture(Self.conflicts(1), waitingCaller: nil)
+    let before = try #require(fixture.controller.saving?.format)
+    let format = ResultFormat(encoding: .utf8, writesByteOrderMark: true, lineEnding: .crlf)
+    try format.encode(Self.conflicts(1)).write(to: fixture.file)
+    fixture.prompts.reloadsChangedResult = true
+
+    await fixture.controller.diskWatch.reloadChangedFiles()
+    fixture.controller.endEvent()
+    #expect(fixture.controller.saving?.format == format)
+
+    fixture.undoManager.undo()
+    #expect(!fixture.controller.allowsUndo, "The comparison before is on its way back")
+    await fixture.controller.comparisonSwitcher.bringingBack?.value
+    fixture.controller.endEvent()
+    #expect(fixture.controller.saving?.format == before)
+    #expect(!fixture.undoManager.canUndo)
+    fixture.undoManager.redo()
+    await fixture.controller.comparisonSwitcher.bringingBack?.value
+    fixture.controller.endEvent()
+    #expect(fixture.controller.saving?.format == format)
+
+    fixture.controller.perform(.resolveAllWithA)
+    fixture.controller.endEvent()
+    #expect(await fixture.controller.save())
+    #expect(
+      try Data(contentsOf: fixture.file) == format.encode("line 1\ntheirs 1\nend\n"))
+    fixture.controller.cancel()
+  }
+
   /// The file may gain a base and lose it again while the window is open.
   @Test func baseOfTheFileComesAndGoesWithAReload() async throws {
     let fixture = try await Fixture("<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> f\n")

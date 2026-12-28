@@ -71,6 +71,29 @@ public struct FoundResultFile: Sendable {
   }
 }
 
+extension ResultFormat {
+  /// The format in which writing the text of `file` gives the file again, as far as one line
+  /// ending for all lines can.
+  ///
+  /// Text that this format writes as the same bytes, as it does with plain ASCII in most
+  /// encodings, stays in its encoding, and text without a line break leaves the line ending as it
+  /// is. A binary file has no format, so this one stays.
+  func adopting(formatOf file: SourceFile) -> ResultFormat {
+    guard let text = file.text, let encoding = file.encoding else { return self }
+    let lineEnding = file.predominantLineEnding ?? lineEnding
+    let read = ResultFormat(
+      encoding: encoding, writesByteOrderMark: file.hasByteOrderMark, lineEnding: lineEnding)
+    var own = self
+    own.lineEnding = lineEnding
+    do throws(MergeModelError) {
+      return try own.encode(text) == read.encode(text) ? own : read
+    } catch {
+      // This encoding cannot hold the text.
+      return read
+    }
+  }
+}
+
 /// What makes up a saved result: the text with the decisions of its blocks, the files it was
 /// merged from, and its format.
 struct SavedResult: Equatable {

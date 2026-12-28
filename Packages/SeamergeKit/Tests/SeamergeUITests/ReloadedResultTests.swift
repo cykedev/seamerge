@@ -1,6 +1,7 @@
 import AppKit
 import MergeModel
 import Testing
+import TextBasics
 
 @testable import SeamergeUI
 
@@ -259,6 +260,55 @@ struct ReloadedResultTests {
     #expect(await fixture.controller.save())
 
     #expect(fixture.prompts.questions == ["where to save result.txt"])
+  }
+
+  /// Another app changed only how the file is written: reloading takes the line endings, the byte
+  /// order mark and the encoding of the file with its text, and undo takes them back.
+  @Test(arguments: [
+    ResultFormat(encoding: .utf8, writesByteOrderMark: false, lineEnding: .crlf),
+    ResultFormat(encoding: .utf8, writesByteOrderMark: true, lineEnding: .lf),
+    ResultFormat(encoding: .utf16LittleEndian, writesByteOrderMark: true, lineEnding: .crlf),
+  ])
+  func reloadTakesTheFormatOfTheFile(format: ResultFormat) async throws {
+    let fixture = try await Fixture(waitingCaller: nil, hasResultFile: false)
+    let destination = fixture.folder.appending(path: "merged.txt")
+    fixture.prompts.destination = destination
+    #expect(await fixture.controller.save())
+    let before = try #require(fixture.controller.saving?.format)
+    let changed = try format.encode(Self.b)
+    try changed.write(to: destination)
+    fixture.prompts.reloadsChangedResult = true
+
+    await fixture.controller.diskWatch.reloadChangedFiles()
+    fixture.controller.endEvent()
+
+    #expect(fixture.controller.saving?.format == format)
+    #expect(fixture.controller.layout.resultHeader?.format == format)
+    #expect(!fixture.isEdited)
+    #expect(await fixture.controller.save())
+    #expect(try Data(contentsOf: destination) == changed)
+
+    await fixture.undo()
+    #expect(fixture.controller.saving?.format == before)
+    #expect(fixture.isEdited)
+    #expect(fixture.undoManager.undoActionName != SessionWindowController.reloadName)
+    await fixture.redo()
+    #expect(fixture.controller.saving?.format == format)
+  }
+
+  /// Text that reads the same in the encoding in use stays in it, as plain ASCII does.
+  @Test func reloadKeepsTheEncodingThatWritesTheSameBytes() async throws {
+    let fixture = try await Fixture(waitingCaller: nil, hasResultFile: false)
+    fixture.prompts.destination = fixture.folder.appending(path: "merged.txt")
+    fixture.controller.choose(.encoding(.windows1252))
+    #expect(await fixture.controller.save())
+
+    try await fixture.changeOnDisk(
+      "one\r\ntwo\r\n", at: fixture.folder.appending(path: "merged.txt"))
+
+    #expect(
+      fixture.controller.saving?.format
+        == ResultFormat(encoding: .windows1252, writesByteOrderMark: false, lineEnding: .crlf))
   }
 
   @Test func sourceReloadedOnItsOwnAfterSavingLeavesTheMergeUnsaved() async throws {
