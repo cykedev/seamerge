@@ -6,6 +6,8 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 
 ### Fixed
 
+- **Reload** of a file that another program changed no longer makes Seamerge quit unexpectedly in a merge while unchanged lines are collapsed, as they are in every new window. Under `git mergetool`, Git then put the file with the conflicts back, and the change of the other program was lost. The same happened when you deleted a line near the end of the result, below the last change and above a bar of collapsed lines, or when you opened a merge again whose restored work contained such a change.
+- Lines of the result that you have worked on no longer disappear behind a bar of collapsed lines. As soon as you change a line beside a bar, the bar opens in every pane, and the line you type in stays where it is. Before, the bar could hide a line that you had just added, or a different line than the bars in the other panes.
 - A merge in which one side deleted the last lines of the file no longer makes Seamerge quit unexpectedly as it opens, or as you go to that change. The same happened after a decision that left nothing of a conflict in the last lines, such as **Use None**, once you went on to another change.
 - When you open a file with conflict markers, Seamerge no longer writes the versions between the markers into its cache. In 1.2.0, they lay there while the window was open, where other programs of the same user could read them, including programs that macOS does not let into the folder of the file, such as Documents. Seamerge removes copies that a crash of 1.2.0 left behind the next time it starts. Merges that you began in 1.2.0 go on where you left them.
 - If another program changes the file that a merge saves into while the window still opens, Seamerge now notices: in a merge of text it asks whether to reload the file, and no merge writes over the change without asking. When you save a file with conflict markers and choose **Reload** in that question, Seamerge reads the markers of the changed file; before, it took the whole text, markers included, as the finished result.
@@ -18,6 +20,7 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 - Undo and Redo in a merge now show what they change: if it is out of view, the result scrolls there, and the panes above follow. If some of it is in view, nothing moves. The change they affect becomes the current one, so that Use B after an undone Use A decides the same conflict; before, it decided the next one.
 - The sidebar takes its width back when you make a small window larger again. Before, it could stay narrow after you had chosen a file there, with the names of files cut off.
 - A folder at the start of the list of files no longer stands on a bright bar before you scroll the list.
+- The names of the folders in the list of files no longer fade into the sidebar, in light and dark looks.
 
 ## [1.2.0] - 2026-12-28
 
