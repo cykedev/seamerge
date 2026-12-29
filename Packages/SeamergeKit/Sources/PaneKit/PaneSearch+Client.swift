@@ -152,7 +152,7 @@ extension PaneSearch: @MainActor NSTextFinderClient {
     // Replace All of one match is still Replace All; the find bar itself replaces one at a time.
     let replacesAll =
       ranges.count > 1 || actionUnderWay == .replaceAll || actionUnderWay == .replaceAllInSelection
-    replacement = (undoManager, replacesAll)
+    replacement = (undoManager, replacesAll, pane.placeAtTheTop)
     delegate?.paneSearchWillReplace(self)
     return true
   }
@@ -166,12 +166,14 @@ extension PaneSearch: @MainActor NSTextFinderClient {
     guard let pane = editablePane, let searched = Range(range),
       let place = searchText().paneRange(of: searched), panes[place.pane] === pane
     else { return }
-    pane.textView.replaceFoundText(PaneEdit(range: place.range, text: string))
+    let edits = pane.textView.replaceFoundText(PaneEdit(range: place.range, text: string))
+    replacement?.top.follow(edits)
   }
 
-  /// Ends the replacement: its edits become one step of undo, named after it.
+  /// Ends the replacement: its edits become one step of undo, named after it, and the line at
+  /// the top of the pane stays there, whatever lines came above it or out from behind a bar.
   package func didReplaceCharacters() {
-    guard let (undoManager, replacesAll) = replacement else { return }
+    guard let (undoManager, replacesAll, top) = replacement else { return }
     replacement = nil
     // Replace All leaves no match of the search; the finder searches again only as the search
     // text changes.
@@ -179,6 +181,7 @@ extension PaneSearch: @MainActor NSTextFinderClient {
       hasFoundMatches = false
     }
     delegate?.paneSearch(self, didReplaceAll: replacesAll)
+    editablePane?.scrollToTheTop(top)
     if let undoManager {
       undoManager.setActionName(Self.undoActionName(replacingAll: replacesAll))
       undoManager.endUndoGrouping()

@@ -179,6 +179,12 @@ final class SessionPresentation {
   /// carried out, with the plan that the document made for it.
   var pendingTyping: (plan: EditPlan, edits: [PaneEdit])?
 
+  /// The result as the search has changed it so far, while it replaces matches.
+  ///
+  /// Showing the result goes through all of its lines, so the window shows it once the last match
+  /// is replaced rather than after each; until then ``result`` is as it was before the first.
+  var replacedResult: ReplacedResult?
+
   /// The panes of the window and their headers.
   let layout: SessionSplitViewController
 
@@ -310,7 +316,7 @@ final class SessionPresentation {
   /// A block command then acts where the user types. Outside every changed block, the current
   /// block stays.
   func followInsertionPoint() {
-    guard !isCarryingOut, pendingTyping == nil else { return }
+    guard !isCarryingOut, pendingTyping == nil, replacedResult == nil else { return }
     updateResultExpandedRuns()
     guard let resultPane = layout.resultPane, let result,
       resultPane.documentView.window?.firstResponder === resultPane.documentView

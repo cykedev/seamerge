@@ -87,16 +87,17 @@ extension PaneTextView {
   }
 
   /// Replaces a match as typing would: the editing delegate decides how, the pane carries out
-  /// its answer and reports it.
+  /// its answer, reports it and returns it.
   ///
   /// A replacement may change text behind a collapsed run: the user asked for it, and a single
   /// match has been brought into view by then.
-  func replaceFoundText(_ edit: PaneEdit) {
-    guard isEditable, let interaction, edit.range.upperBound <= grid.textLength else { return }
+  func replaceFoundText(_ edit: PaneEdit) -> [PaneEdit] {
+    guard isEditable, let interaction, edit.range.upperBound <= grid.textLength else { return [] }
     let plan = interaction.edits(for: edit)
-    guard !plan.isEmpty else { return }
+    guard !plan.isEmpty else { return [] }
     let replacedTexts = carryOut(plan)
     interaction.didCarryOut(plan, replacing: replacedTexts)
+    return plan
   }
 
   /// Draws the rows that `range` of the text touches again.

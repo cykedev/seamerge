@@ -166,13 +166,16 @@ extension SessionPresentation: PaneSearchDelegate {
     search.close()
   }
 
-  /// Tells the delegate, which keeps the steps of undo.
+  /// Holds the result back until the last match is replaced, and tells the delegate, which
+  /// keeps the steps of undo.
   func paneSearchWillReplace(_ search: PaneSearch) {
+    beginReplacing()
     delegate?.presentationWillReplaceMatches(self)
   }
 
-  /// Tells the delegate, which keeps the steps of undo.
+  /// Shows the result, and tells the delegate, which keeps the steps of undo.
   func paneSearch(_ search: PaneSearch, didReplaceAll replacesAll: Bool) {
+    endReplacing()
     delegate?.presentation(self, didReplaceAllMatches: replacesAll)
   }
 

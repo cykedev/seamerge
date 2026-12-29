@@ -15,7 +15,15 @@ import TextBasics
 /// other line break, CR, LF, NEL, U+2028 or U+2029, takes one unit in both.
 struct ResultText: Equatable {
   /// The text as the file has it.
-  private(set) var string: String
+  var string: String { units.map { String(decoding: $0, as: UTF16.self) } ?? storedString }
+
+  /// The text while ``units`` does not hold it.
+  private var storedString: String
+
+  /// The code units of the text while many replacements change it, else `nil`.
+  ///
+  /// Every change of a string goes through all of it; one of an array only moves what follows.
+  private var units: [UInt16]?
 
   /// The length of ``string`` in UTF-16 code units.
   private(set) var length: Int
@@ -25,7 +33,7 @@ struct ResultText: Equatable {
 
   /// The text `string`, as the file has it.
   init(_ string: String) {
-    self.string = string
+    storedString = string
     let units = Array(string.utf16)
     length = units.count
     pairs = units.indices.dropLast().filter {
@@ -39,7 +47,9 @@ struct ResultText: Equatable {
   }
 
   /// Whether the text ends with a line break, which the pane does not show.
-  private var endsWithLineBreak: Bool { Self.isLineBreak(string.utf16.last) }
+  private var endsWithLineBreak: Bool {
+    Self.isLineBreak(units.map(\.last) ?? storedString.utf16.last)
+  }
 
   /// The offset in the pane's form of `offset` of the file's form.
   ///
@@ -75,7 +85,9 @@ struct ResultText: Equatable {
     guard edit.text.utf16.contains(Self.lineFeed) else {
       return TextReplacement(range: range, text: edit.text)
     }
-    let lineBreak = lineBreak(endingTheLineAt: start)
+    let lineBreak =
+      units.map { Self.lineBreak(endingTheLineAt: start, in: $0) }
+      ?? Self.lineBreak(endingTheLineAt: start, in: storedString.utf16)
     return TextReplacement(
       range: range, text: edit.text.replacing("\n", with: lineBreak))
   }
@@ -89,7 +101,16 @@ struct ResultText: Equatable {
     precondition(
       replacement.range.lowerBound >= 0 && replacement.range.upperBound <= length,
       "The replaced range \(replacement.range) is outside the text of length \(length)")
-    let utf16 = string.utf16
+    if var units {
+      // The only copy, so that the array changes in place.
+      self.units = nil
+      let replacedText = String(decoding: units[replacement.range], as: UTF16.self)
+      let change = change(for: replacement) { units[$0] }
+      units.replaceSubrange(change.range, with: change.text)
+      self.units = units
+      return (change.edit, replacedText)
+    }
+    let utf16 = storedString.utf16
     let change = change(for: replacement) { offset in
       utf16[utf16.index(utf16.startIndex, offsetBy: offset)]
     }
@@ -98,8 +119,8 @@ struct ResultText: Equatable {
         atOffset: replacement.range.lowerBound)..<index(
         atOffset: replacement.range.upperBound)
     // Scalars, not characters: a range may end between the parts of a character.
-    let replacedText = String(string.unicodeScalars[replaced])
-    string.unicodeScalars.replaceSubrange(
+    let replacedText = String(storedString.unicodeScalars[replaced])
+    storedString.unicodeScalars.replaceSubrange(
       index(atOffset: change.range.lowerBound)..<index(atOffset: change.range.upperBound),
       with: String(decoding: change.text, as: UTF16.self).unicodeScalars)
     return (change.edit, replacedText)
@@ -109,29 +130,39 @@ struct ResultText: Equatable {
   /// it left, and returns the edits that make the same changes in the pane's form, with the text
   /// that each replacement replaced in the file.
   ///
-  /// Every change of a string goes through all of it, so for more than one, as when a command
-  /// decides every conflict, the text lies in an array of its units meanwhile.
-  ///
   /// - Precondition: Each replacement is one that `carryOut(_:)` takes on its own.
   mutating func carryOut(
     _ replacements: [TextReplacement]
   ) -> (edits: [PaneEdit], replacedTexts: [String]) {
-    if let replacement = replacements.first, replacements.count == 1 {
-      let (edit, replacedText) = carryOut(replacement)
-      return ([edit], [replacedText])
+    let isOneOfMany = units != nil
+    if replacements.count > 1 {
+      beginReplacements()
     }
-    guard !replacements.isEmpty else { return ([], []) }
-    var units = Array(string.utf16)
     var edits: [PaneEdit] = []
     var replacedTexts: [String] = []
     for replacement in replacements {
-      replacedTexts.append(String(decoding: units[replacement.range], as: UTF16.self))
-      let change = change(for: replacement) { units[$0] }
-      units.replaceSubrange(change.range, with: change.text)
-      edits.append(change.edit)
+      let (edit, replacedText) = carryOut(replacement)
+      edits.append(edit)
+      replacedTexts.append(replacedText)
     }
-    string = String(decoding: units, as: UTF16.self)
+    if !isOneOfMany {
+      endReplacements()
+    }
     return (edits, replacedTexts)
+  }
+
+  /// Makes ready for many replacements, as when a command decides every conflict or the search
+  /// replaces every match, until ``endReplacements()``.
+  mutating func beginReplacements() {
+    guard units == nil else { return }
+    units = Array(storedString.utf16)
+  }
+
+  /// Ends what ``beginReplacements()`` began; two texts compare equal only after it.
+  mutating func endReplacements() {
+    guard units != nil else { return }
+    storedString = string
+    units = nil
   }
 
   /// The edit of the pane's text for `replacement`, and the range of the file's text to replace
@@ -198,9 +229,9 @@ struct ResultText: Equatable {
     unit.map(LineBreakRule.isParagraphBreak(utf16:)) ?? false
   }
 
-  /// The index of the string at UTF-16 offset `offset`.
+  /// The index of the stored string at UTF-16 offset `offset`.
   private func index(atOffset offset: Int) -> String.Index {
-    string.utf16.index(string.utf16.startIndex, offsetBy: offset)
+    storedString.utf16.index(storedString.utf16.startIndex, offsetBy: offset)
   }
 
   /// The edit of the pane's text that replaces `range` of the visible text by `text`: the
@@ -226,14 +257,17 @@ struct ResultText: Equatable {
       text: String(decoding: inserted.prefix(newPaneLength - lower), as: UTF16.self))
   }
 
-  /// The line break that ends the line in which `offset` lies, or else the one that ends the
-  /// line before it, or else a line feed; a line break the pane shows as a line feed counts as
-  /// one.
-  private func lineBreak(endingTheLineAt offset: Int) -> String {
-    let units = string.utf16
+  /// The line break that ends the line of `units` in which `offset` lies, or else the one that
+  /// ends the line before it, or else a line feed; a line break the pane shows as a line feed
+  /// counts as one.
+  private static func lineBreak<Units: BidirectionalCollection<UInt16>>(
+    endingTheLineAt offset: Int, in units: Units
+  ) -> String {
     var index = units.index(units.startIndex, offsetBy: offset)
     while index < units.endIndex {
-      if LineBreakRule.isParagraphBreak(utf16: units[index]) { return lineBreak(at: index) }
+      if LineBreakRule.isParagraphBreak(utf16: units[index]) {
+        return lineBreak(at: index, in: units)
+      }
       index = units.index(after: index)
     }
     index = units.index(units.startIndex, offsetBy: offset)
@@ -241,23 +275,24 @@ struct ResultText: Equatable {
       index = units.index(before: index)
       if LineBreakRule.isParagraphBreak(utf16: units[index]) {
         // The line feed of a CRLF pair that ends the line before.
-        if units[index] == Self.lineFeed, index > units.startIndex,
-          units[units.index(before: index)] == Self.carriageReturn
+        if units[index] == lineFeed, index > units.startIndex,
+          units[units.index(before: index)] == carriageReturn
         {
           return "\r\n"
         }
-        return lineBreak(at: index)
+        return lineBreak(at: index, in: units)
       }
     }
     return "\n"
   }
 
-  /// The line break that starts at `index`: CRLF, CR, or a line feed for any other.
-  private func lineBreak(at index: String.UTF16View.Index) -> String {
-    let units = string.utf16
-    guard units[index] == Self.carriageReturn else { return "\n" }
+  /// The line break of `units` that starts at `index`: CRLF, CR, or a line feed for any other.
+  private static func lineBreak<Units: BidirectionalCollection<UInt16>>(
+    at index: Units.Index, in units: Units
+  ) -> String {
+    guard units[index] == carriageReturn else { return "\n" }
     let next = units.index(after: index)
-    return next < units.endIndex && units[next] == Self.lineFeed ? "\r\n" : "\r"
+    return next < units.endIndex && units[next] == lineFeed ? "\r\n" : "\r"
   }
 
   /// `text` with a line feed for every line break.

@@ -69,6 +69,18 @@ struct ResultTextTests {
     #expect(text.paneLength == 3)
   }
 
+  /// A replacement amid many does not end them, which would go through all of the text each time.
+  @Test func replacementsGoOnUntilTheyEnd() {
+    var text = ResultText("one\ntwo\n")
+    text.beginReplacements()
+    _ = text.carryOut([TextReplacement(range: 4..<7, text: "2")])
+
+    #expect(text.string == "one\n2\n")
+    #expect(text != ResultText("one\n2\n"))
+    text.endReplacements()
+    #expect(text == ResultText("one\n2\n"))
+  }
+
   @Test func rowsCountCharactersBeyondTheBasicPlaneAsTwoUnits() {
     let rows = ResultPaneContent.rows(of: "a😀\nb\r\nc")
 
@@ -83,7 +95,7 @@ struct ResultTextTests {
 
   /// Random replacements, also of single units of a line break, keep the pane's form the
   /// visible form of the file, and the returned edits carry it from one to the next, one by one
-  /// as all at once.
+  /// as all at once or between the begin and the end of many.
   @Test func randomReplacementsKeepBothFormsInStep() {
     let seed: UInt64 = 2026
     var generator = SplitMix64(seed: seed)
@@ -96,6 +108,8 @@ struct ResultTextTests {
           pieces.randomElement(using: &generator) ?? ""
         }.joined())
       let start = text
+      var oneOfMany = text
+      oneOfMany.beginReplacements()
       var replacements: [TextReplacement] = []
       var edits: [PaneEdit] = []
       var replacedTexts: [String] = []
@@ -116,7 +130,15 @@ struct ResultTextTests {
             pieces.randomElement(using: &generator) ?? ""
           }.joined())
         let context = "seed \(seed), round \(round), step \(step): \(text.string.debugDescription)"
+        let start = text.paneOffset(ofFileOffset: replacement.range.lowerBound)
+        let lineBreak = PaneEdit(range: start..<start, text: "\n")
+        #expect(
+          oneOfMany.replacement(for: lineBreak) == text.replacement(for: lineBreak), "\(context)")
         let (edit, replacedText) = text.carryOut(replacement)
+        let among = oneOfMany.carryOut(replacement)
+        #expect(among.edit == edit && among.replacedText == replacedText, "\(context)")
+        #expect(oneOfMany.string == text.string, "\(context)")
+        #expect(oneOfMany.paneLength == text.paneLength, "\(context)")
         replacements.append(replacement)
         edits.append(edit)
         replacedTexts.append(replacedText)
@@ -127,6 +149,8 @@ struct ResultTextTests {
         #expect(text == ResultText(text.string), "\(context)")
         guard pane == expected else { return }
       }
+      oneOfMany.endReplacements()
+      #expect(oneOfMany == text, "seed \(seed), round \(round)")
       var atOnce = start
       let outcome = atOnce.carryOut(replacements)
       #expect(atOnce == text && outcome.edits == edits, "seed \(seed), round \(round)")

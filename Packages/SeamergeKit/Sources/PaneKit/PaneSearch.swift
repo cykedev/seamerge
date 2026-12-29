@@ -184,8 +184,8 @@ package final class PaneSearch: NSObject {
   var startingSelection: NSRange?
 
   /// A replacement that the finder has begun and not yet finished, with the undo manager that
-  /// groups its edits and whether it replaces all matches.
-  var replacement: (undoManager: UndoManager?, replacesAll: Bool)?
+  /// groups its edits, whether it replaces all matches, and the place at the top of the pane.
+  var replacement: (undoManager: UndoManager?, replacesAll: Bool, top: HeldPlace)?
 
   /// The matches of the current search, placed in the panes of the search.
   private var found = FoundMatches.none
