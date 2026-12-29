@@ -7,6 +7,7 @@ This guide is for people who use Seamerge to compare files and to resolve Git me
 - [The decision bar](#the-decision-bar)
 - [Comparing files](#comparing-files)
 - [Comparing images](#comparing-images)
+- [Comparing other files](#comparing-other-files)
 - [Comparing text from the clipboard](#comparing-text-from-the-clipboard)
 - [Copying changes between the sides](#copying-changes-between-the-sides)
 - [Resolving a conflict](#resolving-a-conflict)
@@ -159,9 +160,22 @@ A comparison of pixels starts at the tolerance set under **Tolerance** on the pa
 - **Large images.** A very large image is shown at the size that the zoom needs. The window opens at once, the pixels follow, and the highlights of the changed pixels come last.
 - **Not for images.** Copy to Right, Copy to Left, Find, Go to Line and editing do not apply to images. The footer's comparison mode, invisible characters, collapsing, line wrapping and syntax colors are off, and keep their state for the next text file. Swap Sides works on images. Copy Patch and Export as Patch are not available for images, as for other binary files.
 
-An image beside a file that is not an image cannot be compared. The window then shows its empty state. A new or deleted image stands on its own side, and the other side is empty.
+An image beside a file that is not an image cannot be compared. The window then says how their bytes differ; see [Comparing other files](#comparing-other-files). A new or deleted image stands on its own side, and the other side is empty.
 
 With VoiceOver, an image is read with its size and format, such as `640 by 480 pixels, PNG`. Each change is an element of its own, with its size and place, such as `Change 2 of 3, 40 by 12 pixels, top left`. With Reduce Motion on, a jump is a cut; changing the side is always a cut.
+
+## Comparing other files
+
+For a file that is neither text nor an image, such as a database or a program, the window shows no lines, but it says how the two versions differ: `6 changes, the first at offset 0x1A40. A is 2.6 MB, B is 2.7 MB.` The offset is the place of the first changed byte, counted from the start of the file and written in hexadecimal. Seamerge finds bytes that were inserted or removed, so that what follows them does not count as changed. Changes with fewer than 16 equal bytes between them count as one.
+
+- `The changes cover almost the whole file`: at most a tenth of the smaller file lies between the changes. A compressed or encrypted file, such as a ZIP archive or an Office document, can look like this after even a small edit, since every byte after it may be new. So does a table with a small edit in every record, although most of its bytes are the same. Files of less than 256 bytes never say so.
+- `Too large to align. Compared by offset.`: one of the files is larger than 1 GB. Seamerge then compares each byte with the one at the same offset, so that everything after inserted bytes counts as changed.
+- `Over 1,000,000 changes`: Seamerge no longer counts them one by one.
+- `Another app keeps writing to the file`: the file changed each time Seamerge read it, as a log or an open database may. Compare it again once the other app is done.
+
+The window opens before the comparison is ready. Going on to another file or closing the window ends it. If a file changes afterwards, the window keeps what it said; open the comparison again. A merge does not compare bytes: it takes one of the files as a whole.
+
+This holds for windows that Git, Git-Tower or the `seamerge` command opens, and for the files of two folders. Two single files chosen in the welcome window that are neither text nor images are still refused with a message.
 
 ## Comparing text from the clipboard
 

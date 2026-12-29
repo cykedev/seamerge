@@ -4,6 +4,10 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- When you compare two versions of a file that is neither text nor an image, such as a database, the window now says how they differ: in how many changes, from which offset on, and how large both files are. Bytes that were inserted or removed are found, so what follows them does not count as changed. It also says when the changes cover almost the whole file, as a small edit of a compressed file can cause, and when the files are identical. The window opens at once, and you can go on to the next file without waiting.
+
 ### Fixed
 
 - When you press `⌘F` again in a find bar that shows matches and no field for replacing, and then type on at once, Seamerge finds the new text. Before, it could show no matches until you changed the text again.
