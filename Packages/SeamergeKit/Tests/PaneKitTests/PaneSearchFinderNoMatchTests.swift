@@ -175,3 +175,55 @@ extension PaneSearchFinderTests {
       sourceLocation: sourceLocation)
   }
 }
+
+extension PaneSearchFinderTests {
+  /// The user presses Find while the bar is open and types on before the main queue has run, as
+  /// with keys pressed while the main thread is busy.
+  @Test func findWithTheFocusInTheFieldKeepsTheMatchesAndFindsWhatIsTypedNext() async throws {
+    try await FindPasteboard.preserving {
+      let panes = SearchPanes()
+      defer { panes.window.close() }
+      panes.search.perform(.showFindInterface)
+      let field = try findField(of: panes.search)
+      try enter("n", into: field, in: panes.window)
+      await panes.observer.waitForMatches { panes.search.matches.count == 8 }
+
+      panes.search.scope = .allPanes
+      panes.search.perform(.showFindInterface)
+
+      #expect(panes.search.matchesAreCurrent)
+      #expect(panes.search.matchCount == 8)
+      #expect(field.currentEditor()?.selectedRange == NSRange(location: 0, length: 1))
+      try enter("ne", into: field, in: panes.window)
+      await panes.observer.waitForMatches { panes.search.matches.count == 7 }
+      #expect(panes.search.matchCount == 7)
+      panes.search.perform(.nextMatch)
+      #expect(
+        panes.observer.revealed.map { "\(panes.name(of: $0.pane)) \($0.range)" } == [
+          "Base 21..<22", "Base 21..<23", "Result 34..<36",
+        ])
+    }
+  }
+
+  /// Find has the finder search again while it holds no match, and the search tells its result
+  /// anew.
+  ///
+  /// No match counts as a result, but the finder may as well have lost the search for the text
+  /// in the field, which another search brings back.
+  @Test func findWithTheFocusInTheFieldSearchesAgainWhileThereAreNoMatches() async throws {
+    try await FindPasteboard.preserving {
+      let panes = SearchPanes()
+      defer { panes.window.close() }
+      panes.search.perform(.showFindInterface)
+      try enter("haystack", into: findField(of: panes.search), in: panes.window)
+      #expect(panes.search.matchesAreCurrent)
+      let told = panes.observer.changes.count
+
+      panes.search.perform(.showFindInterface)
+
+      let changes = panes.observer.changes.dropFirst(told)
+      #expect(changes.map(\.isCurrent) == [true])
+      #expect(changes.map(\.count) == [0])
+    }
+  }
+}

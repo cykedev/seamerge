@@ -113,6 +113,11 @@ package final class PaneFindBar: NSView, @MainActor NSTextFinderBarContainer {
     return field is NSSearchField && field.isDescendant(of: findBarView)
   }
 
+  /// Selects the text in the search field while the user types there, so that typing replaces it.
+  func selectSearchText() {
+    searchField?.currentEditor()?.selectAll(nil)
+  }
+
   /// Whether the focus lies in the find bar: in one of its fields, whose field editor holds it.
   private var holdsFocus: Bool {
     guard let findBarView, let responder = window?.firstResponder else { return false }

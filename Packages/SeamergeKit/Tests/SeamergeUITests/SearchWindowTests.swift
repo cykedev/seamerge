@@ -474,6 +474,61 @@ struct SearchWindowTests {
     }
   }
 
+  /// A kind of window that is searched, with what VoiceOver hears of "ne" and of "nee" in it.
+  enum SearchedWindow: CaseIterable {
+    case merge, sidesSideBySide, singleColumn, severalFiles
+
+    var announcements: [String] {
+      switch self {
+      case .merge: ["15 matches in 4 panes", "11 matches in 4 panes"]
+      case .sidesSideBySide, .severalFiles: ["7 matches in 2 panes", "6 matches in 2 panes"]
+      case .singleColumn: ["5 matches in 1 pane", "4 matches in 1 pane"]
+      }
+    }
+
+    @MainActor
+    func controller() async throws -> SessionWindowController {
+      let (old, new) = ("needle\nkeep needle\nold needle\n", "needle\nkeep needle\nnew needle\n")
+      switch self {
+      case .merge:
+        return try Windows.controller(for: try await SearchWindowTests.needleMerge())
+      case .sidesSideBySide, .singleColumn:
+        let controller = try Windows.controller(for: try await SampleDiffs.diff(old: old, new: new))
+        if self == .singleColumn {
+          controller.showSingleColumn(nil)
+        }
+        return controller
+      case .severalFiles:
+        let folder = try SampleCollections.folder()
+        let files = try ["a.txt", "b.txt"].map {
+          try SampleCollections.file($0, old: old, new: new, in: folder)
+        }
+        return try await Windows.controller(for: FileCollection(files: files))
+      }
+    }
+  }
+
+  /// Find with the bar open already, and the next letters before the main queue has run.
+  @Test(arguments: SearchedWindow.allCases)
+  func findWithTheBarOpenFindsAndTellsWhatIsTypedNext(in kind: SearchedWindow) async throws {
+    try await FindPasteboard.preserving {
+      let controller = try await kind.controller()
+      let window = try #require(controller.window)
+      defer { window.close() }
+      let driver = SearchDriver(controller)
+      let announcements = kind.announcements
+      #expect(try driver.send(.find))
+      try driver.type("ne")
+      await driver.waitForMatches { driver.announcements == [announcements[0]] }
+
+      #expect(try driver.send(.find))
+      try driver.type("nee")
+      await driver.waitForMatches { driver.announcements.last == announcements[1] }
+
+      #expect(driver.announcements == announcements)
+    }
+  }
+
   /// A search that finds nothing is a result like any other: VoiceOver hears it as the bar
   /// opens with a text that finds nothing, and again for each text that finds nothing after it.
   @Test func voiceOverHearsEachSearchThatFindsNothing() async throws {

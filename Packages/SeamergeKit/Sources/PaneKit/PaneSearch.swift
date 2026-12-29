@@ -57,6 +57,15 @@ package final class PaneSearch: NSObject {
 
     /// The sections of one pane alone, which text can be replaced in if the pane is editable.
     case pane(PaneView)
+
+    /// Whether the scope is the same panes as `other`.
+    fileprivate func isSame(as other: Scope) -> Bool {
+      switch (self, other) {
+      case (.allPanes, .allPanes): true
+      case (.pane(let pane), .pane(let otherPane)): pane === otherPane
+      default: false
+      }
+    }
   }
 
   /// The view that shows the find bar, which the owner puts at the bottom of the window.
@@ -75,8 +84,13 @@ package final class PaneSearch: NSObject {
   }
 
   /// The panes that the search goes through: all panes of the sections, or one of them alone.
+  ///
+  /// Setting the same scope again keeps the matches.
   package var scope = Scope.allPanes {
-    didSet { panesDidChange() }
+    didSet {
+      guard !scope.isSame(as: oldValue) else { return }
+      panesDidChange()
+    }
   }
 
   /// The matches of the current search, in the order of the search, while the find bar shows
@@ -250,7 +264,19 @@ package final class PaneSearch: NSObject {
   }
 
   /// Carries out `action` of the finder.
+  ///
+  /// Find only selects the text in the search field while the field has the focus and the finder
+  /// holds at least one match in the text as it is now. The finder would search for the same text
+  /// again at once, and lose the search for a text typed before the main queue has brought it the
+  /// matches of that one, as with keys pressed while the main thread is busy. Where the finder
+  /// holds no match, it may have lost a search that way, so Find has it search again.
   package func perform(_ action: NSTextFinder.Action) {
+    if action == .showFindInterface, findBar.holdsSearchFocus, matchesAreCurrent,
+      !finder.incrementalMatchRanges.isEmpty
+    {
+      findBar.selectSearchText()
+      return
+    }
     // The finder shows its bar in a scroll view of its own accord, but only hands it to any
     // other container, which is to show it; it hides it again itself. The bar shows before the
     // finder acts, so that its search field can take the focus.
