@@ -1,3 +1,4 @@
+import Foundation
 import TextBasics
 
 /// Where a line of the result comes from: the inputs whose text holds it, or nobody for a line
@@ -71,31 +72,38 @@ extension ResultDocument {
   /// The lines of `text`, split where the text system breaks lines: at CR, LF, CRLF, NEL,
   /// U+2028 and U+2029; a text that ends with a break has no line after it.
   private static func lines(of text: Substring) -> [Line] {
+    // Unit by unit: finding the characters of a long text takes many times as long.
+    let units = text.utf16
     var lines: [Line] = []
-    var lineStart = text.startIndex
+    var lineStart = units.startIndex
     var offset = 0
     var lineOffset = 0
-    var index = text.startIndex
-    while index < text.endIndex {
-      let character = text[index]
-      let next = text.index(after: index)
-      offset += character.utf16.count
-      // CRLF is a single character in Swift, as it is a single break.
-      if LineBreakRule.isParagraphBreak(character) {
+    var index = units.startIndex
+    while index < units.endIndex {
+      let unit = units[index]
+      var next = units.index(after: index)
+      offset += 1
+      if LineBreakRule.isParagraphBreak(utf16: unit) {
+        if unit == UInt16(ASCII.carriageReturn), next < units.endIndex,
+          units[next] == UInt16(ASCII.lineFeed)
+        {
+          next = units.index(after: next)
+          offset += 1
+        }
         lines.append(Line(text: text[lineStart..<index], range: lineOffset..<offset))
         lineStart = next
         lineOffset = offset
       }
       index = next
     }
-    if lineStart < text.endIndex {
+    if lineStart < units.endIndex {
       lines.append(Line(text: text[lineStart...], range: lineOffset..<offset))
     }
     return lines
   }
 
-  /// Each of `lines` with the roles of the line of `reference` that the longest common
-  /// subsequence of both pairs it with, or no roles if it pairs it with none.
+  /// Each of `lines` with the roles of the line of `reference` that the comparison of both pairs
+  /// it with, or no roles if it pairs it with none.
   ///
   /// Lines at the start and the end that both have in common are paired first, so that a small
   /// edit in a long segment costs little.
@@ -114,30 +122,54 @@ extension ResultDocument {
     {
       suffix += 1
     }
-    let middle = lines[prefix..<lines.count - suffix]
-    let referenceMiddle = reference[prefix..<reference.count - suffix]
-    let difference = middle.map(\.text).difference(from: referenceMiddle.map(\.text))
-    var inserted = Set<Int>()
-    var removed = Set<Int>()
-    for change in difference {
-      switch change {
-      case .insert(let offset, _, _): inserted.insert(offset)
-      case .remove(let offset, _, _): removed.insert(offset)
+    let pairs = pairs(
+      of: lines[prefix..<lines.count - suffix].map(\.text),
+      with: reference[prefix..<reference.count - suffix].map(\.text))
+    return lines.enumerated().map { index, line in
+      if index < prefix { return (line, reference[index].roles) }
+      if index >= lines.count - suffix {
+        return (line, reference[index - lines.count + reference.count].roles)
+      }
+      return (line, pairs[index - prefix].map { reference[prefix + $0].roles } ?? [])
+    }
+  }
+
+  /// For each of `lines` the index of the line of `reference` that the comparison of both pairs
+  /// it with, or `nil` if it pairs it with none.
+  ///
+  /// The engine compares the lines, since its work stays within bounds however much they differ,
+  /// as after another app indented every line; up to ten thousand lines, it pairs as many as
+  /// possible. It gets only the lines that both sides have, as no other can pair up, each as a
+  /// number, so that the lines are the ones that the text system breaks and are the same if their
+  /// characters are.
+  private static func pairs(of lines: [Substring], with reference: [Substring]) -> [Int?] {
+    var pairs = [Int?](repeating: nil, count: lines.count)
+    let numbers = Dictionary(zip(reference, reference.indices), uniquingKeysWith: { $1 })
+    let shared = lines.indices.compactMap { index in
+      numbers[lines[index]].map { (index: index, number: $0) }
+    }
+    guard !shared.isEmpty else { return pairs }
+    let sharedNumbers = Set(shared.map(\.number))
+    let sharedReference = reference.indices.compactMap { index in
+      numbers[reference[index]].flatMap { number in
+        sharedNumbers.contains(number) ? (index: index, number: number) : nil
       }
     }
-    // The lines that stay pair up in order with the reference lines that stay.
-    var kept = referenceMiddle.indices.filter { !removed.contains($0 - prefix) }.makeIterator()
-    var origins = zip(lines[..<prefix], reference[..<prefix]).map { ($0, $1.roles) }
-    for (offset, line) in middle.enumerated() {
-      if inserted.contains(offset) {
-        origins.append((line, []))
-      } else if let index = kept.next() {
-        origins.append((line, reference[index].roles))
+    func text(_ numbers: [Int]) -> Data {
+      Data(numbers.map { "\($0)\n" }.joined().utf8)
+    }
+    do {
+      let runs = try EngineAdapter.equalLines(
+        text(sharedReference.map(\.number)), text(shared.map(\.number)), mode: .exact)
+      for run in runs {
+        for (first, second) in zip(run.first, run.second) {
+          pairs[shared[second].index] = sharedReference[first].index
+        }
       }
+    } catch {
+      // Without memory for the comparison, the lines count as typed by hand: only their tint
+      // depends on it.
     }
-    origins += zip(lines[(lines.count - suffix)...], reference[(reference.count - suffix)...]).map {
-      ($0, $1.roles)
-    }
-    return origins
+    return pairs
   }
 }
