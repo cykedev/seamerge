@@ -9,6 +9,6 @@
 // CURRENT_PROJECT_VERSION is the build number and rises by one with every release, never
 // resetting: Sparkle compares it to decide whether an update is newer.
 
-SEAMERGE_VERSION = 1.2.0
+SEAMERGE_VERSION = 1.2.1
 MARKETING_VERSION = $(SEAMERGE_VERSION)+dev
-CURRENT_PROJECT_VERSION = 16
+CURRENT_PROJECT_VERSION = 17
