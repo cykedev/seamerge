@@ -2,6 +2,12 @@
 
 All notable changes to Seamerge are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- When you press `⌘F` again in a find bar that shows matches and no field for replacing, and then type on at once, Seamerge finds the new text. Before, it could show no matches until you changed the text again.
+
 ## [1.2.1] - 2026-12-29
 
 ### Fixed
