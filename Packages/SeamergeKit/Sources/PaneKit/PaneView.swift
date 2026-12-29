@@ -191,12 +191,23 @@ package final class PaneView: NSView {
   ///
   /// Use it for what the delegate decides on its own, such as choosing a source or undoing an
   /// edit. The insertion point and the selection move with the text as with any edit. Edits that
-  /// turn a preview into text, or text into a preview, cross-fade.
+  /// turn a preview into text, or text into a preview, cross-fade. Edits that reach behind the bar
+  /// of a collapsed run expand it, and the row at the top of the view keeps its place.
   ///
   /// - Precondition: Each range lies within the text as the edits before it left it.
   @discardableResult
   package func carryOut(_ edits: [PaneEdit]) -> [String] {
-    textView.carryOut(edits)
+    let runCount = displayRows.runs.count
+    let topRow = displayRows.rowPosition(ofLine: Double(clipView.bounds.minY / rowHeight))
+    let replacedTexts = textView.carryOut(edits)
+    if displayRows.runs.count < runCount {
+      movingAlone {
+        fitTextViewHeight()
+        let y = (CGFloat(displayRows.linePosition(ofRow: topRow)) * rowHeight).rounded()
+        scroll(to: CGPoint(x: clipView.bounds.minX, y: min(max(y, 0), verticalScrollRange)))
+      }
+    }
+    return replacedTexts
   }
 
   /// Whether spaces, tabs and line endings show as quiet symbols.

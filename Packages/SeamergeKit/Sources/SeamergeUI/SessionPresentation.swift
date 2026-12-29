@@ -631,6 +631,9 @@ final class SessionPresentation {
   /// column its signs. Should the text of the pane have ended its lines otherwise than the
   /// result does, the pane gets the whole content anew.
   ///
+  /// A collapsed run whose lines were worked on expands in every pane; the line of the insertion
+  /// point stays where it is, and the panes side by side follow the result.
+  ///
   /// With `anew`, the pane gets the whole content of `result`, whatever it shows now.
   ///
   /// The tokens of the result follow `edits`, the edits that led to it, in the offsets of the
@@ -643,7 +646,7 @@ final class SessionPresentation {
     anew: Bool = false
   ) {
     let previousRows = self.result?.rows
-    self.result = result
+    let changesRuns = takeOver(result) || anew
     let content = ResultPaneContent(result: result, changes: changes, headers: headers)
     let keepsLines = !anew && resultPane.content.lineEndings == content.content.lineEndings
     var lexedRows: Range<Int>?
@@ -657,10 +660,7 @@ final class SessionPresentation {
       resultPane.setBlocks(
         content.content.blocks, previews: content.content.previews,
         rowTints: content.content.rowTints)
-      let runs = resultRuns
-      if resultPane.collapsedRuns != runs {
-        resultPane.collapsedRuns = runs
-      }
+      resultPane.showAfterEdit(collapsedRuns: resultRuns)
     } else {
       if !anew {
         Self.logger.error("The result pane ended its lines otherwise than the result")
@@ -684,15 +684,35 @@ final class SessionPresentation {
           baseIsShown: layout.showsBase, alignsLines: alignsLines),
         previews: [], rowTints: [:])
     }
+    if changesRuns {
+      showSourceRuns()
+      if resultPane.isShown {
+        scrollSync.align(to: resultPane)
+      }
+    }
     updateSearchSections()
     delegate?.presentationDidChangeResult(self)
+  }
+
+  /// Makes `result`, the result after a change, the one the window shows, and expands the runs
+  /// whose lines were worked on; tells whether that changed any run.
+  ///
+  /// Only an unchanged block that nobody worked on has its lines in the result one for one. A
+  /// run left over any other would hide lines of its neighbors there, or lines beyond the end of
+  /// the text.
+  private func takeOver(_ result: ResultState) -> Bool {
+    let (runs, expandedRuns) = (collapsed.runs, collapsed.expandedRuns)
+    self.result = result
+    collapsed.keepWorkExpanded(in: result.document)
+    return collapsed.runs != runs || collapsed.expandedRuns != expandedRuns
   }
 
   /// Takes `result`, the result after a change of the text of `resultPane` that nobody
   /// announced, without showing it while the pane processes the change, and shows it anew once
   /// the change is over, after any further such changes.
   func takeOverUnannounced(_ result: ResultState, in resultPane: PaneView) {
-    self.result = result
+    // Every pane gets its runs once the change is over.
+    _ = takeOver(result)
     guard !showsResultAnewSoon else { return }
     showsResultAnewSoon = true
     // The pane's content must stay as it is while its text processes the change.
@@ -755,15 +775,20 @@ final class SessionPresentation {
 
   /// Gives every pane the runs that are collapsed now.
   func showCollapsedRuns() {
+    showSourceRuns()
+    alignSourcesToB()
+    showColumnRuns()
+    layout.resultPane?.collapsedRuns = resultRuns
+    layout.resultPane?.expandedRuns = resultExpandedRuns
+  }
+
+  /// Gives the panes side by side, and their overview bar, the runs that are collapsed now.
+  private func showSourceRuns() {
     for (role, pane) in layout.sourcePanes {
       pane.collapsedRuns = sourceRuns(in: role)
       pane.expandedRuns = sourceExpandedRuns(in: role)
     }
     showOverviewGrid()
-    alignSourcesToB()
-    showColumnRuns()
-    layout.resultPane?.collapsedRuns = resultRuns
-    layout.resultPane?.expandedRuns = resultExpandedRuns
   }
 
   /// Shows `shown`, the same files compared anew, and keeps the line of B at the reading line

@@ -1,43 +1,66 @@
 import AppKit
 
 extension PaneView {
-  /// Hides `runs` behind bars and keeps the row at the top of the view where it is.
+  /// Shows `runs`, the runs that an edit of the text leaves collapsed, in place of those shown
+  /// now, and keeps the row of the insertion point where it is while the user types in it, or
+  /// else the row at the top of the view, as ``collapsedRuns`` does.
+  ///
+  /// - Precondition: As for ``collapsedRuns``.
+  package func showAfterEdit(collapsedRuns runs: [CollapsedRun]) {
+    collapse(runs, keepingRow: rowOfFocusedInsertionPoint)
+  }
+
+  /// The row of the insertion point if the text has the focus and the row is in view.
+  private var rowOfFocusedInsertionPoint: Int? {
+    guard window?.firstResponder === textView else { return nil }
+    let row = textView.grid.row(containingOffset: textView.selectedRange().location)
+    let span = verticalSpan(ofRows: row..<row + 1)
+    return span.overlaps(clipView.bounds.minY..<clipView.bounds.maxY) ? row : nil
+  }
+
+  /// Hides `runs` behind bars and keeps `row`, or for `nil` the row at the top of the view, where
+  /// it is.
   ///
   /// The pane moves on its own here, without the panes coupled with it following: each of them
   /// keeps its own rows in place as its runs change.
-  func collapse(_ runs: [CollapsedRun]) {
+  func collapse(_ runs: [CollapsedRun], keepingRow row: Int? = nil) {
     guard runs != displayRows.runs else { return }
     let visible = clipView.bounds
-    let topRow = displayRows.rowPosition(ofLine: Double(visible.minY / rowHeight))
+    let topLine = Double(visible.minY / rowHeight)
+    let keptRow = row.map(Double.init) ?? displayRows.rowPosition(ofLine: topLine)
+    let linesBelowTop = displayRows.linePosition(ofRow: keptRow) - topLine
     let barHadFocus = runBars.values.contains { window?.firstResponder === $0 }
-    let change = {
-      self.removeRunBars()
-      self.textView.setCollapsedRuns(runs)
-      self.showDisplayRows()
+    movingAlone {
+      removeRunBars()
+      textView.setCollapsedRuns(runs)
+      showDisplayRows()
       // The text lays itself out in the next layout, at the place the pane shows then: revealing
       // a match or a block behind the run moves the pane on at once, and laying out the lines at
       // the place it leaves, which may be very long, would be in vain. The place to keep needs
       // only the new height.
-      self.needsLayout = true
-      self.fitTextViewHeight()
-      let y = CGFloat(self.displayRows.linePosition(ofRow: topRow)) * self.rowHeight
+      needsLayout = true
+      fitTextViewHeight()
+      let y = CGFloat(displayRows.linePosition(ofRow: keptRow) - linesBelowTop) * rowHeight
       // Where the runs above stay as they were, the text stays to the fraction of a point, so
       // that nothing in view moves, not even by rounding.
       let target = abs(y - visible.minY) < 0.01 ? visible.minY : y.rounded()
-      self.scroll(
-        to: CGPoint(x: visible.minX, y: min(max(target, 0), self.verticalScrollRange)))
+      scroll(to: CGPoint(x: visible.minX, y: min(max(target, 0), verticalScrollRange)))
       // The bars, the gutter and the decision column follow the rows now, as the layout of the
       // pane would have them.
-      self.textDidScroll()
-    }
-    if let scrollSync {
-      scrollSync.withoutFollowing(change)
-    } else {
-      change()
+      textDidScroll()
     }
     // The bar that the user pressed is gone with its run; the focus stays in the pane.
     if barHadFocus {
       window?.makeFirstResponder(textView)
+    }
+  }
+
+  /// Runs `body`, in which the pane moves without the panes coupled with it following.
+  func movingAlone(_ body: () -> Void) {
+    if let scrollSync {
+      scrollSync.withoutFollowing(body)
+    } else {
+      body()
     }
   }
 
