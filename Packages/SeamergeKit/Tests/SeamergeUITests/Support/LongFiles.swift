@@ -81,8 +81,11 @@ final class LongFiles {
     return text([3: conflict(3), lastConflict: conflict(lastConflict)], lineCount: lineCount)
   }
 
-  /// Opens the window of `kind`, which keeps its work in `work`, if given.
-  init(_ kind: Kind, work: WorkFolder? = nil) async throws {
+  /// Opens the window of `kind`, which keeps its work in `work`, if given, and waits with
+  /// `pauseBetweenLooks` for changed files to be at rest.
+  init(
+    _ kind: Kind, work: WorkFolder? = nil, pauseBetweenLooks: @escaping DiskWatch.Pause = {}
+  ) async throws {
     folder = FileManager.default.temporaryDirectory.appending(
       path: "LongFiles-\(UUID().uuidString)", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -125,7 +128,7 @@ final class LongFiles {
     prompts.resetsAnyway = true
     controller = try Windows.controller(
       for: session, content: .lines(keepingWorkIn: work?.keeper()), context: context,
-      prompts: prompts, undoManager: undoManager)
+      prompts: prompts, undoManager: undoManager, pauseBetweenLooks: pauseBetweenLooks)
     try #require(
       controller.presentation.allPanes.allSatisfy { pane in
         pane === controller.layout.columnPane || !pane.collapsedRuns.isEmpty

@@ -126,7 +126,7 @@ public final class SessionWindowController: NSWindowController {
 
   /// The watch of the files of the session and of the result on disk, which has the window
   /// reload them once they change.
-  let diskWatch = DiskWatch()
+  let diskWatch: DiskWatch
 
   /// The saves of the result or of the files with copied changes, one after another, which a
   /// reload and closing wait for, and the questions about saving and closing, one at a time.
@@ -413,6 +413,7 @@ public final class SessionWindowController: NSWindowController {
     self.collectionNavigator = collectionNavigator
     readFile = environment.readFile
     searchFile = environment.searchFile
+    diskWatch = DiskWatch(pause: environment.pauseBetweenLooks)
     collectionLayout = collection.map { _ in
       CollectionSplitViewController(
         fileList: FileListViewController(

@@ -4,6 +4,11 @@ import SessionStorage
 /// Watches the files of a session window on disk and has its delegate reload them once they may
 /// have changed: once for every burst of changes, and once more after the window was busy.
 ///
+/// Another app may take a while to write a file, as `command > file` does, which empties it
+/// first. The watch therefore waits until the files are at rest: two looks a moment apart find
+/// them the same. It waits for so long at most, for a file that never rests, such as a log. Only
+/// the question waits; saving looks at the file itself right before it writes.
+///
 /// The watch never reads a file. It tells its delegate when to look, remembers the bytes the
 /// window has seen of each file, and holds back while the window reloads, saves or compares;
 /// a change that arrives meanwhile is looked at once the window calls ``lookAgainIfAsked()``.
@@ -24,10 +29,20 @@ final class DiskWatch {
   /// Tells whether the window can reload its files, and reloads them.
   weak var delegate: (any DiskWatchDelegate)?
 
+  /// Waits from one look at whether the files are at rest to the next, and throws once its task
+  /// is cancelled.
+  typealias Pause = @MainActor () async throws -> Void
+
+  private let pause: Pause
+
   private var watchers: [FileWatcher] = []
 
-  /// Whether a look at the files is on its way, which the changes that arrive before it join.
-  private var isLookPending = false
+  /// The look at the files that is on its way, which the changes that arrive before it join.
+  private var pendingLook: Task<Void, Never>?
+
+  /// The files as they were at rest last: an empty file that was not empty then, or not there,
+  /// is one that another app just began to write.
+  private var filesAtRest: [URL: FileState] = [:]
 
   /// Whether the delegate reloads the files now.
   private(set) var isReloading = false
@@ -37,6 +52,16 @@ final class DiskWatch {
 
   /// The bytes of each file that the window has seen, reloaded or not.
   private var seenBytes: [URL: Data] = [:]
+
+  /// Creates a watch that waits with `pause` between two looks at whether the files are at rest.
+  init(pause: @escaping Pause = DiskWatch.standardPause) {
+    self.pause = pause
+  }
+
+  /// The pause of the app: how long files stay as they are before the window looks at them.
+  static func standardPause() async throws {
+    try await Task.sleep(for: .milliseconds(300))
+  }
 
   /// The files watched, in the order they were given.
   var watchedURLs: [URL] {
@@ -51,6 +76,7 @@ final class DiskWatch {
       }
     }
     guard unique != watchedURLs else { return }
+    filesAtRest = Self.states(of: unique)
     watchers = unique.map { url in
       FileWatcher(url: url) { [weak self] in self?.filesMayHaveChanged() }
     }
@@ -59,22 +85,56 @@ final class DiskWatch {
   /// Stops watching, as the window closes.
   func stop() {
     watchers = []
+    pendingLook?.cancel()
+    pendingLook = nil
   }
 
-  /// Looks at the files soon, once for every change that arrives before; the watchers of the
-  /// files call it whenever one of them may have changed.
+  /// Looks at the files as soon as they are at rest, once for every change that arrives before;
+  /// the watchers of the files call it whenever one of them may have changed.
   func filesMayHaveChanged() {
-    guard let delegate, !isLookPending,
+    guard let delegate, pendingLook == nil,
       delegate.readinessToReload(for: self) != .nothingToReload
     else { return }
-    isLookPending = true
-    Task { await reloadChangedFiles() }
+    pendingLook = Task {
+      do {
+        try await waitUntilFilesRest()
+      } catch {
+        // The watch stopped.
+        return
+      }
+      guard !Task.isCancelled else { return }
+      await reloadChangedFiles()
+    }
+  }
+
+  /// Returns once two looks at the files find them the same, none of them just emptied or created
+  /// empty, or after ``mostPauses``.
+  private func waitUntilFilesRest() async throws {
+    var states = Self.states(of: watchedURLs)
+    for _ in 0..<Self.mostPauses {
+      try await pause()
+      let later = Self.states(of: watchedURLs)
+      let isAtRest =
+        later == states
+        && !later.contains { url, state in state.size == 0 && filesAtRest[url]?.size != 0 }
+      states = later
+      if isAtRest { break }
+    }
+    filesAtRest = states
+  }
+
+  /// How often the watch waits for files to be at rest, three seconds in all in the app.
+  private static let mostPauses = 10
+
+  /// The states of the files at `urls` that exist.
+  private static func states(of urls: [URL]) -> [URL: FileState] {
+    urls.reduce(into: [:]) { states, url in states[url] = FileState(of: url) }
   }
 
   /// Has the delegate reload what changed on disk, unless the window has nothing to reload;
   /// while it reloads or is busy otherwise, it looks again once it is free.
   func reloadChangedFiles() async {
-    isLookPending = false
+    pendingLook = nil
     guard let delegate else { return }
     switch delegate.readinessToReload(for: self) {
     case .nothingToReload:

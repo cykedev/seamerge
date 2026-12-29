@@ -16,14 +16,17 @@ enum Windows {
   /// names the files without their lines.
   ///
   /// Windows that share `syntaxChoices` find the languages chosen in each other. A switch of the
-  /// comparison compares anew with `recompute`, if given, else as the app does.
+  /// comparison compares anew with `recompute`, if given, else as the app does. The window waits
+  /// with `pauseBetweenLooks` for changed files to be at rest, which by default takes no time.
   static func controller(
     for session: Session, content: SessionWindowContent = .lines(keepingWorkIn: nil),
     context: SessionContext = SessionContext(),
     options: DisplayOptions = DisplayOptions(reducesMotion: true),
     workspace: WorkspaceRecorder = WorkspaceRecorder(), prompts: PromptRecorder = PromptRecorder(),
     undoManager: UndoManager = UndoManager(), settings: UserSettings = .private(),
-    syntaxChoices: SyntaxChoices = SyntaxChoices(), recompute: ComparisonSwitcher.Recomputing? = nil
+    syntaxChoices: SyntaxChoices = SyntaxChoices(),
+    recompute: ComparisonSwitcher.Recomputing? = nil,
+    pauseBetweenLooks: @escaping DiskWatch.Pause = {}
   ) throws -> SessionWindowController {
     WindowAnimations.turnOff()
     TransparentWindows.turnOn()
@@ -32,6 +35,7 @@ enum Windows {
     if let recompute {
       environment.recompute = recompute
     }
+    environment.pauseBetweenLooks = pauseBetweenLooks
     let controller = SessionWindowController(
       session: session, content: content, context: context, undoManager: undoManager,
       settings: settings, environment: environment)
@@ -104,6 +108,7 @@ extension SessionWindowEnvironment {
       prompts: prompts, doneStyle: doneStyle, syntaxChoices: syntaxChoices, window: window,
       now: now)
     environment.imageView = imageView
+    environment.pauseBetweenLooks = {}
     return environment
   }
 }

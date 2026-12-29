@@ -4,8 +4,9 @@ import MergeModel
 /// What a session window works with besides its session: the accessibility settings it draws
 /// with, the pasteboard, the workspace and the prompts it uses, the style of its button that
 /// saves and closes, the languages chosen for files, the window it lays itself out in, the
-/// clock, how a switch of the comparison compares anew, how a file of a collection is read
-/// before it shows and how the files of a collection are searched.
+/// clock, how it waits for changed files to be at rest, how a switch of the comparison compares
+/// anew, how a file of a collection is read before it shows and how the files of a collection
+/// are searched.
 ///
 /// Every window of the app opens in ``standard``; the tests and the pictures for review open
 /// windows in one of their own.
@@ -43,6 +44,9 @@ struct SessionWindowEnvironment {
 
   /// Tells the time, which ends a run of typing after a pause.
   var now: () -> ContinuousClock.Instant
+
+  /// Waits from one look at whether the changed files of the window are at rest to the next.
+  var pauseBetweenLooks: DiskWatch.Pause = DiskWatch.standardPause
 
   /// The view in which the window first shows images in place of the one Settings choose, or
   /// `nil` for that one; where the view cannot show the images, the window falls back to another.

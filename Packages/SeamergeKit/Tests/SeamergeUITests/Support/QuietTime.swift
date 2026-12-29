@@ -2,10 +2,10 @@ import Testing
 
 @testable import SeamergeUI
 
-/// The time that the search announcer waits for the matches to stay as they are, passed by the
-/// test rather than by a clock.
+/// The time that a window waits for something to stay as it is, the matches of the search or the
+/// files on disk, passed by the test rather than by a clock.
 ///
-/// Each wait of the announcer ends once the test calls ``pass()``, or with an error once its task
+/// Each wait ends once the test calls ``pass()``, or with an error once its task
 /// is cancelled.
 @MainActor
 final class QuietTime {
@@ -45,7 +45,8 @@ final class QuietTime {
     }
   }
 
-  private func wait() async throws {
+  /// Waits until the test passes the time.
+  func wait() async throws {
     // A wait cancelled before it began is no wait to pass.
     try Task.checkCancellation()
     begun += 1

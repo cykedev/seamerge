@@ -245,4 +245,60 @@ struct ReloadedChangesTests {
     #expect(try files.controller.presentation.mergeResult.text == loaded)
     #expect(try String(contentsOf: files.file, encoding: .utf8) == text)
   }
+
+  // MARK: A file that another app is still writing
+
+  /// A merge of files in a temporary folder whose result file another app writes piece by piece,
+  /// while the window waits in a time that the test passes.
+  private static func mergeWaitingForItsFile() async throws -> (LongFiles, QuietTime) {
+    let quietTime = QuietTime()
+    let files = try await LongFiles(.mergetool, pauseBetweenLooks: { try await quietTime.wait() })
+    files.controller.watchFiles()
+    return (files, quietTime)
+  }
+
+  /// The window asks once, when the command is done, and reload takes the whole text.
+  @Test func fileThatACommandStillWritesIsAskedAboutOnceItIsDone() async throws {
+    let (files, quietTime) = try await Self.mergeWaitingForItsFile()
+    let text = LongFiles.text([60: "written elsewhere"])
+    let watch = files.controller.diskWatch
+
+    try Data().write(to: files.file)
+    watch.filesMayHaveChanged()
+    for piece in [text.prefix(400), text.prefix(900), text[...]] {
+      await quietTime.waitForWait { true }
+      #expect(files.prompts.questions.isEmpty)
+      try Data(piece.utf8).write(to: files.file)
+      quietTime.pass()
+    }
+    await quietTime.waitForWait { true }
+    quietTime.pass()
+    while files.prompts.questions.isEmpty || watch.isReloading, !Task.isCancelled {
+      await Task.yield()
+    }
+
+    #expect(files.prompts.questions == ["reload changed result.txt"])
+    #expect(try files.controller.presentation.mergeResult.text == text)
+  }
+
+  /// Saving never waits: a change that the window has not asked about yet is asked about before
+  /// anything is written, and not again afterwards.
+  @Test func savingWhileTheFileIsBeingWrittenAsksAtOnce() async throws {
+    let (files, quietTime) = try await Self.mergeWaitingForItsFile()
+    await files.perform(.resolveAllWithB)
+    let text = LongFiles.text([60: "written elsewhere"])
+    try Data(text.utf8).write(to: files.file)
+    let watch = files.controller.diskWatch
+    watch.filesMayHaveChanged()
+    await quietTime.waitForWait { true }
+
+    #expect(await !files.controller.save())
+
+    #expect(files.prompts.questions == ["reload changed result.txt"])
+    #expect(try String(contentsOf: files.file, encoding: .utf8) == text)
+    #expect(try files.controller.presentation.mergeResult.text == text)
+    quietTime.pass()
+    await watch.reloadChangedFiles()
+    #expect(files.prompts.questions.count == 1)
+  }
 }
