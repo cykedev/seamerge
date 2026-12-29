@@ -223,6 +223,11 @@ enum Palette {
   static let lineNumberOpacity = AppearanceValues<CGFloat>(
     light: 0.66, dark: 0.66, lightHighContrast: 0.80, darkHighContrast: 0.80)
 
+  /// The opacity of the label color for the hatching where a side has no bytes: fine lines that
+  /// only say again what the empty cells show.
+  static let hatchingOpacity = AppearanceValues<CGFloat>(
+    light: 0.20, dark: 0.24, lightHighContrast: 0.45, darkHighContrast: 0.45)
+
   /// The opacity of the label color for the outline of the bar of toggles, which the toggles of
   /// the footer take in their mixed state: as strong beside the edges of the blocks as they are,
   /// which are a darker tone of their tint, and 3 : 1 against the bottom border of the window.

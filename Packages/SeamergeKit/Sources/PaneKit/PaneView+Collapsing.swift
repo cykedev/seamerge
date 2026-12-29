@@ -84,31 +84,22 @@ extension PaneView {
     runBarLayer.frame = CGRect(
       x: 0, y: 0, width: gutterView.frame.width + clipView.frame.width,
       height: clipView.frame.height)
-    let first = displayRows.displayRow(atLine: Int((visible.minY / rowHeight).rounded(.down)))
-    let endLine = Int((visible.maxY / rowHeight).rounded(.up))
-    let end = endLine > 0 ? displayRows.displayRow(atLine: endLine - 1) + 1 : 0
-    let indices = displayRows.runIndices(withBarsIn: first..<max(first, end))
-    for (index, bar) in runBars where !indices.contains(index) {
-      bar.removeFromSuperview()
-      runBars[index] = nil
+    var hasNewBar = false
+    runBarLayer.placeBars(
+      of: displayRows, in: visible, rowHeight: rowHeight,
+      contentInset: gutterView.frame.width + Theme.textInset
+    ) { index in
+      hasNewBar = true
+      return makeRunBar(index)
     }
-    for index in indices {
-      let bar = runBars[index] ?? makeRunBar(index)
-      bar.contentInset = gutterView.frame.width + Theme.textInset
-      bar.frame = CGRect(
-        x: 0,
-        y: CGFloat(displayRows.firstLine(ofDisplayRow: displayRows.barRow(ofRun: index)))
-          * rowHeight - visible.minY,
-        width: runBarLayer.frame.width, height: rowHeight)
+    if hasNewBar {
+      markSelectedRunBars()
     }
   }
 
   /// Removes every bar, for runs that changed; the next layout places the bars of the new ones.
   func removeRunBars() {
-    for bar in runBars.values {
-      bar.removeFromSuperview()
-    }
-    runBars.removeAll()
+    runBarLayer.removeBars()
   }
 
   /// Shows on each bar in view whether the selection takes in the rows that its run hides.
@@ -134,7 +125,8 @@ extension PaneView {
   private func makeRunBar(_ index: Int) -> CollapsedRunBar {
     let run = displayRows.runs[index]
     let bar = CollapsedRunBar(
-      runIndex: index, lineCount: run.missingLineCount ?? run.rows.count, expands: run.expands,
+      runIndex: index,
+      contents: run.missingLineCount.map { .missingLines($0) } ?? .unchangedLines(run.rows.count),
       theme: theme)
     if run.expands {
       bar.target = self
@@ -143,9 +135,6 @@ extension PaneView {
     bar.selectionFill = { [weak textView] in textView?.selectionFill }
     bar.paneName = { [weak self] in self?.accessibilityLabel() }
     bar.focusPane = { [weak self] in self?.takeFocus() }
-    runBarLayer.addSubview(bar)
-    runBars[index] = bar
-    markSelectedRunBars()
     return bar
   }
 

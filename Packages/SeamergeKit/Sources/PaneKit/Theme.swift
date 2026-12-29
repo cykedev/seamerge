@@ -61,6 +61,26 @@ package struct Theme {
       ofSize: max(font.pointSize - 2, Self.smallestFontSize), weight: .regular)
   }
 
+  /// The font of the offsets of bytes: as large as the line numbers, but of fixed width, since
+  /// the letters among hexadecimal digits are otherwise wider; semibold where the current change
+  /// fills the cell in the color of its side.
+  func offsetFont(isCurrent: Bool) -> NSFont {
+    .monospacedSystemFont(
+      ofSize: lineNumberFont.pointSize, weight: isCurrent ? .semibold : .regular)
+  }
+
+  /// The width of a digit of an offset.
+  var offsetDigitWidth: CGFloat {
+    ("0" as NSString).size(withAttributes: [.font: offsetFont(isCurrent: false)]).width
+  }
+
+  /// The font of the bytes that differ: the code font, bold.
+  var changedByteFont: NSFont {
+    NSFont(
+      descriptor: font.fontDescriptor.withSymbolicTraits(
+        font.fontDescriptor.symbolicTraits.union(.bold)), size: font.pointSize) ?? font
+  }
+
   /// The size of the symbols of the buttons at a seam: that of the line numbers, so that they
   /// fit a row.
   var copySymbolSize: CGFloat {
@@ -137,6 +157,16 @@ package struct Theme {
   /// The number of digits that the line numbers have room for even in short files, so that the
   /// text does not shift sideways between panes of different lengths.
   static let minimumLineNumberDigits = 3
+
+  /// The number of digits that the offset of a byte has at least.
+  static let minimumOffsetDigits = 4
+
+  /// The height of the line below bytes that differ, where they must differ without color too.
+  static let changedByteUnderlineHeight: CGFloat = 2
+
+  /// The distance of the lines of the hatching where bytes are missing, and their width.
+  static let hatchingSpacing: CGFloat = 5
+  static let hatchingWidth: CGFloat = 1
 
   /// The width of the mark where a side removed text within a line: wider than the insertion
   /// point, too narrow to read as a character.

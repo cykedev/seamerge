@@ -359,7 +359,7 @@ package final class PaneView: NSView {
   var displayRows: DisplayRows { textView.displayRows }
 
   /// The bar of each collapsed run that is in view, by the index of its run.
-  var runBars: [Int: CollapsedRunBar] = [:]
+  var runBars: [Int: CollapsedRunBar] { runBarLayer.bars }
 
   /// The coupling that the pane scrolls in, if any.
   weak var scrollSync: ScrollSync?
@@ -653,8 +653,8 @@ package final class PaneView: NSView {
     invalidateSeams()
     guard let overviewBar else { return }
     let height = textView.frame.height
-    overviewBar.isEnabled = height > visible.height
     if let grid = visibleGridLines {
+      overviewBar.isEnabled = height > visible.height
       let shown = grid.lines.upperBound - grid.lines.lowerBound
       overviewBar.knobProportion = grid.lineCount > 0 ? min(shown / grid.lineCount, 1) : 1
       overviewBar.doubleValue =
@@ -662,8 +662,7 @@ package final class PaneView: NSView {
         ? min(max(grid.lines.lowerBound / (grid.lineCount - shown), 0), 1) : 0
       return
     }
-    overviewBar.knobProportion = height > 0 ? min(visible.height / height, 1) : 1
-    overviewBar.doubleValue = verticalScrollRange > 0 ? visible.minY / verticalScrollRange : 0
+    overviewBar.showVisiblePart(visible, ofHeight: height)
   }
 
   /// The visible part of the text in screen lines of the overview grid, and the number of
@@ -683,12 +682,7 @@ package final class PaneView: NSView {
   /// Scrolls the text to the place of the overview bar's knob, or by a page.
   @objc private func overviewBarDidScroll(_ sender: OverviewBar) {
     let visible = clipView.bounds
-    let y: CGFloat =
-      switch sender.hitPart {
-      case .decrementPage where !sender.isPlacingKnob: visible.minY - visible.height
-      case .incrementPage where !sender.isPlacingKnob: visible.minY + visible.height
-      default: knobTop(of: sender)
-      }
+    let y = sender.requestedTop(from: visible, knobTop: knobTop(of: sender))
     scroll(to: CGPoint(x: visible.minX, y: min(max(y, 0), verticalScrollRange).rounded()))
   }
 

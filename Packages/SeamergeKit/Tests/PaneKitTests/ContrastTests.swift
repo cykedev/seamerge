@@ -316,6 +316,39 @@ import Testing
       + collapsedRunPairs(theme: theme, ground: ground, resolve: resolve)
       + decisionPairs(theme: theme, ground: ground, resolve: resolve)
       + seamPairs(theme: theme, ground: ground, resolve: resolve)
+      + hexPairs(theme: theme, ground: ground, resolve: resolve)
+  }
+
+  /// The pairs in a pane of bytes beyond those it shares with text: the quieter zeros and dots,
+  /// which stand on the plain ground and on the tints of the sides but never on a byte that
+  /// differs, and the hatching where bytes are missing.
+  ///
+  /// The empty cells say already what the hatching repeats, so that it needs to be visible, and to
+  /// reach the contrast of a sign only with increased contrast.
+  private func hexPairs(
+    theme: Theme, ground: NSColor, resolve: (NSColor?) -> NSColor?
+  ) -> [Pair] {
+    var pairs: [Pair] = []
+    for style in [BlockStyle.unchanged, .tinted(.a), .tinted(.b)] {
+      for isCurrent in [false, true] {
+        let place = "\(style)\(isCurrent ? ", current" : "")"
+        let row = Contrast.over(
+          resolve(theme.rowFill(for: style, isFiller: false, isCurrent: isCurrent)), ground)
+        pairs.append(
+          Pair(
+            description: "zero or dot on row of \(place)",
+            foreground: Contrast.over(resolve(theme.lineNumberColor), row), surface: row,
+            minimum: Self.text))
+        let missing = Contrast.over(
+          resolve(theme.rowFill(for: style, isFiller: true, isCurrent: isCurrent)), ground)
+        pairs.append(
+          Pair(
+            description: "hatching on missing bytes of \(place)",
+            foreground: Contrast.over(resolve(theme.hatchingColor), missing), surface: missing,
+            minimum: theme.increasesContrast ? Self.sign : 1.4))
+      }
+    }
+    return pairs
   }
 
   /// The pairs at a seam: the arrow and the bin of the buttons that copy a change, quiet beside

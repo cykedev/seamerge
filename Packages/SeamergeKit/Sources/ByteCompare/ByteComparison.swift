@@ -65,6 +65,40 @@ package struct ByteComparison: Sendable, Hashable {
       && unchangedByteCount <= smallerCount / 10
   }
 
+  /// Where `place` lies now, a place in the old file and in the new one as it was before another app
+  /// changed it.
+  ///
+  /// The offset in the old file stands, and that in the new one follows from it. Only beside bytes
+  /// that the old file lacks could it be several; it is then the one closest to that of `place`.
+  package func currentPlace(of place: BytePlace) -> BytePlace {
+    // The change that holds the offset or ends there; equal bytes lie between any two.
+    var (low, high) = (0, changes.count)
+    while low < high {
+      let middle = low + (high - low) / 2
+      if changes[middle].old.upperBound < place.old {
+        low = middle + 1
+      } else {
+        high = middle
+      }
+    }
+    guard low < changes.count, changes[low].old.lowerBound <= place.old else {
+      let shift = low > 0 ? changes[low - 1].new.upperBound - changes[low - 1].old.upperBound : 0
+      return BytePlace(old: place.old, new: place.old + shift)
+    }
+    let change = changes[low]
+    let first =
+      change.new.lowerBound + min(place.old - change.old.lowerBound, change.new.count)
+    let last = place.old < change.old.upperBound ? first : change.new.upperBound
+    return BytePlace(old: place.old, new: min(max(place.new, first), last))
+  }
+
+  /// The same comparison with the old and the new file the other way round.
+  package var swapped: ByteComparison {
+    ByteComparison(
+      changes: changes.map { ByteChange(old: $0.new, new: $0.old) }, oldCount: newCount,
+      newCount: oldCount, alignment: alignment, joinsNearbyChanges: joinsNearbyChanges)
+  }
+
   /// Compares the bytes of `old` and `new`, lined up as `alignment` says unless one of them is
   /// longer than `limits` allow.
   ///

@@ -370,6 +370,25 @@ package final class OverviewBar: NSScroller {
     sendAction(action, to: target)
   }
 
+  /// Frames `visible`, the part in view of a text `height` high; the bar scrolls it if there is
+  /// more.
+  func showVisiblePart(_ visible: CGRect, ofHeight height: CGFloat) {
+    isEnabled = height > visible.height
+    knobProportion = height > 0 ? min(visible.height / height, 1) : 1
+    let range = height - visible.height
+    doubleValue = range > 0 ? visible.minY / range : 0
+  }
+
+  /// The top of the part of the text that the action of the bar asks to see: a page from
+  /// `visible`, the part in view, or `knobTop`, the place of the knob.
+  func requestedTop(from visible: CGRect, knobTop: @autoclosure () -> CGFloat) -> CGFloat {
+    switch hitPart {
+    case .decrementPage where !isPlacingKnob: visible.minY - visible.height
+    case .incrementPage where !isPlacingKnob: visible.minY + visible.height
+    default: knobTop()
+    }
+  }
+
   /// The width of a line one pixel thin on the screen of `view`.
   private static func hairline(in view: NSView) -> CGFloat {
     1 / (view.window?.backingScaleFactor ?? 2)

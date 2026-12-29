@@ -13,6 +13,20 @@ package struct HexRows: Sendable {
 
     /// The offset of the byte of the new file in each cell, or `nil` for an empty one.
     package fileprivate(set) var new: [Int?] = []
+
+    /// The change that takes cells of the row, or `nil` for a row of equal bytes.
+    ///
+    /// Changes lie at least a full row apart, so that no row holds cells of two.
+    package fileprivate(set) var change: ChangedCells?
+  }
+
+  /// The cells that a change takes in a row.
+  package struct ChangedCells: Sendable, Hashable {
+    /// The index of the change.
+    package let index: Int
+
+    /// The cells, counted from the start of the row.
+    package let cells: Range<Int>
   }
 
   /// A change, or the equal bytes before, between or after changes.
@@ -56,7 +70,9 @@ package struct HexRows: Sendable {
   /// Lays out files of `oldCount` and `newCount` bytes that differ in `changes` in rows of `width`
   /// cells.
   init(changes: [ByteChange], oldCount: Int, newCount: Int, width: Int) {
-    precondition(width > 0, "A row has at least one cell")
+    precondition(
+      width > 0 && width <= ByteChangeList.joinDistance,
+      "A row has a cell, and no more than lie between two changes")
     self.width = width
     self.changes = changes
     self.oldCount = oldCount
@@ -79,8 +95,71 @@ package struct HexRows: Sendable {
 
   /// The row at `index`, found in time that grows with the logarithm of the number of changes.
   package subscript(index: Int) -> Row {
-    precondition(index >= 0 && index < count, "There is no row \(index)")
     var row = Row()
+    forEachPart(ofRow: index) { stretchIndex, stretch, cells in
+      if !stretchIndex.isMultiple(of: 2) {
+        row.change = ChangedCells(
+          index: stretchIndex / 2, cells: row.old.count..<row.old.count + cells.count)
+      }
+      row.old += cells.map { $0 < stretch.old.count ? stretch.old.lowerBound + $0 : nil }
+      row.new += cells.map { $0 < stretch.new.count ? stretch.new.lowerBound + $0 : nil }
+    }
+    return row
+  }
+
+  /// The rows that hold cells of the change at `index`.
+  package func rows(ofChange index: Int) -> Range<Int> {
+    let (start, end) = (starts[2 * index + 1], starts[2 * index + 2])
+    return start.row..<(end.column > 0 ? end.row + 1 : end.row)
+  }
+
+  /// How many bytes of each file `rows` hold, which lie between two changes, or before the first or
+  /// after the last one, where `changeCount` changes come before them.
+  package func equalByteCount(inRows rows: Range<Int>, afterChanges changeCount: Int) -> Int {
+    let stretch = Self.stretch(
+      at: 2 * changeCount, of: changes, oldCount: oldCount, newCount: newCount)
+    let start = starts[2 * changeCount]
+    return Self.place(inRow: rows.upperBound, of: stretch, from: start, width: width).offset
+      - Self.place(inRow: rows.lowerBound, of: stretch, from: start, width: width).offset
+  }
+
+  /// The place of the first cell of the row at `index`.
+  package func place(ofRow index: Int) -> BytePlace {
+    var place: BytePlace?
+    forEachPart(ofRow: index) { _, stretch, cells in
+      place =
+        place
+        ?? BytePlace(
+          old: stretch.old.lowerBound + min(cells.lowerBound, stretch.old.count),
+          new: stretch.new.lowerBound + min(cells.lowerBound, stretch.new.count))
+    }
+    guard let place else { preconditionFailure("The row \(index) has no cell") }
+    return place
+  }
+
+  /// The row that holds the cell at `place`, or the last row for a place past the files.
+  ///
+  /// - Precondition: There is a row.
+  package func row(at place: BytePlace) -> Int {
+    precondition(count > 0, "No row holds a place in empty files")
+    var (low, high) = (0, count)
+    while high - low > 1 {
+      let middle = low + (high - low) / 2
+      if self.place(ofRow: middle) <= place {
+        low = middle
+      } else {
+        high = middle
+      }
+    }
+    return low
+  }
+
+  /// Calls `body` with each stretch that has cells in the row at `index`, its own index, and
+  /// those cells, counted from the start of the stretch.
+  private func forEachPart(
+    ofRow index: Int, _ body: (_ stretchIndex: Int, Stretch, _ cells: Range<Int>) -> Void
+  ) {
+    precondition(index >= 0 && index < count, "There is no row \(index)")
     var stretchIndex = lastStretch(beginningBy: index)
     while stretchIndex < starts.count, starts[stretchIndex].row <= index {
       let stretch = Self.stretch(
@@ -88,12 +167,12 @@ package struct HexRows: Sendable {
       let place = Self.place(inRow: index, of: stretch, from: starts[stretchIndex], width: width)
       if place.row == index {
         let cells = Self.cells(of: stretch, inRowOf: place, width: width).cells
-        row.old += cells.map { $0 < stretch.old.count ? stretch.old.lowerBound + $0 : nil }
-        row.new += cells.map { $0 < stretch.new.count ? stretch.new.lowerBound + $0 : nil }
+        if !cells.isEmpty {
+          body(stretchIndex, stretch, cells)
+        }
       }
       stretchIndex += 1
     }
-    return row
   }
 
   /// The last stretch that begins at the first cell of the row at `index` or before it.

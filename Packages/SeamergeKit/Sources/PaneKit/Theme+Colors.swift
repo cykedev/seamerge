@@ -60,6 +60,14 @@ extension Theme {
     }
   }
 
+  /// The color of the hatching where a side has no bytes for those of the other.
+  package var hatchingColor: NSColor {
+    color { appearance, nsAppearance in
+      NSColor.labelColor.resolved(in: nsAppearance)
+        .withAlphaComponent(Palette.hatchingOpacity[appearance])
+    }
+  }
+
   /// The color of the preview of a conflict in the result: quieter than real text, yet legible
   /// on every row tint of A and B.
   package var previewTextColor: NSColor {

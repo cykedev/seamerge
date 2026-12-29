@@ -1,7 +1,7 @@
 /// A stretch of a source in memory, which moves to wherever bytes are asked for.
 ///
 /// Two places that are read in turn take a window each, so that neither moves the other's away.
-final class ByteWindow {
+package final class ByteWindow {
   /// The most bytes asked for at once.
   static let capacity = 256 << 10
 
@@ -15,12 +15,30 @@ final class ByteWindow {
   /// The offsets of the bytes in the buffer.
   private var loaded = 0..<0
 
-  init(_ source: ByteSource) {
+  /// A window on the bytes of `source`, of which it reads none yet.
+  package init(_ source: ByteSource) {
     self.source = source
   }
 
   deinit {
     buffer.deallocate()
+  }
+
+  /// The byte at `offset`, which the source must have, as it was when the source was made.
+  ///
+  /// - Throws: ``ByteCompareError/changedWhileReading`` if it has to be read anew and the file was
+  ///   written to since, whichever bytes changed.
+  package func byte(at offset: Int) throws(ByteCompareError) -> UInt8 {
+    if !loaded.contains(offset) {
+      try load(offset..<offset + 1)
+      do throws(ByteCompareError) {
+        try source.checkUnchanged()
+      } catch {
+        loaded = 0..<0
+        throw error
+      }
+    }
+    return buffer[offset - loaded.lowerBound]
   }
 
   /// The bytes at `range`, at most ``capacity`` of them, which stay valid until the next call.

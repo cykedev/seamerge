@@ -640,7 +640,7 @@ final class GutterView: NSView {
     switch mark {
     case .marker(let marker, let style):
       drawCharacter(
-        Self.character(for: marker), color: color ?? theme.markerColor(for: style),
+        marker.character, color: color ?? theme.markerColor(for: style),
         centeredIn: slot)
     case .conflict(let conflict):
       drawCharacter(
@@ -721,15 +721,6 @@ final class GutterView: NSView {
   private func pixelAligned(_ point: CGPoint) -> CGPoint {
     let backing = convertToBacking(point)
     return convertFromBacking(CGPoint(x: backing.x.rounded(), y: backing.y.rounded()))
-  }
-
-  /// The typed mark of how a side changed a block.
-  private static func character(for marker: Marker) -> String {
-    switch marker {
-    case .added: "+"
-    case .changed: "~"
-    case .removed: "\u{2212}"
-    }
   }
 
   /// The typed mark of a conflict.

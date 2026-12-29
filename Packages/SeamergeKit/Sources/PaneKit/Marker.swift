@@ -19,6 +19,15 @@ package enum ConflictMarker: Sendable, Hashable, CaseIterable {
 }
 
 extension Marker {
+  /// The typed mark.
+  var character: String {
+    switch self {
+    case .added: "+"
+    case .changed: "~"
+    case .removed: "\u{2212}"
+    }
+  }
+
   /// What VoiceOver calls the mark, and a row of a single column that shows a line of one file
   /// alone: removed for the left file, added for the right one.
   var accessibilityName: String {

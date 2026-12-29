@@ -63,7 +63,61 @@ struct HexRowsTests {
       #expect(
         (0..<rows.count).map { [rows[$0].old, rows[$0].new] } == expected,
         "seed \(seed), round \(round)")
+      #expect(Self.rowsOfChanges(rows, changes), "seed \(seed), round \(round)")
+      #expect(
+        (0..<rows.count).allSatisfy { rows.row(at: rows.place(ofRow: $0)) == $0 },
+        "seed \(seed), round \(round)")
     }
+  }
+
+  /// Whether `rows` name the cells of `changes` as the offsets in them say, and each change the
+  /// rows that hold its cells.
+  private static func rowsOfChanges(_ rows: HexRows, _ changes: [ByteChange]) -> Bool {
+    var rowsOfChanges = [Set<Int>](repeating: [], count: changes.count)
+    for index in 0..<rows.count {
+      let row = rows[index]
+      for cell in row.old.indices {
+        let change = changes.firstIndex { change in
+          row.old[cell].map(change.old.contains) == true
+            || row.new[cell].map(change.new.contains) == true
+        }
+        let isNamed = row.change?.cells.contains(cell) == true
+        guard isNamed == (change != nil), !isNamed || row.change?.index == change else {
+          return false
+        }
+        if let change { rowsOfChanges[change].insert(index) }
+      }
+    }
+    return changes.indices.allSatisfy { Set(rows.rows(ofChange: $0)) == rowsOfChanges[$0] }
+  }
+
+  /// The byte at the top of a view stays there as the rows get narrower and wider again.
+  @Test func placeLiesInTheRowThatHoldsItInAnyWidth() {
+    let changes = [
+      ByteChange(old: 40..<40, new: 40..<52), ByteChange(old: 100..<130, new: 112..<115),
+    ]
+    let wide = HexRows(changes: changes, oldCount: 400, newCount: 385, width: 16)
+    let narrow = HexRows(changes: changes, oldCount: 400, newCount: 385, width: 8)
+
+    for index in 0..<wide.count {
+      let row = narrow.row(at: wide.place(ofRow: index))
+      #expect(narrow.place(ofRow: row) <= wide.place(ofRow: index), "row \(index)")
+      #expect(
+        row + 1 == narrow.count || narrow.place(ofRow: row + 1) > wide.place(ofRow: index),
+        "row \(index)")
+    }
+    #expect(wide.row(at: BytePlace(old: 1_000, new: 1_000)) == wide.count - 1)
+  }
+
+  @Test func swappedComparisonHasTheOtherFileAsItsRuler() async throws {
+    let old = Data((0..<64).map { UInt8($0) })
+    let new = old[..<16] + Data([90, 91, 92, 93]) + old[16...]
+    let comparison = try await ByteComparison.compare(ByteSource(old), ByteSource(new))
+
+    let rows = HexRows(comparison.swapped, width: 16)
+
+    #expect((0..<rows.count).compactMap { rows[$0].old.first } == [0, 16, 32, 48, 64])
+    #expect(comparison.swapped.swapped == comparison)
   }
 
   @Test func rowAfterAnInsertionIsShortSoThatTheNextBeginAtRoundOffsets() async throws {

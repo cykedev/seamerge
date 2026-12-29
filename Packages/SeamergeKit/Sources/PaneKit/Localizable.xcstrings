@@ -79,6 +79,75 @@
     "%lld of %lld lines" : {
       "comment" : "VoiceOver: how many lines of a side a block takes, such as 2 of 5 lines."
     },
+    "%lld Unchanged Bytes" : {
+      "comment" : "The bar that stands for unchanged bytes that are hidden.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Unchanged Byte"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Unchanged Bytes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld unchanged bytes in %@, collapsed" : {
+      "comment" : "VoiceOver: the bar that stands for unchanged bytes that are hidden in a pane, such as A.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld unchanged byte in %2$@, collapsed"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld unchanged bytes in %2$@, collapsed"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld unchanged bytes, collapsed" : {
+      "comment" : "VoiceOver: the bar that stands for unchanged bytes that are hidden.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unchanged byte, collapsed"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unchanged bytes, collapsed"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld Unchanged Lines" : {
       "comment" : "The bar that stands for unchanged lines that are hidden.",
       "localizations" : {
@@ -278,6 +347,9 @@
     },
     "Return the block to how it was after loading" : {
       "comment" : "Help tag of the arrow that resets a block."
+    },
+    "Shows the hidden bytes." : {
+      "comment" : "VoiceOver: what pressing the bar of hidden bytes does."
     },
     "Shows the hidden lines." : {
       "comment" : "VoiceOver: what pressing the bar of hidden lines does."
