@@ -8,7 +8,7 @@ import TextBasics
 ///
 /// The document of the result counts offsets in the file's form, the pane in its own; this is the
 /// one place that translates between them. Every change of the result passes through
-/// ``carryOut(_:)``, which changes the file's form and returns the edit that makes the same change
+/// `carryOut(_:)`, which changes the file's form and returns the edit that makes the same change
 /// in the pane, so that both forms stay in step.
 ///
 /// Offsets are UTF-16 offsets. A CRLF pair takes two units in the file and one in the pane; every
@@ -39,9 +39,7 @@ struct ResultText: Equatable {
   }
 
   /// Whether the text ends with a line break, which the pane does not show.
-  private var endsWithLineBreak: Bool {
-    string.utf16.last.map(LineBreakRule.isParagraphBreak(utf16:)) ?? false
-  }
+  private var endsWithLineBreak: Bool { Self.isLineBreak(string.utf16.last) }
 
   /// The offset in the pane's form of `offset` of the file's form.
   ///
@@ -92,9 +90,8 @@ struct ResultText: Equatable {
       replacement.range.lowerBound >= 0 && replacement.range.upperBound <= length,
       "The replaced range \(replacement.range) is outside the text of length \(length)")
     let utf16 = string.utf16
-    let count = length
-    let unit = { (offset: Int) -> UInt16? in
-      offset >= 0 && offset < count ? utf16[utf16.index(utf16.startIndex, offsetBy: offset)] : nil
+    let change = change(for: replacement) { offset in
+      utf16[utf16.index(utf16.startIndex, offsetBy: offset)]
     }
     let replaced =
       index(
@@ -102,6 +99,52 @@ struct ResultText: Equatable {
         atOffset: replacement.range.upperBound)
     // Scalars, not characters: a range may end between the parts of a character.
     let replacedText = String(string.unicodeScalars[replaced])
+    string.unicodeScalars.replaceSubrange(
+      index(atOffset: change.range.lowerBound)..<index(atOffset: change.range.upperBound),
+      with: String(decoding: change.text, as: UTF16.self).unicodeScalars)
+    return (change.edit, replacedText)
+  }
+
+  /// Carries out `replacements` of the file's form in order, each in the text that those before
+  /// it left, and returns the edits that make the same changes in the pane's form, with the text
+  /// that each replacement replaced in the file.
+  ///
+  /// Every change of a string goes through all of it, so for more than one, as when a command
+  /// decides every conflict, the text lies in an array of its units meanwhile.
+  ///
+  /// - Precondition: Each replacement is one that `carryOut(_:)` takes on its own.
+  mutating func carryOut(
+    _ replacements: [TextReplacement]
+  ) -> (edits: [PaneEdit], replacedTexts: [String]) {
+    if let replacement = replacements.first, replacements.count == 1 {
+      let (edit, replacedText) = carryOut(replacement)
+      return ([edit], [replacedText])
+    }
+    guard !replacements.isEmpty else { return ([], []) }
+    var units = Array(string.utf16)
+    var edits: [PaneEdit] = []
+    var replacedTexts: [String] = []
+    for replacement in replacements {
+      replacedTexts.append(String(decoding: units[replacement.range], as: UTF16.self))
+      let change = change(for: replacement) { units[$0] }
+      units.replaceSubrange(change.range, with: change.text)
+      edits.append(change.edit)
+    }
+    string = String(decoding: units, as: UTF16.self)
+    return (edits, replacedTexts)
+  }
+
+  /// The edit of the pane's text for `replacement`, and the range of the file's text to replace
+  /// with the units `text` for it; ``length`` and ``pairs`` already count the text after it.
+  ///
+  /// - Parameter unitAt: Gives the unit at an offset of the file's text before the replacement.
+  private mutating func change(
+    for replacement: TextReplacement, unitAt: (Int) -> UInt16
+  ) -> (edit: PaneEdit, range: Range<Int>, text: [UInt16]) {
+    let count = length
+    func unit(_ offset: Int) -> UInt16? {
+      offset >= 0 && offset < count ? unitAt(offset) : nil
+    }
     var lower = replacement.range.lowerBound
     var upper = replacement.range.upperBound
     var text = Array(replacement.text.utf16)
@@ -125,15 +168,13 @@ struct ResultText: Equatable {
       text.append(Self.lineFeed)
     }
 
-    let oldPaneLength = paneLength
     let oldVisibleLength = length - pairs.count
+    let oldPaneLength = oldVisibleLength - (Self.isLineBreak(unit(count - 1)) ? 1 : 0)
+    let newLastUnit = upper < count ? unit(count - 1) : text.last ?? unit(lower - 1)
     let visibleLower = lower - pairs.partitioningIndex { $0 >= lower }
     let visibleUpper = upper - pairs.partitioningIndex { $0 >= upper }
     let visibleText = Self.visibleForm(of: text)
 
-    string.unicodeScalars.replaceSubrange(
-      index(atOffset: lower)..<index(atOffset: upper),
-      with: String(decoding: text, as: UTF16.self).unicodeScalars)
     let delta = text.count - (upper - lower)
     let firstAffected = pairs.partitioningIndex { $0 >= lower }
     let firstAfterwards = pairs.partitioningIndex { $0 >= upper }
@@ -147,8 +188,14 @@ struct ResultText: Equatable {
 
     let edit = Self.paneEdit(
       replacing: visibleLower..<visibleUpper, with: visibleText,
-      oldVisibleLength: oldVisibleLength, oldPaneLength: oldPaneLength, newPaneLength: paneLength)
-    return (edit, replacedText)
+      oldVisibleLength: oldVisibleLength, oldPaneLength: oldPaneLength,
+      newPaneLength: length - pairs.count - (Self.isLineBreak(newLastUnit) ? 1 : 0))
+    return (edit, lower..<upper, text)
+  }
+
+  /// Whether `unit`, the last one of a text, if it has any, is a line break.
+  private static func isLineBreak(_ unit: UInt16?) -> Bool {
+    unit.map(LineBreakRule.isParagraphBreak(utf16:)) ?? false
   }
 
   /// The index of the string at UTF-16 offset `offset`.

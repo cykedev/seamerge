@@ -82,7 +82,8 @@ struct ResultTextTests {
   }
 
   /// Random replacements, also of single units of a line break, keep the pane's form the
-  /// visible form of the file, and the returned edits carry it from one to the next.
+  /// visible form of the file, and the returned edits carry it from one to the next, one by one
+  /// as all at once.
   @Test func randomReplacementsKeepBothFormsInStep() {
     let seed: UInt64 = 2026
     var generator = SplitMix64(seed: seed)
@@ -94,6 +95,10 @@ struct ResultTextTests {
         (0..<Int.random(in: 0..<8, using: &generator)).map { _ in
           pieces.randomElement(using: &generator) ?? ""
         }.joined())
+      let start = text
+      var replacements: [TextReplacement] = []
+      var edits: [PaneEdit] = []
+      var replacedTexts: [String] = []
       var pane = ResultPaneContent.rows(of: text.string).text
       for step in 0..<12 {
         let units = Array(text.string.utf16)
@@ -111,7 +116,10 @@ struct ResultTextTests {
             pieces.randomElement(using: &generator) ?? ""
           }.joined())
         let context = "seed \(seed), round \(round), step \(step): \(text.string.debugDescription)"
-        let (edit, _) = text.carryOut(replacement)
+        let (edit, replacedText) = text.carryOut(replacement)
+        replacements.append(replacement)
+        edits.append(edit)
+        replacedTexts.append(replacedText)
         pane.replaceUTF16Range(edit.range, with: edit.text)
         let expected = Self.paneForm(of: text.string)
         #expect(pane == expected, "\(context)")
@@ -119,6 +127,10 @@ struct ResultTextTests {
         #expect(text == ResultText(text.string), "\(context)")
         guard pane == expected else { return }
       }
+      var atOnce = start
+      let outcome = atOnce.carryOut(replacements)
+      #expect(atOnce == text && outcome.edits == edits, "seed \(seed), round \(round)")
+      #expect(outcome.replacedTexts == replacedTexts, "seed \(seed), round \(round)")
     }
   }
 }

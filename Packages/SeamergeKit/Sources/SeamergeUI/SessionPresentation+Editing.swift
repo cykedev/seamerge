@@ -81,13 +81,7 @@ extension SessionPresentation {
     guard let result, let resultPane = layout.resultPane else { return nil }
     pendingTyping = nil
     var text = result.resultText
-    var edits: [PaneEdit] = []
-    var replacedTexts: [String] = []
-    for replacement in plan.replacements {
-      let (edit, replacedText) = text.carryOut(replacement)
-      edits.append(edit)
-      replacedTexts.append(replacedText)
-    }
+    let (edits, replacedTexts) = text.carryOut(plan.replacements)
     var document = result.document
     let step = document.apply(plan, replacedTexts: replacedTexts)
     isCarryingOut = true
@@ -134,7 +128,7 @@ extension SessionPresentation: PaneEditingDelegate {
     let plan = result.document.plan(for: result.resultText.replacement(for: typed))
     guard !plan.isEmpty else { return [] }
     var text = result.resultText
-    let edits = plan.replacements.map { text.carryOut($0).edit }
+    let edits = text.carryOut(plan.replacements).edits
     pendingTyping = (plan, edits)
     return edits
   }
@@ -153,7 +147,7 @@ extension SessionPresentation: PaneEditingDelegate {
     }
     pendingTyping = nil
     var text = result.resultText
-    let replaced = pending.plan.replacements.map { text.carryOut($0).replacedText }
+    let replaced = text.carryOut(pending.plan.replacements).replacedTexts
     var document = result.document
     let step = document.apply(pending.plan, replacedTexts: replaced)
     show(ResultState(document: document, resultText: text), in: pane, after: edits)
@@ -185,7 +179,7 @@ extension SessionPresentation: PaneEditingDelegate {
     let typed = PaneEdit(range: edit.range, text: ResultText.visibleForm(of: edit.text))
     var text = result.resultText
     let plan = result.document.plan(for: text.replacement(for: typed))
-    let replaced = plan.replacements.map { text.carryOut($0).replacedText }
+    let replaced = text.carryOut(plan.replacements).replacedTexts
     var document = result.document
     document.apply(plan, replacedTexts: replaced)
     return ResultState(document: document, resultText: text)
