@@ -13,9 +13,12 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 - **Reload** of a result file that another program changed, such as a formatter in your editor, now takes only the lines that differ. Your decisions stay, unchanged lines stay collapsed, and the window goes to the first changed line unless one is in view already. A block that contains a changed line opens as a whole, so a single line can open a long run. A conflict that was still open counts as resolved; the lines of the file lie beside it, and a version you choose there is added to them. Undo takes the reload back in one step. Before, the whole text counted as typed, and every line showed.
 - **Resolve All Open Conflicts with A** and **with B**, and their undo, are much faster in long files with many conflicts.
 - The find bar closes when you go to an image, which it does not search.
+- **Reload** of a result file in which another program changed every line, as a formatter does that indents otherwise, no longer holds up the window in long files. Pasting over a long result is faster as well.
+- **Replace All** is much faster when there are many matches, and the line at the top of the result stays there. Before, the result could move when the replacement had several lines.
 
 ### Fixed
 
+- Seamerge no longer quits unexpectedly when you type, delete, cut or paste over a selection in the result that takes in two or more bars of collapsed lines, for example after Select All (`⌘A`). The first key opens the bars, so that you see what is selected; the next one changes the text.
 - When another program takes a moment to write a file, as `command > file` does, Seamerge asks once, when the file is complete, instead of at the empty file and then again. It waits up to three seconds; a file that is still being written then is asked about anyway. Saving does not wait: before Seamerge writes over a change, it asks.
 - A merge that you open again after reloading a shorter file shows the result and the versions above at the same place.
 - Before Seamerge saves the side you chose of an image or another binary file over a change by another program, it now says what happens otherwise: Seamerge leaves the file as it is, but under `git mergetool`, Git may put back the file it had before if you leave the merge unresolved. Before, the question only said that the file stays as it is.

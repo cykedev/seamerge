@@ -301,7 +301,7 @@ Long runs of unchanged lines fold into a bar. Click the bar to expand the run, a
 
 **Collapse Unchanged Lines** folds all of them at once, and **Show All Lines** opens them all.
 
-In a merge, a bar never hides lines of the result that you have worked on. When you type beside a bar, paste, or replace text behind it, the run opens in every pane, and the line you type in stays where it is. If **Reload** takes lines of a changed file into the result, the runs that contain such a line open as a whole; the others stay folded. If you opened the file for its conflict markers and it still has some, it is merged anew instead, and its unchanged lines fold as in a new window. Undo leaves the runs open; **Collapse Unchanged Lines** folds them again.
+In a merge, a bar never hides lines of the result that you have worked on. When you type beside a bar, paste, or replace text behind it, the run opens in every pane, and the line you type in stays where it is. If the text you selected takes in bars, as after `⌘A`, the first key only opens their runs, so that you see what you are about to change; press it again to change the text. If **Reload** takes lines of a changed file into the result, the runs that contain such a line open as a whole; the others stay folded. If you opened the file for its conflict markers and it still has some, it is merged anew instead, and its unchanged lines fold as in a new window. Undo leaves the runs open; **Collapse Unchanged Lines** folds them again.
 
 ## Line arrangements
 
