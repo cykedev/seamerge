@@ -355,7 +355,12 @@ for manifest in Packages/*/Package.swift; do
       run_step --tests "test $name panes" swift test --package-path "$package" \
         --skip-build --filter '^PaneKitTests\.' --no-parallel
       run_step --tests "test $name windows" swift test --package-path "$package" \
-        --skip-build --filter '^(SeamergeUITests|SessionServiceTests)\.' --no-parallel
+        --skip-build --filter '^(SeamergeUITests|SessionServiceTests)\.' \
+        --skip '^SeamergeUITests\.WindowMemoryTests' --no-parallel
+      # What a closed window leaves is measured in a process of its own: after all other tests,
+      # which leave more than a gigabyte in use, the same windows seem to keep more.
+      run_step --tests "test $name memory" swift test --package-path "$package" \
+        --skip-build --filter '^SeamergeUITests\.WindowMemoryTests' --no-parallel
     else
       run_step --tests "test $name" swift test --package-path "$package" --skip-build
     fi
