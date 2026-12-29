@@ -11,10 +11,10 @@ extension SessionWindowController: SessionKeyHandling {
   ///
   /// In block mode, a key without Command or Control that is no command does nothing, so that it
   /// neither types nor beeps; only the page keys scroll as they do elsewhere, and beside images
-  /// the side arrows, whose copies have no effect on them. In the pane of an input of a merge,
-  /// Shift-Down Arrow and Shift-Up Arrow select whole lines of the current block, a line at a
-  /// time. Under Keyboard Navigation, Tab moves on from the last pane to the controls around the
-  /// panes. While VoiceOver runs, the arrow keys, also with Shift, go to the view with the focus
+  /// and bytes the side arrows, whose copies have no effect on them. In the pane of an input of a
+  /// merge, Shift-Down Arrow and Shift-Up Arrow select whole lines of the current block, a line
+  /// at a time. Under Keyboard Navigation, Tab moves on from the last pane to the controls around
+  /// the panes. While VoiceOver runs, the arrow keys, also with Shift, go to the view with the focus
   /// instead and move through the text, as they do in any text, also beside the result, whose
   /// decision column passes them on, so that reading neither jumps, chooses nor copies. Return
   /// resolves the current block by hand, which moves into text mode, and moves into text mode
@@ -71,7 +71,7 @@ extension SessionWindowController: SessionKeyHandling {
     if modifiers == .shift, let step = Self.lineSelectionSteps[key] {
       // In a pane of an input of a merge, Shift with Up or Down Arrow selects lines of the current
       // block for Use Selected Lines; elsewhere in block mode it does nothing.
-      if phase.images == nil, presentation.changes.session.kind == .merge {
+      if phase.showsLines, presentation.changes.session.kind == .merge {
         focusedInputPane?.selectLine(step)
       }
       return true
@@ -79,9 +79,9 @@ extension SessionWindowController: SessionKeyHandling {
     if let command = SessionCommand(
       blockModeKey: Keystroke(key, modifiers), in: presentation.changes.session.kind)
     {
-      // Beside images, the keys of commands that have no effect on them do nothing, as they do
-      // beside text; only the side arrows, which copy text, scroll the image instead.
-      if phase.images != nil, !commandsOfShownImages.contains(command) {
+      // Beside images and bytes, the keys of commands that have no effect on them do nothing, as
+      // they do beside text; only the side arrows, which copy text, scroll them instead.
+      if let commands = commandsInPlaceOfTheLines, !commands.contains(command) {
         return !Self.arrowKeys.contains(key)
       }
       if [SessionCommand.tab, SessionCommand.backTab].contains(key), leavePanes(by: command) {
@@ -146,7 +146,7 @@ extension SessionWindowController: SessionKeyHandling {
     let isInSource =
       presentation.allPanes.contains {
         $0 !== layout.resultPane && $0.isShown && window?.firstResponder === $0.documentView
-      } || focusedImageSide != nil
+      } || focusedImageSide != nil || focusedHexSide != nil
     let isBesideResult =
       layout.resultPane.map { $0.isShown && $0.holdsFocus } == true && !isInTextMode
     return isInSource || isBesideResult
@@ -171,9 +171,12 @@ extension SessionWindowController: SessionKeyHandling {
   }
 
   /// The views that take the focus in the panes in view, in the order the focus moves through
-  /// them: the texts of the panes, or the images in place of them, from left to right, and in
-  /// Swipe the divider after them.
+  /// them: the texts of the panes, or the images or bytes in place of them, from left to right,
+  /// and in Swipe the divider after them.
   var focusableViews: [NSView] {
+    if let hex = phase.hex {
+      return presentation.arrangement.sourceRoles.compactMap { hex.panes[$0]?.focusView }
+    }
     guard let images = phase.images else { return focusablePanes.map(\.documentView) }
     let panes: [NSView] = presentation.arrangement.sourceRoles.compactMap { images.panes[$0] }
       .filter { $0.window != nil && $0.acceptsFirstResponder }
@@ -217,7 +220,7 @@ extension SessionWindowController: SessionKeyHandling {
   /// Under Keyboard Navigation, the focus reaches the result at the toggles of its current block,
   /// in block mode; Return then moves into its text.
   private func focusPane(offset: Int) {
-    if phase.images != nil {
+    if !phase.showsLines {
       let views = focusableViews
       guard !views.isEmpty, let window else { return }
       let current = views.firstIndex { $0 === window.firstResponder }

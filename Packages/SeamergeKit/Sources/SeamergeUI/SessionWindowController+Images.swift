@@ -21,6 +21,7 @@ extension SessionWindowController {
   /// side, fitted, while their pixels are compared, unless `comparison`, an exact comparison from
   /// before, tells already how they differ; the tolerance of the window applies to either.
   func showImages(_ sides: ImageSides, compared comparison: ImageComparison? = nil) {
+    presentation.hideFindBar()
     let images = ImagePanes(
       sides: sides, colors: imageColors,
       isCoupled: presentation.scrollSync.isEnabled,
@@ -92,16 +93,20 @@ extension SessionWindowController {
     return nil
   }
 
-  /// Gives each header the facts of the image of its side, while the window shows images, and
-  /// whether a merge of images takes it as its result, and each image pane its name for
-  /// VoiceOver.
-  func showImageInfoInHeaders() {
+  /// Gives each header the facts of the image of its side, while the window shows images, the
+  /// number of its bytes, while it shows bytes, and whether a merge of images takes it as its
+  /// result, and each pane in place of the lines its name for VoiceOver.
+  func showFileInfoInHeaders() {
     var headers = presentation.headers
     for role in Array(headers.keys) {
       headers[role]?.image = phase.images?.sides[role]?.info
+      headers[role]?.byteCount = Side(role).flatMap { phase.hex?.sides.byteCount(of: $0) }
       headers[role]?.resultChoice = imageMerge.map { $0.chosen == role ? .taken : .offered }
     }
     presentation.show(headers)
+    for (role, pane) in phase.hex?.panes ?? [:] {
+      pane.setAccessibilityLabel((headers[role]?.spokenName).map(SideHeader.spokenPaneName))
+    }
     guard let images = phase.images else { return }
     for (role, view) in images.panes {
       guard let header = headers[role] else { continue }
@@ -265,15 +270,7 @@ extension SessionWindowController: ImagePanesDelegate {
     let comparison = UnavailableComparison(
       old: old, new: new, reason: url.map(SessionLoadingError.undecodableImage) ?? .comparisonFailed
     )
-    let hadFocus = focusedImageSide != nil
-    phase = .unavailable(comparison)
-    layout.showInPlaceOfTheLines(
-      UnavailableComparisonView(
-        title: comparison.title,
-        message: comparison.message(in: collectionNavigator == nil ? context : SessionContext())))
-    if hadFocus, let window {
-      window.makeFirstResponder(collectionLayout?.fileList.tableView ?? window)
-    }
+    showUnavailable(comparison)
     sessionDidChange()
     stateDidChange()
     guard window?.isVisible == true else { return }
@@ -301,17 +298,10 @@ extension SessionWindowController {
     let reread = await ImageSides.read(old: old, new: new)
     guard phase.images === images else { return true }
     guard let reread else {
-      // One side is no image any more, or cannot be read: the window says why, as it would
-      // have when it opened.
-      let comparison = UnavailableComparison(old: old, new: new, reason: .binaryFile(new.url))
-      phase = .unavailable(comparison)
-      layout.showInPlaceOfTheLines(
-        UnavailableComparisonView(
-          title: comparison.title,
-          message: comparison.message(in: collectionNavigator == nil ? context : SessionContext()))
-      )
-      sessionDidChange()
-      stateDidChange()
+      // One side is no image any more, or cannot be read: the window shows the bytes or says why,
+      // as it would have when it opened.
+      collectionNavigator?.shownFileChangedOnDisk()
+      await showBytes(inPlaceOf: images)
       return true
     }
     guard !reread.holdsTheSameFiles(as: images.sides) else { return true }

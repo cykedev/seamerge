@@ -19,6 +19,10 @@ enum SessionWindowContent {
   /// The images of the files of a comparison, in place of their lines.
   case images(ImageSides)
 
+  /// The headers of `files`, which are neither text nor images, above empty panes until
+  /// `comparison` is ready, then their bytes, or why they cannot be compared.
+  case hex(PendingHex, of: UnavailableComparison)
+
   /// Why the files of `merge`, which are not text, show no lines, with the sheet that asks which
   /// side to take as a whole once the window shows.
   case binaryMerge(BinaryMerge)
@@ -35,7 +39,7 @@ enum SessionWindowContent {
   var workKeeper: MergeWorkKeeper? {
     switch self {
     case .lines(let keeper), .pending(_, let keeper): keeper
-    case .unavailable, .images, .binaryMerge, .imageMerge, .collection: nil
+    case .unavailable, .images, .hex, .binaryMerge, .imageMerge, .collection: nil
     }
   }
 

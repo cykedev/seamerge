@@ -94,11 +94,14 @@ extension SessionWindowController {
     }
     let (mode, rules) = (settings.comparisonMode, settings.ignoreRules)
     // The comparison runs while the window is made, as that of a window of one comparison does.
-    // It runs to its end even once the window shows another file or closed, since the engine
-    // cannot stop midway; the window keeps what it finds, or drops it once closed.
+    // The engine runs to its end even once the window shows another file or closed, since it
+    // cannot stop midway; the window keeps what it finds, or drops it once closed. A comparison
+    // of bytes ends then.
     let comparison = PendingFile.detached(priority: .userInitiated) {
       do {
         return try await CollectedComparison(reading: file, mode: mode, ignoring: rules)
+      } catch is CancellationError {
+        return nil
       } catch {
         Self.logger.error("Cannot show \(file.path, privacy: .public): \(error, privacy: .public)")
         return nil
@@ -181,8 +184,8 @@ extension SessionWindowController {
   /// A file that is not ready within ``fileWait`` shows its headers and empty panes
   /// meanwhile, as a window of one comparison that opens does; one with a `comparison` does so
   /// at once, since the window opened with them. Another file to show, or closing the window,
-  /// cancels the reading: the comparison under way runs to its end, but neither shows nor is
-  /// made ready for the panes.
+  /// cancels the reading: the comparison of lines under way runs to its end, but neither shows nor
+  /// is made ready for the panes; a comparison of bytes ends.
   private func load(_ file: CollectedFile, comparing comparison: PendingFile? = nil) {
     fileLoad?.cancel()
     let ready = readying(file, comparing: comparison)
@@ -196,6 +199,7 @@ extension SessionWindowController {
         }
       } onCancel: {
         ready.cancel()
+        comparison?.cancel()
       }
       guard !Task.isCancelled else { return }
       await self?.readAhead(after: file)
@@ -522,6 +526,7 @@ extension SessionWindowController {
       difftool: difftool, folders: collectionNavigator.collection.namingFolders,
       sideLabels: context.sideLabels, patch: context.patch, previousPath: file.previousPath)
     let session = collected.session
+    let hadFocusInPlaceOfTheLines = focusedHexSide != nil
     phase =
       withoutLines ? .loading(nil) : collected.unavailable.map(SessionPhase.unavailable) ?? .ready
     if !withoutLines {
@@ -534,9 +539,14 @@ extension SessionWindowController {
           title: unavailable.title, message: unavailable.message(in: SessionContext())))
     } else if !withoutLines, let images = collected.images {
       showImages(images, compared: collected.imageComparison)
+    } else if !withoutLines, let hex = collected.hex {
+      showHex(hex, at: collectionNavigator.hexPlace(of: file))
     } else {
       layout.showLinesAgain()
       restoreLineArrangement()
+      if hadFocusInPlaceOfTheLines, let pane = presentation.leadingPane {
+        window?.makeFirstResponder(pane.documentView)
+      }
     }
     resultUndo.endTypingRun()
     presentation.showOtherFiles(prepared)
@@ -551,7 +561,7 @@ extension SessionWindowController {
     if let readSince = collected.readSince {
       diskWatch.lookIfModified(since: readSince)
     }
-    if !withoutLines {
+    if !withoutLines, collected.hex == nil {
       restorePlace(of: file)
     }
     window?.representedURL = editableFileURL
@@ -581,6 +591,10 @@ extension SessionWindowController {
     case .images:
       collectionNavigator.keepPlace(currentPlace)
       collectionNavigator.keepChanges(changedSides.shownChanges)
+    case .hex(let hex):
+      if let place = hex.place {
+        collectionNavigator.keepPlace(place)
+      }
     case .unavailable, .placeholder:
       collectionNavigator.keepPlace(currentPlace)
     }

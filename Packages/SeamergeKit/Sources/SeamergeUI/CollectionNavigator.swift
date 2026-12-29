@@ -21,13 +21,17 @@ struct FilePlace: Equatable {
 }
 
 /// A file of a collection as the window read it: its comparison, or the empty one of a file it
-/// cannot compare as text, with its images or the reason.
+/// cannot compare as text, with its images, its bytes or the reason.
 struct CollectedComparison {
   var session: Session
   var unavailable: UnavailableComparison?
 
   /// The images of a file whose sides are images, which the window shows in place of lines.
   var images: ImageSides?
+
+  /// The bytes of a file that is neither text nor an image, which the window shows in place of
+  /// lines.
+  var hex: HexSides?
 
   /// How the pixels of the images differ, once the window compared them.
   var imageComparison: ImageComparison?
@@ -36,14 +40,15 @@ struct CollectedComparison {
   var readSince: Date?
 
   /// Reads both sides of `file` and compares them in `mode` without the text that the enabled
-  /// rules of `rules` match; a file of images gets an empty comparison that names it, and its
-  /// images, and a file that cannot be compared one that names it, and the reason.
+  /// rules of `rules` match; a file of images or of other bytes gets an empty comparison that names
+  /// it, and its images or bytes, and a file that cannot be compared one that names it, and the
+  /// reason.
   ///
   /// - Throws: ``SessionLoadingError/comparisonFailed`` if not even the empty comparison can be
-  ///   made.
+  ///   made, or `CancellationError` if the task is cancelled while it compares bytes.
   init(
     reading file: CollectedFile, mode: ComparisonMode, ignoring rules: [IgnoreRule]
-  ) async throws(SessionLoadingError) {
+  ) async throws {
     readSince = Date()
     do {
       session = try await Session.loadDiff(
@@ -51,14 +56,18 @@ struct CollectedComparison {
       unavailable = nil
     } catch {
       let unavailable = UnavailableComparison(old: file.old, new: file.new, reason: error)
-      if case .binaryFile = error,
-        let images = await ImageSides.read(old: file.old, new: file.new)
-      {
-        session = try await unavailable.emptySession(keepingLocations: true)
-        self.images = images
-      } else {
+      guard case .binaryFile = error else {
         session = try await unavailable.emptySession()
         self.unavailable = unavailable
+        return
+      }
+      session = try await unavailable.emptySession(keepingLocations: true)
+      images = await ImageSides.read(old: file.old, new: file.new)
+      guard images == nil else { return }
+      do {
+        hex = try await HexSides.read(old: file.old, new: file.new)
+      } catch let reason as SessionLoadingError {
+        self.unavailable = UnavailableComparison(old: file.old, new: file.new, reason: reason)
       }
     }
   }
@@ -151,8 +160,11 @@ final class CollectionNavigator {
   /// The files of the collection as they were grouped last.
   private var groupedFiles: [CollectedFile]?
 
-  /// The place in each file that the window showed, by path.
+  /// The place in the lines of each file that the window showed, by path.
   private var places: [String: FilePlace] = [:]
+
+  /// The place in the bytes of each file whose bytes the window showed, by path.
+  private var hexPlaces: [String: HexPlace] = [:]
 
   /// The files that the window has read: the one it shows and those beside it.
   ///
@@ -240,7 +252,8 @@ final class CollectionNavigator {
 
   /// What a search through the files reads of `file`: its sides with copied changes, as the
   /// window read them, or on disk; `nil` for a file that holds no text to search, as two
-  /// identical files, a file that cannot be read and images that the window read.
+  /// identical files, a file that cannot be read, and images and other bytes that the window
+  /// read.
   func searchedFile(_ file: CollectedFile) -> CollectionSearch.SearchedFile? {
     if file.change == .identical {
       return nil
@@ -252,7 +265,7 @@ final class CollectionNavigator {
     if let changed = changedFiles[file.path] {
       source = .read(changed.session.inputs.values)
     } else if let read = readFiles[file] {
-      guard read.images == nil, read.unavailable == nil else { return nil }
+      guard read.images == nil, read.hex == nil, read.unavailable == nil else { return nil }
       source = .read(read.session.inputs.values)
     } else {
       source = .onDisk(Session.Inputs(a: file.old, b: file.new))
@@ -413,6 +426,18 @@ final class CollectionNavigator {
     places[file.path]
   }
 
+  /// Keeps `place` as the place in the bytes of the file in view, as
+  /// ``keepPlace(_:)-(FilePlace)`` does for one in its lines.
+  func keepPlace(_ place: HexPlace) {
+    guard let shownFile else { return }
+    hexPlaces[shownFile.path] = place
+  }
+
+  /// The place the window showed last in the bytes of `file`, if it showed them before.
+  func hexPlace(of file: CollectedFile) -> HexPlace? {
+    hexPlaces[file.path]
+  }
+
   /// Keeps `changed`, the comparison of the file in view with its copied changes, as the window
   /// goes to another file; `nil` keeps nothing, for a file without such changes.
   func keepChanges(_ changed: ChangedComparison?) {
@@ -508,9 +533,11 @@ final class CollectionNavigator {
     if let changed = changedFiles[file.path] {
       return await comparison(of: changed, at: file.path, mode: mode, ignoring: rules)
     }
-    // Images are compared by their pixels, whatever the mode and the rules.
+    // Images are compared by their pixels and other files by their bytes, whatever the mode and
+    // the rules; bytes that changed on disk since are read anew at once.
     if let collected = readFiles[file],
-      collected.images != nil
+      collected.hex?.areCurrent(old: file.old, new: file.new) != false,
+      collected.images != nil || collected.hex != nil
         || collected.session.options.mode == mode
           && (collected.unavailable != nil
             || collected.session.ignoreRules.hasTheSameEffect(as: rules))
@@ -522,6 +549,8 @@ final class CollectionNavigator {
       let collected = try await CollectedComparison(reading: file, mode: mode, ignoring: rules)
       keep(collected, of: file, readIn: generation)
       return collected
+    } catch is CancellationError {
+      return nil
     } catch {
       Self.logger.error("Cannot show \(file.path, privacy: .public): \(error, privacy: .public)")
       return nil

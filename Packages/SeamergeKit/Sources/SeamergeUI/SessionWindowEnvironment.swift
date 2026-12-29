@@ -69,6 +69,9 @@ struct SessionWindowEnvironment {
     await CollectionSearch.search(pattern, in: file)
   }
 
+  /// Compares the bytes of files anew that changed on disk while the window shows them.
+  var compareBytes: HexSides.Comparing = HexSides.standardComparing
+
   /// An environment that draws with the settings of `accessibility`, copies to `pasteboard`,
   /// opens files with `workspace`, asks with `prompts`, shows the button that saves and closes
   /// in `doneStyle`, keeps the languages chosen for files in `syntaxChoices`, lays the window out

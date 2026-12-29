@@ -169,12 +169,18 @@ final class SessionSplitViewController: NSSplitViewController {
     /// names: the view of a role, or `divider`, which holds the views of both.
     case perPane([Role: ImagePaneView], column: ColumnImages, divider: ImageDividerView?)
 
+    /// A pane of bytes in place of each pane side by side, by role, below `note` across them, if
+    /// there is one.
+    case bytes([Role: HexPaneView], note: NSView?)
+
     /// Every view.
     var views: [NSView] {
       switch self {
       case .across(let view): [view]
       case .perPane(let views, _, let divider):
         views.values.map { $0 as NSView } + [divider].compactMap { $0 as NSView? }
+      case .bytes(let views, let note):
+        views.values.map { $0 as NSView } + [note].compactMap(\.self)
       }
     }
   }
@@ -213,6 +219,12 @@ final class SessionSplitViewController: NSSplitViewController {
     _ views: [Role: ImagePaneView], column: ColumnImages, divider: ImageDividerView? = nil
   ) {
     show(.perPane(views, column: column, divider: divider))
+  }
+
+  /// Shows each of `views` in place of the pane of its role, side by side below their headers,
+  /// and `note` across them above the bytes, if there is one.
+  func showInPlaceOfThePanes(_ views: [Role: HexPaneView], note: NSView?) {
+    show(.bytes(views, note: note))
   }
 
   private func show(_ shown: InPlaceOfTheLines) {
@@ -260,6 +272,29 @@ final class SessionSplitViewController: NSSplitViewController {
           place(view, in: container, below: container.safeAreaLayoutGuide.topAnchor)
         }
       }
+    case .bytes(let views, let note):
+      placeBytes(views, note: note)
+    }
+  }
+
+  /// Puts each of `views` into the pane of its role, below `note`, which goes across the panes.
+  private func placeBytes(_ views: [Role: HexPaneView], note: NSView?) {
+    if let note, let header = sourceHeaderViews.first {
+      let container = sourcesController.view
+      note.removeFromSuperview()
+      note.translatesAutoresizingMaskIntoConstraints = false
+      container.addSubview(note)
+      NSLayoutConstraint.activate([
+        note.topAnchor.constraint(equalTo: header.bottomAnchor),
+        note.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+        note.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      ])
+    }
+    for (index, (role, _)) in sourcePanes.enumerated() {
+      guard let view = views[role] else { continue }
+      let container = sourcesController.splitViewItems[index].viewController.view
+      place(
+        view, in: container, below: note?.bottomAnchor ?? container.safeAreaLayoutGuide.topAnchor)
     }
   }
 
@@ -274,13 +309,6 @@ final class SessionSplitViewController: NSSplitViewController {
       view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
       view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
     ])
-  }
-
-  /// The view that says why the lines cannot be shown, or how the bytes of the files differ, while
-  /// it stands in their place.
-  var unavailableView: UnavailableComparisonView? {
-    guard case .across(let view) = inPlaceOfTheLines else { return nil }
-    return view as? UnavailableComparisonView
   }
 
   /// Shows the lines in the panes again, in place of the views that stood there.

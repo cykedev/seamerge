@@ -351,9 +351,9 @@ import Testing
       isBinary
       ? "“logo.png” isn’t a text file. Open it in the app that made it."
       : "Seamerge can’t read “logo.png”. Check that it exists and that you may read it."
-    #expect(unavailable.reasonText(in: SessionContext()) == reason)
+    #expect(unavailable.message(in: SessionContext()) == reason)
     #expect(
-      unavailable.reasonText(in: SampleDiffs.gitContext)
+      unavailable.message(in: SampleDiffs.gitContext)
         == reason + " Close the window to go on to the next file.")
     #expect(controller.layout.sourcePanes.allSatisfy { $0.pane.isHidden })
     let labels = controller.layout.sourcePanes.map { $0.pane.accessibilityLabel() }
@@ -375,16 +375,15 @@ import Testing
     #expect(outcomes == [.saved])
   }
 
-  /// Two versions of an image differ, but not line by line: the subtitle counts no changes, and
-  /// VoiceOver reads the title alone.
-  @Test func imagesThatDifferCountNoChanges() async throws {
+  /// A file that cannot be read is not compared: the subtitle counts no changes, and VoiceOver
+  /// reads the title alone.
+  @Test func filesThatCannotBeReadCountNoChanges() async throws {
     let folder = FileManager.default.temporaryDirectory
       .appending(path: "DiffWindowTests-\(UUID().uuidString)", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
     let (old, new) = (folder.appending(path: "logo_LEFT.png"), folder.appending(path: "logo.png"))
     try Data([0x89, 0x50, 0x4E, 0x47, 0, 1]).write(to: old)
-    try Data([0x89, 0x50, 0x4E, 0x47, 0, 2]).write(to: new)
     let files = (SessionFile(url: old, label: "logo.png"), SessionFile(url: new, label: "logo.png"))
     let error = await #expect(throws: SessionLoadingError.self) {
       _ = try await SessionWindowController.openDiff(

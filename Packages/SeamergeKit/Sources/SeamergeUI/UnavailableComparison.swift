@@ -47,17 +47,9 @@ public struct UnavailableComparison: Sendable {
       comment: "Comparison window: the files cannot be compared, such as of “logo.png”.")
   }
 
-  /// What the window says below the title in `context`: how the bytes of the files differ, if
-  /// they are read as files that are not text, or why it cannot say more.
-  func message(in context: SessionContext) -> UnavailableMessage {
-    guard case .binaryFile = reason, old.patchSide == nil, new.patchSide == nil else {
-      return .reason(reasonText(in: context))
-    }
-    return .bytes(BinaryComparison(files: self, context: context))
-  }
-
-  /// Why the files cannot be compared, what to do about it, and how to go on in `context`.
-  func reasonText(in context: SessionContext) -> String {
+  /// What the window says below the title: why, what to do about it, and how to go on in
+  /// `context`.
+  func message(in context: SessionContext) -> String {
     let reason =
       switch reason {
       case .binaryFile(let url):
@@ -90,19 +82,21 @@ public struct UnavailableComparison: Sendable {
           localized:
             "The image “\(name(of: url))” can’t be decoded in full. It may be damaged or incomplete.",
           bundle: .module, comment: "Comparison window: the pixels of an image cannot be decoded.")
+      case .filesKeepChanging:
+        String(
+          localized:
+            "Another app keeps writing to the file. Compare it again once that app is done.",
+          bundle: .module,
+          comment: "Comparison window: a file changes again and again while it is read.")
       case .imageMergeWithoutResult, .noConflictMarkers, .malformedConflictMarkers:
         // A comparison never meets them; a merge says them in its alert.
         self.reason.errorDescription ?? ""
       }
-    return [reason, Self.wayToTheNextFile(in: context)].compactMap(\.self).joined(separator: " ")
-  }
-
-  /// How to go on in a run of `git difftool` with files left, or `nil` in any other `context`.
-  static func wayToTheNextFile(in context: SessionContext) -> String? {
-    guard context.difftool.map(\.hasFilesAfterThisOne) == true else { return nil }
-    return String(
-      localized: "Close the window to go on to the next file.", bundle: .module,
-      comment: "Comparison window: closing it lets git difftool compare the next file.")
+    guard context.difftool.map(\.hasFilesAfterThisOne) == true else { return reason }
+    return reason + " "
+      + String(
+        localized: "Close the window to go on to the next file.", bundle: .module,
+        comment: "Comparison window: closing it lets git difftool compare the next file.")
   }
 
   /// The name of the file at `url` as the headers show it.
@@ -119,15 +113,6 @@ public struct UnavailableComparison: Sendable {
     let halfLength = WindowMetrics.unavailableNameLength / 2
     return name.prefix(halfLength - 1) + "…" + name.suffix(halfLength)
   }
-}
-
-/// What a comparison window says below the title in place of the lines it cannot show.
-enum UnavailableMessage {
-  /// Why it cannot show them, and what to do about it.
-  case reason(String)
-
-  /// How the bytes of the files differ, once they are compared, and what to do then.
-  case bytes(BinaryComparison)
 }
 
 extension DifftoolContext {

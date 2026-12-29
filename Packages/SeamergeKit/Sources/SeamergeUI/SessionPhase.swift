@@ -2,7 +2,7 @@
 ///
 /// The window takes the commands of the lines only while it shows them and brings back no earlier
 /// comparison; otherwise it takes those of a window of several files and of the footer, and
-/// while it shows images those that zoom and arrange them.
+/// while it shows images or bytes those that act on them.
 enum SessionPhase {
   /// The headers of the files above empty panes, while the task gets the lines ready; without
   /// one, before the window begins to wait for the lines of a file of its collection.
@@ -16,6 +16,9 @@ enum SessionPhase {
 
   /// The images of the files, in place of their lines.
   case images(ImagePanes)
+
+  /// The bytes of the files, in place of their lines.
+  case hex(HexPanes)
 
   /// The lines of the files.
   case ready
@@ -40,12 +43,17 @@ enum SessionPhase {
     if case .images(let images) = self { images } else { nil }
   }
 
-  /// Whether the window shows lines, or will once they are ready, rather than images or why it
-  /// shows none.
+  /// The bytes the window shows in place of the lines, or `nil`.
+  var hex: HexPanes? {
+    if case .hex(let hex) = self { hex } else { nil }
+  }
+
+  /// Whether the window shows lines, or will once they are ready, rather than images, bytes or why
+  /// it shows none.
   var showsLines: Bool {
     switch self {
     case .loading, .ready: true
-    case .unavailable, .placeholder, .images: false
+    case .unavailable, .placeholder, .images, .hex: false
     }
   }
 }

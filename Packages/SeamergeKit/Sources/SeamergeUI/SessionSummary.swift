@@ -30,12 +30,12 @@ struct SessionSummary: Equatable {
   /// merge.
   ///
   /// A merge ends its changes with `restoredWorkNote`, which says that it put back earlier work.
-  /// A comparison of images says `imageChanges`, how their pixels differ, in place of the changes
+  /// A comparison of images or bytes says `otherChanges`, how they differ, in place of the changes
   /// of lines.
   init(
     changes: SessionChanges, context: SessionContext, arrangement: PaneArrangement,
     startMode: ComparisonMode, ignoredDifferences: IgnoredDifferences?, countsChanges: Bool = true,
-    restoredWorkNote: String? = nil, imageChanges: String? = nil
+    restoredWorkNote: String? = nil, otherChanges: String? = nil
   ) {
     let session = changes.session
     // A rule that empties a whole file leaves no change; the note says why.
@@ -62,8 +62,8 @@ struct SessionSummary: Equatable {
         ?? context.folders.map { Self.title(of: $0, inOrderOf: arrangement.sourceRoles) }
         ?? Self.title(of: arrangement.sourceRoles.compactMap { session.inputs[$0] })
       self.changes =
-        if let imageChanges {
-          imageChanges
+        if let otherChanges {
+          otherChanges
         } else {
           [
             countsChanges
@@ -207,6 +207,13 @@ struct SessionSummary: Equatable {
       case .removed, nil: deletions += 1
       }
     }
+    return changeKinds(additions: additions, edits: edits, deletions: deletions)
+      ?? (isRenamed ? renamedWithoutChanges : noChanges)
+  }
+
+  /// The changes by kind, such as "4 additions · 3 changes · 1 deletion", with only the kinds
+  /// there are, or `nil` without any.
+  static func changeKinds(additions: Int, edits: Int, deletions: Int) -> String? {
     let parts = [
       additions > 0
         ? String(
@@ -222,8 +229,7 @@ struct SessionSummary: Equatable {
           comment: "Subtitle: the blocks of lines a comparison deletes, such as 1 deletion.") : nil,
     ]
     let kinds = parts.compactMap(\.self)
-    guard !kinds.isEmpty else { return isRenamed ? renamedWithoutChanges : noChanges }
-    return kinds.joined(separator: separator)
+    return kinds.isEmpty ? nil : kinds.joined(separator: separator)
   }
 
   /// What the subtitle says when a file moved and its sides do not differ.

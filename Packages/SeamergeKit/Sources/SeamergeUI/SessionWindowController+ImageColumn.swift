@@ -179,7 +179,7 @@ extension SessionWindowController {
     guard canPerform(.showOtherSide), let images = phase.images, images.columnImages != shown
     else {
       // The control keeps showing what the column shows.
-      showImageInfoInHeaders()
+      showFileInfoInHeaders()
       return
     }
     showInColumn(shown, of: images)

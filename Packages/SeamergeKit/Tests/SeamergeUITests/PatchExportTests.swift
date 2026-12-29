@@ -200,12 +200,12 @@ import Testing
     #expect(!compared.contains { $0.path == "LICENSE" }, "Identical files are left out")
   }
 
-  @Test func collectionOfFilesThatCannotBeShownWritesOnlyThatTheyDiffer() async throws {
+  @Test func collectionOfFilesThatAreNotTextWritesOnlyThatTheyDiffer() async throws {
     let folder = try SampleCollections.folder()
     let image = try SampleCollections.file("logo.png", old: "\u{0}old", new: "\u{0}new", in: folder)
     let collection = FileCollection(files: [image])
     let controller = try await Windows.controller(for: collection)
-    try #require(controller.phase.unavailable != nil)
+    try #require(controller.phase.hex != nil)
 
     #expect(controller.canPerform(.copyPatch))
     #expect(await controller.copyPatchToPasteboard())

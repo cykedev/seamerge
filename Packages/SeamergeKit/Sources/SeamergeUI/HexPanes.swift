@@ -1,0 +1,430 @@
+import AppKit
+import ByteCompare
+import MergeModel
+import PaneKit
+import TextBasics
+
+/// What the panes of bytes of a window tell the window.
+@MainActor
+protocol HexPanesDelegate: AnyObject {
+  /// The current change or the collapsed runs changed, which changes what the window says.
+  func hexPanesDidChange(_ panes: HexPanes)
+
+  /// The bytes of `side` can no longer be read for `error`: the file is another one since, and has
+  /// to be compared anew, or the window says why it cannot show them.
+  func hexPanes(_ panes: HexPanes, cannotReadBytesOf side: Side, because error: ByteCompareError)
+}
+
+/// The bytes of the two files of a comparison as a window shows them: a pane for each side, their
+/// common rows and scroll position, the current change, the collapsed runs of equal rows and the
+/// overview bar beside the pane on the right.
+///
+/// The rows hold 16 bytes where both panes have the room, else 8; the byte at the top stays there
+/// as that changes. The file on the left is the ruler that the rows begin at round offsets of.
+@MainActor
+final class HexPanes {
+  /// The bytes of the sides and how they differ.
+  let sides: HexSides
+
+  /// The pane of each side, by role.
+  let panes: [Role: HexPaneView]
+
+  /// The side on the left.
+  private(set) var leadingSide: Side
+
+  /// Learns what changes; the panes do not retain it.
+  weak var delegate: (any HexPanesDelegate)?
+
+  /// The index of the current change, if there is one.
+  private(set) var current: Int?
+
+  /// How the bytes differ, with the leading side as the old one.
+  private var comparison: ByteComparison
+
+  /// The rows as the panes show them now.
+  private var layout: HexLayout
+
+  /// Which runs of equal rows are collapsed.
+  private var collapsing = HexCollapsing()
+
+  /// The runs of the layout that hide behind bars now, found once for each change of the rows
+  /// rather than whenever a menu or the footer asks, since a file may have a million.
+  private var hiddenRuns: [HexLayout.Run] = []
+
+  /// How many equal bytes the bars hide in all.
+  private(set) var hiddenByteCount = 0
+
+  private let overviewBar = OverviewBar()
+  private var overview: HexOverview
+
+  /// The rows of each side, which its pane draws.
+  private(set) var rows: [Side: HexSideRows] = [:]
+
+  /// The bytes of each side that has a file, as they are read for the rows in view.
+  private let windows: [Side: ByteWindow]
+
+  /// No change is ever a conflict; kept once, since a file may have a million changes.
+  private let isOpenConflict: [Bool]
+
+  /// Whether a pane follows the other, or both move to new rows, during which neither leads.
+  private var isMoving = false
+
+  /// Whether bytes in view could not be read, which the window hears once; their rows stay empty,
+  /// since bytes that another app wrote belong to no comparison yet.
+  private(set) var hasFailed = false
+
+  /// The comparison of the files anew after one of them changed, while it runs; it ends once the
+  /// window shows something else.
+  var comparingAnew: Task<Result<HexSides, SessionLoadingError>, Never>?
+
+  /// Creates the panes of `sides` with `leadingSide` on the left, drawn with `theme`.
+  init(sides: HexSides, leadingSide: Side, theme: Theme) {
+    self.sides = sides
+    self.leadingSide = leadingSide
+    panes = Dictionary(
+      uniqueKeysWithValues: Side.allCases.map { ($0.role, HexPaneView(theme: theme)) })
+    windows = Dictionary(
+      uniqueKeysWithValues: Side.allCases.compactMap { side in
+        sides[side].map { (side, ByteWindow($0)) }
+      })
+    isOpenConflict = Array(repeating: false, count: sides.comparison.changes.count)
+    comparison = leadingSide == .a ? sides.comparison : sides.comparison.swapped
+    layout = Self.layout(
+      of: sides, as: comparison, leadingSide: leadingSide, width: HexLayouts.widths.narrow)
+    overview = Self.overview(of: layout, leadingSide: leadingSide)
+    overviewBar.theme = theme
+    overviewBar.delegate = self
+    for pane in panes.values {
+      pane.delegate = self
+    }
+    takeSides()
+  }
+
+  // MARK: Rows
+
+  /// The rows of `sides`, which `comparison` compares with `leadingSide` as the old one, of `width`
+  /// cells: those that came with the sides, or for the other order laid out now.
+  private static func layout(
+    of sides: HexSides, as comparison: ByteComparison, leadingSide: Side, width: Int
+  ) -> HexLayout {
+    guard leadingSide == .a else { return HexLayout(comparison, width: width) }
+    return width == HexLayouts.widths.wide ? sides.layouts.wide : sides.layouts.narrow
+  }
+
+  private static func overview(of layout: HexLayout, leadingSide: Side) -> HexOverview {
+    HexOverview(
+      layout, leadingStyle: .tinted(leadingSide.role.colorRole),
+      trailingStyle: .tinted(leadingSide.other.role.colorRole),
+      text: HexChangeText(changes: layout.changes))
+  }
+
+  /// Gives each side its rows, as it stands on the left or the right, and the pane on the right the
+  /// overview bar.
+  private func takeSides() {
+    rows = Dictionary(
+      uniqueKeysWithValues: Side.allCases.map { side in
+        let rows = HexSideRows(
+          layout: layout, isLeading: side == leadingSide, style: .tinted(side.role.colorRole),
+          own: windows[side], other: windows[side.other],
+          name: { [weak self] in self?.name(ofChange: $0) ?? "" },
+          didFail: { [weak self] in self?.reportFailure(of: side, because: $0) })
+        return (side, rows)
+      })
+    panes[leadingSide.role]?.overviewBar = nil
+    panes[leadingSide.other.role]?.overviewBar = overviewBar
+    showRows()
+  }
+
+  /// Shows the rows of the layout in both panes, with the runs that are collapsed now, and the
+  /// changes in the overview bar.
+  private func showRows() {
+    hiddenRuns = layout.runs.filter(collapsing.hides)
+    hiddenByteCount = hiddenRuns.reduce(0) { $0 + $1.byteCount }
+    let grid = HexRowGrid(
+      rowCount: layout.rows.count, bytesPerRow: layout.width,
+      largestOffset: max(sides.comparison.oldCount, sides.comparison.newCount) - 1,
+      collapsedRuns: hiddenRuns.map { CollapsedRun(rows: $0.rows) })
+    isMoving = true
+    defer { isMoving = false }
+    for (side, rows) in rows {
+      rows.layout = layout
+      rows.current = current
+      panes[side.role]?.show(rows, on: grid)
+    }
+    overviewBar.marks = overview.marks
+    overviewBar.currentBlock = current.map(overview.block(ofChange:))
+  }
+
+  /// Lays the rows out in the width that both panes have the room for, and lets them scroll
+  /// sideways as far as the narrower one needs.
+  private func fitRows() {
+    let shown = panes.values.filter { $0.bounds.width > 0 }
+    guard shown.count == panes.count else { return }
+    let fits = shown.allSatisfy { $0.overhang(ofRowsWith: HexLayouts.widths.wide) == 0 }
+    let width = fits ? HexLayouts.widths.wide : HexLayouts.widths.narrow
+    if width != layout.width {
+      keepingThePlace {
+        layout = Self.layout(of: sides, as: comparison, leadingSide: leadingSide, width: width)
+        overview = Self.overview(of: layout, leadingSide: leadingSide)
+        showRows()
+      }
+    }
+    let range = shown.map { $0.overhang(ofRowsWith: layout.width) }.max() ?? 0
+    for pane in shown {
+      pane.horizontalScrollRange = range
+    }
+  }
+
+  /// Draws the panes with `theme`, the byte at their top where it is.
+  func apply(_ theme: Theme) {
+    keepingThePlace {
+      overviewBar.theme = theme
+      for pane in panes.values {
+        pane.theme = theme
+      }
+      fitRows()
+    }
+  }
+
+  /// Puts the panes the other way round, with `side` on the left as the ruler of the rows.
+  func putOnTheLeft(_ side: Side) {
+    guard side != leadingSide else { return }
+    keepingThePlace {
+      leadingSide = side
+      comparison = comparison.swapped
+      layout = Self.layout(
+        of: sides, as: comparison, leadingSide: side, width: layout.width)
+      overview = Self.overview(of: layout, leadingSide: side)
+      takeSides()
+    }
+  }
+
+  // MARK: Place
+
+  /// The pane that leads as the window moves the panes; the other one follows.
+  private var leadingPane: HexPaneView? {
+    panes[leadingSide.role]
+  }
+
+  /// `place` of the files as they stand from left to right as a place in the old and the new one,
+  /// or the other way round.
+  private func turned(_ place: BytePlace) -> BytePlace {
+    leadingSide == .a ? place : place.swapped
+  }
+
+  /// The byte at the top of the panes, and how far they begin below the upper edge of its row, or
+  /// `nil` for empty files.
+  private var top: (place: BytePlace, fraction: Double)? {
+    guard let leadingPane, layout.rows.count > 0 else { return nil }
+    let position = leadingPane.topRow
+    let row = min(max(Int(position.rounded(.down)), 0), layout.rows.count - 1)
+    return (turned(layout.rows.place(ofRow: row)), position - Double(row))
+  }
+
+  /// Where the panes stand now, or `nil` for empty files.
+  var place: HexPlace? {
+    top.map { top in
+      HexPlace(
+        states: sides.states, current: current.map { turned(Self.start(of: layout.changes[$0])) },
+        top: top.place,
+        fraction: top.fraction, collapsesUnchangedRows: collapsing.collapsesUnchangedRows,
+        expandedRuns: layout.runs.filter { collapsing.expandedRuns.contains($0.changesBefore) }
+          .map { turned(layout.rows.place(ofRow: $0.rows.lowerBound)) })
+    }
+  }
+
+  /// Goes to `place`, where a window stood in the files before.
+  ///
+  /// The files may have changed since. If only one did, the offsets in the other one tell where the
+  /// place lies now, however many bytes came or went before it; if both did, about as many bytes of
+  /// both lie before it as did then. The current change is the first one that reaches as far as it
+  /// did, or else the last one, and the top is the last row if there is no more.
+  func show(_ place: HexPlace) {
+    let place = currentPlace(of: place)
+    let changes = layout.changes
+    current = place.current.flatMap { current in
+      let index = changes.partitioningIndex { Self.end(of: $0) >= turned(current) }
+      return changes.isEmpty ? nil : min(index, changes.count - 1)
+    }
+    collapsing = HexCollapsing(
+      collapsesUnchangedRows: place.collapsesUnchangedRows,
+      expandedRuns: Set(
+        place.expandedRuns.map { run in
+          changes.partitioningIndex { Self.start(of: $0) > turned(run) }
+        }))
+    showRows()
+    scroll(to: place.top, fraction: place.fraction)
+  }
+
+  /// Where `place` lies in the files as they are now, if only one of them changed since.
+  private func currentPlace(of place: HexPlace) -> HexPlace {
+    switch sides.onlyUnchangedSide(since: place.states) {
+    case .a:
+      return place.moved(by: sides.comparison.currentPlace)
+    case .b:
+      let comparison = sides.comparison.swapped
+      return place.moved { comparison.currentPlace(of: $0.swapped).swapped }
+    case nil:
+      return place
+    }
+  }
+
+  private static func start(of change: ByteChange) -> BytePlace {
+    BytePlace(old: change.old.lowerBound, new: change.new.lowerBound)
+  }
+
+  private static func end(of change: ByteChange) -> BytePlace {
+    BytePlace(old: change.old.upperBound, new: change.new.upperBound)
+  }
+
+  /// Moves the panes at once so that they begin `fraction` of a row below the upper edge of the
+  /// row that holds `top`.
+  private func scroll(to top: BytePlace, fraction: Double) {
+    guard let leadingPane, layout.rows.count > 0 else { return }
+    leadingPane.scroll(toTopRow: Double(layout.rows.row(at: turned(top))) + fraction)
+    // Where the leading pane stood there already, the other one may not have moved along.
+    hexPaneDidScroll(leadingPane)
+  }
+
+  /// Keeps the byte at the top of the panes there while `body` changes their rows.
+  private func keepingThePlace(_ body: () -> Void) {
+    let top = top
+    body()
+    if let top {
+      scroll(to: top.place, fraction: top.fraction)
+    }
+  }
+
+  // MARK: Changes
+
+  /// How many changes the files have.
+  var changeCount: Int {
+    isOpenConflict.count
+  }
+
+  /// Where the jumps of the Go menu lead from the current change.
+  var navigation: BlockNavigation {
+    BlockNavigation(isOpenConflict: isOpenConflict, current: current)
+  }
+
+  /// Makes the change at `index` current and moves its start to the reading line with `motion`, as
+  /// far as the rows allow.
+  func showChange(_ index: Int, motion: PaneView.ScrollMotion) {
+    setCurrent(index)
+    guard let leadingPane else { return }
+    let scrollView = leadingPane.scrollView
+    let start = leadingPane.verticalSpan(ofRows: layout.rows.rows(ofChange: index)).lowerBound
+    let y = start - Theme.readingLine * scrollView.contentView.bounds.height
+    scrollView.move(
+      to: CGPoint(
+        x: scrollView.contentView.bounds.minX,
+        y: min(max(y, 0), leadingPane.verticalScrollRange).rounded()),
+      motion: motion)
+  }
+
+  private func setCurrent(_ index: Int?) {
+    guard index != current else { return }
+    current = index
+    for rows in rows.values {
+      rows.current = index
+    }
+    for pane in panes.values {
+      pane.redrawRows()
+    }
+    overviewBar.currentBlock = index.map(overview.block(ofChange:))
+  }
+
+  /// What VoiceOver says for the change at `index`, such as “Change 3 of 4, offset AB0, 12 bytes
+  /// added: 5F 00 5F 05, and 8 more”.
+  func name(ofChange index: Int) -> String {
+    func bytes(of side: Side) -> (Range<Int>) -> [UInt8]? {
+      { [windows] range in
+        do {
+          return try range.map { try windows[side]?.byte(at: $0) ?? 0 }
+        } catch {
+          return nil
+        }
+      }
+    }
+    return HexChangeText(changes: layout.changes).name(
+      of: index, oldBytes: bytes(of: leadingSide), newBytes: bytes(of: leadingSide.other))
+  }
+
+  // MARK: Collapsing
+
+  /// Whether a run of equal rows is collapsed, which Show All Lines expands.
+  var canExpandRuns: Bool {
+    !hiddenRuns.isEmpty
+  }
+
+  /// Whether a run of equal rows is expanded, which Collapse Unchanged Lines collapses.
+  var canCollapseRuns: Bool {
+    hiddenRuns.count < layout.runs.count
+  }
+
+  /// Shows every row.
+  func expandAllRuns() {
+    changeCollapsing { $0.expandAll() }
+  }
+
+  /// Hides every long run of equal rows behind its bar.
+  func collapseAllRuns() {
+    changeCollapsing { $0.collapseAll() }
+  }
+
+  private func changeCollapsing(_ change: (inout HexCollapsing) -> Void) {
+    keepingThePlace {
+      change(&collapsing)
+      showRows()
+    }
+    delegate?.hexPanesDidChange(self)
+  }
+
+  /// Tells the window once, after the drawing that met it, why the bytes of `side` cannot be read.
+  private func reportFailure(of side: Side, because error: ByteCompareError) {
+    guard !hasFailed else { return }
+    hasFailed = true
+    Task { delegate?.hexPanes(self, cannotReadBytesOf: side, because: error) }
+  }
+
+  /// Ends the comparison of the files anew, as the window goes on to something else.
+  func close() {
+    comparingAnew?.cancel()
+  }
+}
+
+extension HexPanes: HexPaneViewDelegate {
+  /// Moves the other pane to where `pane` stands now.
+  func hexPaneDidScroll(_ pane: HexPaneView) {
+    guard !isMoving else { return }
+    isMoving = true
+    defer { isMoving = false }
+    for other in panes.values where other !== pane {
+      other.scroll(to: pane.scrollView.contentView.bounds.origin)
+    }
+  }
+
+  func hexPaneDidResize(_ pane: HexPaneView) {
+    fitRows()
+  }
+
+  /// Makes the change that `row` belongs to current; the panes stay where they are.
+  func hexPane(_ pane: HexPaneView, didClickRow row: Int) {
+    guard let change = layout.rows[row].change?.index, change != current else { return }
+    setCurrent(change)
+    delegate?.hexPanesDidChange(self)
+  }
+
+  func hexPane(_ pane: HexPaneView, didAskToExpandRun index: Int) {
+    let run = hiddenRuns[index]
+    changeCollapsing { $0.expand(run) }
+  }
+}
+
+extension HexPanes: OverviewBarDelegate {
+  /// Makes the change of the mark current; the bar has scrolled there already.
+  func overviewBar(_ overviewBar: OverviewBar, didSelectBlock block: Int) {
+    setCurrent(overview.change(ofBlock: block))
+    delegate?.hexPanesDidChange(self)
+  }
+}

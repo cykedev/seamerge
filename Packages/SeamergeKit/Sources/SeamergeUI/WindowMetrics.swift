@@ -44,6 +44,9 @@ enum WindowMetrics {
   /// The height of the line below the result header that says Git no longer waits.
   static let noticeHeight: CGFloat = 24
 
+  /// The room above and below the text of the line above the bytes of files.
+  static let hexNoteInset: CGFloat = 4
+
   /// The distance between the title of a pop-up menu in a header and its chevron.
   static let menuIndicatorSpacing: CGFloat = 2
 

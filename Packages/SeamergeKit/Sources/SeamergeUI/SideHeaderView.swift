@@ -49,7 +49,8 @@ struct SideHeaderView: View {
 
 /// What a header says about a side: its badge, its real name and role, or the role alone where
 /// both sides share the name, whether its file has unsaved changes, and its line endings and
-/// encoding where they differ from the other sides, or the size and format of its image.
+/// encoding where they differ from the other sides, or the size and format of its image or the
+/// size of its file.
 ///
 /// In a merge of images, the name goes first: the size and format of the image show whole, or
 /// not at all where the name needs the room, so that no number is cut.
@@ -116,6 +117,12 @@ struct SideNamesView: View {
           Text(
             "Differs from the encoding of the other files", bundle: .module,
             comment: "Help tag of the encoding in a header, shown only where it differs."))
+    }
+    if let sizeSummary = header.sizeSummary {
+      Text(sizeSummary)
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .layoutPriority(1)
     }
     if showingImageSummary, let imageSummary = header.imageSummary {
       Text(imageSummary)

@@ -135,13 +135,15 @@ final class SessionToolbar: NSObject {
   ///   - lineArrangement: How the lines are laid out now.
   ///   - showsImages: Whether the window shows images in place of the lines, which the help tag of
   ///     the single column names.
+  ///   - showsBytes: Whether the window shows bytes in place of the lines, which have a single
+  ///     arrangement, so that the choice hides.
   ///   - canShow: Whether the lines can be laid out in an arrangement now.
   ///   - imageView: How the window shows its images, or `nil` while it shows lines; the choice
   ///     of the view of images then takes the place of the choice of the arrangement.
   ///   - isValid: Whether a command can act now.
   func update(
     count: Count, isComparing: Bool, lineArrangement: LineArrangement, showsImages: Bool,
-    canShow: (LineArrangement) -> Bool, imageView: ImageView?,
+    showsBytes: Bool, canShow: (LineArrangement) -> Bool, imageView: ImageView?,
     isValid: (SessionCommand) -> Bool
   ) {
     countLabel.stringValue = isComparing ? Self.comparingText : Self.countText(count)
@@ -173,7 +175,7 @@ final class SessionToolbar: NSObject {
     }
     if let group = items[.lineArrangement] as? NSToolbarItemGroup {
       // The choice of the view of images stands in for the arrangement while it is there.
-      group.isHidden = imageView != nil && viewGroup != nil
+      group.isHidden = showsBytes || imageView != nil && viewGroup != nil
       group.selectedIndex = arrangements.firstIndex(of: lineArrangement) ?? -1
       for (subitem, arrangement) in zip(group.subitems, arrangements) {
         subitem.isEnabled = canShow(arrangement)

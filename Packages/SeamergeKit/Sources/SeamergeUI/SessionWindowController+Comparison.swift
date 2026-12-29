@@ -132,6 +132,10 @@ extension SessionWindowController {
     if let images = phase.images {
       placeImages(images)
     }
+    if let hex = phase.hex {
+      hex.putOnTheLeft(presentation.arrangement.leadingSide)
+      placeHexPanes(of: hex)
+    }
     sessionDidChange()
     stateDidChange()
     announceOutcome(of: .swapSides)

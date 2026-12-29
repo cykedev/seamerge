@@ -260,7 +260,7 @@ import Testing
     #expect(labels.contains("README.md, Modified"))
   }
 
-  @Test func fileThatCannotBeComparedSaysWhyAndTheNextOneShowsItsLines() async throws {
+  @Test func fileThatIsNotTextShowsItsBytesAndTheNextOneItsLines() async throws {
     let folder = try SampleCollections.folder()
     var files = try SampleCollections.commit(in: folder)
     let binary = folder.appending(path: "logo.png")
@@ -273,12 +273,12 @@ import Testing
 
     controller.showFile(at: 1)
     await controller.fileLoad?.value
-    #expect(controller.phase.unavailable != nil)
+    #expect(controller.phase.hex != nil)
     #expect(controller.canPerform(.nextFile))
     controller.showFile(at: 2)
     await controller.fileLoad?.value
 
-    #expect(controller.phase.unavailable == nil)
+    #expect(controller.phase.hex == nil)
     #expect(controller.layout.sourcePanes.allSatisfy { !$0.pane.isHidden })
   }
   /// A file shows fewer changes than when the window last showed it, as after another comparison

@@ -49,7 +49,8 @@ extension SessionWindowController {
         automaticTitle: SyntaxChoice.automatic.title(detected: detectedLanguage),
         canChooseSyntax: canChooseSyntax,
         showsSingleColumn: presentation.lineArrangement == .singleColumn,
-        hiddenLineCount: presentation.hiddenLineCount))
+        hidden: phase.hex.map { .bytes($0.hiddenByteCount) }
+          ?? .lines(presentation.hiddenLineCount)))
   }
 
   /// The state of `toggle`, as the main menu shows it with a checkmark or a title.

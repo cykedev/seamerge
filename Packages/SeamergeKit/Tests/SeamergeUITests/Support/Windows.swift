@@ -17,7 +17,8 @@ enum Windows {
   ///
   /// Windows that share `syntaxChoices` find the languages chosen in each other. A switch of the
   /// comparison compares anew with `recompute`, if given, else as the app does. The window waits
-  /// with `pauseBetweenLooks` for changed files to be at rest, which by default takes no time.
+  /// with `pauseBetweenLooks` for changed files to be at rest, which by default takes no time, and
+  /// compares changed files that are not text anew with `compareBytes`.
   static func controller(
     for session: Session, content: SessionWindowContent = .lines(keepingWorkIn: nil),
     context: SessionContext = SessionContext(),
@@ -26,12 +27,15 @@ enum Windows {
     undoManager: UndoManager = UndoManager(), settings: UserSettings = .private(),
     syntaxChoices: SyntaxChoices = SyntaxChoices(),
     recompute: ComparisonSwitcher.Recomputing? = nil,
-    pauseBetweenLooks: @escaping DiskWatch.Pause = {}
+    compareBytes: @escaping HexSides.Comparing = HexSides.standardComparing,
+    pauseBetweenLooks: @escaping DiskWatch.Pause = {}, window: SessionWindow = SessionWindow()
   ) throws -> SessionWindowController {
     WindowAnimations.turnOff()
     TransparentWindows.turnOn()
     var environment = SessionWindowEnvironment.recording(
-      options: options, workspace: workspace, prompts: prompts, syntaxChoices: syntaxChoices)
+      options: options, workspace: workspace, prompts: prompts, syntaxChoices: syntaxChoices,
+      window: window)
+    environment.compareBytes = compareBytes
     if let recompute {
       environment.recompute = recompute
     }
@@ -459,7 +463,8 @@ extension Windows {
     settings: UserSettings = .private(), window: SessionWindow = SessionWindow(),
     prompts: PromptRecorder = PromptRecorder(), fillsFirstFile: Bool = true,
     patch: PatchCopy? = nil, sideLabels: SideLabels = SideLabels(),
-    readFile: CollectionNavigator.Reading? = nil, searchFile: CollectionSearch.Searching? = nil
+    readFile: CollectionNavigator.Reading? = nil, searchFile: CollectionSearch.Searching? = nil,
+    compareBytes: @escaping HexSides.Comparing = HexSides.standardComparing
   ) async throws -> SessionWindowController {
     WindowAnimations.turnOff()
     TransparentWindows.turnOn()
@@ -467,6 +472,7 @@ extension Windows {
       collection, settings: settings, patch: patch, sideLabels: sideLabels)
     var environment = SessionWindowEnvironment.recording(
       options: options, prompts: prompts, window: window)
+    environment.compareBytes = compareBytes
     if let readFile {
       environment.readFile = readFile
     }

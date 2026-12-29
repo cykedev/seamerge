@@ -262,10 +262,12 @@ struct FinderServiceTests {
   @Test func filesThatCannotBeOpenedStandInTheSheetCompareFilesWithTheReason() async throws {
     let sandbox = try AppSandbox()
     let delegate = makeDelegate(in: sandbox)
-    let binary = try sandbox.file("image.png", "\u{0}\u{1}PNG\u{0}")
+    let locked = try sandbox.file("locked.txt")
     let text = try sandbox.file("text.txt")
+    try FileManager.default.setAttributes(
+      [.posixPermissions: 0], ofItemAtPath: locked.path(percentEncoded: false))
 
-    await delegate.compare(.comparison(FileComparison(left: binary, right: text)))
+    await delegate.compare(.comparison(FileComparison(left: locked, right: text)))
 
     let window = try #require(delegate.welcomeWindowController?.window)
     defer { window.close() }
@@ -276,7 +278,7 @@ struct FinderServiceTests {
     let alert = try #require(sheet.attachedSheet)
     #expect(window.isVisible)
     #expect(fileFields(in: window).map(\.label) == ["Left", "Right"])
-    #expect(fileFields(in: window).first?.value == fileFieldValue(of: binary))
+    #expect(fileFields(in: window).first?.value == fileFieldValue(of: locked))
     #expect(delegate.coordinator.windowControllers.isEmpty)
     #expect(delegate.recentComparisons.comparisons.isEmpty)
     #expect(sandbox.presenter.errors.isEmpty)

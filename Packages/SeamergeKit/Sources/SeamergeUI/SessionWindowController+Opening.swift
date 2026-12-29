@@ -78,11 +78,11 @@ extension SessionWindowController {
   /// A longer one opens with the headers of the files and empty panes, which fill once it is
   /// ready; should it then fail, the window says why in place of the lines. Files that are not
   /// text but images, or an image and a missing file, open as images, compared pixel by pixel,
-  /// wherever the comparison comes from: the welcome window, the Finder, the Dock or the command
-  /// line.
+  /// and any other files that are not text as their bytes, wherever the comparison comes from: the
+  /// welcome window, the Finder, the Dock or the command line.
   ///
-  /// - Throws: ``SessionLoadingError`` with the file that cannot be read or is not text and no
-  ///   image, or why the files cannot be compared if that is known before the window opens.
+  /// - Throws: ``SessionLoadingError`` with the file that cannot be read, or why the files cannot
+  ///   be compared if that is known before the window opens.
   public static func openDiff(
     old: SessionFile, new: SessionFile, mode: ComparisonMode, ignoring rules: [IgnoreRule] = [],
     context: SessionContext, undoManager: UndoManager, settings: UserSettings
@@ -101,7 +101,8 @@ extension SessionWindowController {
       }
     } catch .binaryFile(let url) {
       guard let images = await ImageSides.read(old: old, new: new) else {
-        throw .binaryFile(url)
+        return try await openHex(
+          old: old, new: new, context: context, undoManager: undoManager, settings: settings)
       }
       return try await SessionWindowController(
         images: images,

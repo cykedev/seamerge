@@ -60,9 +60,18 @@ enum FooterToggle: CaseIterable {
     }
   }
 
-  /// What VoiceOver says about the state of the toggle.
-  func accessibilityValue(in state: NSControl.StateValue) -> String {
+  /// What VoiceOver says about the state of the toggle, which collapses bytes rather than lines
+  /// if `ofBytes`.
+  func accessibilityValue(in state: NSControl.StateValue, ofBytes: Bool = false) -> String {
     switch (self, state) {
+    case (.collapsedLines, .mixed) where ofBytes:
+      String(
+        localized: "Some bytes shown", bundle: .module,
+        comment: "VoiceOver: the footer toggle of collapsed bytes while some runs are expanded.")
+    case (.collapsedLines, .off) where ofBytes:
+      String(
+        localized: "Every byte shown", bundle: .module,
+        comment: "VoiceOver: the footer toggle of collapsed bytes while no run is collapsed.")
     case (.collapsedLines, .mixed):
       String(
         localized: "Some lines shown", bundle: .module,
@@ -83,9 +92,14 @@ enum FooterToggle: CaseIterable {
   }
 
   /// The help tag of the toggle while it cannot act: what it does, and in parentheses why it
-  /// cannot now, where the window shows a single column or else has no lines.
-  func disabledHelp(showsSingleColumn: Bool) -> String {
+  /// cannot now, where the window shows a single column or else has no lines, or bytes if
+  /// `ofBytes`.
+  func disabledHelp(showsSingleColumn: Bool, ofBytes: Bool = false) -> String {
     switch self {
+    case .collapsedLines where ofBytes:
+      String(
+        localized: "Collapse unchanged bytes (no long runs in this file)", bundle: .module,
+        comment: "Help tag of the footer toggle of collapsed bytes in a file without long runs.")
     case .scrollSynchronization where showsSingleColumn:
       String(
         localized: "Synchronize scrolling (a single column scrolls alone)", bundle: .module,
@@ -114,9 +128,18 @@ enum FooterToggle: CaseIterable {
     }
   }
 
-  /// The help tag of the toggle in `state`: what a click does now.
-  func help(in state: NSControl.StateValue) -> String {
+  /// The help tag of the toggle in `state`: what a click does now, to bytes rather than lines if
+  /// `ofBytes`.
+  func help(in state: NSControl.StateValue, ofBytes: Bool = false) -> String {
     switch (self, state == .on) {
+    case (.collapsedLines, false) where ofBytes:
+      String(
+        localized: "Hide long runs of unchanged bytes behind a bar", bundle: .module,
+        comment: "Help tag of the footer toggle of collapsed bytes while runs can collapse.")
+    case (.collapsedLines, true) where ofBytes:
+      String(
+        localized: "Show every byte", bundle: .module,
+        comment: "Help tag of the footer toggle of collapsed bytes while every run is collapsed.")
     case (.invisibles, false):
       String(
         localized: "Show spaces, tabs and line endings", bundle: .module,

@@ -561,12 +561,12 @@ import UniformTypeIdentifiers
 
     let text = folder.appending(path: "notes.txt")
     try Data("text\n".utf8).write(to: text)
-    await #expect(throws: SessionLoadingError.binaryFile(old)) {
-      _ = try await SessionWindowController.openDiff(
-        old: SessionFile(url: old, label: "old.png"), new: SessionFile(url: text, label: "notes"),
-        mode: .exact, context: SessionContext(), undoManager: UndoManager(),
-        settings: .private())
-    }
+    let bytes = try await SessionWindowController.openDiff(
+      old: SessionFile(url: old, label: "old.png"), new: SessionFile(url: text, label: "notes"),
+      mode: .exact, context: SessionContext(), undoManager: UndoManager(),
+      settings: .private())
+    defer { bytes.window?.close() }
+    #expect(bytes.phase.images == nil && bytes.phase.hex != nil)
   }
 
   /// Three images chosen to merge in the welcome window, which names no file to save to, are

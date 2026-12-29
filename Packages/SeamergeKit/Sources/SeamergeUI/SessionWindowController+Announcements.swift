@@ -50,6 +50,14 @@ extension SessionWindowController {
       return Self.switchedText(command.title, isOn: isOn)
     case .toggleIgnoreRules:
       return Self.counted(Self.switchedText(command.title, isOn: usesIgnoreRules), count: countText)
+    case .showAllLines where phase.hex != nil:
+      return String(
+        localized: "All bytes shown", bundle: .module,
+        comment: "VoiceOver after View > Show All Lines while the window shows bytes.")
+    case .collapseUnchangedLines where phase.hex != nil:
+      return String(
+        localized: "Unchanged bytes collapsed", bundle: .module,
+        comment: "VoiceOver after View > Collapse Unchanged Lines while the window shows bytes.")
     case .showAllLines:
       return String(
         localized: "All lines shown", bundle: .module,

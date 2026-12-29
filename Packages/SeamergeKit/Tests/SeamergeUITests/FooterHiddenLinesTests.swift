@@ -213,7 +213,7 @@ import Testing
           ($0, SessionFooterView.State.Toggle(state: .off, isEnabled: true))
         }),
       syntaxChoice: .automatic, language: "Swift", automaticTitle: "Automatic (Swift)",
-      canChooseSyntax: true, showsSingleColumn: false, hiddenLineCount: hiddenLineCount)
+      canChooseSyntax: true, showsSingleColumn: false, hidden: .lines(hiddenLineCount))
   }
 
   /// A patch of a file of more than 42 lines with a hunk from line 5 to 24, whose 14 lines after

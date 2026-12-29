@@ -10,6 +10,9 @@ import SyntaxKit
 /// on their changes, the slider of the tolerance with its name and value, and at the trailing end
 /// how images of different sizes line up and how large they show with the buttons of the zoom.
 ///
+/// While the window shows bytes, it shows the toggle that collapses equal rows and how many bytes
+/// they hide.
+///
 /// It answers how the files are compared and shown now, and changes that quickly. Every entry
 /// sends the action of a command of the window, which the main menu offers with its key
 /// equivalent as well; the footer keeps no state of its own and shows what the window tells it.
@@ -71,8 +74,22 @@ final class SessionFooterView: NSView {
     /// Whether the window shows a single column, in which some toggles cannot act.
     var showsSingleColumn: Bool
 
-    /// How many lines of the files the bars of unchanged lines hide, in all.
-    var hiddenLineCount: Int
+    /// What the bars of unchanged lines or bytes hide, in all.
+    var hidden: Hidden
+
+    /// The number of lines or bytes that bars hide.
+    enum Hidden: Equatable {
+      /// Lines of the files, which the window shows.
+      case lines(Int)
+
+      /// Bytes of the files, which the window shows in place of their lines.
+      case bytes(Int)
+    }
+
+    /// Whether the window shows bytes, on which only the toggle of the collapsed runs acts.
+    var showsBytes: Bool {
+      if case .bytes = hidden { true } else { false }
+    }
 
     /// The state of a toggle.
     struct Toggle: Equatable {
@@ -475,10 +492,11 @@ final class SessionFooterView: NSView {
     }
     comparisonButton.isEnabled = state.canChangeMode
     let showsImages = state.imageZoom != nil
-    comparisonButton.isHidden = showsImages
-    syntaxButton.isHidden = showsImages
-    for (_, button) in toggleButtons {
-      button.isHidden = showsImages
+    let showsLines = !showsImages && !state.showsBytes
+    comparisonButton.isHidden = !showsLines
+    syntaxButton.isHidden = !showsLines
+    for (toggle, button) in toggleButtons {
+      button.isHidden = !showsLines && !(state.showsBytes && toggle == .collapsedLines)
     }
     for item in syntaxButton.itemArray {
       guard let choice = SyntaxChoice(item: item) else { continue }
@@ -502,15 +520,17 @@ final class SessionFooterView: NSView {
       button.action = toggle.command(in: toggleState.state).action
       button.toolTip =
         toggleState.isEnabled
-        ? toggle.help(in: toggleState.state)
-        : toggle.disabledHelp(showsSingleColumn: state.showsSingleColumn)
-      button.setAccessibilityValueDescription(toggle.accessibilityValue(in: toggleState.state))
+        ? toggle.help(in: toggleState.state, ofBytes: state.showsBytes)
+        : toggle.disabledHelp(
+          showsSingleColumn: state.showsSingleColumn, ofBytes: state.showsBytes)
+      button.setAccessibilityValueDescription(
+        toggle.accessibilityValue(in: toggleState.state, ofBytes: state.showsBytes))
     }
     // Controls of images that the footer has not made yet need no hiding.
     if state.showsAnyImageControl || madeImageControls != nil {
       showImageControls(state)
     }
-    showHiddenLines(state.hiddenLineCount)
+    show(state.hidden)
     needsLayout = true
   }
 
@@ -557,20 +577,40 @@ final class SessionFooterView: NSView {
     }
   }
 
-  /// Shows that `count` lines are collapsed, and nothing while none is.
-  private func showHiddenLines(_ count: Int) {
-    hiddenLinesLabel.stringValue =
-      count > 0
-      ? String(
-        localized: "\(count) Lines Hidden", bundle: .module,
-        comment: "Footer: how many unchanged lines the bars hide in all, such as 51 Lines Hidden.")
-      : ""
-    setAccessibilityValue(
-      count > 0
-        ? String(
-          localized: "\(count) lines hidden", bundle: .module,
-          comment: "VoiceOver: the value of the footer, how many unchanged lines are collapsed.")
-        : nil)
+  /// Shows how many lines or bytes are collapsed, and nothing while none is.
+  private func show(_ hidden: State.Hidden) {
+    let texts: (label: String, value: String?) =
+      switch hidden {
+      case .lines(0), .bytes(0): ("", nil)
+      case .lines(let count):
+        (
+          String(
+            localized: "\(count) Lines Hidden", bundle: .module,
+            comment:
+              "Footer: how many unchanged lines the bars hide in all, such as 51 Lines Hidden."),
+          String(
+            localized: "\(count) lines hidden", bundle: .module,
+            comment: "VoiceOver: the value of the footer, how many unchanged lines are collapsed.")
+        )
+      case .bytes(let count):
+        (
+          String(
+            localized: "\(count) Bytes Hidden", bundle: .module,
+            comment:
+              "Footer: how many unchanged bytes the bars hide in all, such as 2,576 Bytes Hidden."),
+          String(
+            localized: "\(count) bytes hidden", bundle: .module,
+            comment: "VoiceOver: the value of the footer, how many unchanged bytes are collapsed.")
+        )
+      }
+    hiddenLinesLabel.stringValue = texts.label
+    setAccessibilityValue(texts.value)
+  }
+
+  /// Whether the footer shows of its controls only the toggle of the collapsed runs, as beside
+  /// bytes.
+  private var showsCollapsingAlone: Bool {
+    comparisonButton.isHidden && !showsImageControls
   }
 
   /// The narrowest the footer gets with everything in view: the pop-up buttons at the width of
@@ -583,6 +623,7 @@ final class SessionFooterView: NSView {
       return WindowMetrics.footerInset * 2 + spotlightWidth + toleranceWidth + alignmentWidth
         + zoomWidth
     }
+    guard !showsCollapsingAlone else { return WindowMetrics.footerInset * 2 + toggleWidth }
     return WindowMetrics.footerInset * 2 + comparisonButton.intrinsicContentSize.width
       + WindowMetrics.footerPopUpSpacing + syntaxButtonWidth + WindowMetrics.footerGroupSpacing
       + togglesWidth
@@ -592,6 +633,15 @@ final class SessionFooterView: NSView {
     super.layout()
     guard !showsImageControls else {
       layOutImageControls()
+      return
+    }
+    guard !showsCollapsingAlone else {
+      if let button = button(of: .collapsedLines) {
+        place(
+          button, x: WindowMetrics.footerInset, width: toggleWidth,
+          height: comparisonButton.intrinsicContentSize.height)
+      }
+      layOutHiddenLines()
       return
     }
     var room =

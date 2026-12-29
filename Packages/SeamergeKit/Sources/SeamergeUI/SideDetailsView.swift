@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The details of a side in the popover of its header: the commit it comes from, its author and
 /// date, where the file was read from, its encoding, and how its lines end, or the facts of its
-/// image.
+/// image or its size.
 struct SideDetailsView: View {
   let header: SideHeader
   let theme: Theme
@@ -39,7 +39,13 @@ struct SideDetailsView: View {
           Text(
             "File", bundle: .module, comment: "Details of a side: where the file was read from."),
           value: header.details.location)
-        if header.image == nil, let encoding = header.details.encoding {
+        if let exactSize = header.exactSize {
+          row(
+            Text(
+              "File Size", bundle: .module, comment: "Details of a side: the length of its file."),
+            value: exactSize)
+        }
+        if header.image == nil, header.byteCount == nil, let encoding = header.details.encoding {
           row(
             Text("Encoding", bundle: .module, comment: "Details of a side: UTF-8 and the like."),
             value: encoding.name)
@@ -79,7 +85,7 @@ struct SideDetailsView: View {
         value: compositionText)
     }
     row(
-      Text("File Size", bundle: .module, comment: "Details of an image: the length of its file."),
+      Text("File Size", bundle: .module, comment: "Details of a side: the length of its file."),
       value: image.fileSizeText)
     row(
       Text("Format", bundle: .module, comment: "Details of an image: its format."),

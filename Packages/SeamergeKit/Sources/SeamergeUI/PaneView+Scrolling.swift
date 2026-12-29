@@ -54,24 +54,31 @@ extension PaneView {
   ///   at its bottom.
   func scroll(toPlaceRowAtReadingLine row: Int, fraction: CGFloat = 0, motion: ScrollMotion) {
     guard let scrollView = documentView.enclosingScrollView else { return }
-    let clipView = scrollView.contentView
-    let visible = clipView.bounds
+    let visible = scrollView.contentView.bounds
     let range = max(documentView.frame.height - visible.height, 0)
     let span = verticalSpan(ofRows: row..<row + 1)
     let y =
       span.lowerBound + fraction * (span.upperBound - span.lowerBound) - Theme.readingLine
       * visible.height
-    let origin = CGPoint(x: visible.minX, y: min(max(y, 0), range).rounded())
+    scrollView.move(
+      to: CGPoint(x: visible.minX, y: min(max(y, 0), range).rounded()), motion: motion)
+  }
+}
+
+extension NSScrollView {
+  /// Moves the top left corner of the visible part to `origin`, as given, with `motion`.
+  func move(to origin: CGPoint, motion: PaneView.ScrollMotion) {
+    let visible = contentView.bounds
     guard origin != visible.origin else { return }
     let windowHeight = window?.contentLayoutRect.height ?? visible.height
     if motion == .glideWithinAWindowHeight && abs(origin.y - visible.minY) <= windowHeight {
       NSAnimationContext.runAnimationGroup { context in
-        context.duration = Self.glideDuration
-        clipView.animator().setBoundsOrigin(origin)
+        context.duration = PaneView.glideDuration
+        contentView.animator().setBoundsOrigin(origin)
       }
     } else {
-      clipView.scroll(to: origin)
-      scrollView.reflectScrolledClipView(clipView)
+      contentView.scroll(to: origin)
+      reflectScrolledClipView(contentView)
     }
   }
 }

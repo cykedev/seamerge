@@ -77,6 +77,10 @@ struct SideHeader: Equatable {
   /// header names its size and format quietly, and its popover the rest.
   var image: ImageInfo?
 
+  /// The number of bytes of the file, while the pane shows them; the header says its size
+  /// quietly, and its popover to the byte.
+  var byteCount: Int?
+
   /// Whether a merge of images takes the file of the side as its result, or `nil` in any other
   /// window.
   var resultChoice: ResultChoice?
@@ -145,12 +149,15 @@ struct SideHeader: Equatable {
     differingLineEndingStyle = session.lineEndingsDiffer ? file.lineEndingStyle : nil
     let encodings = Set(session.inputs.values.compactMap(\.encoding))
     differingEncoding = encodings.count > 1 ? file.encoding : nil
+    let isMissing = file.url.map { FileOrigin(url: $0) == .missing } ?? false
     details = Details(
       commit: side?.commit,
       location: file.url.flatMap { url in
         context.holdsCopy(at: url) ? nil : url.path(percentEncoded: false)
       } ?? file.label,
-      lineEndingStyle: file.lineEndingStyle, encoding: file.encoding)
+      lineEndingStyle: file.lineEndingStyle,
+      // A missing side has no bytes that an encoding could tell of.
+      encoding: isMissing ? nil : file.encoding)
   }
 
   /// What the header shows in bold: the role where it stands in place of the name, else the

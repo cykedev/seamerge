@@ -86,17 +86,6 @@
     "%@ If you then leave the merge unresolved, Git may put back the file as it was before this window opened." : {
       "comment" : "Sheet: another app changed the file that a merge writes, which Git waits for: the choices, then what Git may do."
     },
-    "%@ is %@, %@ is %@." : {
-      "comment" : "Comparison window: the sizes of two files, by the letters of their sides, such as A is 2.6 MB, B is 2.7 MB.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ is %2$@, %3$@ is %4$@."
-          }
-        }
-      }
-    },
     "%@ mixes line endings. The result is written with %@ throughout." : {
       "comment" : "Notice below the result header: B ends its lines in more than one way, such as main mixes line endings. The result is written with LF throughout.",
       "localizations" : {
@@ -127,7 +116,7 @@
       "comment" : "Sheet after saving failed: the reason, then what still holds."
     },
     "%@ to %@" : {
-      "comment" : "VoiceOver: the header of a single column that shows both files, such as A, old.swift to B, new.swift.",
+      "comment" : "VoiceOver: the bytes before and after a change, such as 04 07 to 05 08.\nVoiceOver: the header of a single column that shows both files, such as A, old.swift to B, new.swift.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -185,6 +174,9 @@
     "%@, %lld points" : {
       "comment" : "VoiceOver after a command that sizes the text, such as Zoom In, 14 points."
     },
+    "%@, and %lld more" : {
+      "comment" : "VoiceOver: the first bytes of a change and how many follow."
+    },
     "%@, in %@" : {
       "comment" : "VoiceOver: the file in a field, such as LoginView.swift, in ~/Projects/app."
     },
@@ -194,11 +186,17 @@
     "%@, off" : {
       "comment" : "VoiceOver after a command that switches something off, such as Wrap Lines, off."
     },
+    "%@, offset %@, %@" : {
+      "comment" : "VoiceOver: a change of the bytes of two files, its offset in hexadecimal digits, and what changed, such as Change 3 of 4, offset AB0, 12 bytes added."
+    },
     "%@, on" : {
       "comment" : "VoiceOver after a command that switches something on, such as Wrap Lines, on."
     },
     "%@, read-only" : {
       "comment" : "VoiceOver: a pane that takes no edits, after its name, such as A, feature/login, incoming, read-only."
+    },
+    "%@: %@" : {
+      "comment" : "VoiceOver: a change of the bytes of two files and its first bytes, such as Change 3 of 4, offset AB0, 12 bytes added: 5F 00 5F 05, and 8 more."
     },
     "%@. %@" : {
       "comment" : "VoiceOver after a command that compares anew, such as Ignore Whitespace Changes. 3 Changes.\nVoiceOver after a decision, such as Chosen: B. 2 Conflicts Left."
@@ -234,6 +232,144 @@
     },
     "%lld bits per channel" : {
       "comment" : "Details of an image: the depth of its colors, such as 8 bits per channel."
+    },
+    "%lld bytes added" : {
+      "comment" : "VoiceOver: what a change does to the bytes of a file, such as 12 bytes added.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld byte added"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bytes added"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld bytes changed" : {
+      "comment" : "VoiceOver: what a change does to the bytes of a file, such as 2 bytes changed.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld byte changed"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bytes changed"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld bytes hidden" : {
+      "comment" : "VoiceOver: the value of the footer, how many unchanged bytes are collapsed.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld byte hidden"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bytes hidden"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Bytes Hidden" : {
+      "comment" : "Footer: how many unchanged bytes the bars hide in all, such as 2,576 Bytes Hidden.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Byte Hidden"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Bytes Hidden"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld bytes removed" : {
+      "comment" : "VoiceOver: what a change does to the bytes of a file, such as 12 bytes removed.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld byte removed"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bytes removed"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld bytes replaced by %@" : {
+      "comment" : "VoiceOver: what a change does to the bytes of a file, such as 12 bytes replaced by 4.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld byte replaced by %2$@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld bytes replaced by %2$@"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "%lld changes" : {
       "comment" : "Subtitle: the areas in which the pixels of two images differ, such as 3 changes.\nSubtitle: the blocks of lines a comparison changes, such as 3 changes.",
@@ -320,29 +456,6 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld changes from A"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld changes, the first at offset %@." : {
-      "comment" : "Comparison window: how many changes two files that are not text have, and where they begin, such as 6 changes, the first at offset 0x1A40.",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld change, at offset %@."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld changes, the first at offset %@."
                 }
               }
             }
@@ -676,6 +789,9 @@
     "All %lld files received" : {
       "comment" : "VoiceOver: every file of a run has come, such as All 40 files received."
     },
+    "All bytes shown" : {
+      "comment" : "VoiceOver after View > Show All Lines while the window shows bytes."
+    },
     "All Conflicts Resolved" : {
       "comment" : "Toolbar: every conflict is resolved."
     },
@@ -690,6 +806,9 @@
     },
     "Also Use %@" : {
       "comment" : "Context menu of a changed block of a side: add its lines after those taken."
+    },
+    "Another app keeps writing to a file." : {
+      "comment" : "Alert: a file changes again and again while it is compared."
     },
     "Another app keeps writing to the file. Compare it again once that app is done." : {
       "comment" : "Comparison window: a file changes again and again while it is read."
@@ -717,9 +836,6 @@
     },
     "Base shown" : {
       "comment" : "VoiceOver after View > Show Base."
-    },
-    "Both files are %@." : {
-      "comment" : "Comparison window: the size of two files of the same length, such as 2.6 MB."
     },
     "bottom" : {
       "comment" : "VoiceOver: place in an image."
@@ -917,6 +1033,9 @@
     "Close without saving; the merge counts as not done" : {
       "comment" : "Help tag of File > Leave Unresolved."
     },
+    "Collapse unchanged bytes (no long runs in this file)" : {
+      "comment" : "Help tag of the footer toggle of collapsed bytes in a file without long runs."
+    },
     "Collapse Unchanged Lines" : {
       "comment" : "View menu command."
     },
@@ -979,6 +1098,9 @@
     "Compare Folders…" : {
       "comment" : "Welcome window: the button that chooses two folders to compare."
     },
+    "Compare the files again once that app is done." : {
+      "comment" : "Alert: what to do when a file keeps changing."
+    },
     "Compare the files themselves to see how they differ." : {
       "comment" : "Alert: what to do about a file that a patch shows no lines of."
     },
@@ -995,7 +1117,7 @@
       "comment" : "Sidebar: the files of two folders are being paired, and it is not known how many."
     },
     "Comparing…" : {
-      "comment" : "Comparison window: the bytes of files that are not text are being compared.\nToolbar, and empty panes for VoiceOver: the files are being compared.\nWindow of two folders: no file is shown yet while the folders are compared."
+      "comment" : "Toolbar, and empty panes for VoiceOver: the files are being compared.\nWindow of two folders: no file is shown yet while the folders are compared."
     },
     "Comparison" : {
       "comment" : "Keyboard Shortcuts: the shortcuts of a comparison of two files.\nThe choice of the comparison mode: a toolbar item and the pop-up button of the footer.\nWelcome window: the kind of a recent comparison of two files."
@@ -1301,6 +1423,9 @@
     "Encoding" : {
       "comment" : "Details of a side: UTF-8 and the like."
     },
+    "Every byte shown" : {
+      "comment" : "VoiceOver: the footer toggle of collapsed bytes while no run is collapsed."
+    },
     "Every line shown" : {
       "comment" : "VoiceOver: the footer toggle of collapsed lines while no run is collapsed."
     },
@@ -1349,7 +1474,7 @@
       "comment" : "Subtitle: which file of a git difftool run is compared, such as File 3 of 12."
     },
     "File Size" : {
-      "comment" : "Details of an image: the length of its file."
+      "comment" : "Details of a side: the length of its file."
     },
     "file-status.added" : {
       "comment" : "Sidebar: the letter of an added file, as Git writes it.",
@@ -1531,6 +1656,9 @@
     "Hide Invisibles" : {
       "comment" : "View menu command."
     },
+    "Hide long runs of unchanged bytes behind a bar" : {
+      "comment" : "Help tag of the footer toggle of collapsed bytes while runs can collapse."
+    },
     "Hide long runs of unchanged lines behind a bar" : {
       "comment" : "Help tag of the footer toggle of collapsed lines while runs can collapse."
     },
@@ -1590,9 +1718,6 @@
     },
     "Images can be merged only from git mergetool." : {
       "comment" : "Alert: three images chosen to merge in the welcome window."
-    },
-    "In a compressed or encrypted file, even a small edit can do this." : {
-      "comment" : "Comparison window, below The changes cover almost the whole file: why that need not mean much."
     },
     "incoming" : {
       "comment" : "Role: the branch being merged in."
@@ -1846,11 +1971,8 @@
     "Open in Editor" : {
       "comment" : "File menu command."
     },
-    "Open the file in the app that made it." : {
-      "comment" : "Comparison window: what to do with a file that is not text."
-    },
-    "Over %lld changes, the first at offset %@." : {
-      "comment" : "Comparison window: how many changes two files that are not text have, too many to count, and where they begin, such as Over 1,000,000 changes, the first at offset 0x1A40."
+    "Over %lld changes" : {
+      "comment" : "Subtitle: two files that are not text have too many changes to count, such as Over 1,000,000 changes."
     },
     "Paste" : {
       "comment" : "Context menu: paste text."
@@ -2201,6 +2323,9 @@
     "Show each file without gaps and connect changes with bands" : {
       "comment" : "Help tag of Connected Sides in the View menu and the toolbar."
     },
+    "Show every byte" : {
+      "comment" : "Help tag of the footer toggle of collapsed bytes while every run is collapsed."
+    },
     "Show every line" : {
       "comment" : "Help tag of the footer toggle of collapsed lines while every run is collapsed."
     },
@@ -2300,6 +2425,9 @@
     "Skip Remaining Files" : {
       "comment" : "File menu of a comparison: end the comparisons that are left of the run."
     },
+    "Some bytes shown" : {
+      "comment" : "VoiceOver: the footer toggle of collapsed bytes while some runs are expanded."
+    },
     "Some lines shown" : {
       "comment" : "VoiceOver: the footer toggle of collapsed lines while some runs are expanded."
     },
@@ -2369,8 +2497,8 @@
     "the base" : {
       "comment" : "The common ancestor in the help tag of a toggle: Take the version of the base."
     },
-    "The changes cover almost the whole file." : {
-      "comment" : "Comparison window: hardly a byte of two files that are not text is unchanged."
+    "The changes cover almost the whole file. In a compressed or encrypted file, even a small edit can do this." : {
+      "comment" : "Line above the bytes of two files: hardly a byte is the same in both, and why."
     },
     "The command that opened this merge is no longer waiting." : {
       "comment" : "Notice below the result header after a command other than Git that asked has ended."
@@ -2389,15 +2517,6 @@
     },
     "The file may be damaged or incomplete. Open it in the app that made it." : {
       "comment" : "Alert: what to do about an image that cannot be decoded."
-    },
-    "The file was added. It is %@." : {
-      "comment" : "Comparison window of a new file that is not text, with its size, such as 2.6 MB."
-    },
-    "The file was deleted. It was %@." : {
-      "comment" : "Comparison window of a deleted file that is not text, with its size, such as 2.6 MB."
-    },
-    "The files are identical" : {
-      "comment" : "Comparison window: two files that are not text have the same bytes."
     },
     "The files are too large to compare." : {
       "comment" : "Alert: the files of a merge or comparison do not fit in memory."
@@ -2532,7 +2651,7 @@
       "comment" : "Footer and VoiceOver: the name of the slider of how far a pixel may change."
     },
     "Too large to align. Compared by offset." : {
-      "comment" : "Comparison window: bytes inserted into a very large file are not looked for, so that all bytes after them differ."
+      "comment" : "Line above the bytes of two files: bytes inserted into a very large file are not looked for, so that all bytes after them differ."
     },
     "Too large to compare pixels" : {
       "comment" : "Subtitle: two images are too large for their pixels to be compared."
@@ -2566,6 +2685,9 @@
     },
     "Typing" : {
       "comment" : "Undo menu: text typed in the result."
+    },
+    "Unchanged bytes collapsed" : {
+      "comment" : "VoiceOver after View > Collapse Unchanged Lines while the window shows bytes."
     },
     "Unchanged lines collapsed" : {
       "comment" : "VoiceOver after View > Collapse Unchanged Lines."

@@ -1,0 +1,137 @@
+import ByteCompare
+import Foundation
+import GitSupport
+import MergeModel
+import os
+
+/// The bytes of the two files of a comparison that are neither text nor images, with how they
+/// differ.
+struct HexSides: Sendable {
+  /// Compares the bytes of the old and the new file.
+  typealias Comparing = @Sendable (ByteSource, ByteSource) async throws -> ByteComparison
+
+  /// Compares the bytes as the app does.
+  static let standardComparing: Comparing = { try await ByteComparison.compare($0, $1) }
+
+  /// The bytes of the older file, A, or `nil` if the file is missing.
+  let old: ByteSource?
+
+  /// The bytes of the newer file, B, or `nil` if the file is missing.
+  let new: ByteSource?
+
+  /// How the bytes differ; those of a new or a deleted file differ all from none.
+  let comparison: ByteComparison
+
+  /// The rows in which the bytes show, with the old file on the left.
+  let layouts: HexLayouts
+
+  /// What the file system told of the old and the new file as they were read, `nil` for a missing
+  /// one.
+  let states: [FileState?]
+
+  /// The bytes `old` and `new`, which differ as `comparison` tells, of files in `states`.
+  init(
+    old: ByteSource?, new: ByteSource?, comparison: ByteComparison,
+    states: [FileState?] = [nil, nil]
+  ) {
+    self.states = states
+    self.old = old
+    self.new = new
+    self.comparison = comparison
+    layouts = HexLayouts(comparison)
+  }
+
+  /// The bytes of `side`, or `nil` if its file is missing.
+  subscript(side: Side) -> ByteSource? {
+    side == .a ? old : new
+  }
+
+  /// The length of the file of `side` in bytes, or `nil` if it is missing.
+  func byteCount(of side: Side) -> Int? {
+    self[side]?.count
+  }
+
+  /// Whether the files `old` and `new` are on disk as they were read, as far as the file system
+  /// tells without reading them.
+  func areCurrent(old: SessionFile, new: SessionFile) -> Bool {
+    states == Self.states(old: old, new: new)
+  }
+
+  /// The side whose file is the one that it was in `states`, if the other one changed since: its
+  /// offsets still tell where a place of that time lies.
+  func onlyUnchangedSide(since states: [FileState?]) -> Side? {
+    let unchanged = zip(Side.allCases, zip(self.states, states)).filter { $1.0 == $1.1 }.map(\.0)
+    return unchanged.count == 1 ? unchanged[0] : nil
+  }
+
+  /// What the file system tells of `old` and `new` now; nothing of the missing side of a new or a
+  /// deleted file, whose device changes all the time, nor of bytes that lie in no file.
+  private static func states(old: SessionFile, new: SessionFile) -> [FileState?] {
+    [old, new].map { file in
+      file.contents != nil || FileOrigin(url: file.url) == .missing
+        ? nil : FileState(of: file.url)
+    }
+  }
+
+  /// How often files that another app writes to are compared anew before the window gives up.
+  private static let maximumAttemptCount = 3
+
+  /// Reads `old` and `new` and compares their bytes with `compare`, away from the main actor.
+  ///
+  /// Files that change meanwhile are compared anew.
+  ///
+  /// - Throws: ``SessionLoadingError`` if a file cannot be read or goes on changing, or
+  ///   `CancellationError` if the task is cancelled, which ends the comparison within
+  ///   milliseconds.
+  @concurrent
+  static func read(
+    old: SessionFile, new: SessionFile,
+    comparing compare: Comparing = standardComparing
+  ) async throws -> HexSides {
+    for _ in 1...maximumAttemptCount {
+      // Before the files are read, so that a change meanwhile makes them other ones.
+      let states = states(old: old, new: new)
+      let (oldBytes, newBytes) = (try bytes(of: old), try bytes(of: new))
+      do {
+        return HexSides(
+          old: oldBytes, new: newBytes,
+          comparison: try await compare(
+            oldBytes ?? ByteSource(Data()), newBytes ?? ByteSource(Data())),
+          states: states)
+      } catch ByteCompareError.changedWhileReading {
+        continue
+      } catch let error as ByteCompareError {
+        logger.error("Cannot compare bytes: \(String(describing: error), privacy: .public)")
+        throw SessionLoadingError.comparisonFailed
+      }
+    }
+    throw SessionLoadingError.filesKeepChanging
+  }
+
+  /// The sides that ``read(old:new:comparing:)`` gives, or why there are none; a comparison that
+  /// was cancelled failed, though no one asks any more.
+  static func reading(
+    old: SessionFile, new: SessionFile, comparing compare: @escaping Comparing = standardComparing
+  ) async -> Result<HexSides, SessionLoadingError> {
+    do {
+      return .success(try await read(old: old, new: new, comparing: compare))
+    } catch {
+      return .failure(error as? SessionLoadingError ?? .comparisonFailed)
+    }
+  }
+
+  /// The bytes of `file`, or `nil` for the missing side of a new or a deleted file.
+  private static func bytes(of file: SessionFile) throws(SessionLoadingError) -> ByteSource? {
+    if let contents = file.contents { return ByteSource(contents) }
+    guard FileOrigin(url: file.url) != .missing else { return nil }
+    do {
+      return try ByteSource(contentsOf: file.url)
+    } catch {
+      logger.error(
+        "Cannot read \(file.url.path(percentEncoded: false)): \(String(describing: error))")
+      throw .unreadableFile(file.url)
+    }
+  }
+
+  private static let logger = Logger(category: "SeamergeUI")
+}

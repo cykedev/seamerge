@@ -154,6 +154,12 @@ extension SessionPresentation: PaneSearchDelegate {
     }
   }
 
+  /// Hides the find bar, as the window shows images or bytes, which it does not search.
+  func hideFindBar() {
+    guard search.findBar.isFindBarVisible else { return }
+    search.perform(.hideFindInterface)
+  }
+
   /// Ends the search for good as the window closes, without saying what still waits.
   func closeSearch() {
     searchAnnouncer.cancel()

@@ -23,6 +23,16 @@ extension SessionWindowController {
     imageMerge == nil ? Self.commandsOfImages : Self.commandsOfImageMerges
   }
 
+  /// The commands that act on the images or bytes in view, or `nil` while the window shows
+  /// neither.
+  var commandsInPlaceOfTheLines: Set<SessionCommand>? {
+    switch phase {
+    case .images: commandsOfShownImages
+    case .hex: Self.commandsOfHex
+    case .loading, .unavailable, .placeholder, .ready: nil
+    }
+  }
+
   /// Whether `command` can have an effect in a merge of images, or `nil` for a command of the
   /// images that its requirement decides.
   ///
@@ -71,7 +81,7 @@ extension SessionWindowController {
       controller.setImageChoice(previous, named: name)
     }
     sessionUndoManager.setActionName(name)
-    showImageInfoInHeaders()
+    showFileInfoInHeaders()
     stateDidChange()
     let count = SessionToolbar.countText(toolbarCount)
     guard let role else {

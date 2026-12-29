@@ -166,6 +166,14 @@ extension SessionWindowController {
   /// to keep the window's version, which Save writes over the file later, or to reload it. A
   /// file without such changes reloads at once.
   private func reloadChangedSources() async {
+    if let hex = phase.hex {
+      await reloadChangedBytes(of: hex)
+      return
+    }
+    if let unreadableFiles {
+      await showFilesThatAreBack(unreadableFiles)
+      return
+    }
     guard await !reloadChangedImages() else { return }
     let session = presentation.changes.session
     var changed: [Role: SourceFile] = [:]
@@ -399,9 +407,10 @@ extension SessionWindowController {
 
 extension SessionWindowController: DiskWatchDelegate {
   /// Whether the window can reload its files: none once it closed or while it shows why they
-  /// cannot be compared, and none yet while it saves, compares or waits for their lines.
+  /// cannot be compared, unless a file of bytes is gone and may come back, and none yet while it
+  /// saves, compares or waits for their lines.
   func readinessToReload(for watch: DiskWatch) -> DiskWatch.Readiness {
-    if hasFinished || phase.unavailable != nil {
+    if hasFinished || phase.unavailable != nil && unreadableFiles == nil {
       return .nothingToReload
     }
     return comparisonSwitcher.isComparing || saves.state == .writing || waitsForComparison

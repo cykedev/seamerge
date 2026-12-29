@@ -43,6 +43,10 @@ extension SessionWindowController {
       jumpToChange(of: images, by: jump)
       return
     }
+    if let hex = phase.hex {
+      jumpToChange(of: hex, by: jump)
+      return
+    }
     guard let block = presentation.navigation.target(of: jump) else { return }
     presentation.jump(to: block)
     presentation.announcePlace(ofBlock: block)
@@ -62,9 +66,9 @@ extension SessionWindowController {
   }
 
   /// Where the jumps of the Go menu lead: through the blocks of the lines, or through the
-  /// changed areas of the images while the window shows images.
+  /// changes of the images or bytes that the window shows in their place.
   var navigation: BlockNavigation {
-    phase.images?.navigation ?? presentation.navigation
+    phase.images?.navigation ?? phase.hex?.navigation ?? presentation.navigation
   }
 
   /// What VoiceOver hears for a key of block mode that jumps nowhere, as no block lies in its

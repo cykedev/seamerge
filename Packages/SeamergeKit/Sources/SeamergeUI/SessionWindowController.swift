@@ -138,11 +138,16 @@ public final class SessionWindowController: NSWindowController {
   /// What the window shows of the lines of its files: the lines, the headers of the files above
   /// empty panes while it waits for the lines, their images, or why it shows none.
   ///
-  /// Images that the window no longer shows stop comparing and decoding.
+  /// Images that the window no longer shows stop comparing and decoding, and bytes stop being
+  /// compared anew.
   var phase = SessionPhase.ready {
     didSet {
       if let images = oldValue.images, images !== phase.images {
         images.close()
+      }
+      if let hex = oldValue.hex, hex !== phase.hex {
+        hex.close()
+        comparisonProgress.end()
       }
     }
   }
@@ -176,6 +181,11 @@ public final class SessionWindowController: NSWindowController {
   /// It comes with the environment, so that a window can be made that reads its files its own
   /// way, as one that holds a reading while it is under way.
   let readFile: CollectionNavigator.Reading
+
+  /// Compares the bytes of files that changed on disk while the window shows them.
+  ///
+  /// It comes with the environment, so that a window can be made whose files go on changing.
+  let compareBytes: HexSides.Comparing
 
   /// The wait before a window of two folders shows a file that the user did not choose.
   let firstFileWait = FirstFileWait()
@@ -284,7 +294,7 @@ public final class SessionWindowController: NSWindowController {
 
   /// Opens a window for `comparison`, whose files cannot be compared, neither as text nor, as
   /// ``openDiff(old:new:mode:ignoring:context:undoManager:settings:)`` found out before, as
-  /// images.
+  /// images or bytes.
   ///
   /// It names the files in its headers and says why in place of their lines; every command but
   /// Skip Remaining Files is invalid. Closing it lets Git go on to the next
@@ -412,6 +422,7 @@ public final class SessionWindowController: NSWindowController {
       kind: session.kind, doneStyle: environment.doneStyle, hasSidebar: collection != nil)
     self.collectionNavigator = collectionNavigator
     readFile = environment.readFile
+    compareBytes = environment.compareBytes
     searchFile = environment.searchFile
     diskWatch = DiskWatch(pause: environment.pauseBetweenLooks)
     collectionLayout = collection.map { _ in
@@ -557,6 +568,7 @@ public final class SessionWindowController: NSWindowController {
     }
     switch content {
     case .pending(let comparison, _): wait(for: comparison)
+    case .hex(let comparison, let files): wait(for: comparison, of: files)
     case .collection(_, let firstFile):
       setUpCollection(comparingFirstFile: firstFile)
       collectionSearch.progressDidChange = { [weak self] in self?.showStatus() }
@@ -577,6 +589,7 @@ public final class SessionWindowController: NSWindowController {
     toolbar.update(
       count: toolbarCount, isComparing: showsComparisonProgress,
       lineArrangement: presentation.lineArrangement, showsImages: phase.images != nil,
+      showsBytes: phase.hex != nil,
       canShow: canShow, imageView: shownImageView,
       isValid: canPerform)
     window?.isDocumentEdited = hasUnsavedChanges
@@ -595,6 +608,8 @@ public final class SessionWindowController: NSWindowController {
     case .loading: return .waiting
     case .unavailable, .placeholder: return .nothing
     case .images(let images): return Self.count(of: images)
+    case .hex(let hex):
+      return .changes(current: hex.current, total: hex.changeCount)
     case .ready: break
     }
     let changes = presentation.changes
@@ -645,6 +660,7 @@ public final class SessionWindowController: NSWindowController {
     let pane =
       window?.isKeyWindow == true
       ? presentation.allPanes.first { $0.isShown && $0.holdsFocus } ?? focusedImageSide?.pane
+        ?? focusedHexSide?.pane
       : nil
     layout.showFocus(in: pane)
   }
@@ -661,13 +677,12 @@ public final class SessionWindowController: NSWindowController {
   }
 
   /// Shows the window in front: for the merge of a file that is not text with the sheet that
-  /// asks which side to take, and with word for VoiceOver of what was done before it showed: of
-  /// earlier work that a merge put back, and of how files that are not text differ.
+  /// asks which side to take, and for a merge that put back earlier work before it showed with
+  /// word of it for VoiceOver.
   public override func showWindow(_ sender: Any?) {
     super.showWindow(sender)
     askWhichSideToTakeAsItShows()
     announceRestoredWorkOnce()
-    layout.unavailableView?.announceFindingOnce()
     lookAtResultFileOnceShown()
   }
 
@@ -679,6 +694,7 @@ public final class SessionWindowController: NSWindowController {
     content.footer.theme = theme
     content.footer.quietTextColor = CompareFilesColors(displayOptions).quietText
     phase.images?.take(imageColors)
+    phase.hex?.apply(theme)
   }
 
   /// Titles the window after the session it shows now.
@@ -691,12 +707,13 @@ public final class SessionWindowController: NSWindowController {
       case .conflicts, .wholeFile, .changes, .changesWithinTolerance: true
       case .nothing, .waiting: false
       }
-    showImageInfoInHeaders()
+    showFileInfoInHeaders()
     summary = SessionSummary(
       changes: presentation.changes, context: context, arrangement: presentation.arrangement,
       startMode: settings.comparisonMode, ignoredDifferences: presentation.ignoredDifferences,
       countsChanges: countsChanges, restoredWorkNote: restoredWorkSubtitle,
-      imageChanges: phase.images?.subtitle(isRenamed: context.previousPath != nil)
+      otherChanges: phase.images?.subtitle(isRenamed: context.previousPath != nil)
+        ?? phase.hex?.sides.subtitle(isRenamed: context.previousPath != nil)
         ?? (imageMerge == nil ? nil : ""))
     window?.title = summary.title
     window?.setAccessibilityTitle(summary.accessibilityTitle)
@@ -787,6 +804,8 @@ extension SessionWindowController: NSWindowDelegate {
   public func windowWillClose(_ notification: Notification) {
     comparisonSwitcher.stopBringingBack()
     phase.images?.close()
+    phase.hex?.close()
+    phase.filling?.cancel()
     imageDisplay.drawing?.cancel()
     fileLoad?.cancel()
     collectionSearch.cancel()
@@ -966,8 +985,8 @@ extension SessionWindowController: NSUserInterfaceValidations {
   /// Whether `command` can have an effect now; while the window cannot show the lines of its
   /// files, or makes ready the comparison that undo or redo brings back, only skipping the
   /// remaining files, the commands of the list, and in a window of several files the patch of
-  /// all of them and saving the changes of the others can, and while it shows images those that
-  /// zoom and arrange them.
+  /// all of them and saving the changes of the others can, and while it shows images or bytes
+  /// those that act on them.
   func canPerform(_ command: SessionCommand) -> Bool {
     let takesCommandsOfTheLines =
       if case .ready = phase { comparisonSwitcher.bringingBack == nil } else { false }
@@ -980,7 +999,7 @@ extension SessionWindowController: NSUserInterfaceValidations {
         .skipRemainingFiles, .toggleFooter, .nextFile, .previousFile, .filterFiles,
         .toggleIdenticalFiles, .copyPatch, .exportPatch, .save, .saveAndClose,
       ].contains(command),
-      phase.images == nil || !Self.commandsOfImages.contains(command)
+      commandsInPlaceOfTheLines?.contains(command) != true
     {
       return false
     }
@@ -1016,11 +1035,12 @@ extension SessionWindowController: NSUserInterfaceValidations {
     case .singleColumn:
       presentation.canShowSingleColumn
     case .collapsedRows:
-      presentation.canShowAllRows
+      phase.hex?.canExpandRuns ?? presentation.canShowAllRows
     case .ignoredChanges:
       presentation.hasPlacesOfIgnoredChanges
     case .collapsibleRows:
-      presentation.canCollapseUnchangedRows(caretLine: caretLineInTextMode)
+      phase.hex?.canCollapseRuns
+        ?? presentation.canCollapseUnchangedRows(caretLine: caretLineInTextMode)
     case .largerSize:
       phase.images.map { $0.zoomedIn(focused: focusedImageSide?.view) != nil }
         ?? (fontSize < Self.fontSizes[Self.fontSizes.count - 1])

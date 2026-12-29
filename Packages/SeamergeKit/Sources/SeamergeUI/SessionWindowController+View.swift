@@ -139,16 +139,24 @@ extension SessionWindowController {
     announceOutcome(of: .toggleLineWrapping)
   }
 
-  /// Shows every line of every pane.
+  /// Shows every line or byte of every pane.
   @objc func showAllLines(_ sender: Any?) {
-    presentation.showAllRows()
+    if let hex = phase.hex {
+      hex.expandAllRuns()
+    } else {
+      presentation.showAllRows()
+    }
     announceOutcome(of: .showAllLines)
   }
 
-  /// Collapses long runs of unchanged lines again, except where the result is worked on and the
-  /// run of the insertion point.
+  /// Collapses long runs of unchanged lines or bytes again, except where the result is worked on
+  /// and the run of the insertion point.
   @objc func collapseUnchangedLines(_ sender: Any?) {
-    presentation.collapseUnchangedRows(caretLine: caretLineInTextMode)
+    if let hex = phase.hex {
+      hex.collapseAllRuns()
+    } else {
+      presentation.collapseUnchangedRows(caretLine: caretLineInTextMode)
+    }
     announceOutcome(of: .collapseUnchangedLines)
   }
 
@@ -252,6 +260,9 @@ extension SessionWindowController {
   var sideWithFocus: (role: Role, pane: PaneView)? {
     if let image = focusedImageSide {
       return (image.role, image.pane)
+    }
+    if let hex = focusedHexSide {
+      return hex
     }
     guard let pane = presentation.allPanes.first(where: { $0.isShown && $0.holdsFocus }) else {
       return nil

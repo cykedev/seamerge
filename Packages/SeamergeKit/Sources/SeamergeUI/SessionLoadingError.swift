@@ -17,6 +17,9 @@ public enum SessionLoadingError: LocalizedError, Equatable {
   /// The comparison failed for another reason.
   case comparisonFailed
 
+  /// Another app writes to a file again and again while its bytes are compared.
+  case filesKeepChanging
+
   /// The text handed over as a patch is not a unified diff that Seamerge can read.
   case unreadablePatch
 
@@ -88,6 +91,10 @@ public enum SessionLoadingError: LocalizedError, Equatable {
       String(
         localized: "Seamerge couldn’t compare the files.",
         bundle: .module, comment: "Alert: the comparison of the files of a session failed.")
+    case .filesKeepChanging:
+      String(
+        localized: "Another app keeps writing to a file.",
+        bundle: .module, comment: "Alert: a file changes again and again while it is compared.")
     case .unreadablePatch:
       String(
         localized: "Seamerge can’t read the patch.",
@@ -135,6 +142,10 @@ public enum SessionLoadingError: LocalizedError, Equatable {
       String(
         localized: "Try again. If it fails again, use another tool for these files.",
         bundle: .module, comment: "Alert: what to do when the comparison of the files failed.")
+    case .filesKeepChanging:
+      String(
+        localized: "Compare the files again once that app is done.",
+        bundle: .module, comment: "Alert: what to do when a file keeps changing.")
     case .unreadablePatch:
       String(
         localized: "Open a unified diff, as git diff writes it.",

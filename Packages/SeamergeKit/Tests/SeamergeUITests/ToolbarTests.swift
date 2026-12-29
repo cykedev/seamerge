@@ -143,7 +143,8 @@ import Testing
     // Without the arrows, the count of a resolved merge stands further from the subtitle.
     controller.toolbar.update(
       count: .conflicts(open: 0, hadAny: true), isComparing: false, lineArrangement: .aligned,
-      showsImages: false, canShow: { _ in true }, imageView: nil, isValid: { _ in true })
+      showsImages: false, showsBytes: false, canShow: { _ in true }, imageView: nil,
+      isValid: { _ in true })
     let whole = controller.summary.fullSubtitle
     let tooNarrow = stride(from: CGFloat(1400), to: 700, by: -4).first { width in
       setWidth(width)
