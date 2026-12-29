@@ -115,7 +115,12 @@ final class FileListCell: NSTableCellView {
 final class FolderHeadingCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("FolderHeadingCell")
 
-  private let label = NSTextField(labelWithString: "")
+  /// The name of the folder.
+  ///
+  /// It is not the ``textField`` of the cell: the table blends that of a heading into the
+  /// sidebar, whatever its color, down to a contrast of 1.6 : 1 in the light appearance and
+  /// 3.1 : 1 in the dark one.
+  let label = NSTextField(labelWithString: "")
 
   init() {
     super.init(frame: .zero)
@@ -129,7 +134,6 @@ final class FolderHeadingCell: NSTableCellView {
     label.setAccessibilityElement(false)
     label.translatesAutoresizingMaskIntoConstraints = false
     addSubview(label)
-    textField = label
     NSLayoutConstraint.activate([
       label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: WindowMetrics.fileRowInset),
       label.trailingAnchor.constraint(

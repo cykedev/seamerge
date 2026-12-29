@@ -73,7 +73,7 @@ import Testing
     let heading = try #require(
       table.view(atColumn: 0, row: 5, makeIfNecessary: true) as? FolderHeadingCell)
 
-    #expect(heading.textField?.lineBreakMode == .byTruncatingMiddle)
+    #expect(heading.label.lineBreakMode == .byTruncatingMiddle)
   }
 
   @Test func headingsCannotBeSelectedAndTheArrowKeysGoOverThem() async throws {
@@ -186,6 +186,78 @@ import Testing
     #expect(standingColor.alphaComponent == 1)
     #expect(Contrast.ratio(standingColor, background) < 1.01)
     #expect(try color(inPlace).alphaComponent == 0)
+  }
+
+  /// The name of a folder is small text: its color reaches 4.5 : 1 on the background of a heading
+  /// that stays at the top and on the sidebar beneath one in its place, and the table draws it no
+  /// paler than that.
+  @Test(arguments: Look.all)
+  func nameOfAFolderIsLegible(look: Look) async throws {
+    let collection = FileCollection(
+      files: try SampleCollections.many(80, in: try SampleCollections.folder()))
+    let controller = try await Windows.controller(
+      for: collection, options: DisplayOptions(increasesContrast: look.increasesContrast))
+    defer { controller.window?.close() }
+    let table = try #require(controller.collectionLayout?.fileList.tableView)
+    let window = try #require(controller.window)
+    Rendering.prepare(window, size: WindowMetrics.defaultContentSize, appearance: look.appearance)
+    table.scroll(CGPoint(x: 0, y: table.rect(ofRow: 16).minY))
+    window.contentView?.layoutSubtreeIfNeeded()
+    table.displayIfNeeded()
+    // The heading that stays at the top learns of the appearance as the run loop turns.
+    controller.endEvent()
+
+    var isStanding: Set<Bool> = []
+    for index in 0..<table.numberOfRows {
+      guard let row = table.rowView(atRow: index, makeIfNecessary: false) as? FolderHeadingRowView,
+        let cell = table.view(atColumn: 0, row: index, makeIfNecessary: false) as? FolderHeadingCell
+      else { continue }
+      isStanding.insert(row.liesOverRows)
+      let ground =
+        row.liesOverRows
+        ? try Contrast.drawn(.windowBackgroundColor, in: look.appearance)
+        : Self.sidebar(in: look)
+      let color = Contrast.over(
+        Contrast.resolve(cell.label.textColor, in: cell.label.effectiveAppearance), ground)
+      let place = "\(look.name), \(row.liesOverRows ? "at the top" : "in its place")"
+      let ratio = Contrast.ratio(color, ground)
+      #expect(ratio >= 4.5, "\(place): \(ratio)")
+      // Without a screen, a label draws its text twice, so that only a paler one tells anything.
+      let drawnRatio = Contrast.ratio(try Self.strongestColor(of: cell, on: ground), ground)
+      #expect(drawnRatio > ratio - 0.1, "\(place): drawn with \(drawnRatio), not \(ratio)")
+    }
+    #expect(isStanding == [true, false])
+  }
+
+  /// A gray that stands in for the sidebar in `look`, whose material comes from the window server
+  /// and takes in what lies behind the window, so that a test does not have it.
+  private static func sidebar(in look: Look) -> NSColor {
+    let white = look.appearanceName == .darkAqua ? 0.2 : 0.9
+    return NSColor(srgbRed: white, green: white, blue: white, alpha: 1)
+  }
+
+  /// The color of `view` drawn on `ground` that differs most from it: that of the inside of the
+  /// strokes of its text.
+  private static func strongestColor(of view: NSView, on ground: NSColor) throws -> NSColor {
+    let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+    let context = try #require(NSGraphicsContext(bitmapImageRep: bitmap))
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = context
+    ground.setFill()
+    view.bounds.fill()
+    view.displayIgnoringOpacity(view.bounds, in: context)
+    NSGraphicsContext.restoreGraphicsState()
+    var strongest = ground
+    for x in 0..<bitmap.pixelsWide {
+      for y in 0..<bitmap.pixelsHigh {
+        if let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+          Contrast.ratio(color, ground) > Contrast.ratio(strongest, ground)
+        {
+          strongest = color
+        }
+      }
+    }
+    return strongest
   }
 
   @Test func headingThatBeginsTheListHasNoBackgroundUntilRowsScrollBeneathIt() async throws {
