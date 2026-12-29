@@ -206,7 +206,7 @@ struct SheetKeyTests {
     async throws
   {
     let ask: @MainActor (SessionSheets, NSWindow) async -> Bool = {
-      await $0.confirmOverwritingChangedFile("logo.png", in: $1)
+      await $0.confirmOverwritingChangedFile("logo.png", caller: .git, in: $1)
     }
     #expect(try await answer(pressing: .carriageReturn, to: ask))
     #expect(!(try await answer(pressing: .commandD, to: ask)))
@@ -215,6 +215,22 @@ struct SheetKeyTests {
     // The sheet also stands before a side of any other binary file is written.
     #expect(!texts.contains { $0.contains("image") })
     #expect(texts.suffix(2) == ["Keep My Version", "Don’t Save"])
+  }
+
+  /// Seamerge itself never touches the file unless it saves; what Git does with a file left
+  /// unresolved depends on its settings, so the sheet only says that it may put back the old one.
+  @Test func sheetBeforeSavingOverAChangedFileSaysWhatBecomesOfItOtherwise() async throws {
+    let choices =
+      "Keep your version to save the side you chose over it. If you don’t save, Seamerge leaves the file as it is."
+    let git = SessionSheets.overwritingChangedFileAlert("logo.png", caller: .git)
+    #expect(
+      git.informativeText
+        == "\(choices) If you then leave the merge unresolved, Git may put back the file as it was before this window opened."
+    )
+    for caller in [WaitingCaller.commandLine, nil] {
+      let alert = SessionSheets.overwritingChangedFileAlert("logo.png", caller: caller)
+      #expect(alert.informativeText == choices)
+    }
   }
 
   @Test func sheetsOfAMergeOfImagesPromiseNoKeptWork() async throws {

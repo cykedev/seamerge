@@ -311,14 +311,20 @@ final class PromptRecorder: SessionPrompts {
     return leavesUnresolved
   }
 
+  /// Who waited for the merge each time the window asked whether to save over a changed file.
+  private(set) var overwritingCallers: [WaitingCaller?] = []
+
   /// Whether to save the chosen image over a file that another app changed.
   var overwritesChangedFile = false
 
   /// What happens while the window asks whether to save over a file that another app changed.
   var whileAskingToOverwriteChangedFile: @MainActor () async -> Void = {}
 
-  func confirmOverwritingChangedFile(_ name: String, in window: NSWindow) async -> Bool {
+  func confirmOverwritingChangedFile(
+    _ name: String, caller: WaitingCaller?, in window: NSWindow
+  ) async -> Bool {
     questions.append("overwrite changed \(name)")
+    overwritingCallers.append(caller)
     await whileAskingToOverwriteChangedFile()
     return overwritesChangedFile
   }

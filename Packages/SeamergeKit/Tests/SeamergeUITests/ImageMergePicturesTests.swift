@@ -124,6 +124,10 @@ import Testing
     try Rendering.write(
       try Rendering.bitmap(of: leaving, in: look),
       named: "image-merge-leaving-unresolved-sheet-\(look.name)")
+    let overwriting = SessionSheets.overwritingChangedFileAlert("AppIcon.png", caller: .git)
+    try Rendering.write(
+      try Rendering.bitmap(of: overwriting, in: look),
+      named: "image-merge-overwriting-sheet-\(look.name)")
     #expect(closing.buttons.map(\.title) == ["Save", "Don’t Save", "Cancel"])
     #expect(leaving.buttons.map(\.title) == ["Cancel", "Leave Unresolved"])
   }

@@ -375,7 +375,7 @@ struct DiskChangeTests {
 @Suite(.serialized, .timeLimit(.minutes(1)))
 struct BinaryMergeTests {
   private func window(
-    _ prompts: PromptRecorder, folder: URL
+    _ prompts: PromptRecorder, folder: URL, waitingCaller: WaitingCaller? = nil
   ) async throws -> (SessionWindowController, BinaryMerge) {
     let a = folder.appending(path: "a.png")
     let b = folder.appending(path: "b.png")
@@ -392,7 +392,8 @@ struct BinaryMergeTests {
     let session = try await merge.emptySession()
     let controller = SessionWindowController(
       session: session, content: .binaryMerge(merge),
-      context: SessionContext(resultURL: output, git: git), undoManager: UndoManager(),
+      context: SessionContext(resultURL: output, git: git, waitingCaller: waitingCaller),
+      undoManager: UndoManager(),
       settings: .private(), environment: .recording(prompts: prompts))
     return (controller, merge)
   }
@@ -444,6 +445,21 @@ struct BinaryMergeTests {
     #expect(
       try Data(contentsOf: merge.output) == (overwrites ? Data([0x89, 0x50, 0, 2]) : changed))
     #expect(outcomes == [overwrites ? .saved : .cancelled])
+  }
+
+  /// The question before writing over a change says what Git may do with the file, if Git waits.
+  @Test(arguments: [WaitingCaller.git, .commandLine, nil])
+  func questionBeforeWritingOverAChangeKnowsWhoWaits(caller: WaitingCaller?) async throws {
+    let folder = try temporaryFolder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+    let prompts = PromptRecorder()
+    prompts.binaryChoices = [.b, nil]
+    let (controller, merge) = try await window(prompts, folder: folder, waitingCaller: caller)
+    try Data([0, 9, 9]).write(to: merge.output)
+
+    await controller.askWhichSideToTake()
+
+    #expect(prompts.overwritingCallers == [caller])
   }
 
   /// A window that closes before the side is written reports the merge as cancelled, so the file

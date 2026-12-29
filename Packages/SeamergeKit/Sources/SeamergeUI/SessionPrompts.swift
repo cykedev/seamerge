@@ -58,8 +58,11 @@ protocol SessionPrompts: AnyObject {
   ) async -> Bool
 
   /// Tells that another app changed the file `name`, to which the window would write the chosen
-  /// side of a merge of images or of another binary file, and asks whether to save over it.
-  func confirmOverwritingChangedFile(_ name: String, in window: NSWindow) async -> Bool
+  /// side of a merge of images or of another binary file, and asks whether to save over it; a
+  /// merge that `caller` waits for says, if it is Git, what Git does with the file otherwise.
+  func confirmOverwritingChangedFile(
+    _ name: String, caller: WaitingCaller?, in window: NSWindow
+  ) async -> Bool
 
   /// Tells that `encoding` cannot hold the result of `name` and asks whether to save it in UTF-8.
   func offerUTF8(saving name: String, in encoding: FileEncoding, in window: NSWindow) async -> Bool
@@ -315,24 +318,36 @@ final class SessionSheets: SessionPrompts {
     return alert
   }
 
-  func confirmOverwritingChangedFile(_ name: String, in window: NSWindow) async -> Bool {
-    await Self.present(Self.overwritingChangedFileAlert(name), in: window)
+  func confirmOverwritingChangedFile(
+    _ name: String, caller: WaitingCaller?, in window: NSWindow
+  ) async -> Bool {
+    await Self.present(Self.overwritingChangedFileAlert(name, caller: caller), in: window)
       == .alertFirstButtonReturn
   }
 
   /// The sheet before the chosen side is saved over a file that another app changed, as
-  /// ``confirmOverwritingChangedFile(_:in:)`` shows it: Keep My Version, the default, as when
-  /// another app changed the file of a result of text, and Don’t Save.
-  static func overwritingChangedFileAlert(_ name: String) -> NSAlert {
+  /// ``confirmOverwritingChangedFile(_:caller:in:)`` shows it: Keep My Version, the default, as
+  /// when another app changed the file of a result of text, and Don’t Save.
+  static func overwritingChangedFileAlert(_ name: String, caller: WaitingCaller?) -> NSAlert {
     let alert = NSAlert()
     alert.messageText = String(
       localized: "“\(name)” was changed by another app.", bundle: .module,
       comment: "Sheet: another app changed the file the result is saved to.")
-    alert.informativeText = String(
+    let choices = String(
       localized:
-        "Keep your version to save the side you chose over it, or don’t save to leave the file as it is.",
+        "Keep your version to save the side you chose over it. If you don’t save, Seamerge leaves the file as it is.",
       bundle: .module,
       comment: "Sheet: another app changed the file a merge of images or of a binary file writes.")
+    alert.informativeText =
+      caller == .git
+      ? String(
+        localized:
+          "\(choices) If you then leave the merge unresolved, Git may put back the file as it was before this window opened.",
+        bundle: .module,
+        comment:
+          "Sheet: another app changed the file that a merge writes, which Git waits for: the choices, then what Git may do."
+      )
+      : choices
     alert.addButton(
       withTitle: String(
         localized: "Keep My Version", bundle: .module,

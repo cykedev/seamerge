@@ -174,6 +174,8 @@ import UniformTypeIdentifiers
 
     #expect(!(await controller.saveChosenImage()))
     #expect(prompts.questions == ["overwrite changed AppIcon.png"])
+    // The sheet says what Git may do with the file.
+    #expect(prompts.overwritingCallers == [.git])
     #expect(try Self.bytes(files.output) == changed && controller.hasUnsavedChanges)
 
     // Declining is no consent for the next time: the change is still there and asked about.

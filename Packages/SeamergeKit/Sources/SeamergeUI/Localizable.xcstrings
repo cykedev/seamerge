@@ -83,6 +83,9 @@
     "%@ copy" : {
       "comment" : "Settings: the name of a copy of an ignore rule, such as Timestamps copy."
     },
+    "%@ If you then leave the merge unresolved, Git may put back the file as it was before this window opened." : {
+      "comment" : "Sheet: another app changed the file that a merge writes, which Git waits for: the choices, then what Git may do."
+    },
     "%@ is %@, %@ is %@." : {
       "comment" : "Comparison window: the sizes of two files, by the letters of their sides, such as A is 2.6 MB, B is 2.7 MB.",
       "localizations" : {
@@ -1621,7 +1624,7 @@
     "Keep your version to save over it later, or reload the file as it is now. You can undo reloading." : {
       "comment" : "Sheet: another app changed the result file; the choices."
     },
-    "Keep your version to save the side you chose over it, or don’t save to leave the file as it is." : {
+    "Keep your version to save the side you chose over it. If you don’t save, Seamerge leaves the file as it is." : {
       "comment" : "Sheet: another app changed the file a merge of images or of a binary file writes."
     },
     "Keyboard Shortcuts" : {

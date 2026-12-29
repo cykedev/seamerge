@@ -58,9 +58,10 @@ extension SessionWindowController {
     of merge: BinaryMerge, knownAs known: inout FileStamp?, in window: NSWindow
   ) async -> Bool {
     while let onDisk = await FileStamp.read(merge.output), onDisk != known, !hasFinished {
-      guard await prompts.confirmOverwritingChangedFile(merge.name, in: window) else {
-        return false
-      }
+      guard
+        await prompts.confirmOverwritingChangedFile(
+          merge.name, caller: context.waitingCaller, in: window)
+      else { return false }
       known = onDisk
     }
     return !hasFinished
