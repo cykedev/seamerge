@@ -303,8 +303,9 @@ run_sanitized() {
 
 # The sanitizers look at the code that handles memory by hand or works across
 # threads: the engine with its bridge to C++, the modules of text, syntax and
-# model with their unsafe buffers, the search of the panes, which works off the
-# main actor, the comparison of folders, which reads and watches them off the
+# model with their unsafe buffers, the comparison of bytes, which has such
+# buffers and works off the main actor, the search of the panes, which works off
+# the main actor, the comparison of folders, which reads and watches them off the
 # main actor, the storage of sessions, which writes and watches files off the
 # main actor, the modules that run processes and talk over sockets, and the
 # service of the sessions, which answers the command across threads while its
@@ -323,10 +324,10 @@ sanitize() {
       ;;
     SeamergeKit)
       run_sanitized address "$1" \
-        --filter '^(ImageCompareTests|MergeModelTests|SyntaxKitTests|TextBasicsTests|TextIOTests)\.' \
+        --filter '^(ByteCompareTests|ImageCompareTests|MergeModelTests|SyntaxKitTests|TextBasicsTests|TextIOTests)\.' \
         --filter '^PaneKitTests\.PaneSearch' --skip '^SyntaxKitTests\.RobustnessTests'
       run_sanitized thread "$1" \
-        --filter '^(FolderCompareTests|GitSupportTests|ImageCompareTests|IntegrationTests|SeamergeCLITests|SessionIPCTests|SessionStorageTests)\.'
+        --filter '^(ByteCompareTests|FolderCompareTests|GitSupportTests|ImageCompareTests|IntegrationTests|SeamergeCLITests|SessionIPCTests|SessionStorageTests)\.'
       run_sanitized --part panes thread "$1" --filter '^PaneKitTests\.PaneSearch' --no-parallel
       run_sanitized --part sessions thread "$1" --filter '^SessionServiceTests\.' --no-parallel
       run_sanitized --part windows thread "$1" --no-parallel \

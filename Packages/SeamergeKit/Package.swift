@@ -31,6 +31,7 @@ let modules: [(name: String, dependencies: [Target.Dependency])] = [
   ("Integration", ["GitSupport"]),
   ("SessionStorage", ["MergeModel", "TextBasics"]),
   ("ImageCompare", ["TextIO"]),
+  ("ByteCompare", []),
   (
     "SeamergeUI",
     [
@@ -56,7 +57,9 @@ let testSupport: [(name: String, dependencies: [Target.Dependency], users: Set<S
   ),
   (
     "RandomTestSupport", [],
-    ["FolderCompare", "MergeModel", "PaneKit", "SeamergeUI", "SyntaxKit", "TextIO"]
+    [
+      "ByteCompare", "FolderCompare", "MergeModel", "PaneKit", "SeamergeUI", "SyntaxKit", "TextIO",
+    ]
   ),
   (
     "SessionStorageTestSupport", ["SessionStorage", "MergeModel"], ["SeamergeUI", "SessionStorage"]
