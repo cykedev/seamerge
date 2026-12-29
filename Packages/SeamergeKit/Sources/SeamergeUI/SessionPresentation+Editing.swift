@@ -8,28 +8,22 @@ import os
 /// out plans in the result pane, so that the text of the pane and the segments of the document
 /// never part.
 extension SessionPresentation {
-  /// Carries out `plan`, a plan of the result document for a command, in the result pane and the
-  /// document, shows the outcome, and returns the step that takes it back; `nil` for a
-  /// comparison, which has no result to carry it out in.
+  /// Carries out `plan`, a plan of the result document, in the result pane and the document,
+  /// shows the outcome, and returns the step that takes it back; `nil` for a comparison, which
+  /// has no result to carry it out in.
+  ///
+  /// With `revealing`, as for undo, redo and a change that did not come from the window, the
+  /// result scrolls to what changed, unless some of it is in view: to the first change of the
+  /// text, or, where only the decision changed, to its block. A step over several blocks replaces
+  /// the text of each, even by the same text, so all of them count. If the plan changed a single
+  /// changed block and nothing else, that block becomes the current one, so that the next
+  /// decision goes to the block the user sees; otherwise the current block stays.
   ///
   /// - Precondition: `plan` was made for the result as it is.
-  func carryOut(_ plan: EditPlan) -> UndoStep? {
-    carryOutInPane(plan)?.step
-  }
-
-  /// Takes `step` back, as undo or redo does, and returns the step that does it again; `nil`
-  /// for a comparison.
-  ///
-  /// With `revealing`, the result scrolls to what changed, unless some of it is in view: to the
-  /// first change of the text, or, where only the decision changed, to its block. A step over
-  /// several blocks replaces the text of each, even by the same text, so all of them count.
-  /// If the step changed a single changed block and nothing else, that block becomes the current
-  /// one, so that the next decision goes to the block the user sees; otherwise the current block
-  /// stays.
-  func takeBack(_ step: UndoStep, revealing: Bool) -> UndoStep? {
+  func carryOut(_ plan: EditPlan, revealing: Bool = false) -> UndoStep? {
     let before = result?.document
-    guard let (undone, edits) = carryOutInPane(step.undoPlan) else { return nil }
-    guard revealing, let before else { return undone }
+    guard let (step, edits) = carryOutInPane(plan) else { return nil }
+    guard revealing, let before else { return step }
     let changed = edits.changedRanges
     if let block = onlyBlock(changedSince: before, at: changed) {
       setCurrentBlock(block)
@@ -37,7 +31,7 @@ extension SessionPresentation {
     if let resultPane = layout.resultPane, resultPane.isShown {
       resultPane.reveal(anyOf: changed.isEmpty ? decisionRanges(changedSince: before) : changed)
     }
-    return undone
+    return step
   }
 
   /// The one changed block that differs from `document`, an earlier result of the same
@@ -75,8 +69,8 @@ extension SessionPresentation {
     }
   }
 
-  /// Carries out `plan` as ``carryOut(_:)`` does, and returns with the step the edits of the
-  /// pane's text.
+  /// Carries out `plan` as ``carryOut(_:revealing:)`` does, and returns with the step the edits
+  /// of the pane's text.
   private func carryOutInPane(_ plan: EditPlan) -> (step: UndoStep, edits: [PaneEdit])? {
     guard let result, let resultPane = layout.resultPane else { return nil }
     pendingTyping = nil
@@ -89,6 +83,14 @@ extension SessionPresentation {
     isCarryingOut = false
     show(ResultState(document: document, resultText: text), in: resultPane, after: edits)
     return (step, edits)
+  }
+
+  /// Tells VoiceOver `outcome` as ``announceOutcome(_:then:)`` does, with the place of the
+  /// current block if it is another one than `previousBlock`, which it was before.
+  func announceOutcome(_ outcome: String, comingFrom previousBlock: Int?) {
+    announceOutcome(
+      outcome,
+      then: currentBlock == previousBlock ? nil : currentBlock.flatMap(spokenPlace(ofBlock:)))
   }
 
   /// Tells VoiceOver `outcome`, what a command or undo did, with the open conflicts that are

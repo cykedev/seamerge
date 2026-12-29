@@ -182,7 +182,11 @@ struct ReloadedResultTests {
     #expect(fixture.outcomes == [.cancelled])
   }
 
-  @Test func undoAndRedoOfAReloadLeaveTheViewWhereItIs() async throws {
+  /// As every step of undo, those of a reload show what they change.
+  ///
+  /// The file resolves the conflict with lines of its own, so more than one block changes and none
+  /// becomes current.
+  @Test func undoAndRedoOfAReloadShowWhatItChanged() async throws {
     let lines = (0..<400).map { "line \($0)\n" }.joined()
     let fixture = try await Fixture(waitingCaller: .git, decides: false, trailingText: lines)
     fixture.controller.presentation.showAllRows()
@@ -191,17 +195,18 @@ struct ReloadedResultTests {
     #expect(fixture.openConflictCount == 0)
     let place = CGPoint(x: 0, y: 300 * result.theme.rowHeight)
 
-    fixture.controller.presentation.setCurrentBlock(nil)
-    result.documentView.scroll(place)
-    await fixture.undo()
-    #expect(fixture.openConflictCount == 1)
-    #expect(fixture.controller.presentation.currentBlock == nil)
-    #expect(Windows.scrollOffset(of: result) == place.y)
-    result.documentView.scroll(place)
-    await fixture.redo()
-    #expect(fixture.openConflictCount == 0)
-    #expect(fixture.controller.presentation.currentBlock == nil)
-    #expect(Windows.scrollOffset(of: result) == place.y)
+    for openConflictCount in [1, 0] {
+      fixture.controller.presentation.setCurrentBlock(nil)
+      result.documentView.scroll(place)
+      if openConflictCount == 1 {
+        await fixture.undo()
+      } else {
+        await fixture.redo()
+      }
+      #expect(fixture.openConflictCount == openConflictCount)
+      #expect(fixture.controller.presentation.currentBlock == nil)
+      #expect(result.showsWhole(rows: 1..<2))
+    }
   }
 
   @Test func reloadAfterSavingThenSavingAgainReportsSaved() async throws {

@@ -54,13 +54,13 @@ final class ResultUndo {
 
   /// Carries out `plan`, a plan of the result document, as one step of undo named `name`.
   ///
-  /// Undo and redo bring what they change into view, unless `isRevealed` is off, as for a plan
-  /// that replaces the whole result, which has no place to go to.
-  func carryOut(_ plan: EditPlan, named name: String, isRevealed: Bool = true) {
+  /// Undo and redo bring what they change into view, and so does the plan itself with
+  /// `revealing`, as for a change that did not come from the window.
+  func carryOut(_ plan: EditPlan, named name: String, revealing: Bool = false) {
     guard !plan.isEmpty else { return }
     typingRun = nil
-    guard let step = presentation.carryOut(plan) else { return }
-    register(step, named: name, isRevealed: isRevealed)
+    guard let step = presentation.carryOut(plan, revealing: revealing) else { return }
+    register(step, named: name)
   }
 
   /// Takes `step` of typing over into the run of typing it continues, or starts a run with it;
@@ -134,29 +134,25 @@ final class ResultUndo {
 
   /// Registers the step that takes `step` back, under `name`: on the undo stack, or on the redo
   /// stack while undoing.
-  private func register(_ step: UndoStep, named name: String, isRevealed: Bool = true) {
-    undoManager.registerUndo(withTarget: self) { undo in
-      undo.takeBack(step, named: name, isRevealed: isRevealed)
-    }
+  private func register(_ step: UndoStep, named name: String) {
+    undoManager.registerUndo(withTarget: self) { undo in undo.takeBack(step, named: name) }
     undoManager.setActionName(name)
   }
 
   /// Takes `step` back, which registers the step that does it again, brings what changed into
-  /// view if the step `isRevealed`, and tells VoiceOver what was undone or redone, and where the
-  /// current block is if it is another one now.
-  private func takeBack(_ step: UndoStep, named name: String, isRevealed: Bool = true) {
+  /// view, and tells VoiceOver what was undone or redone, and where the current block is if it is
+  /// another one now.
+  private func takeBack(_ step: UndoStep, named name: String) {
     typingRun = nil
     let isUndoing = undoManager.isUndoing
     let previousBlock = presentation.currentBlock
-    guard let undone = presentation.takeBack(step, revealing: isRevealed) else { return }
-    register(undone, named: name, isRevealed: isRevealed)
-    let current = presentation.currentBlock
+    guard let undone = presentation.carryOut(step.undoPlan, revealing: true) else { return }
+    register(undone, named: name)
     presentation.announceOutcome(
       isUndoing
         ? undoManager.undoMenuTitle(forUndoActionName: name)
         : undoManager.redoMenuTitle(forUndoActionName: name),
-      then: current == previousBlock
-        ? nil : current.flatMap(presentation.spokenPlace(ofBlock:)))
+      comingFrom: previousBlock)
   }
 
   /// The pause after which typing starts a new step of undo.

@@ -18,13 +18,21 @@ import Testing
   // MARK: Files that another app changes
 
   @Test(arguments: Kind.merges, Rewriting.allCases)
-  func resultReloadedFromItsFileIsShownWhole(kind: Kind, rewriting: Rewriting) async throws {
+  func resultReloadedFromItsFileCollapsesWhatStayedTheSame(
+    kind: Kind, rewriting: Rewriting
+  ) async throws {
     let files = try await LongFiles(kind)
     let loaded = try files.controller.presentation.mergeResult.text
+    let runCount = try files.controller.mergeResult.collapsedRuns.count
+    let conflictCount = try files.controller.presentation.mergeResult.document.openConflictCount
 
     try await files.write(rewriting.text)
     #expect(try files.controller.presentation.mergeResult.text == rewriting.text)
-    #expect(try files.controller.mergeResult.collapsedRuns.isEmpty)
+    // The lines in place of each open conflict belong to the block after it, whose run opens; the
+    // other runs stay.
+    if rewriting == .asLong {
+      #expect(try files.controller.mergeResult.collapsedRuns.count == runCount - conflictCount)
+    }
     try files.check("reloaded")
 
     await files.undo()
@@ -44,7 +52,7 @@ import Testing
   }
 
   @Test(arguments: Kind.merges, Rewriting.allCases)
-  func resultReloadedWhileTheInsertionPointIsAtItsEndIsShownWhole(
+  func resultReloadedWhileTheInsertionPointIsAtItsEnd(
     kind: Kind, rewriting: Rewriting
   ) async throws {
     let files = try await LongFiles(kind)
@@ -312,13 +320,17 @@ import Testing
     let files = try await LongFiles(.mergetool)
     let result = try files.controller.mergeResult
     result.documentView.scroll(CGPoint(x: 0, y: result.documentView.frame.height))
-    let top = CGPoint(x: 0, y: 1)
-    let row = result.hit(at: top).row
+    let lineAtTheTop = {
+      let row = result.hit(at: CGPoint(x: 0, y: 1)).row
+      return (result.documentView.string as NSString).substring(
+        with: result.textRange(ofRows: row..<row + 1))
+    }
+    let line = lineAtTheTop()
     // The first bar lies above.
-    try #require(row >= 97)
+    try #require(files.resultRow(of: line) >= 97)
 
     try await files.write(Rewriting.asLong.text)
-    #expect(result.hit(at: top).row == row)
+    #expect(lineAtTheTop() == line)
     try files.controller.checkResultIsShownAsModelled()
   }
 

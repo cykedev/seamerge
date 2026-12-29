@@ -1909,6 +1909,32 @@
     "Reload" : {
       "comment" : "Files that changed on disk: the button of a sheet that offers to show them as they are now, and the step of the Undo menu that did."
     },
+    "Reloaded: %lld changed places" : {
+      "comment" : "VoiceOver after reloading a result file that another app changed, such as 3 changed places.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Reloaded: %lld changed place"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Reloaded: %lld changed places"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Reloaded: no lines changed" : {
+      "comment" : "VoiceOver after reloading a result file that differs only in how its lines end or in its encoding."
+    },
     "Remove" : {
       "comment" : "Install the seamerge Command: the button that deletes the link.\nSet Up Git Integration: the button that takes the setup back."
     },

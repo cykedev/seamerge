@@ -80,41 +80,84 @@ extension SessionWindowController {
       await prompts.reportFailedReading(.binaryFile(url), in: window)
       return false
     }
-    takeOverResult(text, of: file)
-    return true
+    return await takeOverResult(text, of: file, in: window)
   }
 
-  /// Makes `text`, that of the result file `file`, the result, as one step of undo: every open
-  /// conflict is resolved, the text replaces the whole result as if typed, and the result is
-  /// written as the file is from now on.
+  /// Makes `text`, that of the result file `file`, the result, as one step of undo, and tells
+  /// whether it could.
+  ///
+  /// Every open conflict is resolved, and the lines that changed count as typed; the blocks
+  /// without such lines keep their decisions. The result is written as the file is from now on.
+  /// The window goes to the first of the changes, unless one of them is in view.
   ///
   /// The window then shows what the file holds. A merge that no one waits for counts as saved,
   /// as a document reverted to its file does, and undo takes it back to unsaved. A merge that a
   /// command waits for counts as unsaved until the user saves, even if it was saved before: the
   /// file holds what another app wrote, and only saving tells the command that the merge is done.
-  private func takeOverResult(_ text: String, of file: SourceFile) {
-    guard let result = presentation.result else { return }
-    let name = Self.reloadName
-    sessionUndoManager.beginUndoGrouping()
-    resultUndo.carryOut(
-      result.document.planResolvingOpenConflicts(with: []), named: name, isRevealed: false)
-    if let result = presentation.result {
-      let replacement = TextReplacement(range: 0..<result.text.utf16.count, text: text)
-      resultUndo.carryOut(
-        result.document.plan(for: replacement), named: name, isRevealed: false)
+  private func takeOverResult(
+    _ text: String, of file: SourceFile, in window: NSWindow
+  ) async -> Bool {
+    // The user may decide or type while the texts are compared; that then starts over from the
+    // result as it is now.
+    while let result = presentation.result {
+      let takeover: FileTextPlan
+      switch await Self.taking(over: text, in: result) {
+      case .success(let success): takeover = success
+      case .failure(let error):
+        Self.logger.notice("The changed file cannot be compared: \(error, privacy: .public)")
+        await prompts.reportFailedComparison(in: window)
+        return false
+      }
+      guard !hasFinished else { return false }
+      guard isShowing(result) else { continue }
+      // Both steps go into the group of undo of this event.
+      let previousBlock = presentation.currentBlock
+      resultUndo.carryOut(takeover.plan, named: Self.reloadName, revealing: true)
+      if let saving {
+        setResultFormat(saving.format.adopting(formatOf: file), named: Self.reloadName)
+      }
+      if var saving, let result = presentation.result {
+        saving.saved =
+          context.waitingCaller == nil
+          ? SavedResult(result, session: presentation.changes.session, format: saving.format)
+          : nil
+        self.saving = saving
+      }
+      stateDidChange()
+      presentation.announceOutcome(
+        Self.reloadOutcome(changeCount: takeover.changeCount), comingFrom: previousBlock)
+      return true
     }
-    if let saving {
-      setResultFormat(saving.format.adopting(formatOf: file), named: name)
+    return false
+  }
+
+  /// What VoiceOver hears after a reload of the result file, whose lines differed in
+  /// `changeCount` places.
+  private static func reloadOutcome(changeCount: Int) -> String {
+    changeCount == 0
+      ? String(
+        localized: "Reloaded: no lines changed", bundle: .module,
+        comment:
+          "VoiceOver after reloading a result file that differs only in how its lines end or in its encoding."
+      )
+      : String(
+        localized: "Reloaded: \(changeCount) changed places", bundle: .module,
+        comment:
+          "VoiceOver after reloading a result file that another app changed, such as 3 changed places."
+      )
+  }
+
+  /// The plan that takes over `text` into `result`, worked out away from the main actor, or why
+  /// there is none.
+  @concurrent
+  private static func taking(
+    over text: String, in result: ResultState
+  ) async -> Result<FileTextPlan, MergeModelError> {
+    do throws(MergeModelError) {
+      return .success(try result.document.planTakingOver(text, replacing: result.text))
+    } catch {
+      return .failure(error)
     }
-    sessionUndoManager.endUndoGrouping()
-    if var saving, let result = presentation.result {
-      saving.saved =
-        context.waitingCaller == nil
-        ? SavedResult(result, session: presentation.changes.session, format: saving.format)
-        : nil
-      self.saving = saving
-    }
-    stateDidChange()
   }
 
   /// Compares the files of the session anew if one of them changed on disk.

@@ -107,6 +107,58 @@ enum EngineAdapter {
     return diff.blocks.filter { $0.kind == .equal }.map { ($0.a.lines, $0.b.lines) }
   }
 
+  /// The changes that make `new` of `old`, each the bytes of `old` and those of `new` that replace
+  /// them, in text order and with equal lines between them.
+  ///
+  /// Lines that differ only in how they end are equal, but a line without an ending, the last one
+  /// of a text, differs from one with an ending: the text after it would join it. A carriage
+  /// return alone would make one ending with a line feed that comes to follow it, so texts that
+  /// have any are compared byte for byte.
+  static func changes(
+    from old: Data, to new: Data
+  ) throws(MergeModelError) -> [(old: Range<Int>, new: Range<Int>)] {
+    let ignoresLineEndings = ![old, new].contains(where: hasLoneCarriageReturn)
+    let diff: Diff
+    do {
+      diff = try Diff(old, new, whitespace: ignoresLineEndings ? .ignoreLineEndings : .exact)
+    } catch {
+      throw MergeModelError(error)
+    }
+    var changes: [(old: Range<Int>, new: Range<Int>)] = []
+    var equalEnd = (old: 0, new: 0)
+    func addChange(upTo start: (old: Int, new: Int)) {
+      if equalEnd != start {
+        changes.append((equalEnd.old..<start.old, equalEnd.new..<start.new))
+      }
+    }
+    for block in diff.blocks where block.kind == .equal {
+      var lines = (old: block.a.lines, new: block.b.lines)
+      let isEnded = (
+        old: diff.a.line(lines.old.upperBound - 1).last == UInt8(ascii: "\n"),
+        new: diff.b.line(lines.new.upperBound - 1).last == UInt8(ascii: "\n")
+      )
+      if isEnded.old != isEnded.new {
+        lines = (lines.old.dropLast(), lines.new.dropLast())
+      }
+      guard !lines.old.isEmpty else { continue }
+      let bytes = (old: diff.a.byteRange(lines: lines.old), new: diff.b.byteRange(lines: lines.new))
+      addChange(upTo: (bytes.old.lowerBound, bytes.new.lowerBound))
+      equalEnd = (bytes.old.upperBound, bytes.new.upperBound)
+    }
+    addChange(upTo: (old.count, new.count))
+    return changes
+  }
+
+  /// Whether `text` has a carriage return without a line feed after it.
+  private static func hasLoneCarriageReturn(_ text: Data) -> Bool {
+    text.withUnsafeBytes { bytes in
+      bytes.indices.contains { index in
+        bytes[index] == UInt8(ascii: "\r")
+          && (index + 1 == bytes.count || bytes[index + 1] != UInt8(ascii: "\n"))
+      }
+    }
+  }
+
   /// Compares two texts in runs of one character class: letters, digits and all non-ASCII
   /// bytes; spaces and other whitespace; punctuation; line endings.
   ///

@@ -23,11 +23,24 @@ extension ResultDocument {
   ///
   /// - Precondition: The range lies within the text.
   public func plan(for edit: TextReplacement) -> EditPlan {
+    plan(for: edit, givingTextTo: nil)
+  }
+
+  /// The plan for `edit` as ``plan(for:)`` attributes it, except that the segment at `receiver`,
+  /// if given, takes the text of the edit.
+  ///
+  /// - Precondition: No segment is a preview, and the segment at `receiver` has text in the edited
+  ///   range or touches it.
+  func plan(for edit: TextReplacement, givingTextTo receiver: Int?) -> EditPlan {
     let starts = segmentStarts()
     precondition(
       edit.range.lowerBound >= 0 && edit.range.upperBound <= starts[starts.count - 1],
       "The edited range \(edit.range) is outside the text")
     if edit.range.isEmpty {
+      if let receiver {
+        return typingPlan(
+          replacements: [edit], lengthChanges: [receiver: edit.text.utf16.count])
+      }
       return planInserting(edit.text, at: edit.range.lowerBound, starts: starts)
     }
 
@@ -49,10 +62,10 @@ extension ResultDocument {
       }
       index += 1
     }
-    guard let owner = lengthChanges.keys.min() else {
+    guard let first = lengthChanges.keys.min() else {
       return planInserting(edit.text, at: edit.range.lowerBound, starts: starts)
     }
-    lengthChanges[owner, default: 0] += edit.text.utf16.count
+    lengthChanges[receiver ?? first, default: 0] += edit.text.utf16.count
     // From the last part to the first, so that each replacement leaves the ranges of those still
     // to come as they were.
     let replacements = parts.indices.reversed().map { part in
@@ -73,7 +86,7 @@ extension ResultDocument {
 
   /// The segment that takes an insertion at `offset` and where in the text the insertion goes,
   /// or `nil` if every segment is a preview.
-  private func insertionPoint(at offset: Int, starts: [Int]) -> (segment: Int, offset: Int)? {
+  func insertionPoint(at offset: Int, starts: [Int]) -> (segment: Int, offset: Int)? {
     func takesText(_ index: Int) -> Bool { segments[index].state != .open }
     func hasTextAndTakesText(_ index: Int) -> Bool {
       segments[index].length > 0 && takesText(index)
