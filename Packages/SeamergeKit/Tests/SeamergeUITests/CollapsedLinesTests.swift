@@ -1,6 +1,7 @@
 import AppKit
 import MergeModel
 import PaneKit
+import RandomTestSupport
 import SessionStorageTestSupport
 import Testing
 
@@ -356,16 +357,116 @@ import Testing
     try files.check("redone while collapsed")
   }
 
-  @Test(arguments: ["", "one\ntwo\nthree"])
-  func matchesBehindBarsReplacedAllAtOnce(replacement: String) async throws {
+  /// What replaces or removes a selection.
+  enum SelectionEdit: CaseIterable, CustomTestStringConvertible {
+    case typing, deleteBackward, cut, paste
+
+    var testDescription: String { "\(self)" }
+
+    /// Edits the selection of `textView` as the user does.
+    @MainActor
+    func perform(in textView: NSTextView) {
+      switch self {
+      case .typing: textView.insertText("x", replacementRange: textView.selectedRange())
+      case .deleteBackward: textView.deleteBackward(nil)
+      // Cut deletes so, once the text is on the clipboard, which belongs to the user.
+      case .cut: textView.delete(nil)
+      case .paste:
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.setString("x", forType: .string)
+        textView.readSelection(from: pasteboard)
+      }
+    }
+  }
+
+  /// An edit of a selection that takes in several bars opens each of them first, so that nothing
+  /// goes unseen, and leaves the others; the same edit then changes the text.
+  @Test(arguments: SelectionEdit.allCases, [nil, "line 151"])
+  func selectionOverSeveralBarsIsEditedOnceTheyAreOpen(
+    edit: SelectionEdit, lastLine: String?
+  ) async throws {
+    let files = try await LongFiles(.mergetool)
+    await files.perform(.resolveAllWithA)
+    let result = try files.controller.mergeResult
+    try #require(result.collapsedRuns.count == 3)
+    let text = result.documentView.string
+    let end = try lastLine.map { line in
+      let row = try files.resultRow(of: line)
+      return result.textRange(ofRows: row..<row + 1).upperBound
+    }
+    let selection = NSRange(location: 0, length: end ?? text.utf16.count)
+    let textView = try files.controller.resultTextView
+    textView.setSelectedRange(selection)
+
+    edit.perform(in: textView)
+    files.controller.endEvent()
+    #expect(result.documentView.string == text)
+    #expect(result.collapsedRuns.count == (lastLine == nil ? 0 : 1))
+    #expect(textView.selectedRange() == selection)
+    try files.check("opened")
+
+    textView.setSelectedRange(selection)
+    edit.perform(in: textView)
+    files.controller.endEvent()
+    let isInsertion = edit == .typing || edit == .paste
+    #expect(
+      result.documentView.string
+        == (text as NSString).replacingCharacters(in: selection, with: isInsertion ? "x" : ""))
+    try files.check("edited")
+    await files.undo()
+    #expect(result.documentView.string == text)
+    try files.check("undone")
+  }
+
+  /// Selecting, typing, expanding and collapsing in any order, in a window as it opens.
+  @Test(arguments: [121, 122, 123] as [UInt64])
+  func randomWorkInCollapsedLines(seed: UInt64) async throws {
+    var generator = SplitMix64(seed: seed)
+    let files = try await LongFiles(.mergetool)
+    let presentation = files.controller.presentation
+    let result = try files.controller.mergeResult
+    let textView = try files.controller.resultTextView
+    for step in 0..<40 {
+      let length = result.documentView.string.utf16.count
+      let action = Int.random(in: 0..<10, using: &generator)
+      switch action {
+      case 0..<5:
+        // Often everything or from bar to bar, else a few characters.
+        let start = Int.random(in: 0...length, using: &generator)
+        let end =
+          Bool.random(using: &generator) ? start + 3 : Int.random(in: 0...length, using: &generator)
+        let isEverything = Int.random(in: 0..<4, using: &generator) == 0
+        textView.setSelectedRange(
+          isEverything
+            ? NSRange(0..<length) : NSRange(min(start, end)..<min(max(start, end), length)))
+        SelectionEdit.allCases.randomElement(using: &generator)?.perform(in: textView)
+      case 5:
+        if let run = result.collapsedRuns.randomElement(using: &generator) {
+          presentation.pane(result, didAskToExpand: run)
+        }
+      case 6:
+        if let run = result.expandedRuns.randomElement(using: &generator) {
+          presentation.pane(result, didAskToCollapse: run)
+        }
+      case 7: await files.perform(.collapseUnchangedLines)
+      default: files.undoManager.canUndo ? await files.undo() : await files.redo()
+      }
+      files.controller.endEvent()
+      try files.check("seed \(seed), step \(step), action \(action)")
+    }
+  }
+
+  @Test(arguments: ["line 17", "line "], ["", "one\ntwo\nthree"])
+  func matchesBehindBarsReplacedAllAtOnce(needle: String, replacement: String) async throws {
     try await FindPasteboard.preserving {
       let files = try await LongFiles(.mergetool)
       let window = try #require(files.controller.window)
       defer { window.close() }
       let driver = SearchDriver(files.controller)
       #expect(try driver.send(.findAndReplace))
-      // Lines 170 to 179 lie behind the last bar.
-      try driver.type("line 17")
+      // Lines 170 to 179 lie behind the last bar, and others behind each.
+      try driver.type(needle)
       await driver.waitForMatches { driver.search.matches.contains { $0.row > 160 } }
       try driver.typeReplacement(replacement)
       #expect(try driver.send(.replaceAll))

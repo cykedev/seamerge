@@ -30,7 +30,8 @@ extension PaneTextView {
     }
     let hiddenRuns = Set(edits.flatMap(collapsedRunIndices(touchedBy:)))
     guard hiddenRuns.isEmpty else {
-      for run in hiddenRuns.sorted() {
+      // From the last to the first: a run that expands moves those after it to other indices.
+      for run in hiddenRuns.sorted(by: >) {
         interaction.askToExpandRun(at: run)
       }
       return false
