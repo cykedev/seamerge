@@ -22,7 +22,7 @@ The packages require Swift tools 6.2 and macOS 26.1, and the app is built for Ap
 | `GitSupport` | `TextBasics` | Running `git`, reading the context of a merge or comparison, and writing the Git and Git-Tower configuration. |
 | `SessionIPC` | nothing | The socket between the command and the app: requests, events, the client and the server. |
 | `SyntaxKit` | nothing | Language descriptions and lexers for syntax highlighting. |
-| `PaneKit` | `TextBasics` | The text panes, the row grid that aligns them, the connected layout (seams, bands and the common scroll track), the decision column and the overview bar. |
+| `PaneKit` | `TextBasics` | The text panes, the row grid that aligns them, the connected layout (seams, bands and the common scroll track), the decision column and the overview bar, and the pane of bytes (`HexPaneView`), which draws only the rows in view. |
 | `SeamergeCLI` | `SessionIPC`, `GitSupport`, `TextBasics`, `TextIO` | The logic of the `seamerge` command: arguments, file checks, the conflict markers of a file to resolve, starting the app, the exit code. |
 | `FolderCompare` | `MergeModel`, `GitSupport` | The files that one window compares (`FileCollection`, `CollectedFile`): those of the calls of a run of Git, or those of two folders, which it pairs, compares and watches on disk; and the cache of the temporary files of Git (`CollectionCache`). |
 | `Integration` | `GitSupport` | What Seamerge changes outside itself: the settings of Git and Git-Tower that make it their tool (`SystemIntegrationStore`, `IntegrationStatus`), the link of the `seamerge` command (`CommandLineToolStatus`, `CommandLineToolChange`), the shell that changes the link with the rights of an administrator (`AdministratorShell`), and the texts of the sheets that offer these changes. |
@@ -225,9 +225,15 @@ Files are read in windows of 256 KB with `pread`, never mapped into memory, so t
 
 `changesCoverAlmostEverything` follows from the changes alone: at most a tenth of the smaller file lies between them, unless changes were joined because there are more than a million. It says nothing about the bytes within a change, some of which may be the same.
 
-`HexRows` lays out both files in rows from the changes and stores only where each change begins, so it finds any row in logarithmic time.
+`HexRows` lays out both files in rows from the changes and stores only where each change begins, so it finds any row in logarithmic time. A place in the files (`BytePlace`, how many bytes of each lie before it) names the same cell however wide the rows are.
 
-The window of files that are not text says how they differ in place of their lines. `UnavailableComparisonView` (`SeamergeUI/UnavailableComparisonView.swift`) runs the comparison (`BinaryComparison`) as long as it is in a window: it ends when the window shows another file or closes.
+`HexPaneView` (`PaneKit`) draws the rows of one side in a scroll view whose document is as high as all rows. It asks a `HexRowSource` for the rows it draws and nothing else, and knows neither the files nor the comparison. `HexRowDrawing` works out what a row draws as values (digits, characters, styles, areas), and `HexRowPainter` draws them. Panes side by side share a `HexRowGrid`: the number of rows, the bytes of a row and the runs behind bars.
+
+In `SeamergeUI`, `HexSides` reads and compares the files, anew if one of them changes meanwhile, and lays out their rows in both widths (`HexLayouts`), all off the main actor. `HexPanes` puts the two panes together: it keeps them at the same place, chooses 16 or 8 bytes for a row, and holds the current change, the collapsed runs and the overview bar, which shares marks among changes where there are more than it could tell apart (`HexOverview`). `HexSideRows` reads the bytes of the rows in view through a `ByteWindow` and marks those that differ.
+
+A window shows bytes as `SessionPhase.hex`, beside the lines, the images and the reason why it shows none. `SessionWindowController+Hex.swift` opens such a window and names the commands that act in it (`commandsOfHex`). In a window of several files, the comparison is part of reading the file (`CollectedComparison`), so that it ends when the window shows another file or closes; `CollectionNavigator` keeps the place in the bytes (`HexPlace`).
+
+Bytes are read from the open files as their rows come into view, so a file that another app writes to could show bytes that belong to no comparison. `ByteWindow.byte(at:)` therefore checks after every read that the file is still the one compared; if not, the row stays empty. The watch of the files (`DiskWatch`) has the window compare them anew once they are at rest, as it does for text. `HexSides.areCurrent(old:new:)` tells from the size, date and identity of the files whether they changed, without reading them. `HexPlace` names places in the files rather than rows or changes, so that it still holds afterwards: the offsets in the file that did not change lead to it (`ByteComparison.currentPlace(of:)`).
 
 ## Search across panes
 

@@ -6,12 +6,13 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 
 ### Added
 
-- When you compare two versions of a file that is neither text nor an image, such as a database, the window now says how they differ: in how many changes, from which offset on, and how large both files are. Bytes that were inserted or removed are found, so what follows them does not count as changed. It also says when the changes cover almost the whole file, as a small edit of a compressed file can cause, and when the files are identical. The window opens at once, and you can go on to the next file without waiting.
+- Files that are neither text nor images, such as a database or a program, now show their bytes side by side: the offset of each row, its bytes as hexadecimal digits, and the characters they stand for. The window opens at the first change, and the commands and keys that go through the changes of a text go through those of the bytes. Bytes that were inserted or removed are found, so that equal bytes face each other again after them. Long runs of equal bytes are collapsed, as in text. If a file changes on disk, the window compares it again and keeps your place. This holds for `git difftool`, for the files of a commit or of two folders, and for two files that you choose yourself, which Seamerge refused before.
 
 ### Changed
 
 - **Reload** of a result file that another program changed, such as a formatter in your editor, now takes only the lines that differ. Your decisions stay, unchanged lines stay collapsed, and the window goes to the first changed line unless one is in view already. A block that contains a changed line opens as a whole, so a single line can open a long run. A conflict that was still open counts as resolved; the lines of the file lie beside it, and a version you choose there is added to them. Undo takes the reload back in one step. Before, the whole text counted as typed, and every line showed.
 - **Resolve All Open Conflicts with A** and **with B**, and their undo, are much faster in long files with many conflicts.
+- The find bar closes when you go to an image, which it does not search.
 
 ### Fixed
 
