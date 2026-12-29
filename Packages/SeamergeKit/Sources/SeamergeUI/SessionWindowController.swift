@@ -777,8 +777,8 @@ extension SessionWindowController: NSWindowDelegate {
     collectionSearch.cancel()
   }
 
-  /// Ends the search, remembers the place of the window for the next of its kind, reports the
-  /// end of the session, once, and has the panes let go of their texts.
+  /// Ends the search and the lexing, remembers the place of the window for the next of its kind,
+  /// reports the end of the session, once, and has the panes let go of their texts.
   ///
   /// A merge counts as saved if what the window shows was written to its file, and closing a
   /// comparison means it was seen, so that Git goes on to the next file.
@@ -790,6 +790,7 @@ extension SessionWindowController: NSWindowDelegate {
     collectionSearch.cancel()
     firstFileWait.cancel()
     presentation.closeSearch()
+    presentation.syntax.stopLexing()
     // The steps of undo keep the comparisons they bring back. The find bar's field editor may
     // keep the undo manager of the window once it has closed; without its steps, it is small.
     sessionUndoManager.removeAllActions()

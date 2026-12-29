@@ -18,13 +18,8 @@ final class SessionSyntax {
   var language: LanguageDescription? {
     didSet {
       guard language != oldValue else { return }
-      for source in sources.values {
-        source.lexing?.cancel()
-      }
+      stopLexing()
       sources.removeAll()
-      resultLexing?.cancel()
-      resultLexing = nil
-      resultTextToLex = nil
       resultTokens = nil
       onLexed()
     }
@@ -33,10 +28,12 @@ final class SessionSyntax {
   /// Called once tokens of some file are known, or when the known ones are gone.
   var onLexed: () -> Void = {}
 
-  /// The tokens of each input, with the text they were lexed from, as far as they are known.
-  private var sources: [Role: Source] = [:]
+  /// The tokens of each input, with the text they were lexed from, as far as they are known;
+  /// readable for the tests, which wait for a lexing that was cancelled too.
+  private(set) var sources: [Role: Source] = [:]
 
-  private struct Source {
+  /// The text of an input with its tokens.
+  struct Source {
     /// The text of the file that was lexed.
     let text: String
 
@@ -51,16 +48,17 @@ final class SessionSyntax {
   /// being lexed anew, those of its text before.
   private(set) var resultTokens: SyntaxTokens?
 
-  /// The lexing of the whole result under way, or `nil` if there is none.
-  private var resultLexing: Task<Void, Never>?
+  /// The lexing of the whole result under way, or `nil` if there is none; readable for the tests,
+  /// as that of the inputs is.
+  private(set) var resultLexing: Task<Void, Never>?
 
   /// The text of the result that changed while it was being lexed, to lex once that is over.
   private var resultTextToLex: String?
 
   /// Whether some file or the result is still being lexed with the text it has now.
   ///
-  /// A lexing that was cancelled does not count, although it goes on to its end. Internal for
-  /// the tests, which measure the memory of the window once its lexing holds none.
+  /// A lexing that was cancelled does not count, although it still ends the line it is at.
+  /// Internal for the tests, which measure the memory of the window once its lexing holds none.
   var isLexing: Bool {
     resultLexing != nil || sources.values.contains { $0.lexing != nil }
   }
@@ -71,10 +69,19 @@ final class SessionSyntax {
   }
 
   isolated deinit {
-    for source in sources.values {
-      source.lexing?.cancel()
+    stopLexing()
+  }
+
+  /// Ends every lexing under way, whose tokens nobody needs any longer, as the window closes;
+  /// texts that have no tokens yet get none.
+  func stopLexing() {
+    for role in sources.keys {
+      sources[role]?.lexing?.cancel()
+      sources[role]?.lexing = nil
     }
     resultLexing?.cancel()
+    resultLexing = nil
+    resultTextToLex = nil
   }
 
   /// The tokens of the input of `role`, or `nil` while none are known.
@@ -199,7 +206,8 @@ final class SessionSyntax {
 
   private static let lineFeed = UInt16(ASCII.lineFeed)
 
-  /// The tokens of `text` in `language`, lexed away from the main actor.
+  /// The tokens of `text` in `language`, lexed away from the main actor; only those of its first
+  /// lines if the task is cancelled meanwhile.
   @concurrent
   nonisolated static func lex(_ text: String, as language: LanguageDescription) async -> LexedText {
     LexedText(language: language, lines: lines(of: text))

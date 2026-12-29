@@ -383,8 +383,8 @@ import Testing
 
   /// Waits until every file that the window of `controller` shows is lexed.
   ///
-  /// A lexing goes on to its end when its window closes or shows another text, and those of two
-  /// files hold about 10 MB until then: a round that ended meanwhile would seem to leave them.
+  /// The lexing of two files holds about 10 MB, and ends early when its window closes or shows
+  /// another text: every round lexes its files whole, so that all of them do the same.
   private func waitUntilLexed(_ controller: SessionWindowController) async throws {
     try await Polling.until(
       { !controller.presentation.syntax.isLexing }, remaining: "the colors of the code")

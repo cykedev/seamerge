@@ -1,4 +1,5 @@
 import AppKit
+import FolderCompareTestSupport
 import MergeModel
 import PaneKit
 import RandomTestSupport
@@ -6,6 +7,7 @@ import SyntaxKit
 import Testing
 import TextBasics
 
+@testable import FolderCompare
 @testable import SeamergeUI
 
 /// Coloring the code by its syntax: the window shows its lines before they are lexed, every pane
@@ -51,6 +53,109 @@ import TextBasics
     #expect(tokens.tokens(inLine: 2) == [PaneToken(range: 0..<7, kind: .comment)])
     #expect(tokens.tokens(inLine: 3) == [PaneToken(range: 0..<6, kind: .keyword)])
     #expect(tokens.tokens(inLine: 4).isEmpty)
+  }
+
+  /// A window that closes needs no colors any longer: its lexing is over at once, even while
+  /// something still holds the window, and gives no pane tokens afterwards.
+  @Test func closingTheWindowEndsTheLexingOfItsFiles() async throws {
+    let controller = try Windows.controller(for: try await SyntaxFixture.merge())
+    let syntax = controller.presentation.syntax
+    #expect(syntax.isLexing)
+
+    try #require(controller.window).close()
+
+    #expect(!syntax.isLexing)
+    #expect(syntax.resultTokens == nil)
+  }
+
+  /// The lexing of a text that gave way to another before it began does not lex it.
+  @Test func lexingInACancelledTaskLexesNothing() async {
+    let text = String(repeating: "let a = 1\n", count: 10_000)
+    let lexing = Task {
+      await SessionSyntax.lex(text, as: LanguageDescription(fileName: "a.swift")).lineCount
+    }
+    lexing.cancel()
+
+    #expect(await lexing.value == 0)
+  }
+
+  /// The window leaves a file and comes back to it before the lexing that this ended is over:
+  /// the few lines that one lexed of the same text are never taken for the tokens of the file.
+  @Test func lexingOfAFileLeftAndShownAgainNeverGivesTheTokensOfItsFirstLinesAlone() async throws {
+    let session = try await SyntaxFixture.merge()
+    let other = try await SyntaxFixture.merge(firstLine: "import AppKit")
+    let syntax = SessionSyntax(language: LanguageDescription(fileName: "a.swift"))
+    var lineCounts: [Int] = []
+    syntax.onLexed = { [unowned syntax] in
+      lineCounts += syntax.sources.values.compactMap { $0.tokens?.lexed.lineCount }
+    }
+
+    // Nothing begins to lex before the test waits.
+    syntax.lexInputs(of: session)
+    let left = syntax.sources.values.compactMap(\.lexing)
+    syntax.lexInputs(of: other)
+    syntax.lexInputs(of: session)
+    let shown = syntax.sources.values.compactMap(\.lexing)
+    #expect(left.count == 3)
+    #expect(shown.count == 3)
+    for lexing in left + shown {
+      await lexing.value
+    }
+
+    #expect(syntax.sources.values.compactMap { $0.tokens?.lexed.lineCount } == [4, 4, 4])
+    #expect(Set(lineCounts) == [4])
+  }
+
+  /// The same for the result, whose lexing ends early as the user chooses another language.
+  @Test func lexingOfTheResultInAFormerLanguageNeverGivesItsTokens() async throws {
+    let rows = ResultPaneContent.rows(of: "import Foundation\nlet a = 1\n")
+    let syntax = SessionSyntax(language: LanguageDescription(fileName: "a.swift"))
+    var lineCounts: [Int] = []
+    syntax.onLexed = { [unowned syntax] in
+      lineCounts += [syntax.resultTokens?.lexed.lineCount].compactMap(\.self)
+    }
+
+    syntax.lexResult(rows)
+    let former = try #require(syntax.resultLexing)
+    syntax.language = LanguageDescription(fileName: "a.py")
+    syntax.lexResult(rows)
+    let current = try #require(syntax.resultLexing)
+    await former.value
+    await current.value
+
+    #expect(syntax.resultTokens?.lexed.lineCount == 2)
+    #expect(lineCounts == [2])
+  }
+
+  /// Going through files faster than they are lexed ends the lexing of those passed by, and
+  /// never that of the file in view, also when the window comes back to it.
+  @Test func filesPassedByQuicklyLeaveTheOneInViewItsColors() async throws {
+    let folder = try SampleCollections.folder()
+    let texts = (0..<3).map { file in
+      (0..<2_000).map { "let value\($0) = \(file) // \($0)\n" }.joined()
+    }
+    let files = try texts.enumerated().map { index, text in
+      try SampleCollections.file(
+        "Sources/File\(index).swift", old: text, new: text + "return\n", number: index + 1,
+        count: texts.count, in: folder)
+    }
+    let controller = try await Windows.controller(for: FileCollection(files: files))
+    let window = try #require(controller.window)
+    defer { window.close() }
+
+    for step in [1, 1, -1, 1, -1, -1] {
+      if step > 0 { controller.showNextFile(nil) } else { controller.showPreviousFile(nil) }
+      await controller.fileLoad?.value
+    }
+
+    #expect(controller.collectionNavigator?.shownFile?.path == "Sources/File0.swift")
+    try await Polling.until(
+      { !controller.presentation.syntax.isLexing }, remaining: "the colors of the code")
+    for (role, pane) in controller.layout.sourcePanes {
+      let text = try #require(controller.presentation.changes.session.inputs[role]?.text)
+      #expect(text.hasPrefix(texts[0]))
+      try SyntaxFixture.expectTokens(of: pane, asInLexOf: text, "\(role)")
+    }
   }
 
   @Test(arguments: Input.allCases)

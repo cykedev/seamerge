@@ -10,6 +10,9 @@ package struct LexedText: Sendable {
 
   /// Lexes a text given as its lines.
   ///
+  /// Once the task it runs in is cancelled, it lexes no further line, and the lexed text has
+  /// only the lines before: a task that may be cancelled asks for that before it uses the tokens.
+  ///
   /// - Parameters:
   ///   - language: The language of the text; `LanguageDescription.plainText` yields no
   ///     tokens.
@@ -21,6 +24,7 @@ package struct LexedText: Sendable {
     lexedLines.reserveCapacity(lines.underestimatedCount)
     var state = LexerState.initial
     for line in lines {
+      guard !Task.isCancelled else { break }
       let lexed = lexer.lex(line, from: state)
       lexedLines.append(lexed)
       state = lexed.endState
