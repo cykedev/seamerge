@@ -146,6 +146,42 @@ struct FileTextTests {
     buffer.checkInvariants()
   }
 
+  /// The same holds where a second conflict, decided as the file has it, keeps its lines: the
+  /// first one alone has text in the place of the others.
+  @Test func textAfterAnEmptyFileBelongsToAnUnchangedBlockBesideTwoDecidedConflicts() async throws {
+    let rest = (2...200).map { "line \($0)\n" }.joined()
+    func text(_ side: String) -> String { "\(side) 1\n\(rest)\(side) 201\n\(rest)" }
+    var buffer = try await ResultBuffer(merge(base: text("O"), a: text("A"), b: text("B")))
+    try #require(
+      buffer.blocks.map(\.kind) == [.conflict, .unchanged, .conflict, .unchanged])
+
+    for fileText in [
+      "B 1\n\(rest)A 201\n\(rest)", "A 1\n\(rest)B 201\n\(rest)",
+    ] {
+      try buffer.takeOver("")
+      for index in [0, 2] {
+        buffer.perform(buffer.document.planChoosing([.b], in: buffer.blocks[index]))
+      }
+      try buffer.takeOver(fileText)
+      #expect(buffer.text == fileText)
+
+      for index in [0, 2] {
+        #expect(["", "B 1\n", "B 201\n"].contains(buffer.text(of: buffer.blocks[index])))
+      }
+      buffer.checkInvariants()
+    }
+  }
+
+  /// A changed line of a decided conflict stays with it, wherever other blocks have text.
+  @Test func changedLineOfADecidedConflictStaysWithIt() async throws {
+    var buffer = try await Self.decided()
+
+    try buffer.takeOver("u0\nA1\nu2\n  A3\nu4\nB5\nu6\nY7\nu8\n")
+
+    #expect(buffer.text(of: buffer.blocks[3]) == "  A3\n")
+    #expect(Self.editedBlocks(of: buffer) == [3])
+  }
+
   /// Without a base, no block is unchanged: the lines that both sides share take the place of
   /// one.
   @Test func linesOfSeveralBlocksBelongToSharedLinesWithoutABase() async throws {

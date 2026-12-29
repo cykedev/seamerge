@@ -42,11 +42,16 @@ extension ResultDocument {
     document.apply(resolving, replacedTexts: previews)
 
     let changes = try TextChange.changes(from: resolvedText, to: fileText)
+    // As the result was: the lines of a change must not decide where those of another one go.
+    let onlyConflictsHaveText = document.segments.indices.allSatisfy { index in
+      document.segments[index].length == 0 || session.blocks[index].kind == .conflict
+    }
     var tableChanges = resolving.tableChanges
     // From the last change to the first, so that each leaves the ranges of those still to come
     // as they were.
     for change in changes.reversed() {
-      let receiver = document.segmentTakingLines(in: change.range)
+      let receiver = document.segmentTakingLines(
+        in: change.range, whereOnlyConflictsHaveText: onlyConflictsHaveText)
       let plan = document.plan(for: change.replacement, givingTextTo: receiver)
       document.apply(plan, replacedTexts: [change.replacedText])
       tableChanges += plan.tableChanges
@@ -64,8 +69,11 @@ extension ResultDocument {
   ///
   /// Of several segments with text in the range, it is the first of an unchanged block, or else
   /// of a block that is no conflict. Where only a conflict would take the lines, of an insertion
-  /// or of a text that is replaced whole, a segment beside it does, which may be empty.
-  private func segmentTakingLines(in range: Range<Int>) -> Int? {
+  /// or where no other block has text, as after the file was empty, a segment beside it does; a
+  /// line changed in a decided conflict otherwise stays with it.
+  private func segmentTakingLines(
+    in range: Range<Int>, whereOnlyConflictsHaveText onlyConflictsHaveText: Bool
+  ) -> Int? {
     func preferred(_ indices: [Int]) -> Int? {
       indices.first { session.blocks[$0].kind == .unchanged }
         ?? indices.first { session.blocks[$0].kind != .conflict }
@@ -79,7 +87,7 @@ extension ResultDocument {
         (starts[$0]..<starts[$0 + 1]).overlaps(range)
       }
       if let segment = preferred(withText) { return segment }
-      guard range == 0..<starts[segments.count] else { return nil }
+      guard onlyConflictsHaveText else { return nil }
     }
     return preferred(
       segments.indices.filter {
