@@ -200,8 +200,29 @@ import Testing
     }
     #expect(url.lastPathComponent == "logo.png")
     #expect(
-      controller.phase.unavailable?.message(in: controller.context)
+      controller.phase.unavailable?.reasonText(in: controller.context)
         == "The patch only says that the file differs, as for a binary file.")
+  }
+
+  /// The lines of a patch may hold bytes that are no text; the files they come from are not at hand
+  /// as a whole, so their bytes are not compared.
+  @Test func sidesOfAPatchThatAreNoTextSayWhyWithoutComparingBytes() async throws {
+    let controller = try await Fixture().window(Self.changedFile)
+    defer { controller.window?.close() }
+    let inputs = controller.presentation.changes.session.inputs
+    let url = URL(filePath: "/dev/null")
+    let sides = [inputs.a, inputs.b].map {
+      SessionFile(url: url, label: "logo.png", patchSide: $0.patchSide)
+    }
+    try #require(sides.allSatisfy { $0.patchSide != nil })
+    let unavailable = UnavailableComparison(
+      old: sides[0], new: sides[1], reason: .binaryFile(url))
+
+    guard case .reason(let text) = unavailable.message(in: SessionContext()) else {
+      Issue.record("The window compares the bytes of a patch")
+      return
+    }
+    #expect(text == unavailable.reasonText(in: SessionContext()))
   }
 
   @Test func copyLiesInTheCacheAndGoesWithTheWindow() async throws {

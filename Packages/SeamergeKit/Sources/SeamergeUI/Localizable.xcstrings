@@ -83,6 +83,17 @@
     "%@ copy" : {
       "comment" : "Settings: the name of a copy of an ignore rule, such as Timestamps copy."
     },
+    "%@ is %@, %@ is %@." : {
+      "comment" : "Comparison window: the sizes of two files, by the letters of their sides, such as A is 2.6 MB, B is 2.7 MB.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is %2$@, %3$@ is %4$@."
+          }
+        }
+      }
+    },
     "%@ mixes line endings. The result is written with %@ throughout." : {
       "comment" : "Notice below the result header: B ends its lines in more than one way, such as main mixes line endings. The result is written with LF throughout.",
       "localizations" : {
@@ -306,6 +317,29 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld changes from A"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld changes, the first at offset %@." : {
+      "comment" : "Comparison window: how many changes two files that are not text have, and where they begin, such as 6 changes, the first at offset 0x1A40.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld change, at offset %@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld changes, the first at offset %@."
                 }
               }
             }
@@ -654,6 +688,9 @@
     "Also Use %@" : {
       "comment" : "Context menu of a changed block of a side: add its lines after those taken."
     },
+    "Another app keeps writing to the file. Compare it again once that app is done." : {
+      "comment" : "Comparison window: a file changes again and again while it is read."
+    },
     "Arrangement" : {
       "comment" : "Toolbar item: the choice of how the lines of the files are laid out."
     },
@@ -677,6 +714,9 @@
     },
     "Base shown" : {
       "comment" : "VoiceOver after View > Show Base."
+    },
+    "Both files are %@." : {
+      "comment" : "Comparison window: the size of two files of the same length, such as 2.6 MB."
     },
     "bottom" : {
       "comment" : "VoiceOver: place in an image."
@@ -952,7 +992,7 @@
       "comment" : "Sidebar: the files of two folders are being paired, and it is not known how many."
     },
     "Comparing…" : {
-      "comment" : "Toolbar, and empty panes for VoiceOver: the files are being compared.\nWindow of two folders: no file is shown yet while the folders are compared."
+      "comment" : "Comparison window: the bytes of files that are not text are being compared.\nToolbar, and empty panes for VoiceOver: the files are being compared.\nWindow of two folders: no file is shown yet while the folders are compared."
     },
     "Comparison" : {
       "comment" : "Keyboard Shortcuts: the shortcuts of a comparison of two files.\nThe choice of the comparison mode: a toolbar item and the pop-up button of the footer.\nWelcome window: the kind of a recent comparison of two files."
@@ -1548,6 +1588,9 @@
     "Images can be merged only from git mergetool." : {
       "comment" : "Alert: three images chosen to merge in the welcome window."
     },
+    "In a compressed or encrypted file, even a small edit can do this." : {
+      "comment" : "Comparison window, below The changes cover almost the whole file: why that need not mean much."
+    },
     "incoming" : {
       "comment" : "Role: the branch being merged in."
     },
@@ -1799,6 +1842,12 @@
     },
     "Open in Editor" : {
       "comment" : "File menu command."
+    },
+    "Open the file in the app that made it." : {
+      "comment" : "Comparison window: what to do with a file that is not text."
+    },
+    "Over %lld changes, the first at offset %@." : {
+      "comment" : "Comparison window: how many changes two files that are not text have, too many to count, and where they begin, such as Over 1,000,000 changes, the first at offset 0x1A40."
     },
     "Paste" : {
       "comment" : "Context menu: paste text."
@@ -2291,6 +2340,9 @@
     "the base" : {
       "comment" : "The common ancestor in the help tag of a toggle: Take the version of the base."
     },
+    "The changes cover almost the whole file." : {
+      "comment" : "Comparison window: hardly a byte of two files that are not text is unchanged."
+    },
     "The command that opened this merge is no longer waiting." : {
       "comment" : "Notice below the result header after a command other than Git that asked has ended."
     },
@@ -2308,6 +2360,15 @@
     },
     "The file may be damaged or incomplete. Open it in the app that made it." : {
       "comment" : "Alert: what to do about an image that cannot be decoded."
+    },
+    "The file was added. It is %@." : {
+      "comment" : "Comparison window of a new file that is not text, with its size, such as 2.6 MB."
+    },
+    "The file was deleted. It was %@." : {
+      "comment" : "Comparison window of a deleted file that is not text, with its size, such as 2.6 MB."
+    },
+    "The files are identical" : {
+      "comment" : "Comparison window: two files that are not text have the same bytes."
     },
     "The files are too large to compare." : {
       "comment" : "Alert: the files of a merge or comparison do not fit in memory."
@@ -2440,6 +2501,9 @@
     },
     "Tolerance" : {
       "comment" : "Footer and VoiceOver: the name of the slider of how far a pixel may change."
+    },
+    "Too large to align. Compared by offset." : {
+      "comment" : "Comparison window: bytes inserted into a very large file are not looked for, so that all bytes after them differ."
     },
     "Too large to compare pixels" : {
       "comment" : "Subtitle: two images are too large for their pixels to be compared."

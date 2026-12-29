@@ -311,9 +311,9 @@ run_sanitized() {
 # service of the sessions, which answers the command across threads while its
 # windows open and close; its tests show windows and run one at a time. Of the
 # windows themselves, only what works off the main actor is looked at: loading
-# a session, exporting a patch, saving, and the search across files. Other
-# tests that show windows stay out; under the sanitizers they would only cost
-# time.
+# a session, comparing the bytes of files that are not text, exporting a patch,
+# saving, and the search across files. Other tests that show windows stay out;
+# under the sanitizers they would only cost time.
 # So do the tests that hold the lexers to a time limit, which the slower code
 # of the address sanitizer cannot keep. Under the thread sanitizer, the search
 # of the panes runs one test at a time, as the tests of the panes do above.
@@ -331,7 +331,7 @@ sanitize() {
       run_sanitized --part panes thread "$1" --filter '^PaneKitTests\.PaneSearch' --no-parallel
       run_sanitized --part sessions thread "$1" --filter '^SessionServiceTests\.' --no-parallel
       run_sanitized --part windows thread "$1" --no-parallel \
-        --filter '^SeamergeUITests\.(CollectionSearch|PatchExport|SaveSequence|SessionLoading)Tests'
+        --filter '^SeamergeUITests\.(BinaryComparison|CollectionSearch|PatchExport|SaveSequence|SessionLoading)Tests'
       ;;
   esac
 }

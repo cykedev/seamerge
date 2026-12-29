@@ -660,12 +660,13 @@ public final class SessionWindowController: NSWindowController {
   }
 
   /// Shows the window in front: for the merge of a file that is not text with the sheet that
-  /// asks which side to take, and for a merge that put back earlier work before it showed with
-  /// word of it for VoiceOver.
+  /// asks which side to take, and with word for VoiceOver of what was done before it showed: of
+  /// earlier work that a merge put back, and of how files that are not text differ.
   public override func showWindow(_ sender: Any?) {
     super.showWindow(sender)
     askWhichSideToTakeAsItShows()
     announceRestoredWorkOnce()
+    layout.unavailableView?.announceFindingOnce()
     lookAtResultFileOnceShown()
   }
 

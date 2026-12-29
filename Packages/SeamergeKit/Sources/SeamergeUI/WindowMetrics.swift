@@ -100,7 +100,14 @@ enum WindowMetrics {
   static let unavailableSpacing: CGFloat = 8
 
   /// The widest the title and the message of a comparison that cannot be shown get.
-  static let unavailableWidth: CGFloat = 400
+  ///
+  /// So wide, all of it fits below the headers of the smallest window, since the name of the file
+  /// takes no more than ``unavailableNameLength`` characters in it.
+  static let unavailableWidth: CGFloat = 560
+
+  /// The most characters of the name of a file in the title and the message of a comparison that
+  /// cannot be shown; a longer one loses its middle.
+  static let unavailableNameLength = 80
 
   /// The least room around the title and the message of a comparison that cannot be shown.
   static let unavailableInset: CGFloat = 24

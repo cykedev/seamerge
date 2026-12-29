@@ -351,9 +351,9 @@ import Testing
       isBinary
       ? "“logo.png” isn’t a text file. Open it in the app that made it."
       : "Seamerge can’t read “logo.png”. Check that it exists and that you may read it."
-    #expect(unavailable.message(in: SessionContext()) == reason)
+    #expect(unavailable.reasonText(in: SessionContext()) == reason)
     #expect(
-      unavailable.message(in: SampleDiffs.gitContext)
+      unavailable.reasonText(in: SampleDiffs.gitContext)
         == reason + " Close the window to go on to the next file.")
     #expect(controller.layout.sourcePanes.allSatisfy { $0.pane.isHidden })
     let labels = controller.layout.sourcePanes.map { $0.pane.accessibilityLabel() }

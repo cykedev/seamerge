@@ -276,6 +276,13 @@ final class SessionSplitViewController: NSSplitViewController {
     ])
   }
 
+  /// The view that says why the lines cannot be shown, or how the bytes of the files differ, while
+  /// it stands in their place.
+  var unavailableView: UnavailableComparisonView? {
+    guard case .across(let view) = inPlaceOfTheLines else { return nil }
+    return view as? UnavailableComparisonView
+  }
+
   /// Shows the lines in the panes again, in place of the views that stood there.
   func showLinesAgain() {
     for view in inPlaceOfTheLines?.views ?? [] {
