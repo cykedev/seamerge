@@ -777,6 +777,9 @@
     "Align Centers" : {
       "comment" : "View menu and footer: images of different sizes line up at their centers."
     },
+    "Align Inserted Bytes" : {
+      "comment" : "Compare menu and footer: find bytes inserted into a file that is not text."
+    },
     "Align Top-Left Corners" : {
       "comment" : "View menu and footer: images of different sizes line up at their top-left corners."
     },
@@ -953,6 +956,9 @@
     "Choose Compare Files… or drop two files on this window." : {
       "comment" : "Welcome window: the next step below No Recent Comparisons."
     },
+    "Choose how bytes line up" : {
+      "comment" : "Help tag of the choice in the footer beside the bytes of files that are not text."
+    },
     "Choose how far a pixel may change before it counts" : {
       "comment" : "Help tag of the slider of the tolerance of images in the footer."
     },
@@ -1091,6 +1097,12 @@
     },
     "Compare %@ with %@" : {
       "comment" : "VoiceOver: a recent comparison, with the names of the left and the right file."
+    },
+    "Compare by Offset" : {
+      "comment" : "Compare menu and footer: compare the bytes at the same offset of two files."
+    },
+    "Compare each byte with the one at the same offset" : {
+      "comment" : "Help tag of Compare > Compare by Offset."
     },
     "Compare Files" : {
       "comment" : "The title of the sheet that puts two files or folders together to compare."
@@ -1556,6 +1568,9 @@
     },
     "Find and Replace…" : {
       "comment" : "Edit > Find: open the find bar with the field for replacing in the result."
+    },
+    "Find inserted and removed bytes, so that equal bytes face each other" : {
+      "comment" : "Help tag of Compare > Align Inserted Bytes."
     },
     "Find Next" : {
       "comment" : "Edit > Find."

@@ -18,16 +18,16 @@ struct HexSidesTests {
     return try await HexSides.read(old: files.old, new: files.new)
   }
 
-  /// Sides of 10,000 bytes each with one change at `changing`, the same offsets in both files.
+  /// Sides of `count` bytes each with one change at `changing`, the same offsets in both files.
   private static func sides(
-    changing: Range<Int> = 0xAB0..<0xAB1, alignment: ByteAlignment = .insertedBytes,
-    joinsNearbyChanges: Bool = false
+    count: Int = 10_000, changing: Range<Int> = 0xAB0..<0xAB1,
+    alignment: ByteAlignment = .insertedBytes, joinsNearbyChanges: Bool = false
   ) -> HexSides {
     let bytes = ByteSource(Data(count: 10_000))
     return HexSides(
       old: bytes, new: bytes,
       comparison: ByteComparison(
-        changes: [ByteChange(old: changing, new: changing)], oldCount: 10_000, newCount: 10_000,
+        changes: [ByteChange(old: changing, new: changing)], oldCount: count, newCount: count,
         alignment: alignment, joinsNearbyChanges: joinsNearbyChanges))
   }
 
@@ -66,7 +66,7 @@ struct HexSidesTests {
     let url = files.new.url
     let attempts = Mutex(0)
 
-    let sides = try await HexSides.read(old: files.old, new: files.new) { old, new in
+    let sides = try await HexSides.read(old: files.old, new: files.new) { old, new, _ in
       let attempt = attempts.withLock {
         $0 += 1
         return $0
@@ -86,7 +86,7 @@ struct HexSidesTests {
     let url = files.new.url
 
     await #expect(throws: SessionLoadingError.filesKeepChanging) {
-      _ = try await HexSides.read(old: files.old, new: files.new) { old, new in
+      _ = try await HexSides.read(old: files.old, new: files.new) { old, new, _ in
         try Self.append(Data([3]), to: url)
         return try await ByteComparison.compare(old, new)
       }
@@ -115,9 +115,12 @@ struct HexSidesTests {
       Self.sides(changing: covered).note
         == "The changes cover almost the whole file. In a compressed or encrypted file, even a small edit can do this."
     )
+    // Whoever compares by offset knows why all bytes after inserted ones differ.
+    #expect(Self.sides(changing: covered, alignment: .offset).note == nil)
     #expect(
-      Self.sides(changing: covered, alignment: .offset).note
+      Self.sides(count: 1_000_000_001, alignment: .offset).note
         == "Too large to align. Compared by offset.")
+    #expect(Self.sides(count: 1_000_000_000).note == nil)
     #expect(Self.sides().note == nil)
   }
 

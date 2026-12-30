@@ -10,13 +10,13 @@ typealias PendingHex = Task<Result<HexSides, SessionLoadingError>, Never>
 
 extension SessionWindowController {
   /// The commands that have an effect while the window shows bytes, as far as their requirements
-  /// hold: going through the changes and the panes, sizing the text, collapsing equal rows,
-  /// putting the sides the other way round, opening the file in an editor and showing the
-  /// details of a side.
+  /// hold: going through the changes and the panes, choosing how the bytes line up, sizing the
+  /// text, collapsing equal rows, putting the sides the other way round, opening the file in an
+  /// editor and showing the details of a side.
   static let commandsOfHex: Set<SessionCommand> = [
     .nextChange, .previousChange, .firstChange, .lastChange, .nextPane, .previousPane, .zoomIn,
     .zoomOut, .actualSize, .showAllLines, .collapseUnchangedLines, .swapSides, .openInEditor,
-    .showDetails,
+    .showDetails, .alignInsertedBytes, .compareByOffset,
   ]
 
   /// Opens a window for the comparison of the bytes of `old` and `new`, files that are neither
@@ -160,6 +160,51 @@ extension SessionWindowController {
       let role = hex.panes.first(where: { $0.value.focusView === window.firstResponder })?.key
     else { return nil }
     return layout.sourcePane(role).map { (role, $0) }
+  }
+
+  /// Finds the bytes that were inserted or removed in the files of the window that are not text.
+  @objc func alignInsertedBytes(_ sender: Any?) {
+    lineUpBytes(by: .alignInsertedBytes)
+  }
+
+  /// Compares each byte of the files of the window that are not text with the one at the same
+  /// offset.
+  @objc func compareByOffset(_ sender: Any?) {
+    lineUpBytes(by: .compareByOffset)
+  }
+
+  /// Lines up the bytes of the files of the window as `command` says, and compares those in view
+  /// anew, which stay as they are meanwhile; the byte at the top stays there, and the current change
+  /// is the one at its place.
+  ///
+  /// Another choice takes the place of one whose comparison still runs.
+  private func lineUpBytes(by command: SessionCommand) {
+    guard canPerform(command), let hex = phase.hex, let files = filesInPlaceOfTheLines,
+      let alignment = command.byteAlignment, alignment != byteAlignment
+    else { return }
+    byteAlignment = alignment
+    if hex.sides.areLinedUp(as: alignment), hex.sides.areCurrent(old: files.old, new: files.new) {
+      // The bytes in view are the ones that the user came back to.
+      endReadingAnew()
+      stateDidChange()
+      return
+    }
+    Task {
+      // Another choice may have come before the task began.
+      guard byteAlignment == alignment, await readFilesAnew() else { return }
+      if phase.hex == nil {
+        announceComparedFiles()
+      } else {
+        announceOutcome(of: command)
+      }
+    }
+    stateDidChange()
+  }
+
+  /// How the bytes in view line up, or will once they are compared as the user chose: files that are
+  /// too large for more, always by offset.
+  var shownByteAlignment: ByteAlignment {
+    phase.hex?.sides.areTooLargeToAlign == true ? .offset : byteAlignment
   }
 
   /// Moves the bytes to the change that `jump` lands on, and names it for VoiceOver.

@@ -1,4 +1,5 @@
 public import AppKit
+import ByteCompare
 public import FolderCompare
 public import MergeModel
 import PaneKit
@@ -155,6 +156,9 @@ public final class SessionWindowController: NSWindowController {
   /// The reading of files that are not text anew, while it runs, as after one of them changed on
   /// disk.
   var readingAnew: Task<CollectedComparison?, Never>?
+
+  /// How the bytes of the files of the window line up that are neither text nor images.
+  var byteAlignment = ByteAlignment.insertedBytes
 
   /// How the window shows the SVG files among its files.
   var imageDisplay = ImageDisplay()
@@ -930,6 +934,8 @@ extension SessionWindowController: NSUserInterfaceValidations {
     if let menuItem = item as? NSMenuItem {
       if let mode = command.comparisonMode {
         menuItem.state = mode == comparisonOptions.mode ? .on : .off
+      } else if let alignment = command.byteAlignment {
+        menuItem.state = alignment == shownByteAlignment ? .on : .off
       } else if let arrangement = command.lineArrangement {
         menuItem.state = arrangement == presentation.lineArrangement ? .on : .off
       } else if [
@@ -1030,6 +1036,10 @@ extension SessionWindowController: NSUserInterfaceValidations {
       presentation.search.showsReplaceField && presentation.search.hasFoundMatches
     case .noComparisonUnderWay:
       !comparisonSwitcher.isComparing
+    case .bytes:
+      phase.hex != nil
+    case .alignableBytes:
+      phase.hex.map { !$0.sides.areTooLargeToAlign } ?? false
     case .ignoreRules:
       presentation.changes.session.kind == .diff && hasEffectiveIgnoreRule
         && !comparisonSwitcher.isComparing

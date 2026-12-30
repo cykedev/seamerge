@@ -70,7 +70,8 @@ extension SessionWindowController {
       return String(
         localized: "\(command.title), \(Int(fontSize.rounded())) points", bundle: .module,
         comment: "VoiceOver after a command that sizes the text, such as Zoom In, 14 points.")
-    case .compareExactly, .ignoreLineEndings, .ignoreWhitespaceChanges, .ignoreAllWhitespace:
+    case .compareExactly, .ignoreLineEndings, .ignoreWhitespaceChanges, .ignoreAllWhitespace,
+      .alignInsertedBytes, .compareByOffset:
       return Self.counted(command.title, count: countText)
     case .swapSides:
       return String(
@@ -90,6 +91,9 @@ extension SessionWindowController {
   /// How many changes the comparison has, or how many conflicts of the merge are open, in the
   /// words of the toolbar.
   private var countText: String {
+    if let hex = phase.hex {
+      return SessionToolbar.countText(currentChange: nil, changeCount: hex.changeCount)
+    }
     let changes = presentation.changes
     guard changes.session.kind == .merge else {
       return SessionToolbar.countText(currentChange: nil, changeCount: changes.blocks.count)

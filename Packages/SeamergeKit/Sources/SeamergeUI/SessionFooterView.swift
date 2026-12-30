@@ -10,8 +10,8 @@ import SyntaxKit
 /// on their changes, the slider of the tolerance with its name and value, and at the trailing end
 /// how images of different sizes line up and how large they show with the buttons of the zoom.
 ///
-/// While the window shows bytes, it shows the toggle that collapses equal rows and how many bytes
-/// they hide.
+/// While the window shows bytes, it shows how they line up in place of the comparison mode, the
+/// toggle that collapses equal rows and how many bytes they hide.
 ///
 /// It answers how the files are compared and shown now, and changes that quickly. Every entry
 /// sends the action of a command of the window, which the main menu offers with its key
@@ -25,10 +25,10 @@ final class SessionFooterView: NSView {
   /// What the footer shows: the comparison mode, the state of each toggle and the number of
   /// collapsed lines.
   struct State: Equatable {
-    /// The command of the comparison mode in effect.
+    /// The command of the comparison mode in effect, or beside bytes of how they line up.
     var mode: SessionCommand
 
-    /// Whether the comparison mode can change now.
+    /// Whether the choice of `mode` can change now.
     var canChangeMode: Bool
 
     /// The tolerance of the comparison of images in effect, from 0 to 1, which the footer offers
@@ -86,7 +86,8 @@ final class SessionFooterView: NSView {
       case bytes(Int)
     }
 
-    /// Whether the window shows bytes, on which only the toggle of the collapsed runs acts.
+    /// Whether the window shows bytes, on which of the toggles only that of the collapsed runs
+    /// acts.
     var showsBytes: Bool {
       if case .bytes = hidden { true } else { false }
     }
@@ -106,7 +107,13 @@ final class SessionFooterView: NSView {
     .compareExactly, .ignoreLineEndings, .ignoreWhitespaceChanges, .ignoreAllWhitespace,
   ]
 
+  /// The commands of how bytes line up, which the pop-up button lists beside bytes.
+  private static let alignmentCommands: [SessionCommand] = [.alignInsertedBytes, .compareByOffset]
+
   private let comparisonButton = NSPopUpButton(frame: .zero, pullsDown: false)
+
+  /// The commands that the pop-up button lists now.
+  private var listedCommands: [SessionCommand] = []
 
   /// The controls of images, once the footer has made them.
   ///
@@ -148,14 +155,9 @@ final class SessionFooterView: NSView {
     super.init(frame: CGRect(x: 0, y: 0, width: 400, height: WindowMetrics.footerHeight))
     comparisonButton.controlSize = .small
     comparisonButton.font = .systemFont(ofSize: NSFont.systemFontSize(for: .small))
-    comparisonButton.toolTip = SessionCommand.comparisonModeHelp
     comparisonButton.setAccessibilityLabel(SessionCommand.comparisonModeLabel)
     (comparisonButton.cell as? NSPopUpButtonCell)?.lineBreakMode = .byTruncatingTail
-    for command in Self.modeCommands {
-      let item = NSMenuItem(title: command.title, action: command.action, keyEquivalent: "")
-      item.toolTip = command.help
-      comparisonButton.menu?.addItem(item)
-    }
+    list(Self.modeCommands, help: SessionCommand.comparisonModeHelp)
     addSubview(comparisonButton)
     setUpSyntaxButton()
     addSubview(syntaxButton)
@@ -170,6 +172,19 @@ final class SessionFooterView: NSView {
       String(
         localized: "Footer", bundle: .module,
         comment: "VoiceOver: the footer with the comparison mode and the view toggles."))
+  }
+
+  /// Lists `commands` in the pop-up button of the comparison, with `help` as its help tag, unless it
+  /// lists them already.
+  private func list(_ commands: [SessionCommand], help: String) {
+    guard commands != listedCommands else { return }
+    listedCommands = commands
+    comparisonButton.toolTip = help
+    comparisonButton.menu?.items = commands.map { command in
+      let item = NSMenuItem(title: command.title, action: command.action, keyEquivalent: "")
+      item.toolTip = command.help
+      return item
+    }
   }
 
   /// The controls of images: the toggle of the spotlight, the slider of the tolerance with its
@@ -483,9 +498,15 @@ final class SessionFooterView: NSView {
     hiddenLinesLabel
   }
 
-  /// Shows `state`: the comparison mode, and each toggle with the command a click sends now.
+  /// Shows `state`: the comparison mode, or how the bytes line up, and each toggle with the command
+  /// a click sends now.
   func show(_ state: State) {
-    if let index = Self.modeCommands.firstIndex(of: state.mode),
+    if state.showsBytes {
+      list(Self.alignmentCommands, help: SessionCommand.byteAlignmentHelp)
+    } else {
+      list(Self.modeCommands, help: SessionCommand.comparisonModeHelp)
+    }
+    if let index = listedCommands.firstIndex(of: state.mode),
       comparisonButton.indexOfSelectedItem != index
     {
       comparisonButton.selectItem(at: index)
@@ -493,7 +514,7 @@ final class SessionFooterView: NSView {
     comparisonButton.isEnabled = state.canChangeMode
     let showsImages = state.imageZoom != nil
     let showsLines = !showsImages && !state.showsBytes
-    comparisonButton.isHidden = !showsLines
+    comparisonButton.isHidden = showsImages
     syntaxButton.isHidden = !showsLines
     for (toggle, button) in toggleButtons {
       button.isHidden = !showsLines && !(state.showsBytes && toggle == .collapsedLines)
@@ -607,10 +628,10 @@ final class SessionFooterView: NSView {
     setAccessibilityValue(texts.value)
   }
 
-  /// Whether the footer shows of its controls only the toggle of the collapsed runs, as beside
-  /// bytes.
-  private var showsCollapsingAlone: Bool {
-    comparisonButton.isHidden && !showsImageControls
+  /// Whether the footer shows the controls of bytes: how they line up, and the toggle of the
+  /// collapsed runs.
+  private var showsByteControls: Bool {
+    syntaxButton.isHidden && !showsImageControls
   }
 
   /// The narrowest the footer gets with everything in view: the pop-up buttons at the width of
@@ -623,7 +644,10 @@ final class SessionFooterView: NSView {
       return WindowMetrics.footerInset * 2 + spotlightWidth + toleranceWidth + alignmentWidth
         + zoomWidth
     }
-    guard !showsCollapsingAlone else { return WindowMetrics.footerInset * 2 + toggleWidth }
+    guard !showsByteControls else {
+      return WindowMetrics.footerInset * 2 + comparisonButton.intrinsicContentSize.width
+        + WindowMetrics.footerGroupSpacing + toggleWidth
+    }
     return WindowMetrics.footerInset * 2 + comparisonButton.intrinsicContentSize.width
       + WindowMetrics.footerPopUpSpacing + syntaxButtonWidth + WindowMetrics.footerGroupSpacing
       + togglesWidth
@@ -635,13 +659,8 @@ final class SessionFooterView: NSView {
       layOutImageControls()
       return
     }
-    guard !showsCollapsingAlone else {
-      if let button = button(of: .collapsedLines) {
-        place(
-          button, x: WindowMetrics.footerInset, width: toggleWidth,
-          height: comparisonButton.intrinsicContentSize.height)
-      }
-      layOutHiddenLines()
+    guard !showsByteControls else {
+      layOutByteControls()
       return
     }
     var room =
@@ -665,6 +684,22 @@ final class SessionFooterView: NSView {
     for (_, button) in toggleButtons {
       place(button, x: x, width: toggleWidth, height: height)
       x += toggleWidth + WindowMetrics.footerToggleSpacing
+    }
+    layOutHiddenLines()
+  }
+
+  /// Places the controls of bytes: how they line up, which shortens its title where the room ends,
+  /// the toggle of the collapsed runs, and how many bytes these hide.
+  private func layOutByteControls() {
+    let size = comparisonButton.intrinsicContentSize
+    let room =
+      bounds.width - WindowMetrics.footerInset * 2 - WindowMetrics.footerGroupSpacing - toggleWidth
+    let width = min(size.width, max(room, 0))
+    place(comparisonButton, x: WindowMetrics.footerInset, width: width)
+    if let button = button(of: .collapsedLines) {
+      place(
+        button, x: WindowMetrics.footerInset + width + WindowMetrics.footerGroupSpacing,
+        width: toggleWidth, height: size.height)
     }
     layOutHiddenLines()
   }

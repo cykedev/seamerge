@@ -18,8 +18,9 @@ extension SessionCommand {
     case .nextChange: return (Self.downArrow, changeJumps)
     case .previousChange: return (Self.upArrow, changeJumps)
     case .firstChange, .lastChange, .goToOtherEndOfMove, .compareExactly, .ignoreLineEndings,
-      .ignoreWhitespaceChanges, .ignoreAllWhitespace, .toggleSyntaxHighlighting, .toggleInvisibles,
-      .toggleIgnoredChanges, .toggleIgnoreRules, .copyBlock, .copyPatch, .exportPatch, .replaceAll:
+      .ignoreWhitespaceChanges, .ignoreAllWhitespace, .alignInsertedBytes, .compareByOffset,
+      .toggleSyntaxHighlighting, .toggleInvisibles, .toggleIgnoredChanges, .toggleIgnoreRules,
+      .copyBlock, .copyPatch, .exportPatch, .replaceAll:
       return nil
     case .swapSides: return ("s", [.option, .command])
     case .copyToRight: return kind == .diff ? (Self.rightArrow, jumps) : nil

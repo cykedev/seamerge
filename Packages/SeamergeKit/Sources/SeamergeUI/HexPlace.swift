@@ -10,8 +10,13 @@ struct HexPlace: Equatable {
   /// one of them is still the same.
   var states: [FileState?]
 
-  /// Where the current change begins, if there is one.
+  /// Where the current change begins, or the one that was current before the bytes were compared
+  /// anew and that it took in; `nil` without one.
   var current: BytePlace?
+
+  /// How many rows below the top of the view the place in the current change stands, or `nil` while
+  /// it is out of view.
+  var rowsAboveCurrent: Double?
 
   /// The first byte at the top of the view.
   var top: BytePlace

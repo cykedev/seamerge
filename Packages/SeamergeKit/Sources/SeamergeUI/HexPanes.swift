@@ -38,6 +38,11 @@ final class HexPanes {
   /// The index of the current change, if there is one.
   private(set) var current: Int?
 
+  /// Where the change began that was current before the bytes were compared anew, or `nil` once
+  /// another change became current: the current one may have taken it in with others, and the way
+  /// back to a comparison that tells them apart leads to the same one again.
+  private var placeInCurrent: BytePlace?
+
   /// How the bytes differ, with the leading side as the old one.
   private var comparison: ByteComparison
 
@@ -220,10 +225,12 @@ final class HexPanes {
   /// Where the panes stand now, or `nil` for empty files.
   var place: HexPlace? {
     top.map { top in
-      HexPlace(
-        states: sides.states, current: current.map { turned(Self.start(of: layout.changes[$0])) },
-        top: top.place,
-        fraction: top.fraction, collapsesUnchangedRows: collapsing.collapsesUnchangedRows,
+      let current = current.map { placeInCurrent ?? turned(Self.start(of: layout.changes[$0])) }
+      return HexPlace(
+        states: sides.states, current: current,
+        rowsAboveCurrent: current.flatMap(rowsInView(above:)), top: top.place,
+        fraction: top.fraction,
+        collapsesUnchangedRows: collapsing.collapsesUnchangedRows,
         expandedRuns: layout.runs.filter { collapsing.expandedRuns.contains($0.changesBefore) }
           .map { turned(layout.rows.place(ofRow: $0.rows.lowerBound)) })
     }
@@ -231,16 +238,26 @@ final class HexPanes {
 
   /// Goes to `place`, where a window stood in the files before.
   ///
-  /// The files may have changed since. If only one did, the offsets in the other one tell where the
-  /// place lies now, however many bytes came or went before it; if both did, about as many bytes of
-  /// both lie before it as did then. The current change is the first one that reaches as far as it
-  /// did, or else the last one, and the top is the last row if there is no more.
+  /// The files may have changed since, or their bytes line up in another way. The offsets in the
+  /// file on the left, the ruler of the rows, tell where the place lies now, or those in the other
+  /// one if only that is the same as then, however many bytes came or went before the place; if
+  /// both files changed, about as many bytes of both lie before it as did then. The current change
+  /// is the first one that reaches as far as it did, or else the last one, and the top is the last
+  /// row if there is no more. If the place in the current change was in view, it stays at its height
+  /// rather than the top, so that the view and the current change go together.
   func show(_ place: HexPlace) {
     let place = currentPlace(of: place)
     let changes = layout.changes
     current = place.current.flatMap { current in
       let index = changes.partitioningIndex { Self.end(of: $0) >= turned(current) }
       return changes.isEmpty ? nil : min(index, changes.count - 1)
+    }
+    placeInCurrent = place.current.flatMap { start in
+      let holds = current.map { index in
+        Self.start(of: changes[index]) <= turned(start)
+          && turned(start) <= Self.end(of: changes[index])
+      }
+      return holds == true ? start : nil
     }
     collapsing = HexCollapsing(
       collapsesUnchangedRows: place.collapsesUnchangedRows,
@@ -249,12 +266,21 @@ final class HexPanes {
           changes.partitioningIndex { Self.start(of: $0) > turned(run) }
         }))
     showRows()
-    scroll(to: place.top, fraction: place.fraction)
+    if let start = place.current, let rowCount = place.rowsAboveCurrent, let current {
+      scroll(to: start, rowsBelowTheTop: rowCount)
+      // Where the change went, the next one is the current one, wherever it lies.
+      if !isInView(current) {
+        bringIntoView(current, motion: .cut)
+      }
+    } else {
+      scroll(to: place.top, fraction: place.fraction)
+    }
   }
 
-  /// Where `place` lies in the files as they are now, if only one of them changed since.
+  /// Where `place` lies in the files as they are and line up now, as far as the offsets in one of
+  /// them tell it.
   private func currentPlace(of place: HexPlace) -> HexPlace {
-    switch sides.onlyUnchangedSide(since: place.states) {
+    switch sides.unchangedSide(since: place.states, preferring: leadingSide) {
     case .a:
       return place.moved(by: sides.comparison.currentPlace)
     case .b:
@@ -271,6 +297,39 @@ final class HexPanes {
 
   private static func end(of change: ByteChange) -> BytePlace {
     BytePlace(old: change.old.upperBound, new: change.new.upperBound)
+  }
+
+  /// How many rows stand between the top of the view and the row that holds `place`, if that is in
+  /// view as a whole.
+  private func rowsInView(above place: BytePlace) -> Double? {
+    guard let leadingPane else { return nil }
+    let row = layout.rows.row(at: turned(place))
+    let span = leadingPane.verticalSpan(ofRows: row..<row + 1)
+    let visible = leadingPane.scrollView.contentView.bounds
+    guard span.lowerBound >= visible.minY, span.upperBound <= visible.maxY else { return nil }
+    return Double((span.lowerBound - visible.minY) / leadingPane.theme.rowHeight)
+  }
+
+  /// Whether a row of the change at `index` is in view.
+  private func isInView(_ index: Int) -> Bool {
+    guard let leadingPane else { return false }
+    let span = leadingPane.verticalSpan(ofRows: layout.rows.rows(ofChange: index))
+    let visible = leadingPane.scrollView.contentView.bounds
+    return span.lowerBound < visible.maxY && span.upperBound > visible.minY
+  }
+
+  /// Moves the panes at once so that the row that holds `place` stands `rowCount` rows below the top
+  /// of the view, as far as the rows reach.
+  private func scroll(to place: BytePlace, rowsBelowTheTop rowCount: Double) {
+    guard let leadingPane, layout.rows.count > 0 else { return }
+    let row = layout.rows.row(at: turned(place))
+    let y = leadingPane.verticalSpan(ofRows: row..<row + 1).lowerBound
+    leadingPane.scroll(
+      to: CGPoint(
+        x: leadingPane.scrollView.contentView.bounds.minX,
+        y: (y - CGFloat(rowCount) * leadingPane.theme.rowHeight).rounded()))
+    // Where the leading pane stood there already, the other one may not have moved along.
+    hexPaneDidScroll(leadingPane)
   }
 
   /// Moves the panes at once so that they begin `fraction` of a row below the upper edge of the
@@ -307,6 +366,12 @@ final class HexPanes {
   /// far as the rows allow.
   func showChange(_ index: Int, motion: PaneView.ScrollMotion) {
     setCurrent(index)
+    bringIntoView(index, motion: motion)
+  }
+
+  /// Moves the start of the change at `index` to the reading line with `motion`, as far as the rows
+  /// allow.
+  private func bringIntoView(_ index: Int, motion: PaneView.ScrollMotion) {
     guard let leadingPane else { return }
     let scrollView = leadingPane.scrollView
     let start = leadingPane.verticalSpan(ofRows: layout.rows.rows(ofChange: index)).lowerBound
@@ -321,6 +386,7 @@ final class HexPanes {
   private func setCurrent(_ index: Int?) {
     guard index != current else { return }
     current = index
+    placeInCurrent = nil
     for rows in rows.values {
       rows.current = index
     }

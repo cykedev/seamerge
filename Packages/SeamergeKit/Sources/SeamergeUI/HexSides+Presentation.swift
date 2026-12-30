@@ -28,16 +28,19 @@ extension HexSides {
   }
 
   /// Why the files may seem to differ more than they were edited, for the line above their bytes,
-  /// or `nil` if there is nothing to say.
+  /// or `nil` if there is nothing to say, as where the user compares by offset, which tells why
+  /// all bytes after inserted ones differ.
   var note: String? {
-    if comparison.alignment == .offset {
+    if areTooLargeToAlign {
       return String(
         localized: "Too large to align. Compared by offset.", bundle: .module,
         comment:
           "Line above the bytes of two files: bytes inserted into a very large file are not looked for, so that all bytes after them differ."
       )
     }
-    guard comparison.changesCoverAlmostEverything else { return nil }
+    guard comparison.alignment == .insertedBytes, comparison.changesCoverAlmostEverything else {
+      return nil
+    }
     return String(
       localized:
         "The changes cover almost the whole file. In a compressed or encrypted file, even a small edit can do this.",

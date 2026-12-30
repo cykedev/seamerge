@@ -7,11 +7,14 @@ import os
 /// The bytes of the two files of a comparison that are neither text nor images, with how they
 /// differ.
 struct HexSides: Sendable {
-  /// Compares the bytes of the old and the new file.
-  typealias Comparing = @Sendable (ByteSource, ByteSource) async throws -> ByteComparison
+  /// Compares the bytes of the old and the new file, lined up as told.
+  typealias Comparing =
+    @Sendable (ByteSource, ByteSource, ByteAlignment) async throws -> ByteComparison
 
   /// Compares the bytes as the app does.
-  static let standardComparing: Comparing = { try await ByteComparison.compare($0, $1) }
+  static let standardComparing: Comparing = { old, new, alignment in
+    try await ByteComparison.compare(old, new, alignment: alignment)
+  }
 
   /// The bytes of the older file, A, or `nil` if the file is missing.
   let old: ByteSource?
@@ -57,11 +60,22 @@ struct HexSides: Sendable {
     states == Self.states(old: old, new: new)
   }
 
-  /// The side whose file is the one that it was in `states`, if the other one changed since: its
-  /// offsets still tell where a place of that time lies.
-  func onlyUnchangedSide(since states: [FileState?]) -> Side? {
+  /// Whether one of the files is too large to look for inserted bytes in, so that the bytes are
+  /// compared by offset, whatever the window asks for.
+  var areTooLargeToAlign: Bool {
+    !ByteComparison.Limits.standard.allowAligning(comparison.oldCount, comparison.newCount)
+  }
+
+  /// Whether the bytes line up as `alignment` says, as far as the files allow it.
+  func areLinedUp(as alignment: ByteAlignment) -> Bool {
+    comparison.alignment == alignment || areTooLargeToAlign
+  }
+
+  /// A side whose file is the one that it was in `states`, so that its offsets still tell where a
+  /// place of that time lies: `preferred`, or else the other one, or `nil` if both changed since.
+  func unchangedSide(since states: [FileState?], preferring preferred: Side) -> Side? {
     let unchanged = zip(Side.allCases, zip(self.states, states)).filter { $1.0 == $1.1 }.map(\.0)
-    return unchanged.count == 1 ? unchanged[0] : nil
+    return unchanged.contains(preferred) ? preferred : unchanged.first
   }
 
   /// What the file system tells of `old` and `new` now; nothing of the missing side of a new or a
@@ -76,7 +90,8 @@ struct HexSides: Sendable {
   /// How often files that another app writes to are compared anew before the window gives up.
   private static let maximumAttemptCount = 3
 
-  /// Reads `old` and `new` and compares their bytes with `compare`, away from the main actor.
+  /// Reads `old` and `new` and compares their bytes, lined up as `alignment` says, with `compare`,
+  /// away from the main actor.
   ///
   /// Files that change meanwhile are compared anew.
   ///
@@ -85,7 +100,7 @@ struct HexSides: Sendable {
   ///   milliseconds.
   @concurrent
   static func read(
-    old: SessionFile, new: SessionFile,
+    old: SessionFile, new: SessionFile, alignment: ByteAlignment = .insertedBytes,
     comparing compare: Comparing = standardComparing
   ) async throws -> HexSides {
     for _ in 1...maximumAttemptCount {
@@ -96,7 +111,7 @@ struct HexSides: Sendable {
         return HexSides(
           old: oldBytes, new: newBytes,
           comparison: try await compare(
-            oldBytes ?? ByteSource(Data()), newBytes ?? ByteSource(Data())),
+            oldBytes ?? ByteSource(Data()), newBytes ?? ByteSource(Data()), alignment),
           states: states)
       } catch ByteCompareError.changedWhileReading {
         continue
@@ -108,7 +123,7 @@ struct HexSides: Sendable {
     throw SessionLoadingError.filesKeepChanging
   }
 
-  /// The sides that ``read(old:new:comparing:)`` gives, or why there are none; a comparison that
+  /// The sides that ``read(old:new:alignment:comparing:)`` gives, or why there are none; a comparison that
   /// was cancelled failed, though no one asks any more.
   static func reading(
     old: SessionFile, new: SessionFile, comparing compare: @escaping Comparing = standardComparing

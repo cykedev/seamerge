@@ -1,4 +1,5 @@
 import AppKit
+import ByteCompare
 import MergeModel
 
 extension SessionWindowController {
@@ -21,14 +22,16 @@ extension SessionWindowController {
     updateFooter()
   }
 
-  /// Shows in the footer the comparison mode or the tolerance of images, the state of each toggle
-  /// and the number of collapsed lines as they are now.
+  /// Shows in the footer the comparison mode, how the bytes line up or the tolerance of images, the
+  /// state of each toggle and the number of collapsed lines as they are now.
   func updateFooter() {
     let footer = content.footer
     guard footer.superview != nil, !footer.isHidden else { return }
     let mode =
-      SessionFooterView.modeCommands.first { $0.comparisonMode == comparisonOptions.mode }
-      ?? .compareExactly
+      phase.hex == nil
+      ? SessionFooterView.modeCommands.first { $0.comparisonMode == comparisonOptions.mode }
+        ?? .compareExactly
+      : shownByteAlignment == .offset ? .compareByOffset : .alignInsertedBytes
     var toggles: [FooterToggle: SessionFooterView.State.Toggle] = [:]
     for toggle in footer.toggles {
       let state = footerState(of: toggle)
@@ -38,7 +41,8 @@ extension SessionWindowController {
     let language = syntaxChoice.language(detected: detectedLanguage)
     footer.show(
       SessionFooterView.State(
-        mode: mode, canChangeMode: canPerform(.compareExactly),
+        mode: mode,
+        canChangeMode: canPerform(phase.hex == nil ? .compareExactly : .compareByOffset),
         imageTolerance: canChangeTolerance(by: .compareExactPixels) ? imageDisplay.tolerance : nil,
         imageZoom: phase.images?.percentOfActualSize(focused: focusedImageSide?.view),
         imageSpotlight: canPerform(.toggleChangeSpotlight) ? imageDisplay.showsSpotlight : nil,

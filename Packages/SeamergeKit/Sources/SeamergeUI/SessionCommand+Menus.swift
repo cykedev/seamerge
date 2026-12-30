@@ -66,6 +66,7 @@ extension SessionCommand {
     case .compare:
       [
         [.compareExactly, .ignoreLineEndings, .ignoreWhitespaceChanges, .ignoreAllWhitespace],
+        [.alignInsertedBytes, .compareByOffset],
         [.compareExactPixels, .increaseTolerance, .decreaseTolerance], [.toggleIgnoreRules],
         [.swapSides],
         [.copyToRight, .copyToLeft, .copyAllChangesToRight, .copyAllChangesToLeft],
@@ -110,6 +111,14 @@ extension SessionCommand {
     String(
       localized: "Choose how lines are compared", bundle: .module,
       comment: "Help tag of the choice of the comparison mode in the toolbar and the footer.")
+  }
+
+  /// The help tag of the choice of how bytes line up, which the footer offers in place of the
+  /// comparison mode.
+  static var byteAlignmentHelp: String {
+    String(
+      localized: "Choose how bytes line up", bundle: .module,
+      comment: "Help tag of the choice in the footer beside the bytes of files that are not text.")
   }
 
   /// The jumps that the context menu offers, on a changed block or on unchanged text, as far as

@@ -151,6 +151,51 @@ struct HexReloadTests {
     }
   }
 
+  /// New changes show rows that were hidden between the top and the current change, which stays in
+  /// view at its height, so that the window shows the change that the toolbar counts.
+  @Test func currentChangeInViewStaysThereAmongNewOnes() async throws {
+    let files = try Self.files(of: 400_000)
+    let controller = try await BinaryFiles.window(of: files)
+    defer { controller.window?.close() }
+    let hex = try #require(controller.phase.hex)
+    controller.selectNextChange(nil)
+    controller.selectNextChange(nil)
+    let place = try #require(hex.place)
+    let height = try #require(place.rowsAboveCurrent)
+
+    // Between the changes before it, behind the bars.
+    for offset in stride(from: 0x1B00, to: 0x3800, by: 0x200) {
+      try BinaryFiles.write(Self.otherBytes, at: offset, into: files.new.url)
+    }
+    await controller.diskWatch.reloadChangedFiles()
+
+    let reloaded = try #require(controller.phase.hex)
+    #expect(reloaded.changeCount > 15 && reloaded.place?.current == place.current)
+    #expect(reloaded.place?.rowsAboveCurrent == height)
+    #expect(reloaded.visibleRows.contains { $0.isCurrent })
+  }
+
+  /// Where the current change went, the next one takes its place, and the window goes there.
+  @Test func changeAfterOneThatWentComesIntoView() async throws {
+    let files = try Self.files(of: 400_000)
+    let old = try Data(contentsOf: files.old.url)
+    let controller = try await BinaryFiles.window(of: files)
+    defer { controller.window?.close() }
+    controller.showAllLines(nil)
+    controller.selectLastChange(nil)
+    controller.selectPreviousChange(nil)
+    #expect(controller.phase.hex?.current == 4)
+
+    // The last of the five single bytes is as before; the bytes at the end stay.
+    let offset = 0x1A40 + 4 * 4096
+    try BinaryFiles.write(old[offset..<offset + 1], at: offset, into: files.new.url)
+    await controller.diskWatch.reloadChangedFiles()
+
+    let reloaded = try #require(controller.phase.hex)
+    #expect(reloaded.changeCount == 5 && reloaded.current == 4)
+    #expect(reloaded.visibleRows.contains { $0.isCurrent })
+  }
+
   /// The missing side of a new file never changes, and has no offset that could tell the place.
   @Test func newFileKeepsItsPlaceAsItChanges() async throws {
     let bytes = BinaryFiles.database(200_000)
@@ -292,7 +337,7 @@ struct HexReloadTests {
     let attempts = Mutex(0)
     let controller = try await BinaryFiles.window(
       of: files,
-      compareBytes: { _, _ in
+      compareBytes: { _, _, _ in
         attempts.withLock { $0 += 1 }
         throw ByteCompareError.changedWhileReading
       }, pauseBetweenLooks: { try await quiet.wait() })
@@ -381,7 +426,7 @@ struct HexReloadTests {
     let wasCancelled = Mutex(false)
     let controller = try await Windows.controller(
       for: FileCollection(files: commit.files),
-      compareBytes: { _, _ in
+      compareBytes: { _, _, _ in
         for await _ in goesOn {}
         wasCancelled.withLock { $0 = Task.isCancelled }
         throw CancellationError()

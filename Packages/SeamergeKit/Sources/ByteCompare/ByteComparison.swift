@@ -27,6 +27,12 @@ package struct ByteComparison: Sendable, Hashable {
     /// Of more, the longest stretches of equal bytes stay.
     var anchorCount = 1 << 19
 
+    /// Whether bytes that were inserted are looked for in files of `oldCount` and `newCount`
+    /// bytes.
+    package func allowAligning(_ oldCount: Int, _ newCount: Int) -> Bool {
+      max(oldCount, newCount) <= alignableByteCount
+    }
+
     /// The limits of every comparison that a window shows.
     package static let standard = Limits()
   }
@@ -116,8 +122,7 @@ package struct ByteComparison: Sendable, Hashable {
   ) async throws -> ByteComparison {
     let pair = BytePair(old: old, new: new)
     var aligner = ByteAligner(pair, limits: limits)
-    let isAlignable = max(old.count, new.count) <= limits.alignableByteCount
-    let usedAlignment = isAlignable ? alignment : .offset
+    let usedAlignment = limits.allowAligning(old.count, new.count) ? alignment : .offset
     let list: ByteChangeList
     let changes: [ByteChange]
     switch usedAlignment {

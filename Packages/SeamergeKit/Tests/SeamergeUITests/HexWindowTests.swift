@@ -448,6 +448,7 @@ struct HexWindowTests {
     let expected: Set<SessionCommand> = [
       .nextChange, .previousChange, .firstChange, .lastChange, .nextPane, .previousPane, .zoomIn,
       .zoomOut, .showAllLines, .collapseUnchangedLines, .swapSides, .openInEditor, .showDetails,
+      .alignInsertedBytes, .compareByOffset,
       // Those of a window of several files, whatever the file in view.
       .nextFile, .previousFile, .filterFiles, .toggleFooter, .copyPatch, .exportPatch,
     ]
@@ -465,7 +466,9 @@ struct HexWindowTests {
       [.lineArrangement, .imageView].contains($0.itemIdentifier)
     }
     #expect(choices.count == 2 && choices.allSatisfy(\.isHidden))
-    #expect(footer.comparisonModeButton.isHidden && footer.syntaxChoiceButton.isHidden)
+    #expect(!footer.comparisonModeButton.isHidden && footer.syntaxChoiceButton.isHidden)
+    #expect(
+      footer.comparisonModeButton.itemTitles == ["Align Inserted Bytes", "Compare by Offset"])
     for toggle in footer.toggles {
       #expect(footer.button(of: toggle)?.isHidden == (toggle != .collapsedLines), "\(toggle)")
     }
@@ -705,7 +708,9 @@ struct HexWindowTests {
     let navigator = CollectionNavigator(
       collection: FileCollection(files: [file]), showsIdenticalFiles: false)
 
-    let reading = Task { await navigator.comparison(of: file, mode: .exact, ignoring: []) }
+    let reading = Task {
+      await navigator.comparison(of: file, options: ReadingOptions(mode: .exact, ignoreRules: []))
+    }
     reading.cancel()
 
     #expect(await reading.value == nil)

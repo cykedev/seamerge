@@ -19,6 +19,13 @@ extension SessionWindowController {
     return UnavailableComparison(old: old, new: new, reason: .binaryFile(new.url))
   }
 
+  /// How the window compares the files that it reads now.
+  var readingOptions: ReadingOptions {
+    ReadingOptions(
+      mode: comparisonOptions.mode, ignoreRules: requestedIgnoreRules,
+      byteAlignment: byteAlignment)
+  }
+
   /// Compares the files of `hex` anew if one of them is another one on disk since.
   func reloadChangedBytes(of hex: HexPanes) async {
     guard let files = filesInPlaceOfTheLines,
@@ -54,12 +61,10 @@ extension SessionWindowController {
     }
     let generation = collectionNavigator?.diskGeneration
     endReadingAnew()
-    let (mode, rules) = (comparisonOptions.mode, requestedIgnoreRules)
-    let reading = Task { [compareBytes] () -> CollectedComparison? in
+    let reading = Task { [readingOptions, compareBytes] () -> CollectedComparison? in
       do {
         return try await CollectedComparison(
-          old: files.old, new: files.new, mode: mode, ignoring: rules,
-          comparingBytesWith: compareBytes)
+          old: files.old, new: files.new, options: readingOptions, comparingBytesWith: compareBytes)
       } catch is CancellationError {
         return nil
       } catch {

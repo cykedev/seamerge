@@ -26,8 +26,8 @@ final class ReadingHold {
 
   /// Reads a file, and hands it over after waiting while the test holds this reading.
   var readFile: CollectionNavigator.Reading {
-    { [self] navigator, file, mode, rules in
-      let read = await navigator.comparison(of: file, mode: mode, ignoring: rules)
+    { [self] navigator, file, options in
+      let read = await navigator.comparison(of: file, options: options)
       await waitWhileHeld()
       return read
     }

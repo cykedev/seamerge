@@ -92,15 +92,14 @@ extension SessionWindowController {
         session: try await emptySession(of: folders, labels: sideLabels),
         context: SessionContext(folders: folders, sideLabels: sideLabels), navigator: navigator)
     }
-    let (mode, rules) = (settings.comparisonMode, settings.ignoreRules)
+    let options = ReadingOptions(mode: settings.comparisonMode, ignoreRules: settings.ignoreRules)
     // The comparison runs while the window is made, as that of a window of one comparison does.
     // The engine runs to its end even once the window shows another file or closed, since it
     // cannot stop midway; the window keeps what it finds, or drops it once closed. A comparison
     // of bytes ends then.
     let comparison = PendingFile.detached(priority: .userInitiated) {
       do {
-        return try await CollectedComparison(
-          old: file.old, new: file.new, mode: mode, ignoring: rules)
+        return try await CollectedComparison(old: file.old, new: file.new, options: options)
       } catch is CancellationError {
         return nil
       } catch {
@@ -113,7 +112,7 @@ extension SessionWindowController {
       number: 1, count: max(collection.expectedCount ?? 0, navigator.listedIndices.count))
     return CollectionOpening(
       session: try await emptySession(
-        of: Session.Inputs(a: file.old, b: file.new), kind: .diff, mode: mode),
+        of: Session.Inputs(a: file.old, b: file.new), kind: .diff, mode: options.mode),
       context: SessionContext(
         difftool: difftool, folders: collection.namingFolders, sideLabels: sideLabels,
         patch: patch, previousPath: file.previousPath),
@@ -645,20 +644,16 @@ extension SessionWindowController {
     pane.scroll(toPlaceRowAtReadingLine: place.row, fraction: place.fraction, motion: .cut)
   }
 
-  /// The comparison of `file` in the comparison mode and with the ignore rules of the window,
-  /// from those read already or read now; `nil` if it cannot even be shown as a file that cannot
-  /// be compared.
+  /// The comparison of `file` as the window compares its files, from those read already or read
+  /// now; `nil` if it cannot even be shown as a file that cannot be compared.
   private func collectedComparison(of file: CollectedFile) async -> CollectedComparison? {
     guard let collectionNavigator else { return nil }
-    return await readFile(
-      collectionNavigator, file, comparisonOptions.mode, requestedIgnoreRules)
+    return await readFile(collectionNavigator, file, readingOptions)
   }
 
-  /// Reads the file after `file` in the list ahead in the comparison mode and with the ignore
-  /// rules of the window.
+  /// Reads the file after `file` in the list ahead as the window compares its files.
   private func readAhead(after file: CollectedFile) async {
-    await collectionNavigator?.readAhead(
-      after: file, mode: comparisonOptions.mode, ignoring: requestedIgnoreRules)
+    await collectionNavigator?.readAhead(after: file, options: readingOptions)
   }
 
   /// The empty comparison of `folders`, which gives the window its headers before it shows a

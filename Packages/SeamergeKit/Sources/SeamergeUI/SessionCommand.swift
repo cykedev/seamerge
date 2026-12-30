@@ -1,4 +1,5 @@
 public import AppKit
+import ByteCompare
 import MergeModel
 import PaneKit
 
@@ -56,6 +57,13 @@ public enum SessionCommand: CaseIterable, Sendable {
 
   /// Compares lines without any of their whitespace.
   case ignoreAllWhitespace
+
+  /// Finds the bytes that were inserted or removed, so that equal bytes face each other again
+  /// after them.
+  case alignInsertedBytes
+
+  /// Compares each byte with the one at the same offset.
+  case compareByOffset
 
   /// Leaves out the text that the ignore rules of Settings match from the comparison of the
   /// window, or compares all text again.
@@ -324,6 +332,14 @@ public enum SessionCommand: CaseIterable, Sendable {
         localized: "Ignore Whitespace Changes", bundle: .module, comment: "Compare menu command.")
     case .ignoreAllWhitespace:
       String(localized: "Ignore All Whitespace", bundle: .module, comment: "Compare menu command.")
+    case .alignInsertedBytes:
+      String(
+        localized: "Align Inserted Bytes", bundle: .module,
+        comment: "Compare menu and footer: find bytes inserted into a file that is not text.")
+    case .compareByOffset:
+      String(
+        localized: "Compare by Offset", bundle: .module,
+        comment: "Compare menu and footer: compare the bytes at the same offset of two files.")
     case .toggleIgnoreRules:
       String(
         localized: "Use Ignore Rules", bundle: .module,
@@ -712,6 +728,14 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(
         localized: "Treat “a  b” and “ab” as equal", bundle: .module,
         comment: "Help tag of Compare > Ignore All Whitespace, with an example.")
+    case .alignInsertedBytes:
+      String(
+        localized: "Find inserted and removed bytes, so that equal bytes face each other",
+        bundle: .module, comment: "Help tag of Compare > Align Inserted Bytes.")
+    case .compareByOffset:
+      String(
+        localized: "Compare each byte with the one at the same offset", bundle: .module,
+        comment: "Help tag of Compare > Compare by Offset.")
     case .toggleIgnoreRules:
       String(
         localized: "Leave out the text that the rules in Settings match", bundle: .module,
@@ -841,6 +865,15 @@ public enum SessionCommand: CaseIterable, Sendable {
     }
   }
 
+  /// How the command lines up bytes, if it is one of the Compare menu that chooses that.
+  var byteAlignment: ByteAlignment? {
+    switch self {
+    case .alignInsertedBytes: .insertedBytes
+    case .compareByOffset: .offset
+    default: nil
+    }
+  }
+
   /// The action the command sends along the responder chain.
   public var action: Selector {
     switch self {
@@ -859,6 +892,8 @@ public enum SessionCommand: CaseIterable, Sendable {
     case .ignoreLineEndings: #selector(SessionWindowController.ignoreLineEndings(_:))
     case .ignoreWhitespaceChanges: #selector(SessionWindowController.ignoreWhitespaceChanges(_:))
     case .ignoreAllWhitespace: #selector(SessionWindowController.ignoreAllWhitespace(_:))
+    case .alignInsertedBytes: #selector(SessionWindowController.alignInsertedBytes(_:))
+    case .compareByOffset: #selector(SessionWindowController.compareByOffset(_:))
     case .toggleIgnoreRules: #selector(SessionWindowController.toggleIgnoreRules(_:))
     case .swapSides: #selector(SessionWindowController.swapSides(_:))
     case .copyToRight: #selector(SessionWindowController.copyToRight(_:))

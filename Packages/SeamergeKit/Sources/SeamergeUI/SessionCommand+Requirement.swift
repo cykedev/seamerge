@@ -35,6 +35,12 @@ extension SessionCommand {
     /// Choosing a comparison mode needs no comparison under way.
     case noComparisonUnderWay
 
+    /// Comparing by offset needs bytes in the window.
+    case bytes
+
+    /// Aligning inserted bytes needs bytes in the window, of files that are not too large for it.
+    case alignableBytes
+
     /// Using ignore rules needs a comparison of two files, not a merge, a rule in Settings that
     /// is switched on and can take effect, and no comparison under way.
     case ignoreRules
@@ -193,6 +199,8 @@ extension SessionCommand {
     case .useSelectionForFind: .search(.setSearchString)
     case .compareExactly, .ignoreLineEndings, .ignoreWhitespaceChanges, .ignoreAllWhitespace:
       .noComparisonUnderWay
+    case .alignInsertedBytes: .alignableBytes
+    case .compareByOffset: .bytes
     case .toggleIgnoreRules: .ignoreRules
     case .toggleBase: .basePane
     case .toggleScrollSynchronization: .panesSideBySide

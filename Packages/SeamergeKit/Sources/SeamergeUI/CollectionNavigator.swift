@@ -52,11 +52,10 @@ struct ChangedComparison {
 /// changes survive going to another file; going back shows them as the window left them.
 @MainActor
 final class CollectionNavigator {
-  /// Gets the comparison of a file of the collection of a navigator in a comparison mode without
-  /// the text that ignore rules match, as ``comparison(of:mode:ignoring:)`` does.
+  /// Gets the comparison of a file of the collection of a navigator as the options say, as
+  /// ``comparison(of:options:)`` does.
   typealias Reading =
-    @MainActor (CollectionNavigator, CollectedFile, ComparisonMode, [IgnoreRule]) async ->
-    CollectedComparison?
+    @MainActor (CollectionNavigator, CollectedFile, ReadingOptions) async -> CollectedComparison?
 
   /// What became of the file in view after the files of the collection changed.
   enum Following: Equatable {
@@ -464,31 +463,22 @@ final class CollectionNavigator {
     readFiles = readFiles.filter { $0.key.path != path }
   }
 
-  /// The comparison of `file` in `mode` without the text that `rules` match: the one with copied
-  /// changes if the file has them, compared anew in `mode` with `rules` if the window compared it
-  /// otherwise, else from the files read already or read now; `nil` if it cannot even be shown
-  /// as a file that cannot be compared.
+  /// The comparison of `file` as `options` say: the one with copied changes if the file has them,
+  /// compared anew if the window compared it otherwise, else from the files read already or read
+  /// now; `nil` if it cannot even be shown as a file that cannot be compared.
   func comparison(
-    of file: CollectedFile, mode: ComparisonMode, ignoring rules: [IgnoreRule]
+    of file: CollectedFile, options: ReadingOptions
   ) async -> CollectedComparison? {
     if let changed = changedFiles[file.path] {
-      return await comparison(of: changed, at: file.path, mode: mode, ignoring: rules)
+      return await comparison(of: changed, at: file.path, options: options)
     }
     let generation = diskGeneration
     do {
-      // Images are compared by their pixels and other files by their bytes, whatever the mode and
-      // the rules; bytes that changed on disk since are read anew at once.
-      if let collected = readFiles[file],
-        collected.hex?.areCurrent(old: file.old, new: file.new) != false,
-        collected.images != nil || collected.hex != nil
-          || collected.session.options.mode == mode
-            && (collected.unavailable != nil
-              || collected.session.ignoreRules.hasTheSameEffect(as: rules))
-      {
-        return try await collected.inMode(mode)
+      if let collected = readFiles[file], isCurrent(collected, of: file, options: options) {
+        return try await collected.inMode(options.mode)
       }
       let collected = try await CollectedComparison(
-        old: file.old, new: file.new, mode: mode, ignoring: rules)
+        old: file.old, new: file.new, options: options)
       keep(collected, of: file, readIn: generation)
       return collected
     } catch is CancellationError {
@@ -499,13 +489,30 @@ final class CollectionNavigator {
     }
   }
 
-  /// The comparison of `changed`, the file at `path` with copied changes, in `mode` without the
-  /// text that `rules` match; `nil` if its files cannot be compared so.
+  /// Whether `collected`, read of `file` before, is what reading it as `options` say gives now.
+  ///
+  /// Images are compared by their pixels and other files by their bytes, whatever the mode and the
+  /// rules; bytes that changed on disk since are read anew at once.
+  private func isCurrent(
+    _ collected: CollectedComparison, of file: CollectedFile, options: ReadingOptions
+  ) -> Bool {
+    if let hex = collected.hex {
+      return hex.areCurrent(old: file.old, new: file.new)
+        && hex.areLinedUp(as: options.byteAlignment)
+    }
+    return collected.images != nil
+      || collected.session.options.mode == options.mode
+        && (collected.unavailable != nil
+          || collected.session.ignoreRules.hasTheSameEffect(as: options.ignoreRules))
+  }
+
+  /// The comparison of `changed`, the file at `path` with copied changes, as `options` say; `nil`
+  /// if its files cannot be compared so.
   private func comparison(
-    of changed: ChangedComparison, at path: String, mode: ComparisonMode,
-    ignoring rules: [IgnoreRule]
+    of changed: ChangedComparison, at path: String, options: ReadingOptions
   ) async -> CollectedComparison? {
     let session = changed.session
+    let (mode, rules) = (options.mode, options.ignoreRules)
     guard session.options.mode != mode || !session.ignoreRules.hasTheSameEffect(as: rules) else {
       return CollectedComparison(session: session, unavailable: nil)
     }
@@ -536,19 +543,17 @@ final class CollectionNavigator {
     readFiles[file] = collected
   }
 
-  /// Reads the file after `file` in the list ahead in `mode` without the text that `rules`
-  /// match, and forgets the files that are not beside the one in view; nothing once the window
-  /// shows `file` no more, as after it went from the folders.
-  func readAhead(
-    after file: CollectedFile, mode: ComparisonMode, ignoring rules: [IgnoreRule]
-  ) async {
+  /// Reads the file after `file` in the list ahead as `options` say, and forgets the files that
+  /// are not beside the one in view; nothing once the window shows `file` no more, as after it went
+  /// from the folders.
+  func readAhead(after file: CollectedFile, options: ReadingOptions) async {
     guard shows(file) else { return }
     let next = neighborIndex(forward: true)
     let neighbors = [neighborIndex(forward: false), fileIndex, next].compactMap(\.self)
     let kept = Set(neighbors.map { collection.files[$0] })
     readFiles = readFiles.filter { kept.contains($0.key) }
     if let next {
-      _ = await comparison(of: collection.files[next], mode: mode, ignoring: rules)
+      _ = await comparison(of: collection.files[next], options: options)
     }
   }
 }

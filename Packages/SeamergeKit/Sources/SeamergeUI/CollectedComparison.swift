@@ -1,6 +1,19 @@
+import ByteCompare
 import Foundation
 import ImageCompare
 import MergeModel
+
+/// How a window compares the files that it reads.
+struct ReadingOptions {
+  /// The comparison mode of text.
+  var mode: ComparisonMode
+
+  /// The rules for text that the comparison leaves out, as far as they are enabled.
+  var ignoreRules: [IgnoreRule]
+
+  /// How the bytes of files that are neither text nor images line up.
+  var byteAlignment = ByteAlignment.insertedBytes
+}
 
 /// The two files of a comparison as a window read them: their comparison as text, or the empty one
 /// of files that are not text, with their images, their bytes or the reason why they cannot be
@@ -22,31 +35,34 @@ struct CollectedComparison {
   /// When the window began to read the files, or `nil` if it did not read them.
   var readSince: Date?
 
-  /// Reads `old` and `new` and compares them in `mode` without the text that the enabled rules of
-  /// `rules` match, or as images, or else their bytes with `compareBytes`; files that cannot be
-  /// compared get an empty comparison that names them, and the reason.
+  /// Reads `old` and `new` and compares them as `options` say: their text, or as images, or else
+  /// their bytes with `compareBytes`; files that cannot be compared get an empty comparison that
+  /// names them, and the reason.
   ///
   /// - Throws: ``SessionLoadingError/comparisonFailed`` if not even the empty comparison can be
   ///   made, or `CancellationError` if the task is cancelled while it compares bytes.
   init(
-    old: SessionFile, new: SessionFile, mode: ComparisonMode, ignoring rules: [IgnoreRule],
+    old: SessionFile, new: SessionFile, options: ReadingOptions,
     comparingBytesWith compareBytes: @escaping HexSides.Comparing = HexSides.standardComparing
   ) async throws {
     readSince = Date()
     do {
-      session = try await Session.loadDiff(old: old, new: new, mode: mode, ignoring: rules)
+      session = try await Session.loadDiff(
+        old: old, new: new, mode: options.mode, ignoring: options.ignoreRules)
     } catch {
       let unavailable = UnavailableComparison(old: old, new: new, reason: error)
       guard case .binaryFile = error else {
-        session = try await unavailable.emptySession(mode: mode)
+        session = try await unavailable.emptySession(mode: options.mode)
         self.unavailable = unavailable
         return
       }
-      session = try await unavailable.emptySession(keepingLocations: true, mode: mode)
+      session = try await unavailable.emptySession(
+        keepingLocations: true, mode: options.mode)
       images = await ImageSides.read(old: old, new: new)
       guard images == nil else { return }
       do {
-        hex = try await HexSides.read(old: old, new: new, comparing: compareBytes)
+        hex = try await HexSides.read(
+          old: old, new: new, alignment: options.byteAlignment, comparing: compareBytes)
       } catch let reason as SessionLoadingError {
         self.unavailable = UnavailableComparison(old: old, new: new, reason: reason)
       }
