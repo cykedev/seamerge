@@ -46,6 +46,11 @@ Seamerge shows two files side by side, or a three-way merge with its base, and l
     <img src="Documentation/Images/screenshot-images-swipe-light.png" alt="Two versions of a card for a cabin rental in Swipe: left of the divider the earlier version with a blue Reserve button, right of it the later one with a green button. The changed price, rating and heart stay bright while the rest is dimmed; the toolbar counts 6 changes, and the footer shows a tolerance of 3 %.">
   </picture>
 - **Files that are not text.** A database, a program or an archive shows its bytes side by side, with the characters they stand for, and inserted or removed bytes are found. View ▸ Show As ▸ Hex shows any other file of a comparison the same way, such as text in which two lines look the same but differ. See [Comparing other files](Documentation/UserGuide.md#comparing-other-files).
+
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Documentation/Images/screenshot-hex-database-dark.png">
+    <img src="Documentation/Images/screenshot-hex-database-light.png" alt="A SQLite database compared as bytes in a window of four files: both sides show offsets, hexadecimal bytes and characters, and the changed name and price of one record are bold on a stronger tint.">
+  </picture>
 - **Welcome window.** Start a comparison, a comparison of folders or a merge, or open one of the recent comparisons again, grouped into today and earlier. Two files or folders dropped on the window open at once, and a single file with conflict markers opens as a merge.
 
   <picture>
