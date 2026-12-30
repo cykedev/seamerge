@@ -27,7 +27,7 @@ Seamerge shows two files side by side, or a three-way merge with its base, and l
     <source media="(prefers-color-scheme: dark)" srcset="Documentation/Images/screenshot-whitespace-dark.png">
     <img src="Documentation/Images/screenshot-whitespace-light.png" alt="A comparison with Ignore Whitespace Changes chosen in the footer, the sides joined by bands.">
   </picture>
-- **Several files in one window.** When Git or Git-Tower compares several files of one run, Seamerge shows them in one window with a sidebar that groups them by folder. `git difftool --dir-diff` compares two folders the same way. A renamed file stands once, under its new path.
+- **Several files in one window.** When Git or Git-Tower compares several files of one run, Seamerge shows them in one window with a sidebar that groups them by folder. `git difftool --dir-diff` compares two folders the same way. A renamed file stands once, under its new path. Next Change (`⌥⌘↓`) goes on from the last change of a file to the first one of the next.
 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Documentation/Images/screenshot-collection-dark.png">
@@ -39,12 +39,13 @@ Seamerge shows two files side by side, or a three-way merge with its base, and l
     <source media="(prefers-color-scheme: dark)" srcset="Documentation/Images/screenshot-folders-dark.png">
     <img src="Documentation/Images/screenshot-folders-light.png" alt="Two folders compared in one window: the sidebar groups the files that differ by folder, says 8 of 12 files differ and has a field to filter by file name; the selected file is shown side by side with bands between the sides and arrows to copy a change to the other side.">
   </picture>
-- **Images.** Compare two images across a movable divider, side by side, with the changed pixels in magenta on the newer one, or one image at a time, with zoom and position linked. A spotlight keeps every change bright, and a tolerance of 3 % leaves out the noise of an image saved again. `git mergetool` on an image takes one side as the result. SVG files open as text and can be drawn on request. See [Comparing images](Documentation/UserGuide.md#comparing-images).
+- **Images.** Compare two images across a movable divider, side by side, with the changed pixels in magenta on the newer one, or one image at a time, with zoom and position linked. A spotlight keeps every change bright, and a tolerance of 3 % leaves out the noise of an image saved again. `git mergetool` on an image takes one side as the result. SVG files open as text, and View ▸ Show As ▸ Image draws them. See [Comparing images](Documentation/UserGuide.md#comparing-images).
 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Documentation/Images/screenshot-images-swipe-dark.png">
     <img src="Documentation/Images/screenshot-images-swipe-light.png" alt="Two versions of a card for a cabin rental in Swipe: left of the divider the earlier version with a blue Reserve button, right of it the later one with a green button. The changed price, rating and heart stay bright while the rest is dimmed; the toolbar counts 6 changes, and the footer shows a tolerance of 3 %.">
   </picture>
+- **Files that are not text.** A database, a program or an archive shows its bytes side by side, with the characters they stand for, and inserted or removed bytes are found. View ▸ Show As ▸ Hex shows any other file of a comparison the same way, such as text in which two lines look the same but differ. See [Comparing other files](Documentation/UserGuide.md#comparing-other-files).
 - **Welcome window.** Start a comparison, a comparison of folders or a merge, or open one of the recent comparisons again, grouped into today and earlier. Two files or folders dropped on the window open at once, and a single file with conflict markers opens as a merge.
 
   <picture>
@@ -243,7 +244,7 @@ Each window opens where the last window of its kind was closed, with the size it
 | Swap Sides (comparison) | ⌥⌘S |
 | Filter the list of files | ⇧⌘F |
 | Show or hide the sidebar | ⌃⌘S |
-| Go to a line | ⌘L |
+| Go to a line, or beside bytes to an offset | ⌘L |
 | Save | ⌘S |
 | Save and close | ⌘↩ |
 | Leave unresolved and close (merge) | ⌘. |
@@ -276,6 +277,6 @@ Seamerge checks for new versions with [Sparkle](https://sparkle-project.org), on
 
 ## Status and limits
 
-Seamerge 1.0.0 is the first stable release: from then on its interface changes only with a new major version, and the [user guide](Documentation/UserGuide.md#the-seamerge-command) says what stays compatible. It runs on macOS 26.1 or later, on Apple silicon only. Files of up to about 100,000 lines open in a third of a second; files of around 500,000 lines and lines of a few thousand characters work, but noticeably slower. The [user guide](Documentation/UserGuide.md#large-files) gives the figures.
+Seamerge 1.0.0 is the first stable release: from then on its interface changes only with a new major version, and the [user guide](Documentation/UserGuide.md#the-seamerge-command) says what stays compatible. It runs on macOS 26.1 or later, on Apple silicon only. Files of up to about 100,000 lines open in a third of a second; files of around 500,000 lines and lines of a few thousand characters work, but noticeably slower. Files that are not text are compared up to 1 GB with inserted bytes aligned, and beyond that by offset. The [user guide](Documentation/UserGuide.md#large-files) gives the figures.
 
 Read [CHANGELOG.md](CHANGELOG.md) for what changed in each release, and [CONTRIBUTING.md](CONTRIBUTING.md) if you want to work on the code. The [user guide](Documentation/UserGuide.md) describes the window in more detail, and [Documentation/Architecture.md](Documentation/Architecture.md) describes how the code is organized.

@@ -6,32 +6,35 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 
 ### Added
 
-- Files that are neither text nor images, such as a database or a program, now show their bytes side by side: the offset of each row, its bytes as hexadecimal digits, and the characters they stand for. The window opens at the first change, and the commands and keys that go through the changes of a text go through those of the bytes. Bytes that were inserted or removed are found, so that equal bytes face each other again after them. Long runs of equal bytes are collapsed, as in text. You can also compare byte by byte at the same offset, with **Compare ▸ Compare by Offset** or in the footer, which suits files of a fixed structure. While large files are compared, the toolbar says how far that is, such as `Comparing… 42 %`. If a file changes on disk, the window compares it again and keeps your place. This holds for `git difftool`, for the files of a commit or of two folders, and for two files that you choose yourself, which Seamerge refused before.
+- **Files that are not text show their bytes.** A database, a program or an archive opens side by side: the offset of each row, its bytes in hexadecimal digits and the characters they stand for. The window opens at the first change, inserted and removed bytes leave a gap so that equal bytes face each other again, and long equal runs are collapsed. Before, Seamerge only said that such a file isn’t text.
+- **Show a file as text, image or hex.** In a comparison, **View ▸ Show As** and the language menu in the footer choose what a file shows as. Where two lines look the same but count as changed, Hex opens at the same change and shows the bytes that differ, such as a no-break space beside a plain one. Copied changes that are not saved stay as they are.
+- **Select and copy bytes.** Drag or use Shift with the arrow keys; **Copy** (`⌘C`) gives `5F 00 5F` from the bytes and text from the characters beside them. **Edit ▸ Copy Offset** copies where they stand. **Go ▸ Go to Offset…** (`⌘L`) takes a hexadecimal offset, as the panes show it, or a range such as `0xA84-0xA8F`.
+- **Compare by offset.** **Compare ▸ Compare by Offset** compares each byte with the one at the same offset, which suits files of a fixed structure. Files of more than 1 GB are always compared this way.
+- UTF-8 text that counts as binary only because of a few NUL bytes says so above its bytes, with the button **Show as Text**.
 
 ### Changed
 
-- **Reload** of a result file that another program changed, such as a formatter in your editor, now takes only the lines that differ. Your decisions stay, unchanged lines stay collapsed, and the window goes to the first changed line unless one is in view already. A block that contains a changed line opens as a whole, so a single line can open a long run. A conflict that was still open counts as resolved; the lines of the file lie beside it, and a version you choose there is added to them. Undo takes the reload back in one step. Before, the whole text counted as typed, and every line showed. While the file still has conflict markers, as Git writes them for `git mergetool`, Seamerge does not reload it; see the first entry under Fixed.
-- **Resolve All Open Conflicts with A** and **with B**, and their undo, are much faster in long files with many conflicts.
-- The find bar closes when you go to an image, which it does not search.
-- **Reload** of a result file in which another program changed every line, as a formatter does that indents otherwise, no longer holds up the window in long files. Pasting over a long result is faster as well.
-- **Replace All** is much faster when there are many matches, and the line at the top of the result stays there. Before, the result could move when the replacement had several lines.
-- **Next Change** (`⌥⌘↓`) goes on to the first change of the next file in a window of several files once there is no change left in this one, and **Previous Change** (`⌥⌘↑`) back to the last change of the previous file. This holds for text, images and bytes. The arrow keys alone stay in the file.
-- **First Change** and **Last Change** bring the change back into view when you have scrolled away from it, also if it is the current one.
-- When another program changes a file that you opened for its conflict markers, the question whether to reload it says how many decisions that discards. Before, a second question followed.
+- **Reload keeps your work in a merge.** When another app, such as a formatter, changes the result file, **Reload** takes only the lines that differ, as one step you can undo. Your other decisions stay, and unchanged lines stay collapsed except in the blocks that changed. A conflict that was still open then counts as resolved, with the lines of the file beside it.
+- **Next Change goes on into the next file.** In a window of several files, `⌥⌘↓` after the last change shows the first change of the next file, and `⌥⌘↑` goes back the same way, through text, images and bytes. The arrow keys alone stay in the file.
+- Seamerge asks about a changed result file once the file is at rest, or after three seconds, and **Reload** takes it as it is when you click. An app that pauses while it writes can still lead to a second question.
+- **First Change** and **Last Change** bring the change back into view when you have scrolled away from it.
+- In long files, **Resolve All Open Conflicts with A** and **with B**, **Replace All**, pasting, and **Reload** after every line changed are much faster. **Replace All** also leaves the line at the top of the result where it is.
+- **Show as Image** and **Show as Text** for SVG files are now in **View ▸ Show As**.
+- The find bar closes when you go to an image or to bytes, which it does not search.
 
 ### Fixed
 
-- **Reload** no longer takes conflict markers into the result, neither under `git mergetool` nor in a file that `seamerge resolve` opened. If another program, such as a formatter in your editor, changes the file while it has conflict markers, Seamerge says so and keeps your version; your decisions and open conflicts stay, and saving replaces the file. If you want to go on in the other program instead, resolve all conflicts there: once the markers are gone, Seamerge offers to reload the file. A file that `seamerge resolve` opened is still read anew while it has whole conflicts; if only parts of them are left, such as a single `>>>>>>>`, Seamerge keeps your version as well. Before, the markers became text, the window said that all conflicts were resolved, and Git staged the file with them.
-- **Reload** takes the file as it is when you click, not as it was when Seamerge asked.
-- With the focus in the list of files, `⌥⌘↓` past the last change no longer jumps to the last file of the list, nor `⌥⌘↑` past the first change to the first file.
-- Seamerge no longer quits unexpectedly when you type, delete, cut or paste over a selection in the result that takes in two or more bars of collapsed lines, for example after Select All (`⌘A`). The first key opens the bars, so that you see what is selected; the next one changes the text.
-- When a command, a reload or **Replace** changes the result while an input method still marks the text you are composing, that text stays as typed. Before, it could disappear, the result could show something other than the merge had, and Seamerge quit unexpectedly after a replacement.
-- When another program empties a file and then writes it anew, as `command > file` does, Seamerge no longer asks about the empty file. It asks once the file has stayed the same for a moment, or after three seconds. A program that pauses while it writes can still lead to a question about an unfinished file and to a second one at the end. Saving does not wait: before Seamerge writes over a change, it asks.
-- A merge that you open again after reloading a shorter file shows the result and the versions above at the same place.
-- Before Seamerge saves the side you chose of an image or another binary file over a change by another program, it now says what happens otherwise: Seamerge leaves the file as it is, but under `git mergetool`, Git may put back the file it had before if you leave the merge unresolved. Before, the question only said that the file stays as it is.
-- When you press `⌘F` again in a find bar that shows matches and no field for replacing, and then type on at once, Seamerge finds the new text. Before, it could show no matches until you changed the text again.
-- An image that another program saves as something else and then as an image again shows as an image again, and a file that has become text shows its lines. A window of several files keeps the comparison mode you chose after an image or another file that is not text.
-- VoiceOver reads the change markers beside the lines. Before, it found them but could not say what they are.
+- **Reload** no longer takes conflict markers into the result as text. While the changed file has markers that your result does not have, as under `git mergetool`, Seamerge names the line and keeps your version; saving replaces the file. Before, the window said that all conflicts were resolved, and Git could stage the file with its markers.
+- Seamerge no longer quits unexpectedly when you type, delete, cut or paste over a selection that takes in several bars of collapsed lines, such as after **Select All**. The first key opens the bars, the next one changes the text.
+- Text that you are still composing with an input method stays when a command, a reload or **Replace** changes the result. Before, it could disappear, and Seamerge could quit unexpectedly.
+- Before Seamerge saves the chosen side of an image or another binary file over a change by another app, it says that Git may put back the earlier file if you leave the merge unresolved.
+- When a file opened for its conflict markers changes, one question says how many decisions reloading discards. Before, a second question followed.
+- With the focus in the list of files, `⌥⌘↓` and `⌥⌘↑` no longer jump to its last or first file.
+- Pressing `⌘F` again and typing on at once finds the new text.
+- An image that another app replaces with something else, and then with an image again, shows as an image again. A window of several files keeps its comparison mode after a file that is not text.
+- A merge that you open again after reloading a shorter file shows the result and the versions above it at the same place.
+- VoiceOver says what the change markers beside the lines are, and no longer calls them and the marks of the overview bar dimmed.
+- After another app changed a file of a comparison, the buttons between the files that copy a change work again at once. Before, they stayed gray until something else changed in the window.
 
 ## [1.2.1] - 2026-12-29
 
