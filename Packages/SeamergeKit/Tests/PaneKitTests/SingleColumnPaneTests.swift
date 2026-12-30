@@ -183,6 +183,7 @@ import Testing
 
     let rows = try #require(pane.gutterView.accessibilityChildren() as? [NSAccessibilityElement])
       .filter { $0.accessibilityRole() == .staticText }
+    #expect(rows.allSatisfy { $0.isAccessibilityEnabled() })
     #expect(
       rows.map { "\($0.accessibilityLabel() ?? ""), \($0.accessibilityValue() as? String ?? "")" }
         == [

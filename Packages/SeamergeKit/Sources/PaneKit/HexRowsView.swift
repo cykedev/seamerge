@@ -39,6 +39,7 @@ final class HexRowsView: NSView {
       theme: theme, bytesPerRow: grid.bytesPerRow, offsetDigitCount: grid.offsetDigitCount)
     super.init(frame: .zero)
     setAccessibilityElement(true)
+    setAccessibilityEnabled(true)
     setAccessibilityRole(.group)
   }
 

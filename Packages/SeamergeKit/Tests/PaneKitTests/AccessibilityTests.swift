@@ -54,6 +54,8 @@ import Testing
         "Removed text, Line 1",
       ])
     #expect(marks.allSatisfy { $0.accessibilityRole() == .image })
+    // VoiceOver would call them dimmed otherwise.
+    #expect(gutter.isAccessibilityEnabled() && marks.allSatisfy { $0.isAccessibilityEnabled() })
   }
 
   /// VoiceOver, in a process of its own, cannot hold the elements that it was told of: the gutter

@@ -55,6 +55,7 @@ import Testing
     let elements = try #require(
       pane.gutterView.accessibilityChildren() as? [NSAccessibilityElement])
     let buttons = elements.filter { $0.accessibilityRole() == .button }
+    #expect(buttons.allSatisfy { $0.isAccessibilityEnabled() })
     try #require(buttons.count == 2)
     #expect(buttons[0].accessibilityLabel() == "Collapse 20 Unchanged Lines")
     #expect(buttons[0].accessibilityValue() as? String == "Line 11")

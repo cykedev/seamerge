@@ -38,7 +38,7 @@ import Testing
     let elements = try #require(bar.accessibilityChildren() as? [NSAccessibilityElement])
     try #require(elements.count == 1)
     #expect(elements[0].accessibilityLabel() == "Changed in A, line 54 322")
-    #expect(elements[0].accessibilityRole() == .button)
+    #expect(elements[0].accessibilityRole() == .button && elements[0].isAccessibilityEnabled())
     #expect(elements[0].accessibilityPerformPress())
     #expect(recorder.blocks == [0])
     let visibleRows =

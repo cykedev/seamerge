@@ -20,6 +20,7 @@ package final class HexRowElement: NSAccessibilityElement, NSAccessibilityElemen
     self.screenFrame = screenFrame
     super.init()
     setAccessibilityRole(.staticText)
+    setAccessibilityEnabled(true)
     setAccessibilityLabel(text)
     setAccessibilityParent(parent)
   }

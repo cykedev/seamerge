@@ -108,6 +108,7 @@ import Testing
     let elements = try #require(
       pane.gutterView.accessibilityChildren() as? [NSAccessibilityElement])
     let buttons = elements.filter { $0.accessibilityRole() == .button }
+    #expect(buttons.allSatisfy { $0.isAccessibilityEnabled() })
     try #require(buttons.count == 2)
     #expect(
       buttons.map { $0.accessibilityLabel() } == ["Moved to line 12", "Moved here from line 3"])

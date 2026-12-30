@@ -252,7 +252,11 @@ import Testing
     // Each stands a row below the one before; the coordinates of the screen go up.
     let steps = zip(elements, elements.dropFirst()).map { $0.frame.midY - $1.frame.midY }
     #expect(Set(steps) == [pane.theme.rowHeight])
-    let bar = try #require(pane.focusView.accessibilityChildren()?[3] as? NSButton)
+    let children = try #require(
+      pane.focusView.accessibilityChildren() as? [any NSAccessibilityProtocol])
+    #expect(pane.focusView.isAccessibilityEnabled())
+    #expect(children.allSatisfy { $0.isAccessibilityEnabled() }, "the rows and the bar")
+    let bar = try #require(children[3] as? NSButton)
     #expect(bar.accessibilityRole() == .button)
     #expect(bar.accessibilityParent() as? NSView === pane.focusView)
   }

@@ -405,6 +405,7 @@ private final class MarkElement: NSAccessibilityElement {
     self.bar = bar
     super.init()
     setAccessibilityRole(.button)
+    setAccessibilityEnabled(true)
     setAccessibilityLabel(mark.accessibilityLabel)
     setAccessibilityParent(bar)
     setAccessibilityFrameInParentSpace(rect)

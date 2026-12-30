@@ -9,6 +9,11 @@ extension GutterView {
     .group
   }
 
+  /// A view of its own says it is disabled unless told otherwise, and VoiceOver calls it dimmed.
+  override func isAccessibilityEnabled() -> Bool {
+    true
+  }
+
   override func accessibilityLabel() -> String? {
     String(
       localized: "Change markers", bundle: .module, comment: "VoiceOver: the gutter of a pane.")
@@ -76,6 +81,7 @@ extension GutterView {
   private func rowElement(ofRow row: Int, sides: SideLineNumbers) -> NSAccessibilityElement {
     let element = NSAccessibilityElement()
     element.setAccessibilityRole(.staticText)
+    element.setAccessibilityEnabled(true)
     element.setAccessibilityLabel(sides.sideName(ofRow: row))
     element.setAccessibilityValue(sides.placeDescription(ofRow: row))
     element.setAccessibilityParent(self)
@@ -98,7 +104,6 @@ extension GutterView {
     let element = GutterButtonElement { [weak self] in
       self?.interaction?.moveArrowWasPressed(ofBlock: index, atRow: row)
     }
-    element.setAccessibilityRole(.button)
     if let move = block.move {
       element.setAccessibilityLabel(MarkHelp.move(move))
     }
@@ -116,7 +121,6 @@ extension GutterView {
   private func collapseElement(ofRun index: Int) -> NSAccessibilityElement {
     let run = expandedRuns[index]
     let element = GutterButtonElement { [weak self] in self?.interaction?.askToCollapse(run) }
-    element.setAccessibilityRole(.button)
     element.setAccessibilityHelp(MarkHelp.collapseRun)
     element.setAccessibilityLabel(
       String(
@@ -140,6 +144,7 @@ extension GutterView {
   ) -> NSAccessibilityElement {
     let element = NSAccessibilityElement()
     element.setAccessibilityRole(.image)
+    element.setAccessibilityEnabled(true)
     element.setAccessibilityLabel(name)
     element.setAccessibilityHelp(help)
     element.setAccessibilityValue(place)
@@ -233,6 +238,8 @@ private final class GutterButtonElement: NSAccessibilityElement {
   init(press: @escaping @MainActor @Sendable () -> Void) {
     self.press = press
     super.init()
+    setAccessibilityRole(.button)
+    setAccessibilityEnabled(true)
   }
 
   override func accessibilityPerformPress() -> Bool {
