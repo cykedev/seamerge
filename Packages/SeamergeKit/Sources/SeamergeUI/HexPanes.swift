@@ -68,6 +68,9 @@ final class HexPanes {
   /// The bytes of each side that has a file, as they are read for the rows in view.
   private let windows: [Side: ByteWindow]
 
+  /// The rotors through the changes that the panes offer VoiceOver.
+  private var rotors: [HexChangeRotor] = []
+
   /// No change is ever a conflict; kept once, since a file may have a million changes.
   private let isOpenConflict: [Bool]
 
@@ -99,6 +102,18 @@ final class HexPanes {
       pane.delegate = self
     }
     takeSides()
+    if changeCount > 0 {
+      offerRotors()
+    }
+  }
+
+  /// Offers VoiceOver the changes in a rotor of each pane.
+  private func offerRotors() {
+    rotors = Side.allCases.map { side in
+      let rotor = HexChangeRotor(of: side, in: self)
+      panes[side.role]?.focusView.setAccessibilityCustomRotors([rotor.rotor])
+      return rotor
+    }
   }
 
   // MARK: Rows
@@ -127,7 +142,6 @@ final class HexPanes {
         let rows = HexSideRows(
           layout: layout, isLeading: side == leadingSide, style: .tinted(side.role.colorRole),
           own: windows[side], other: windows[side.other],
-          name: { [weak self] in self?.name(ofChange: $0) ?? "" },
           didFail: { [weak self] in self?.reportFailure(of: side, because: $0) })
         return (side, rows)
       })
@@ -369,6 +383,14 @@ final class HexPanes {
     bringIntoView(index, motion: motion)
   }
 
+  /// The first row of the change at `index` on `side` for VoiceOver, which goes to it: the panes
+  /// move there at once, and the current change stays as it is.
+  func elementOfFirstRow(ofChange index: Int, on side: Side) -> HexRowElement? {
+    bringIntoView(index, motion: .cut)
+    return panes[side.role]?.accessibilityElement(
+      ofRow: layout.rows.rows(ofChange: index).lowerBound)
+  }
+
   /// Moves the start of the change at `index` to the reading line with `motion`, as far as the rows
   /// allow.
   private func bringIntoView(_ index: Int, motion: PaneView.ScrollMotion) {
@@ -396,8 +418,13 @@ final class HexPanes {
     overviewBar.currentBlock = index.map(overview.block(ofChange:))
   }
 
-  /// What VoiceOver says for the change at `index`, such as “Change 3 of 4, offset AB0, 12 bytes
-  /// added: 5F 00 5F 05, and 8 more”.
+  /// The place and the kind of the change at `index`, without its bytes.
+  func summary(ofChange index: Int) -> String {
+    HexChangeText(changes: layout.changes).summary(of: index)
+  }
+
+  /// What VoiceOver says for the change at `index`, such as “Change 3 of 4, offset A B 0, 12 bytes
+  /// added: 5 F, 0 0, 5 F, 0 5, and 8 more”.
   func name(ofChange index: Int) -> String {
     func bytes(of side: Side) -> (Range<Int>) -> [UInt8]? {
       { [windows] range in

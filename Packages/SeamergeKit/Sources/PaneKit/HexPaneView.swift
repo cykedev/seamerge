@@ -76,6 +76,8 @@ package final class HexPaneView: NSView {
     scrollView.documentView = rowsView
     addSubview(scrollView)
     addSubview(runBarLayer)
+    // The rows have the bars among them, in the order in which one reads both.
+    runBarLayer.setAccessibilityChildren([])
     NotificationCenter.default.addObserver(
       self, selector: #selector(clipViewBoundsDidChange(_:)),
       name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
@@ -118,6 +120,16 @@ package final class HexPaneView: NSView {
     super.setAccessibilityLabel(label)
     rowsView.setAccessibilityLabel(label)
     scrollView.setAccessibilityLabel(label)
+  }
+
+  /// The element of `row` for VoiceOver, or `nil` if its bytes cannot be read.
+  package func accessibilityElement(ofRow row: Int) -> HexRowElement? {
+    rowsView.rowElement(at: row)
+  }
+
+  /// The bar that hides the collapsed run at `index`, while it is in view.
+  func runBar(ofRun index: Int) -> CollapsedRunBar? {
+    runBarLayer.bars[index]
   }
 
   // MARK: Geometry
@@ -245,6 +257,7 @@ package final class HexPaneView: NSView {
     let bar = CollapsedRunBar(runIndex: index, contents: .unchangedBytes(byteCount), theme: theme)
     bar.target = self
     bar.action = #selector(runBarWasPressed(_:))
+    bar.setAccessibilityParent(rowsView)
     bar.paneName = { [weak self] in self?.accessibilityLabel() }
     bar.focusPane = { [weak self] in
       guard let self else { return }

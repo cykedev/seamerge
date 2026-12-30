@@ -49,6 +49,12 @@ final class GutterView: NSView {
   /// appearance.
   private(set) var ringImages: [NSColor: NSImage] = [:]
 
+  /// The elements that VoiceOver was told of last.
+  ///
+  /// It runs in a process of its own and only names them, so that each has to live here as long as
+  /// VoiceOver may ask about it.
+  var heldElements: [NSAccessibilityElement] = []
+
   var currentBlock: Int? {
     didSet { needsDisplay = true }
   }

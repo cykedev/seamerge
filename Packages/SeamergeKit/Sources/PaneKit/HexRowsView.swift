@@ -22,6 +22,12 @@ final class HexRowsView: NSView {
   /// The rows as the view shows them.
   private(set) var grid = HexRowGrid(rowCount: 0, bytesPerRow: 8, largestOffset: 0)
 
+  /// The elements of the rows in view, by row.
+  ///
+  /// VoiceOver runs in a process of its own and only names them, so that each has to live here as
+  /// long as VoiceOver may ask about it.
+  private var rowElements: [Int: HexRowElement] = [:]
+
   /// Where the parts of a row stand.
   private(set) var metrics: HexMetrics
 
@@ -49,7 +55,9 @@ final class HexRowsView: NSView {
   func show(_ source: any HexRowSource, on grid: HexRowGrid) {
     self.source = source
     self.grid = grid
+    rowElements = [:]
     gridDidChange()
+    NSAccessibility.post(element: self, notification: .layoutChanged)
   }
 
   private func gridDidChange() {
@@ -181,23 +189,51 @@ final class HexRowsView: NSView {
     pane?.scroll(by: CGVector(dx: 0, dy: bounds.height))
   }
 
+  /// Command-Up Arrow and Command-Down Arrow go to the ends, as in text; the bytes hold no insertion
+  /// point that would go along.
+  override func moveToBeginningOfDocument(_ sender: Any?) {
+    scrollToBeginningOfDocument(sender)
+  }
+
+  override func moveToEndOfDocument(_ sender: Any?) {
+    scrollToEndOfDocument(sender)
+  }
+
   // MARK: VoiceOver
 
-  /// The changes in view, each named, where they stand on the screen.
+  /// The rows in view and the bars between them, in the order in which they stand.
   override func accessibilityChildren() -> [Any]? {
-    guard let source else { return nil }
-    let displayRows = displayRows(in: visibleRect)
-    guard let first = displayRows.first, let last = displayRows.last else { return nil }
-    let rows =
-      grid.displayRows.row(atDisplayRow: first)..<grid.displayRows.row(
-        atDisplayRow: last) + 1
-    return source.changes(inRows: rows).map { change in
-      let shown = grid.displayRows.displayRows(ofRows: change.rows)
-      let frame = rect(ofDisplayRow: shown.lowerBound)
-        .union(rect(ofDisplayRow: shown.upperBound - 1)).intersection(visibleRect)
-      return NSAccessibilityElement.element(
-        withRole: .staticText, frame: NSAccessibility.screenRect(fromView: self, rect: frame),
-        label: change.name, parent: self)
+    var elements: [Int: HexRowElement] = [:]
+    let children = displayRows(in: visibleRect).compactMap { displayRow -> Any? in
+      if let run = grid.displayRows.runIndex(atDisplayRow: displayRow) {
+        return pane?.runBar(ofRun: run)
+      }
+      let element = rowElement(at: grid.displayRows.row(atDisplayRow: displayRow))
+      if let element {
+        elements[element.row] = element
+      }
+      return element
     }
+    rowElements = elements
+    return children
+  }
+
+  /// The element of `row`, the same one as long as the row stays in view, or `nil` if its bytes
+  /// cannot be read.
+  func rowElement(at row: Int) -> HexRowElement? {
+    if let element = rowElements[row] { return element }
+    guard let text = source?.spokenText(ofRow: row) else { return nil }
+    let element = HexRowElement(row: row, text: text, parent: self) { [weak self] in
+      self?.screenFrame(ofRow: row) ?? .zero
+    }
+    rowElements[row] = element
+    return element
+  }
+
+  /// Where the part of `row` in view stands on the screen; empty for a row out of view.
+  private func screenFrame(ofRow row: Int) -> CGRect {
+    let displayRow = grid.displayRows.displayRows(ofRows: row..<row + 1).lowerBound
+    let shown = rect(ofDisplayRow: displayRow).intersection(visibleRect)
+    return shown.isEmpty ? .zero : NSAccessibility.screenRect(fromView: self, rect: shown)
   }
 }

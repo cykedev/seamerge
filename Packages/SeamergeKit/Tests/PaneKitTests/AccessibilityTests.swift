@@ -56,6 +56,48 @@ import Testing
     #expect(marks.allSatisfy { $0.accessibilityRole() == .image })
   }
 
+  /// VoiceOver, in a process of its own, cannot hold the elements that it was told of: the gutter
+  /// does, and gives the same ones again until they would say something else.
+  @Test func elementsOfTheGutterLiveWithoutAnyoneElseHoldingThem() throws {
+    func content(_ secondMarker: Marker) -> PaneContent {
+      PaneContent(
+        text: "let a = 1\nlet b = 2\nlet c = 3", lineNumbers: [0, 1, 2],
+        blocks: [
+          PaneBlock(rows: 0..<1, style: .tinted(.a), marker: .changed),
+          PaneBlock(rows: 2..<3, style: .tinted(.a), marker: secondMarker),
+        ])
+    }
+    let pane = PaneView()
+    pane.content = content(.changed)
+    let window = Rendering.host(pane, size: CGSize(width: 300, height: 200))
+    defer { window.close() }
+    let gutter = try #require(
+      pane.subviews.first { $0.accessibilityLabel() == "Change markers" })
+    func identities() throws -> [ObjectIdentifier] {
+      try #require(gutter.accessibilityChildren() as? [NSAccessibilityElement]).map(
+        ObjectIdentifier.init)
+    }
+    weak var element: NSAccessibilityElement?
+    let first = try autoreleasepool {
+      element = gutter.accessibilityChildren()?.first as? NSAccessibilityElement
+      return try identities()
+    }
+
+    #expect(first.count == 2)
+    #expect(element != nil && element?.accessibilityLabel() == "Changed")
+    #expect(try identities() == first)
+    pane.content = content(.added)
+    let later = try identities()
+    #expect(later[0] == first[0] && later[1] != first[1])
+
+    // A mark that stands elsewhere has another element, whose frame is where it stands.
+    let frame = try #require(element).accessibilityFrameInParentSpace()
+    pane.theme = Theme(font: .monospacedSystemFont(ofSize: 24, weight: .regular))
+    pane.layoutSubtreeIfNeeded()
+    let moved = try #require(gutter.accessibilityChildren()?.first as? NSAccessibilityElement)
+    #expect(moved.accessibilityFrameInParentSpace() != frame)
+  }
+
   @Test func everyMarkOfTheGutterExplainsItselfInAHelpTagAndToVoiceOver() throws {
     let pane = PaneView()
     pane.content = PaneContent(

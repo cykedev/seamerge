@@ -13,8 +13,12 @@ import Testing
     let bytesPerRow: Int
     private(set) var askedRows: [Int] = []
 
-    init(bytesPerRow: Int = 16) {
+    /// What VoiceOver says before the number of a row.
+    private let prefix: String
+
+    init(bytesPerRow: Int = 16, prefix: String = "Row") {
       self.bytesPerRow = bytesPerRow
+      self.prefix = prefix
     }
 
     func forgetAskedRows() {
@@ -39,8 +43,8 @@ import Testing
       rows.count * bytesPerRow
     }
 
-    func changes(inRows rows: Range<Int>) -> [NamedHexChange] {
-      rows.overlaps(100..<102) ? [NamedHexChange(rows: 100..<102, name: "Change 1 of 1")] : []
+    func spokenText(ofRow index: Int) -> String? {
+      index == 200 ? nil : "\(prefix) \(index)"
     }
   }
 
@@ -201,16 +205,132 @@ import Testing
     #expect(bar.doubleValue == 0)
   }
 
-  @Test func changesInViewAreElementsThatVoiceOverNames() throws {
+  /// Command-Down Arrow and Command-Up Arrow go to the ends, as in text.
+  @Test func commandArrowsGoToTheEnds() throws {
     let (pane, _) = pane(of: CountingRows(), rowCount: 1_000)
-    let names = { () -> [String?] in
-      (pane.focusView.accessibilityChildren() ?? []).map {
-        ($0 as? NSAccessibilityElement)?.accessibilityLabel()
-      }
+
+    pane.focusView.keyDown(with: try commandArrow(NSDownArrowFunctionKey))
+    #expect(pane.topRow == 980)
+    pane.focusView.keyDown(with: try commandArrow(NSUpArrowFunctionKey))
+    #expect(pane.topRow == 0)
+  }
+
+  /// The press of an arrow key with Command.
+  private func commandArrow(_ key: Int) throws -> NSEvent {
+    let characters = String(UnicodeScalar(UInt32(key)).map(Character.init) ?? " ")
+    return try #require(
+      NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [.command, .function, .numericPad],
+        timestamp: 0, windowNumber: 0, context: nil, characters: characters,
+        charactersIgnoringModifiers: characters, isARepeat: false,
+        keyCode: key == NSDownArrowFunctionKey ? 125 : 126))
+  }
+
+  // MARK: VoiceOver
+
+  /// The elements that VoiceOver finds in the rows of `pane`: what it says for each, and where each
+  /// stands on the screen.
+  private func elements(of pane: HexPaneView) -> [(label: String?, frame: CGRect)] {
+    (pane.focusView.accessibilityChildren() ?? []).map { child in
+      let element = child as? any NSAccessibilityProtocol
+      return (element?.accessibilityLabel(), element?.accessibilityFrame() ?? .zero)
+    }
+  }
+
+  /// The rows in view and the bar between them, from the top down and none beside the others.
+  @Test func rowsAndBarsInViewAreElementsInTheirOrder() throws {
+    let (pane, _) = pane(
+      of: CountingRows(), rowCount: 1_000, collapsedRuns: [CollapsedRun(rows: 3..<60)])
+
+    let elements = elements(of: pane)
+
+    #expect(elements.count == Int(Self.size.height / pane.theme.rowHeight))
+    #expect(
+      elements.prefix(5).map(\.label) == [
+        "Row 0", "Row 1", "Row 2", "912 unchanged bytes, collapsed", "Row 60",
+      ])
+    // Each stands a row below the one before; the coordinates of the screen go up.
+    let steps = zip(elements, elements.dropFirst()).map { $0.frame.midY - $1.frame.midY }
+    #expect(Set(steps) == [pane.theme.rowHeight])
+    let bar = try #require(pane.focusView.accessibilityChildren()?[3] as? NSButton)
+    #expect(bar.accessibilityRole() == .button)
+    #expect(bar.accessibilityParent() as? NSView === pane.focusView)
+  }
+
+  /// VoiceOver, in a process of its own, cannot hold the elements that it was told of: the pane
+  /// does, and gives the same ones again.
+  @Test func elementsLiveWithoutAnyoneElseHoldingThem() throws {
+    let (pane, _) = pane(of: CountingRows(), rowCount: 1_000)
+    func identities() throws -> [ObjectIdentifier] {
+      try #require(pane.focusView.accessibilityChildren() as? [HexRowElement]).map(
+        ObjectIdentifier.init)
+    }
+    weak var element: HexRowElement?
+    let first = try autoreleasepool {
+      element = pane.focusView.accessibilityChildren()?.first as? HexRowElement
+      return try identities()
     }
 
-    #expect(names() == [])
-    pane.scroll(toTopRow: 95)
-    #expect(names() == ["Change 1 of 1"])
+    #expect(element != nil && element?.accessibilityLabel() == "Row 0")
+    #expect(try identities() == first)
+    pane.redrawRows()
+    #expect(try identities() == first)
+  }
+
+  /// The element of a row stays the same while the row is in view, and moves with it.
+  @Test func elementOfARowStaysTheSameWhileThePaneScrolls() throws {
+    let (pane, _) = pane(of: CountingRows(), rowCount: 1_000)
+    let element = try #require(pane.accessibilityElement(ofRow: 10))
+    let frame = element.accessibilityFrame()
+
+    pane.scroll(toTopRow: 5)
+
+    let children = try #require(pane.focusView.accessibilityChildren() as? [HexRowElement])
+    #expect(children.map(\.row) == Array(5..<25))
+    #expect(children[5] === element)
+    #expect(element.accessibilityFrame().minY == frame.minY + 5 * pane.theme.rowHeight)
+    pane.scroll(toTopRow: 500)
+    #expect(element.accessibilityFrame() == .zero)
+  }
+
+  /// Other rows, as after a swap of the sides or in another width, have other elements, and those of
+  /// rows that left the view go.
+  @Test func elementsGoWithTheirRows() throws {
+    let (pane, _) = pane(of: CountingRows(), rowCount: 1_000)
+    let text = try #require(pane.accessibilityElement(ofRow: 0)).accessibilityLabel()
+    weak var element: HexRowElement?
+    autoreleasepool {
+      element = pane.focusView.accessibilityChildren()?.first as? HexRowElement
+      pane.scroll(toTopRow: 500)
+      _ = pane.focusView.accessibilityChildren()
+    }
+    #expect(element == nil)
+
+    pane.scroll(toTopRow: 0)
+    _ = pane.focusView.accessibilityChildren()
+    pane.show(
+      CountingRows(prefix: "Other row"),
+      on: HexRowGrid(rowCount: 1_000, bytesPerRow: 16, largestOffset: 15_999))
+
+    let later = try #require(pane.accessibilityElement(ofRow: 0)).accessibilityLabel()
+    #expect(text == "Row 0" && later == "Other row 0")
+    #expect(elements(of: pane).first?.label == "Other row 0")
+  }
+
+  /// The bars stand among the rows and nowhere else.
+  @Test func barsAreElementsOnlyOnce() throws {
+    let (pane, _) = pane(
+      of: CountingRows(), rowCount: 1_000, collapsedRuns: [CollapsedRun(rows: 3..<60)])
+    let layer = try #require(pane.subviews.compactMap { $0 as? CollapsedRunBarLayer }.first)
+
+    #expect(layer.bars.count == 1 && layer.accessibilityChildren()?.isEmpty == true)
+  }
+
+  /// A row whose bytes cannot be read says nothing wrong, but nothing at all.
+  @Test func rowThatCannotBeReadIsNoElement() throws {
+    let (pane, _) = pane(of: CountingRows(), rowCount: 1_000)
+    pane.scroll(toTopRow: 199)
+
+    #expect(elements(of: pane).prefix(2).map(\.label) == ["Row 199", "Row 201"])
   }
 }

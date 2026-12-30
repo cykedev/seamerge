@@ -18,7 +18,17 @@ extension GutterView {
   /// ignored differences and marks of removed text, each named with the line it stands at, and a
   /// button for each arrow of a move; in a single column also one for each visible row, which
   /// names its side and its lines.
+  ///
+  /// An element that would say the same as before is the same one.
   override func accessibilityChildren() -> [Any]? {
+    let held = heldElements
+    heldElements = makeElements().map { element in
+      held.first { $0.saysTheSame(as: element) } ?? element
+    }
+    return heldElements
+  }
+
+  private func makeElements() -> [NSAccessibilityElement] {
     let rows = visibleRows
     var children: [NSAccessibilityElement] = []
     for row in rows {
@@ -97,6 +107,7 @@ extension GutterView {
       block.rows.isEmpty ? placeDescription(ofBoundary: row) : placeDescription(ofRow: row))
     element.setAccessibilityParent(self)
     element.setAccessibilityFrameInParentSpace(frame)
+    element.setAccessibilityIdentifier("move-\(index)-\(row)")
     return element
   }
 
@@ -114,6 +125,7 @@ extension GutterView {
     element.setAccessibilityValue(placeDescription(ofRow: run.rows.lowerBound))
     element.setAccessibilityParent(self)
     element.setAccessibilityFrameInParentSpace(collapseSignRect(ofRun: index))
+    element.setAccessibilityIdentifier("run-\(run.rows.lowerBound)-\(run.rows.upperBound)")
     return element
   }
 
@@ -197,6 +209,19 @@ extension GutterView {
         localized: "Resolved conflict", bundle: .module,
         comment: "VoiceOver: a conflict that has been decided.")
     }
+  }
+}
+
+extension NSAccessibilityElement {
+  /// Whether VoiceOver would hear of `other` what it hears of the element, at the same place, and a
+  /// press would do the same.
+  fileprivate func saysTheSame(as other: NSAccessibilityElement) -> Bool {
+    accessibilityRole() == other.accessibilityRole()
+      && accessibilityLabel() == other.accessibilityLabel()
+      && accessibilityValue() as? String == other.accessibilityValue() as? String
+      && accessibilityHelp() == other.accessibilityHelp()
+      && accessibilityIdentifier() == other.accessibilityIdentifier()
+      && accessibilityFrameInParentSpace() == other.accessibilityFrameInParentSpace()
   }
 }
 

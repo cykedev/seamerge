@@ -25,9 +25,6 @@ final class HexSideRows: HexRowSource {
   private let own: ByteWindow?
   private let other: ByteWindow?
 
-  /// What VoiceOver calls the change at an index.
-  private let name: @MainActor (Int) -> String
-
   /// Hears why the bytes of the side can no longer be read, as when another app wrote to the file
   /// or its volume is gone.
   private let didFail: @MainActor (ByteCompareError) -> Void
@@ -36,7 +33,6 @@ final class HexSideRows: HexRowSource {
   /// `isLeading`, whose changes are tinted in `style`.
   init(
     layout: HexLayout, isLeading: Bool, style: BlockStyle, own: ByteWindow?, other: ByteWindow?,
-    name: @escaping @MainActor (Int) -> String,
     didFail: @escaping @MainActor (ByteCompareError) -> Void
   ) {
     self.layout = layout
@@ -44,7 +40,6 @@ final class HexSideRows: HexRowSource {
     self.style = style
     self.own = own
     self.other = other
-    self.name = name
     self.didFail = didFail
   }
 
@@ -115,13 +110,26 @@ final class HexSideRows: HexRowSource {
     return run < layout.runs.count ? layout.runs[run].byteCount : 0
   }
 
-  func changes(inRows rows: Range<Int>) -> [NamedHexChange] {
-    let changes = layout.changes.indices
-    let first = changes.partitioningIndex {
-      layout.rows.rows(ofChange: $0).upperBound > rows.lowerBound
+  func spokenText(ofRow index: Int) -> String? {
+    let row = row(at: index)
+    // A row without either is one whose bytes cannot be read.
+    guard row.offset != nil || row.change != nil else { return nil }
+    let changed = layout.rows[index].change
+    let begunChange = changed.map(\.index).flatMap {
+      layout.rows.rows(ofChange: $0).lowerBound == index ? $0 : nil
     }
-    return changes[first...].prefix {
-      layout.rows.rows(ofChange: $0).lowerBound < rows.upperBound
-    }.map { NamedHexChange(rows: layout.rows.rows(ofChange: $0), name: name($0)) }
+    // A missing file says once that it has no bytes, not in every row beside those of the other.
+    guard own != nil || begunChange != nil else { return nil }
+    let text = HexRowText(
+      row, kind: changed.map { kind(of: layout.changes[$0.index]) } ?? .changed,
+      isBesideAMissingFile: other == nil)
+    return begunChange.map { text.description(beginningChange: $0, of: layout.changes.count) }
+      ?? text.description
+  }
+
+  /// What `change` does to the bytes of the side.
+  private func kind(of change: ByteChange) -> HexRowText.Kind {
+    let facing = isLeading ? change.new : change.old
+    return !facing.isEmpty ? .changed : isLeading ? .removed : .added
   }
 }

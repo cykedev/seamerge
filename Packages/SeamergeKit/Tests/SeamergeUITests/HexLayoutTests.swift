@@ -70,14 +70,14 @@ import Testing
 
     #expect(
       names == [
-        "Change 1 of 4, offset 10, 2 bytes changed: 10 11 to 10 11",
-        "Change 2 of 4, offset AB0, 12 bytes added: B0 B1 B2 B3, and 8 more",
-        "Change 3 of 4, offset C00, 1 byte removed: 00",
-        "Change 4 of 4, offset D00, 12 bytes replaced by 2: 00 01 02 03, and 8 more to 0B 0C",
+        "Change 1 of 4, offset 1 0, 2 bytes changed: 1 0, 1 1 to 1 0, 1 1",
+        "Change 2 of 4, offset A B 0, 12 bytes added: B 0, B 1, B 2, B 3, and 8 more",
+        "Change 3 of 4, offset C 0 0, 1 byte removed: 0 0",
+        "Change 4 of 4, offset D 0 0, 12 bytes replaced by 2: 0 0, 0 1, 0 2, 0 3, and 8 more to 0 B, 0 C",
       ])
     #expect(
       text.name(of: 1, oldBytes: bytes) { _ in nil }
-        == "Change 2 of 4, offset AB0, 12 bytes added")
+        == "Change 2 of 4, offset A B 0, 12 bytes added")
   }
 
   /// More changes than the bar has places share marks, each of which leads to its first change.

@@ -16,7 +16,8 @@ extension SessionWindowController: SessionKeyHandling {
   /// at a time. Under Keyboard Navigation, Tab moves on from the last pane to the controls around
   /// the panes. While VoiceOver runs, the arrow keys, also with Shift, go to the view with the focus
   /// instead and move through the text, as they do in any text, also beside the result, whose
-  /// decision column passes them on, so that reading neither jumps, chooses nor copies. Return
+  /// decision column passes them on, so that reading neither jumps, chooses nor copies; bytes hold
+  /// no insertion point to move, so that the arrow keys go on jumping there. Return
   /// resolves the current block by hand, which moves into text mode, and moves into text mode
   /// where there is no block to resolve; Escape leaves text mode, and beside zoomed images fits
   /// them. Escape ends a search through the files of the list first, and Return in the search
@@ -65,7 +66,7 @@ extension SessionWindowController: SessionKeyHandling {
       return true
     }
     guard isInBlockMode, modifiers.isDisjoint(with: [.command, .control]) else { return false }
-    if displayOptions.runsVoiceOver, Self.arrowKeys.contains(key) {
+    if displayOptions.runsVoiceOver, phase.hex == nil, Self.arrowKeys.contains(key) {
       return false
     }
     if modifiers == .shift, let step = Self.lineSelectionSteps[key] {

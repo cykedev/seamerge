@@ -9,23 +9,25 @@ struct HexChangeText {
   /// The most bytes of a side that a name spells out.
   private static let spelledByteCount = 4
 
-  /// The place and the kind of the change at `index`, such as “Change 3 of 4, offset AB0, 12 bytes
-  /// added”.
+  /// The place and the kind of the change at `index`, such as “Change 3 of 4, offset A B 0, 12
+  /// bytes added”.
   func summary(of index: Int) -> String {
     let change = changes[index]
-    let offset = String(change.old.lowerBound, radix: 16, uppercase: true)
+    let offset = HexRowText.spelled(change.old.lowerBound)
     let number = String(
       localized: "Change \(index + 1) of \(changes.count)", bundle: .module,
       comment: "VoiceOver: an item of the rotor of changes, such as “Change 2 of 9”.")
     return String(
-      localized: "\(number), offset \(offset), \(Self.kind(of: change))", bundle: .module,
+      localized:
+        "\(number), offset \(offset), \(Self.kind(removing: change.old.count, adding: change.new.count))",
+      bundle: .module,
       comment:
-        "VoiceOver: a change of the bytes of two files, its offset in hexadecimal digits, and what changed, such as Change 3 of 4, offset AB0, 12 bytes added."
+        "VoiceOver: a change of the bytes of two files, its offset in hexadecimal digits, and what changed, such as Change 3 of 4, offset A B 0, 12 bytes added."
     )
   }
 
   /// The summary of the change at `index` with its first bytes, which `oldBytes` and `newBytes`
-  /// give for offsets of each file, such as “…, 12 bytes added: 5F 00 5F 05, and 8 more”; the
+  /// give for offsets of each file, such as “…, 12 bytes added: 5 F, 0 0, 5 F, 0 5, and 8 more”; the
   /// summary alone if they cannot be read.
   func name(
     of index: Int, oldBytes: @escaping (Range<Int>) -> [UInt8]?,
@@ -44,17 +46,16 @@ struct HexChangeText {
       ? first
       : String(
         localized: "\(first) to \(last)", bundle: .module,
-        comment: "VoiceOver: the bytes before and after a change, such as 04 07 to 05 08.")
+        comment: "VoiceOver: the bytes before and after a change, such as 0 4, 0 7 to 0 5, 0 8.")
     return String(
       localized: "\(summary(of: index)): \(bytes)", bundle: .module,
       comment:
-        "VoiceOver: a change of the bytes of two files and its first bytes, such as Change 3 of 4, offset AB0, 12 bytes added: 5F 00 5F 05, and 8 more."
+        "VoiceOver: a change of the bytes of two files and its first bytes, such as Change 3 of 4, offset A B 0, 12 bytes added: 5 F, 0 0, 5 F, 0 5, and 8 more."
     )
   }
 
-  /// What the change does to the bytes, with their number.
-  private static func kind(of change: ByteChange) -> String {
-    let (old, new) = (change.old.count, change.new.count)
+  /// What a change does that takes `old` bytes away and puts `new` ones in their place.
+  static func kind(removing old: Int, adding new: Int) -> String {
     if old == 0 {
       return String(
         localized: "\(new) bytes added", bundle: .module,
@@ -78,10 +79,7 @@ struct HexChangeText {
 
   /// `bytes`, the first of `count`, as hexadecimal digits, and how many follow.
   private static func text(of bytes: [UInt8], among count: Int) -> String {
-    let digits = bytes.map { byte in
-      let digits = String(byte, radix: 16, uppercase: true)
-      return digits.count < 2 ? "0" + digits : digits
-    }.joined(separator: " ")
+    let digits = HexRowText.spelled(bytes)
     guard count > bytes.count else { return digits }
     return String(
       localized: "\(digits), and \(count - bytes.count) more", bundle: .module,

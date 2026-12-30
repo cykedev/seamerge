@@ -77,8 +77,8 @@ struct HexWindowTests {
     #expect(!controller.canPerform(.nextChange) && controller.canPerform(.previousChange))
     #expect(
       announcements.suffix(2) == [
-        "Change 2 of 3, offset C0C, 1 byte changed: 42 to 4B",
-        "Change 3 of 3, offset 138A, 1 byte changed: 75 to 6F",
+        "Change 2 of 3, offset C 0 C, 1 byte changed: 4 2 to 4 B",
+        "Change 3 of 3, offset 1 3 8 A, 1 byte changed: 7 5 to 6 F",
       ])
     #expect(hex.visibleRows.contains { $0.isCurrent })
 
@@ -600,12 +600,7 @@ struct HexWindowTests {
       hex.panes[.a]?.focusView.accessibilityLabel()
         == "A, Earlier Version, Data/catalog.sqlite, read-only")
     let marks = try #require(pane.overviewBar?.accessibilityChildren() as? [NSAccessibilityElement])
-    #expect(marks.first?.accessibilityLabel() == "Change 1 of 3, offset 74A, 5 bytes changed")
-    let changes = pane.focusView.accessibilityChildren() ?? []
-    #expect(
-      (changes.first as? NSAccessibilityElement)?.accessibilityLabel()
-        == "Change 1 of 3, offset 74A, 5 bytes changed: 41 73 74 65, and 1 more to 42 65 72 67, and 1 more"
-    )
+    #expect(marks.first?.accessibilityLabel() == "Change 1 of 3, offset 7 4 A, 5 bytes changed")
   }
 
   // MARK: Waiting and ending
