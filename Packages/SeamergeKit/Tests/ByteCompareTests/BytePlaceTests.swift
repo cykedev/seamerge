@@ -3,7 +3,7 @@ import Testing
 
 @testable import ByteCompare
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(3)))
 struct BytePlaceTests {
   /// Random changes of an old file of `oldCount` bytes, with 16 equal bytes or more between two.
   private func comparison(

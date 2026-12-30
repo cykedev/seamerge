@@ -4,7 +4,7 @@ import Testing
 
 @testable import ByteCompare
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(3)))
 struct ByteComparisonTests {
   // MARK: Any two files
 

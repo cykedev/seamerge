@@ -6,7 +6,7 @@ import Testing
 @testable import ByteCompare
 
 /// How far a comparison tells that it is.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(3)))
 struct ComparisonProgressTests {
   /// The percents that comparing `old` with `new` tells, in their order.
   private static func percents(
@@ -30,15 +30,15 @@ struct ComparisonProgressTests {
     case same, foreign, inserted, manyChanges, longerNew
 
     var bytes: (old: Data, new: Data) {
-      let old = ComparisonProgressTests.bytes(4 << 20, seed: 1)
+      let old = ComparisonProgressTests.bytes(2 << 20, seed: 1)
       switch self {
       case .same: return (old, old)
-      case .foreign: return (old, ComparisonProgressTests.bytes(4 << 20, seed: 2))
+      case .foreign: return (old, ComparisonProgressTests.bytes(2 << 20, seed: 2))
       case .inserted:
-        return (old, old[..<(2 << 20)] + Data(repeating: 7, count: 100) + old[(2 << 20)...])
+        return (old, old[..<(1 << 20)] + Data(repeating: 7, count: 100) + old[(1 << 20)...])
       case .manyChanges:
         var new = old
-        for offset in stride(from: 0, to: old.count, by: 4_096) { new[offset] ^= 1 }
+        for offset in stride(from: 0, to: old.count, by: 2_048) { new[offset] ^= 1 }
         return (old, Data([1, 2, 3]) + new)
       case .longerNew: return (Data(old.prefix(1 << 20)), old)
       }

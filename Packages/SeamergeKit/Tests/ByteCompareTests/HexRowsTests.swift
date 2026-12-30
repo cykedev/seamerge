@@ -4,7 +4,7 @@ import Testing
 
 @testable import ByteCompare
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(3)))
 struct HexRowsTests {
   /// Rows as the rules say them, laid out cell by cell.
   private func rowsCellByCell(

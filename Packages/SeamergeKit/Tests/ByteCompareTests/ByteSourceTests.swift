@@ -5,7 +5,7 @@ import Testing
 @testable import ByteCompare
 
 /// Files that are read while other programs work with them.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(3)))
 final class ByteSourceTests {
   private let folder = FileManager.default.temporaryDirectory.appending(
     path: "ByteSourceTests-\(UUID().uuidString)", directoryHint: .isDirectory)

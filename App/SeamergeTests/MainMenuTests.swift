@@ -363,6 +363,9 @@ import Testing
       Ignore Whitespace Changes
       Ignore All Whitespace
       ---
+      Align Inserted Bytes
+      Compare by Offset
+      ---
       Exact Pixels
       Increase Tolerance
       Decrease Tolerance

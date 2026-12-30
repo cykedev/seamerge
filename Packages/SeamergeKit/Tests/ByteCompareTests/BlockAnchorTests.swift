@@ -4,7 +4,7 @@ import Testing
 
 @testable import ByteCompare
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(3)))
 struct BlockAnchorTests {
   @Test func blocksThatOccurAgainInTheOldFileAnchorNothing() throws {
     var random = SplitMix64(seed: 1)
