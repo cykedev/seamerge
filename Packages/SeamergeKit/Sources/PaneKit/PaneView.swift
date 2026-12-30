@@ -199,7 +199,8 @@ package final class PaneView: NSView {
   package func carryOut(_ edits: [PaneEdit]) -> [String] {
     let runCount = displayRows.runs.count
     let topRow = displayRows.rowPosition(ofLine: Double(clipView.bounds.minY / rowHeight))
-    let replacedTexts = textView.carryOut(edits)
+    let replacedTexts =
+      decisionColumn?.updateOnce { textView.carryOut(edits) } ?? textView.carryOut(edits)
     if displayRows.runs.count < runCount {
       movingAlone {
         fitTextViewHeight()

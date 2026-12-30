@@ -76,6 +76,9 @@ package final class DecisionColumnView: NSView {
   /// The area of the pinned row, which tells when the pointer leaves it.
   private var pinnedArea: NSTrackingArea?
 
+  /// Whether several changes of the text are under way, after which the column places its rows.
+  private var isHoldingRows = false
+
   /// Whether the column is telling its delegate of a press, whose answer keeps the hold.
   private var isPressing = false
 
@@ -107,7 +110,20 @@ package final class DecisionColumnView: NSView {
   /// or changed its rows.
   func update() {
     cachedRowPlaces = nil
-    showRows()
+    if !isHoldingRows {
+      showRows()
+    }
+  }
+
+  /// Carries out `change`, which may change the text of the pane many times, and places the rows
+  /// once after it: placing them takes in every block.
+  func updateOnce<Result>(after change: () -> Result) -> Result {
+    isHoldingRows = true
+    defer {
+      isHoldingRows = false
+      update()
+    }
+    return change()
   }
 
   /// Where the rows stand: at their blocks, moved apart where two would stand on the same line,

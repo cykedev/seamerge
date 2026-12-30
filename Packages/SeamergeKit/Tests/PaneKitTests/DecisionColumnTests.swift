@@ -565,6 +565,31 @@ import Testing
     #expect(rows.first.map(Self.spoken) == "Taken automatically: A, Line 3")
   }
 
+  /// Placing the rows takes in every block, so a command that decides thousands of blocks places
+  /// them once: each row moves straight to where it ends up.
+  @Test func rowsMoveOnceForAllEditsOfACommand() throws {
+    let (pane, column, window) = Self.consecutivePane(theme: Theme())
+    defer { window.close() }
+    let last = try #require(column.rows.last)
+    let place = last.frame
+    var moves = 0
+    let observation = NotificationCenter.default.addObserver(
+      forName: NSView.frameDidChangeNotification, object: last, queue: nil
+    ) { _ in MainActor.assumeIsolated { moves += 1 } }
+    defer { NotificationCenter.default.removeObserver(observation) }
+
+    let start = try #require(Range(pane.textRange(ofRows: 0..<1))).lowerBound
+    pane.carryOut([
+      PaneEdit(range: start..<start, text: "one\n"),
+      PaneEdit(range: start..<start, text: "two\nthree\n"),
+      PaneEdit(range: start..<start + 4, text: ""),
+    ])
+
+    #expect(moves == 1)
+    #expect(column.rows.last === last)
+    #expect(last.frame == place.offsetBy(dx: 0, dy: 2 * pane.theme.rowHeight))
+  }
+
   @Test func rowsOfBlocksAtTheSamePlaceMoveApartAndEachFindsItsBlock() throws {
     // Block 1 lies on the boundary below block 0, block 3 on the boundary above block 4: each
     // pair asks for places half a line apart, closer than a row of toggles.
