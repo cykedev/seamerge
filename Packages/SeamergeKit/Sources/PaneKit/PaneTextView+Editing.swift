@@ -21,13 +21,20 @@ extension PaneTextView {
   override func shouldChangeText(
     inRanges affectedRanges: [NSValue], replacementStrings: [String]?
   ) -> Bool {
-    guard
-      isEditable, let interaction, let replacementStrings,
-      replacementStrings.count == affectedRanges.count
-    else { return false }
+    guard let replacementStrings, replacementStrings.count == affectedRanges.count else {
+      return false
+    }
     let edits = zip(affectedRanges, replacementStrings).map { range, text in
       PaneEdit(range: Range(range.rangeValue) ?? 0..<0, text: text)
     }
+    if isCommittingMarkedText {
+      // Refused, the text view asks for its layout manager, which takes it to TextKit 1 for good.
+      for edit in edits {
+        announce(edit, isTyped: false)
+      }
+      return true
+    }
+    guard isEditable, let interaction else { return false }
     let hiddenRuns = Set(edits.flatMap(collapsedRunIndices(touchedBy:)))
     guard hiddenRuns.isEmpty else {
       // From the last to the first: a run that expands moves those after it to other indices.
@@ -42,9 +49,7 @@ extension PaneTextView {
         guard
           super.shouldChangeText(inRanges: affectedRanges, replacementStrings: replacementStrings)
         else { return false }
-        prepareLayout(for: edit)
-        announcements.append(
-          Announcement(edit: edit, replacedText: substring(edit.range), isTyped: true))
+        announce(edit, isTyped: true)
         return true
       }
       carryOutForTheUser(plan)
@@ -58,6 +63,13 @@ extension PaneTextView {
       carryOutForTheUser(interaction.edits(for: edit))
     }
     return false
+  }
+
+  /// Expects `edit`, which the text view is about to make, for the user if `isTyped`.
+  private func announce(_ edit: PaneEdit, isTyped: Bool) {
+    prepareLayout(for: edit)
+    announcements.append(
+      Announcement(edit: edit, replacedText: substring(edit.range), isTyped: isTyped))
   }
 
   /// Reports the edits that the user's change carried out, once the text view has finished it.
@@ -101,6 +113,19 @@ extension PaneTextView {
       )
       return replacedText
     }
+  }
+
+  /// Ends the composition of an input method before the text changes in any other way; the text
+  /// marked so far stays, and was reported as it was marked.
+  ///
+  /// The text view keeps the marked range where it was while the text around it changes, and
+  /// takes what lies there then for the marked text.
+  func commitMarkedText() {
+    guard hasMarkedText() else { return }
+    isCommittingMarkedText = true
+    unmarkText()
+    isCommittingMarkedText = false
+    inputContext?.discardMarkedText()
   }
 
   /// Carries out the delegate's answer to an edit of the user in place of the edit, puts the

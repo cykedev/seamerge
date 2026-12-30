@@ -93,6 +93,7 @@ extension PaneTextView {
   /// match has been brought into view by then.
   func replaceFoundText(_ edit: PaneEdit) -> [PaneEdit] {
     guard isEditable, let interaction, edit.range.upperBound <= grid.textLength else { return [] }
+    commitMarkedText()
     let plan = interaction.edits(for: edit)
     guard !plan.isEmpty else { return [] }
     let replacedTexts = carryOut(plan)

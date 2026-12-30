@@ -475,6 +475,9 @@ final class SessionPresentation {
   /// - Precondition: `prepared` was made for the setup of the panes now.
   private func show(_ prepared: PreparedSession) {
     precondition(prepared.setup == setup, "Contents made for another setup of the panes")
+    isCarryingOut = true
+    layout.resultPane?.endComposition()
+    isCarryingOut = false
     result = prepared.shown.result
     changes = prepared.changes
     collapsed = prepared.collapsed

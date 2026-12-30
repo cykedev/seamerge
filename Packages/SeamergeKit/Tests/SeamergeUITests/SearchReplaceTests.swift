@@ -204,6 +204,36 @@ struct SearchReplaceTests {
     }
   }
 
+  /// Text that an input method still marks stays marked as the focus moves to the find bar; it
+  /// counts as typed, and the replacement is a step of its own after it.
+  @Test(arguments: [true, false])
+  func markedTextStaysAsTypedOnceMatchesAreReplaced(oneByOne: Bool) async throws {
+    let controller = try Windows.controller(for: try await EditingFixture.nineBlocks())
+    let undoManager = controller.sessionUndoManager
+    let textView = try controller.resultTextView
+    textView.setSelectedRange(NSRange(location: 0, length: 0))
+    textView.setMarkedText(
+      "ka", selectedRange: NSRange(location: 2, length: 0),
+      replacementRange: NSRange(location: NSNotFound, length: 0))
+    controller.endEvent()
+    controller.window?.makeFirstResponder(nil)
+    try #require(textView.hasMarkedText())
+
+    try Self.replace("u", with: "v", in: controller, oneByOne: oneByOne)
+    controller.endEvent()
+
+    let typed = "ka" + EditingFixture.loadedText
+    #expect(!textView.hasMarkedText())
+    #expect(try controller.presentation.mergeResult.text == typed.replacing("u", with: "v"))
+    try controller.checkResultIsShownAsModelled("replaced")
+    undoManager.undo()
+    #expect(try controller.presentation.mergeResult.text == typed)
+    undoManager.undo()
+    #expect(try controller.presentation.mergeResult.text == EditingFixture.loadedText)
+    try controller.checkResultIsShownAsModelled("undone")
+    #expect(!undoManager.canUndo)
+  }
+
   /// The colors follow every replacement at once, without lexing the result anew.
   @Test func colorsFollowTheReplacements() async throws {
     let controller = try Windows.controller(for: try await SyntaxFixture.merge())

@@ -1,5 +1,6 @@
 import AppKit
 import PaneKit
+import Synchronization
 import Testing
 import TextBasics
 
@@ -120,6 +121,83 @@ import TextBasics
     #expect(recorder.carriedOut.flatMap(\.replacedTexts) == replacedTexts)
     #expect(recorder.unannounced.isEmpty)
     #expect(textView.string == text as String)
+  }
+
+  /// A command may change the text while an input method composes: the marked text stays, reported
+  /// once as it was marked, and the composition that begins next stands where the insertion point
+  /// is.
+  @Test func editsOfTheOwnerEndAComposition() {
+    let (pane, window, recorder) = Self.editablePane(text: "alpha\nbeta")
+    defer { window.close() }
+    let textView = pane.documentView
+    let noReplacement = NSRange(location: NSNotFound, length: 0)
+    textView.setSelectedRange(NSRange(location: 6, length: 0))
+    textView.setMarkedText(
+      "ka", selectedRange: NSRange(location: 2, length: 0), replacementRange: noReplacement)
+
+    #expect(pane.carryOut([PaneEdit(range: 0..<5, text: "one\ntwo\nthree")]) == ["alpha"])
+
+    #expect(!textView.hasMarkedText())
+    #expect(textView.string == "one\ntwo\nthree\nkabeta")
+    #expect(recorder.asked == [PaneEdit(range: 6..<6, text: "ka")])
+    #expect(recorder.carriedOut.flatMap(\.edits) == recorder.asked)
+    textView.setMarkedText(
+      "n", selectedRange: NSRange(location: 1, length: 0), replacementRange: noReplacement)
+    textView.insertText("ん", replacementRange: noReplacement)
+    #expect(textView.string == "one\ntwo\nthree\nkaんbeta")
+    // What the user types from now on is asked about and reported again.
+    #expect(
+      recorder.asked.dropFirst() == [
+        PaneEdit(range: 16..<16, text: "n"), PaneEdit(range: 16..<17, text: "ん"),
+      ])
+    #expect(recorder.carriedOut.flatMap(\.edits) == recorder.asked)
+    #expect(recorder.unannounced.isEmpty)
+  }
+
+  /// What may come while an input method composes, other than edits.
+  enum Interruption: CaseIterable, CustomTestStringConvertible {
+    case readOnly, closing, collapsing
+
+    var testDescription: String { "\(self)" }
+
+    @MainActor
+    func perform(in pane: PaneView) {
+      switch self {
+      case .readOnly: pane.editingDelegate = nil
+      case .closing: pane.close()
+      case .collapsing:
+        pane.collapsedRuns = [CollapsedRun(rows: 1..<3)]
+        pane.carryOut([PaneEdit(range: 0..<5, text: "one")])
+      }
+    }
+  }
+
+  /// The text view switches to TextKit 1 for good if it cannot end a composition, which a debug
+  /// build stops at.
+  @Test(arguments: Interruption.allCases)
+  func compositionEndsWithoutLeavingTextKit2(interruption: Interruption) throws {
+    let switched = Mutex(false)
+    let observer = NotificationCenter.default.addObserver(
+      forName: NSTextView.willSwitchToNSLayoutManagerNotification, object: nil, queue: nil
+    ) { _ in switched.withLock { $0 = true } }
+    defer { NotificationCenter.default.removeObserver(observer) }
+    let (pane, window, recorder) = Self.editablePane(text: "alpha\nbeta\ngamma\ndelta")
+    defer { window.close() }
+    let textView = pane.documentView
+    textView.setSelectedRange(NSRange(location: 6, length: 0))
+    textView.setMarkedText(
+      "ka", selectedRange: NSRange(location: 2, length: 0),
+      replacementRange: NSRange(location: NSNotFound, length: 0))
+
+    interruption.perform(in: pane)
+
+    #expect(!textView.hasMarkedText())
+    #expect(!switched.withLock { $0 })
+    #expect(recorder.asked == [PaneEdit(range: 6..<6, text: "ka")])
+    #expect(recorder.unannounced.isEmpty)
+    if interruption != .closing {
+      #expect(textView.string.hasSuffix("\nkabeta\ngamma\ndelta"))
+    }
   }
 
   @Test func contentWithTheTextFromBeforeAnEditReplacesTheEditedText() {

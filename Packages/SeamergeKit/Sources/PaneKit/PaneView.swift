@@ -183,7 +183,17 @@ package final class PaneView: NSView {
   /// before it changes the text; without one, the text is read-only. The text view keeps no undo
   /// of its own: undo belongs to the delegate, which knows what an edit means.
   package weak var editingDelegate: (any PaneEditingDelegate)? {
+    willSet { endComposition() }
     didSet { textView.isEditable = editingDelegate != nil }
+  }
+
+  /// Ends the composition of an input method, whose marked text stays as typed.
+  ///
+  /// The pane does so itself before ``carryOut(_:)`` and before it becomes read-only. Its owner
+  /// calls this before it shows other text, while what it knows still fits the text of the pane:
+  /// the insertion point moves meanwhile.
+  package func endComposition() {
+    textView.commitMarkedText()
   }
 
   /// Carries out `edits` in order, each in the text that the edits before it left, without
@@ -192,11 +202,13 @@ package final class PaneView: NSView {
   /// Use it for what the delegate decides on its own, such as choosing a source or undoing an
   /// edit. The insertion point and the selection move with the text as with any edit. Edits that
   /// turn a preview into text, or text into a preview, cross-fade. Edits that reach behind the bar
-  /// of a collapsed run expand it, and the row at the top of the view keeps its place.
+  /// of a collapsed run expand it, and the row at the top of the view keeps its place. Text that
+  /// an input method still marks stays as typed.
   ///
   /// - Precondition: Each range lies within the text as the edits before it left it.
   @discardableResult
   package func carryOut(_ edits: [PaneEdit]) -> [String] {
+    endComposition()
     let runCount = displayRows.runs.count
     let topRow = displayRows.rowPosition(ofLine: Double(clipView.bounds.minY / rowHeight))
     let replacedTexts =
@@ -488,6 +500,7 @@ package final class PaneView: NSView {
   /// Lets go of the text and of its layout for good, as the window of the pane closes; the pane
   /// shows nothing afterwards and is not shown again.
   package func close() {
+    endComposition()
     show(.empty, collapsedRuns: [])
     textView.letGoOfLayout()
   }

@@ -112,6 +112,10 @@ final class PaneTextView: NSTextView {
   /// has finished the change.
   var completedEdits: [Announcement] = []
 
+  /// Whether the text view is ending a composition, for which it removes the marked text and
+  /// puts it in again: two edits that change nothing in the end, so that nobody learns of them.
+  var isCommittingMarkedText = false
+
   /// Whether the pane is putting new content into its text, a change that nobody announces.
   private(set) var isShowingContent = false
 
