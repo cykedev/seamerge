@@ -156,9 +156,9 @@ A comparison of pixels starts at the tolerance set under **Tolerance** on the pa
 - **Changes.** Nearby changed pixels form a change. The toolbar counts the changes, as in `3 Changes`, and shows the current one, as in `Change 2 of 3`. **Next Change** (`⌥⌘↓`), **Previous Change** (`⌥⌘↑`), **First Change**, **Last Change** and the **Changes** rotor of VoiceOver move from one change to the next. A jump keeps the zoom and brings the change into view; only a change too small to see is zoomed in on, as far as it takes and at most to 800 %. The current change has a fine rim in the accent color while **Spotlight Changes** is on. The jump glides for a quarter of a second, unless Reduce Motion is on. Scrolling or zooming by hand stops the glide.
 - **Subtitle.** The subtitle under the title says what the comparison found. `3 changes`: the places where the pixels differ. `No visible changes`: the pixels are the same, and the files differ only in other bytes, such as metadata or compression. `No changes above 3 % tolerance`: pixels differ, but none by more than the tolerance; the toolbar says `No Changes Above 3 %`, and **Compare ▸ Exact Pixels** shows them. `Size changed`: the sizes differ; no pixels are highlighted, the footer leaves out the spotlight and the tolerance, Highlight is not available, and a window in Highlight shows Swipe; the header of each side names its size. `Too large to compare pixels`: the images are shown, but not compared, with the same limits as `Size changed`. An animated image compares its first frame only, and `No visible changes in the first frame` says that only the later frames differ.
 - **Header.** The header shows the size and the format, such as `1024 × 768 · PNG`. The ⓘ button lists the file size, the color profile, the bit depth and whether the image has alpha. For an animation, or a file with several images, it also says which one is shown.
-- **SVG files.** An SVG file opens as text. **View ▸ Show as Image** draws the SVG files of the window as images, and **View ▸ Show as Text** shows them as text again. The command applies to all SVG files of the window, and it works only on SVG files. It is available only when no changes are unsaved. SVG files are drawn and compared at twice the resolution.
+- **SVG files.** An SVG file opens as text. **View ▸ Show As ▸ Image** draws the SVG files of the window as images, and **View ▸ Show As ▸ Text** shows them as text again. The choice applies to all SVG files of the window. Image is available only when no changes are unsaved. SVG files are drawn and compared at twice the resolution.
 - **Large images.** A very large image is shown at the size that the zoom needs. The window opens at once, the pixels follow, and the highlights of the changed pixels come last.
-- **Not for images.** Copy to Right, Copy to Left, Find, Go to Line and editing do not apply to images. The footer's comparison mode, invisible characters, collapsing, line wrapping and syntax colors are off, and keep their state for the next text file. Swap Sides works on images. Copy Patch and Export as Patch are not available for images, as for other binary files.
+- **Not for images.** Copy to Right, Copy to Left, Find, Go to Line and editing do not apply to images. The footer's comparison mode, invisible characters, collapsing, line wrapping and syntax colors are off, and keep their state for the next text file. Swap Sides works on images. **View ▸ Show As ▸ Hex** shows the bytes of an image. Copy as Patch and Export as Patch are not available for images, as for other binary files.
 
 An image beside a file that is not an image shows the bytes of both; see [Comparing other files](#comparing-other-files). A new or deleted image stands on its own side, and the other side is empty.
 
@@ -169,6 +169,10 @@ With VoiceOver, an image is read with its size and format, such as `640 by 480 p
 A file that is neither text nor an image, such as a database or a program, shows its bytes side by side. Each row begins with the offset of its first byte, counted from the start of the file in hexadecimal digits. Then come its bytes, two digits each, and at the end the characters that they stand for in ASCII, with a dot for every other byte. A row holds 16 bytes, or 8 where the panes are too narrow.
 
 The window opens at the first change. **Next Change** (`⌥⌘↓`), **Previous Change** (`⌥⌘↑`), **First Change** and **Last Change** work as in text, and so do the arrow keys while a pane has the focus. The bytes that differ are bold on a stronger tint. Seamerge finds bytes that were inserted or removed: the other side shows a hatched gap, and after it equal bytes face each other again. The rows follow the file on the left, so that its offsets stay round; after an insertion, one row is shorter. Changes with fewer than 16 equal bytes between them count as one.
+
+**Selecting and copying.** Click a byte to select it, or drag over several. A click with `⇧` and `⇧` with the arrow keys extend the selection, and **Select All** (`⌘A`) takes the whole file. Without a selection, `⇧` with an arrow key begins at the current change; a jump to another change and `Esc` end the selection. The other side shows the same place in gray. **Copy** (`⌘C`) copies what you selected: from the bytes `5F 00 5F`, from the characters their text, with a dot for what is no text. `←` and `→` move the selection between the two. Gaps are left out, and bytes behind a bar between the ends are copied too. **Edit ▸ Copy Offset** copies where the selection stands, such as `0xA84`, or `0xA84-0xA8F` for several bytes. Both are also in the context menu. Copy is not available for more than 1 MB.
+
+**Going to an offset.** **Go ▸ Go to Offset…** (`⌘L`) takes an offset or a range such as `0xA84-0xA8F`, and selects these bytes. Numbers are hexadecimal, as beside the bytes, with or without `0x`: `3000` and `0x3000` are the same place. The offset counts in the file of the pane with the focus.
 
 **How the bytes line up.** The menu in the footer and the Compare menu offer two ways. **Align Inserted Bytes**, the standard, finds bytes that were inserted or removed. **Compare by Offset** compares each byte with the one at the same offset, which suits files of a fixed structure, such as an image of a disk or a table of settings; after inserted bytes, all others then count as changed. The bytes of the change you are at stay where they are when you switch, and switching back leads to the same change. The choice holds for every such file in the window, until you close it.
 
@@ -185,9 +189,17 @@ With more than a million changes, the subtitle says `Over 1,000,000 changes`, an
 
 If another app writes to a file while the window shows it, Seamerge compares the files again once the file is at rest. The window keeps your place by the file that did not change, however many bytes came or went before it in the other one. If both files changed, the place is about as far into them as before. Until then, rows whose bytes it would have to read again stay empty, so that it never shows bytes that belong to no comparison. If a file changes each time Seamerge reads it, as a log or a busy database may, the window says `Another app keeps writing to the file` in place of the bytes, and compares it again by itself once the file has been at rest for a few seconds. If a file is gone, as while a build writes it anew, the window says that it can’t read it, and shows the bytes from the first change once the file is back. If the files have become text or images meanwhile, the window shows them as such.
 
-With VoiceOver, each row in view is read with its offset, what changed in it, and its bytes, digit by digit, such as `Offset A B 0, 2 bytes added: 5 F, 0 0; unchanged: 5 E, 0 1`. Bars of collapsed bytes are buttons among the rows. A jump says the change and its first bytes, and the rotor **Changes** goes through all changes without moving the current one. The arrow keys go from change to change here even while VoiceOver runs.
+With VoiceOver, each row in view is read with its offset, what changed in it, and its bytes, digit by digit, such as `Offset A B 0, 2 bytes added: 5 F, 0 0; unchanged: 5 E, 0 1`. Bars of collapsed bytes are buttons among the rows. The selection is read as it changes, such as `12 bytes selected, offset A B 0 to A B B`. A jump says the change and its first bytes, and the rotor **Changes** goes through all changes without moving the current one. The arrow keys go from change to change here even while VoiceOver runs.
 
-The bytes are for reading only. Copy to Right, Copy to Left, Find, Go to Line, the comparison modes, the arrangements and Synchronize Scrolling do not apply to them; both sides always scroll together, and the find bar closes. A merge does not show bytes: it takes one of the files as a whole.
+The bytes are for reading only. Copy to Right, Copy to Left, Find, the comparison modes, the arrangements and Synchronize Scrolling do not apply to them; both sides always scroll together, and the find bar closes. A merge does not show bytes: it takes one of the files as a whole.
+
+### Any file as hex
+
+**View ▸ Show As ▸ Hex** shows the bytes of any file, also of text and of images; **Text** and **Image** lead back. The menu of the language in the footer offers the same choice. It holds for the file, as long as the window is open, and what a file cannot show as is dimmed.
+
+This helps where two lines look the same but count as changed: in Hex, the window opens at the same change, and a plain space, `20`, stands beside a no-break space, `C2 A0`. Show As ▸ Text leads back to where the lines stood, or to the change that you went on to among the bytes. Changes that you copied and have not saved stay as they are; Hex shows the bytes that saving would write, and Undo, Redo and Save work there too. If another app turns the file into one that is no text, the window shows its bytes, after asking if you have copied changes in it, and the steps of Undo end there. In a merge, Show As is not available.
+
+A file of text with a NUL byte in its first 8 KB counts as binary and shows its bytes. If it is text in UTF-8 otherwise, a line above them says so, such as `This file is UTF-8 text with 1 NUL byte.`, and **Show as Text** shows its lines.
 
 ## Comparing text from the clipboard
 
@@ -323,7 +335,7 @@ Changing the arrangement changes only the display: it keeps the current block, t
 
 ## The footer
 
-The footer at the bottom of the window holds the comparison and view options, and the syntax language of the current file. Hide or show it with **Hide Footer** or **Show Footer** (`⌘/`). The arrangement of the lines is chosen in the toolbar segment, described under [Line arrangements](#line-arrangements); the footer has no switch for it. Beside bytes, the menu of the comparison modes chooses how the bytes line up; see [Comparing other files](#comparing-other-files).
+The footer at the bottom of the window holds the comparison and view options, and the syntax language of the current file. Hide or show it with **Hide Footer** or **Show Footer** (`⌘/`). The arrangement of the lines is chosen in the toolbar segment, described under [Line arrangements](#line-arrangements); the footer has no switch for it. Beside bytes, the menu of the comparison modes chooses how the bytes line up; see [Comparing other files](#comparing-other-files). The menu of the language also chooses what the file shows as, Text, Image or Hex; see [Any file as hex](#any-file-as-hex). Beside images and bytes, that choice is all it holds.
 
 The syntax language decides the colors of comments, strings, numbers and keywords. Seamerge recognizes it by the extension or the name of the file, such as `Dockerfile` or `Makefile`, and for a script without an extension by the program that its first line names after `#!`. It knows C, C#, C++, CSS, Dart, Dockerfile, Go, GraphQL, Groovy (also Gradle), HCL (Terraform), HTML, INI, Java, Java Properties, JavaScript, JSON, Kotlin, Lua, Makefile, Markdown, Objective-C, Perl, PHP, PowerShell, Protocol Buffers, Python, Ruby, Rust, Scala, SCSS, Shell, SQL, Swift, TOML, TypeScript, XML and YAML; other files stay in one color. Choose another language, or Plain Text, from the language menu in the footer or from **View ▸ Syntax**. **View ▸ Highlight Syntax** turns the colors off and on.
 
@@ -780,7 +792,10 @@ Commands with a Command or Option key work in any window. Single keys, without C
 | Save, Save and Close (Done) | `⌘S`, `⌘↩` |
 | Leave Unresolved | `⌘.` |
 | Next or previous pane | `⌃Tab`, `⇧⌃Tab` |
-| Go to Line | `⌘L` |
+| Go to Line; beside bytes, Go to Offset | `⌘L` |
+| Select bytes (Hex) | `⇧` with the arrow keys; `⌘A` for all |
+| Copy as bytes or as characters (Hex) | `←`, `→` with a selection, then `⌘C` |
+| Select no bytes (Hex) | `Esc` |
 | Show or hide the base | `⌥⌘B` |
 | Aligned Lines, Connected Sides, Single Column (comparison only for Single Column) | `⌥⌘A`, `⌥⇧⌘A`, `⌥⌘U` |
 | Find, Find and Replace (merge), Use Selection for Find | `⌘F`, `⌥⌘F`, `⌘E` |
@@ -819,6 +834,9 @@ Yes. Set up the integration in Seamerge with **Set Up Git Integration…**, and 
 
 **Git stopped with conflicts, and no merge tool is set up?**
 Open each file with conflicts in Seamerge: run `seamerge resolve <file>`, choose **File ▸ Resolve Conflicts in File…**, or drop the file on the welcome window. Save, then run `git add <file>` and go on, such as with `git rebase --continue`. To let `git mergetool` open Seamerge next time, choose **Set Up Git Integration…**; see [A file with conflict markers](#a-file-with-conflict-markers).
+
+**Why do two lines count as changed though they look the same?**
+They differ in characters that you cannot see or tell apart, such as a no-break space. Choose **View ▸ Show As ▸ Hex** to see the bytes at that change; see [Any file as hex](#any-file-as-hex).
 
 **Does Seamerge connect to the internet?**
 Only to check for updates and to download an update that you install. The check starts only with your consent; see [Updates](#updates).
