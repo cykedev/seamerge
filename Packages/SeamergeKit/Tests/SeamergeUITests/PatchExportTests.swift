@@ -141,7 +141,7 @@ import Testing
       #expect(command.help == "Records every byte, whatever the comparison mode")
     }
     #expect(SessionCommand.groups(in: .file).contains([.exportPatch]))
-    #expect(SessionCommand.groups(in: .edit).contains([.copyBlock, .copyPatch]))
+    #expect(SessionCommand.groups(in: .edit).contains([.copyBlock, .copyOffset, .copyPatch]))
   }
 
   @Test func patchOfACollectionHoldsEveryChangedFileInTheOrderOfGitWhateverTheListShows()

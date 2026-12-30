@@ -138,7 +138,7 @@ final class MainMenu {
           Self.item(Titles.paste, #selector(NSText.paste(_:)), key: "v"),
           Self.item(Titles.selectAll, #selector(NSText.selectAll(_:)), key: "a"),
         ],
-        commands(.copyBlock, .copyPatch),
+        commands(.copyBlock, .copyOffset, .copyPatch),
         [findItem()],
       ])
   }

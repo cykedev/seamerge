@@ -10,6 +10,13 @@ protocol HexPanesDelegate: AnyObject {
   /// The current change or the collapsed runs changed, which changes what the window says.
   func hexPanesDidChange(_ panes: HexPanes)
 
+  /// The selection changed by `step` of a key or by moving to the other column, which VoiceOver
+  /// tells.
+  func hexPanesDidMoveSelection(_ panes: HexPanes)
+
+  /// The context menu for the bytes of `side` that are selected.
+  func hexPanes(_ panes: HexPanes, menuForSelectionOf side: Side) -> NSMenu?
+
   /// The bytes of `side` can no longer be read for `error`: the file is another one since, and has
   /// to be compared anew, or the window says why it cannot show them.
   func hexPanes(_ panes: HexPanes, cannotReadBytesOf side: Side, because error: ByteCompareError)
@@ -47,7 +54,16 @@ final class HexPanes {
   private var comparison: ByteComparison
 
   /// The rows as the panes show them now.
-  private var layout: HexLayout
+  private(set) var layout: HexLayout
+
+  /// The bytes that the user selected, if any, which stay the same however the rows change.
+  var selection: HexSelection? {
+    didSet {
+      if selection != oldValue {
+        showSelection()
+      }
+    }
+  }
 
   /// Which runs of equal rows are collapsed.
   private var collapsing = HexCollapsing()
@@ -66,7 +82,7 @@ final class HexPanes {
   private(set) var rows: [Side: HexSideRows] = [:]
 
   /// The bytes of each side that has a file, as they are read for the rows in view.
-  private let windows: [Side: ByteWindow]
+  let windows: [Side: ByteWindow]
 
   /// The rotors through the changes that the panes offer VoiceOver.
   private var rotors: [HexChangeRotor] = []
@@ -166,6 +182,7 @@ final class HexPanes {
       rows.current = current
       panes[side.role]?.show(rows, on: grid)
     }
+    showSelection()
     overviewBar.marks = overview.marks
     overviewBar.currentBlock = current.map(overview.block(ofChange:))
   }
@@ -325,7 +342,7 @@ final class HexPanes {
   }
 
   /// Whether a row of the change at `index` is in view.
-  private func isInView(_ index: Int) -> Bool {
+  func isInView(_ index: Int) -> Bool {
     guard let leadingPane else { return false }
     let span = leadingPane.verticalSpan(ofRows: layout.rows.rows(ofChange: index))
     let visible = leadingPane.scrollView.contentView.bounds
@@ -378,7 +395,10 @@ final class HexPanes {
 
   /// Makes the change at `index` current and moves its start to the reading line with `motion`, as
   /// far as the rows allow.
+  ///
+  /// The selection goes, as an arrow key ends it in text, so that keys select from the change on.
   func showChange(_ index: Int, motion: PaneView.ScrollMotion) {
+    selection = nil
     setCurrent(index)
     bringIntoView(index, motion: motion)
   }
@@ -470,7 +490,7 @@ final class HexPanes {
   }
 
   /// Tells the window once, after the drawing that met it, why the bytes of `side` cannot be read.
-  private func reportFailure(of side: Side, because error: ByteCompareError) {
+  func reportFailure(of side: Side, because error: ByteCompareError) {
     guard !hasFailed else { return }
     hasFailed = true
     Task { delegate?.hexPanes(self, cannotReadBytesOf: side, because: error) }
@@ -508,6 +528,7 @@ extension HexPanes: HexPaneViewDelegate {
 extension HexPanes: OverviewBarDelegate {
   /// Makes the change of the mark current; the bar has scrolled there already.
   func overviewBar(_ overviewBar: OverviewBar, didSelectBlock block: Int) {
+    selection = nil
     setCurrent(overview.change(ofBlock: block))
     delegate?.hexPanesDidChange(self)
   }

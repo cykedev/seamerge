@@ -21,13 +21,13 @@ import Testing
 
   private static func drawing(
     offset: Int? = 0xAB0, cells: [HexRow.Cell] = cells, marker: Marker? = .changed,
-    isCurrent: Bool = false, underlinesChangedBytes: Bool = false
+    isCurrent: Bool = false, differsWithoutColor: Bool = false
   ) -> HexRowDrawing {
     HexRowDrawing(
       HexRow(
         offset: offset, cells: cells,
         change: HexRow.Change(marker: marker, style: .tinted(.a), isCurrent: isCurrent)),
-      in: rect, metrics: metrics, underlinesChangedBytes: underlinesChangedBytes)
+      in: rect, metrics: metrics, differsWithoutColor: differsWithoutColor)
   }
 
   /// The symbols of `drawing` in `style` within `columns`, from left to right, as text.
@@ -120,7 +120,7 @@ import Testing
   }
 
   @Test func changedBytesAreUnderlinedWhereTheyMustDifferWithoutColor() {
-    let lines = Self.drawing(underlinesChangedBytes: true).areas.filter { $0.fill == .underline }
+    let lines = Self.drawing(differsWithoutColor: true).areas.filter { $0.fill == .underline }
 
     #expect(lines.map(\.rect.width) == Self.metrics.parts(of: 0..<2, in: Self.rect).map(\.width))
     #expect(lines.allSatisfy { $0.rect.maxY == Self.rect.maxY && $0.rect.height == 2 })
@@ -129,10 +129,44 @@ import Testing
   @Test func rowOutsideAChangeHasSymbolsAlone() {
     let drawing = HexRowDrawing(
       HexRow(offset: 0, cells: [.byte(1, isHighlighted: false)]), in: Self.rect,
-      metrics: Self.metrics, underlinesChangedBytes: true)
+      metrics: Self.metrics, differsWithoutColor: true)
 
     #expect(drawing.areas.isEmpty && drawing.hatchedRects.isEmpty)
     #expect(drawing.symbols.count == 4 + 3)
+  }
+
+  /// The selection fills the cells in the column where the user selected, and quieter those of the
+  /// other column.
+  ///
+  /// On the other side, both are quiet. The line below bytes that differ stays above.
+  @Test func selectionFillsItsCellsInBothColumns() {
+    func drawing(_ column: HexColumn?) -> HexRowDrawing {
+      HexRowDrawing(
+        HexRow(
+          offset: 0xAB0, cells: Self.cells,
+          change: HexRow.Change(marker: nil, style: .tinted(.a), isCurrent: false),
+          selection: HexRow.Selection(cells: 1..<6, column: column)), in: Self.rect,
+        metrics: Self.metrics, differsWithoutColor: true)
+    }
+    func rects(_ fill: HexRowDrawing.Fill, _ drawing: HexRowDrawing) -> [CGRect] {
+      drawing.areas.filter { $0.fill == fill }.map(\.rect)
+    }
+    let parts = Self.metrics.parts(of: 1..<6, in: Self.rect)
+
+    let bytes = drawing(.bytes)
+    #expect(rects(.selection, bytes) == [parts[0]] && rects(.selectedPlace, bytes) == [parts[1]])
+    let characters = drawing(.characters)
+    #expect(rects(.selection, characters) == [parts[1]])
+    #expect(rects(.selection, drawing(nil)).isEmpty && rects(.selectedPlace, drawing(nil)) == parts)
+    let fills = bytes.areas.map(\.fill)
+    #expect(fills.lastIndex(of: .changedBytes) ?? 0 < fills.firstIndex(of: .selection) ?? 0)
+    #expect(fills.lastIndex(of: .selectedPlace) ?? 9 < fills.firstIndex(of: .underline) ?? 0)
+    // Lines at its ends tell the column apart without color.
+    #expect(rects(.selectionEdge, bytes).map(\.minX) == [parts[0].minX, parts[0].maxX - 2])
+    #expect(rects(.selectionEdge, drawing(nil)).isEmpty)
+    // Zeros and dots are quiet on the ground alone, not on the fill.
+    #expect(Self.text(.quietByte, of: bytes, in: Self.bytes).isEmpty)
+    #expect(Self.text(.quietByte, of: bytes, in: Self.characters) == "\u{F3}")
   }
 
   // MARK: Glyphs

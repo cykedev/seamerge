@@ -20,7 +20,7 @@ extension SessionCommand {
     case .firstChange, .lastChange, .goToOtherEndOfMove, .compareExactly, .ignoreLineEndings,
       .ignoreWhitespaceChanges, .ignoreAllWhitespace, .alignInsertedBytes, .compareByOffset,
       .toggleSyntaxHighlighting, .toggleInvisibles, .toggleIgnoredChanges, .toggleIgnoreRules,
-      .copyBlock, .copyPatch, .exportPatch, .replaceAll:
+      .copyBlock, .copyOffset, .copyPatch, .exportPatch, .replaceAll:
       return nil
     case .swapSides: return ("s", [.option, .command])
     case .copyToRight: return kind == .diff ? (Self.rightArrow, jumps) : nil

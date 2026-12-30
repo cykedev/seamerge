@@ -30,6 +30,22 @@ package struct HexRow: Sendable, Hashable {
     }
   }
 
+  /// The cells of a row that the selection takes in.
+  package struct Selection: Sendable, Hashable {
+    /// The cells, those without a byte included.
+    package var cells: Range<Int>
+
+    /// The column that the user selected in, or `nil` where the row only shows the place that is
+    /// selected on the other side.
+    package var column: HexColumn?
+
+    /// The selection of `cells` in `column`.
+    package init(cells: Range<Int>, column: HexColumn?) {
+      self.cells = cells
+      self.column = column
+    }
+  }
+
   /// The offset of the first byte, or `nil` for a row without one.
   package var offset: Int?
 
@@ -39,11 +55,17 @@ package struct HexRow: Sendable, Hashable {
   /// The change that the row belongs to, or `nil` for one that is the same on both sides.
   package var change: Change?
 
+  /// The cells that the selection takes in, or `nil` for none.
+  package var selection: Selection?
+
   /// Creates a row.
-  package init(offset: Int? = nil, cells: [Cell] = [], change: Change? = nil) {
+  package init(
+    offset: Int? = nil, cells: [Cell] = [], change: Change? = nil, selection: Selection? = nil
+  ) {
     self.offset = offset
     self.cells = cells
     self.change = change
+    self.selection = selection
   }
 
   /// Whether the row belongs to a change that has none of its bytes on this side.

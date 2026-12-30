@@ -36,7 +36,7 @@ extension SessionCommand {
       ]
     case .edit:
       [
-        [.copyBlock, .copyPatch],
+        [.copyBlock, .copyOffset, .copyPatch],
         [.find, .findAndReplace, .replaceAll, .findNext, .findPrevious, .useSelectionForFind],
         [.filterFiles],
       ]

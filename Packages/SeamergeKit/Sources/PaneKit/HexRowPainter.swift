@@ -33,13 +33,11 @@ struct HexRowPainter {
   /// Draws `row` across `rect`.
   func draw(_ row: HexRow, in rect: CGRect) {
     let drawing = HexRowDrawing(
-      row, in: rect, metrics: metrics, underlinesChangedBytes: theme.differentiatesWithoutColor)
-    if let change = row.change {
-      for area in drawing.areas {
-        fill(area, change: change)
-      }
-      drawHatching(in: drawing.hatchedRects)
+      row, in: rect, metrics: metrics, differsWithoutColor: theme.differentiatesWithoutColor)
+    for area in drawing.areas {
+      fill(area, change: row.change)
     }
+    drawHatching(in: drawing.hatchedRects)
     var runs: [HexRowDrawing.Style: HexGlyphRun] = [:]
     for placed in drawing.symbols {
       let glyphs = glyphs(for: placed.style, change: row.change)
@@ -52,7 +50,7 @@ struct HexRowPainter {
     }
   }
 
-  private func fill(_ area: HexRowDrawing.Area, change: HexRow.Change) {
+  private func fill(_ area: HexRowDrawing.Area, change: HexRow.Change?) {
     if area.fill == .currentCell {
       // The cell stands on the background, not on the tint of the row.
       context.setFillColor(Theme.backgroundColor.cgColor)
@@ -63,15 +61,18 @@ struct HexRowPainter {
     context.fill(area.rect)
   }
 
-  private func color(for fill: HexRowDrawing.Fill, change: HexRow.Change) -> NSColor? {
+  private func color(for fill: HexRowDrawing.Fill, change: HexRow.Change?) -> NSColor? {
     switch fill {
     case .row, .missingBytes:
-      theme.rowFill(
-        for: change.style, isFiller: fill == .missingBytes, isCurrent: change.isCurrent)
-    case .changedBytes: theme.runFill(for: change.style, isCurrent: change.isCurrent)
-    case .underline: Theme.textColor
-    case .currentCell: theme.currentCellFill(for: change.style, isEmphasized: hasFocus)
-    case .bar: theme.blockBarColor(for: change.style)
+      change.flatMap {
+        theme.rowFill(for: $0.style, isFiller: fill == .missingBytes, isCurrent: $0.isCurrent)
+      }
+    case .changedBytes: change.flatMap { theme.runFill(for: $0.style, isCurrent: $0.isCurrent) }
+    case .selection: theme.selectionFill(isEmphasized: hasFocus)
+    case .selectedPlace: theme.selectionFill(isEmphasized: false)
+    case .underline, .selectionEdge: Theme.textColor
+    case .currentCell: change.map { theme.currentCellFill(for: $0.style, isEmphasized: hasFocus) }
+    case .bar: change.flatMap { theme.blockBarColor(for: $0.style) }
     }
   }
 

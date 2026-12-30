@@ -15,6 +15,11 @@ final class HexSideRows: HexRowSource {
   /// The index of the current change, if there is one.
   var current: Int?
 
+  /// The cells between the first and the last that the selection takes in, both included, with the
+  /// column that the user selected in, or `nil` for the column if the selection is one of the
+  /// other side.
+  var selection: (cells: ClosedRange<HexCell>, column: HexColumn?)?
+
   /// Whether the side stands on the left.
   private let isLeading: Bool
 
@@ -68,11 +73,22 @@ final class HexSideRows: HexRowSource {
         cells.append(.byte(byte, isHighlighted: isHighlighted))
       }
       return HexRow(
-        offset: offsets.lazy.compactMap(\.self).first, cells: cells, change: change)
+        offset: offsets.lazy.compactMap(\.self).first, cells: cells, change: change,
+        selection: selection(inRow: index, of: cells.count))
     } catch {
       didFail(error)
       return HexRow()
     }
+  }
+
+  /// The part of the selection in the row at `index`, which has `count` cells.
+  private func selection(inRow index: Int, of count: Int) -> HexRow.Selection? {
+    guard let (cells, column) = selection, cells.lowerBound.row <= index,
+      cells.upperBound.row >= index
+    else { return nil }
+    let start = index == cells.lowerBound.row ? cells.lowerBound.cell : 0
+    let end = index == cells.upperBound.row ? cells.upperBound.cell + 1 : count
+    return start < end ? HexRow.Selection(cells: start..<end, column: column) : nil
   }
 
   /// Whether `byte` stands out from `change`, which it belongs to: in a change as long on both

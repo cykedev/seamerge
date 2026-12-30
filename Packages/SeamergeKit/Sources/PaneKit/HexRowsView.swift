@@ -28,6 +28,12 @@ final class HexRowsView: NSView {
   /// long as VoiceOver may ask about it.
   private var rowElements: [Int: HexRowElement] = [:]
 
+  /// The column in which the drag of the mouse began that is under way, if any.
+  private var draggedColumn: HexColumn?
+
+  /// Goes on scrolling and selecting while the pointer of the drag rests beyond an edge.
+  private var scrollingWithDrag: Task<Void, Never>?
+
   /// Where the parts of a row stand.
   private(set) var metrics: HexMetrics
 
@@ -136,14 +142,88 @@ final class HexRowsView: NSView {
     needsDisplay = true
   }
 
+  /// The fill of the selection as the rows draw it now.
+  var selectionFill: NSColor {
+    theme.selectionFill(isEmphasized: hasFocus)
+  }
+
+  /// The place of `event`, the row and the point, or `nil` below the last row.
+  private func place(of event: NSEvent) -> (displayRow: Int, x: CGFloat)? {
+    let point = convert(event.locationInWindow, from: nil)
+    let index = Int((point.y / theme.rowHeight).rounded(.down))
+    return index >= 0 && index < grid.displayRows.count ? (index, point.x) : nil
+  }
+
+  /// The cell at the place of `event`, or `nil` beside the bytes and on a bar.
+  private func hit(of event: NSEvent) -> HexHit? {
+    guard let place = place(of: event),
+      grid.displayRows.runIndex(atDisplayRow: place.displayRow) == nil,
+      let column = metrics.column(at: place.x)
+    else { return nil }
+    return HexHit(
+      row: grid.displayRows.row(atDisplayRow: place.displayRow),
+      cell: metrics.cell(at: place.x, in: column), column: column)
+  }
+
+  /// Makes the change under the pointer current and selects the byte there; with Shift, the
+  /// selection reaches to it instead.
   override func mouseDown(with event: NSEvent) {
     window?.makeFirstResponder(self)
-    let index = Int(
-      (convert(event.locationInWindow, from: nil).y / theme.rowHeight).rounded(.down))
-    guard index >= 0, index < grid.displayRows.count,
-      grid.displayRows.runIndex(atDisplayRow: index) == nil
-    else { return }
-    pane?.rowWasClicked(grid.displayRows.row(atDisplayRow: index))
+    guard let pane else { return }
+    let hit = hit(of: event)
+    draggedColumn = hit?.column
+    if let hit, event.modifierFlags.contains(.shift) {
+      pane.delegate?.hexPane(pane, didExtendSelectionTo: hit)
+      return
+    }
+    if let place = place(of: event),
+      grid.displayRows.runIndex(atDisplayRow: place.displayRow) == nil
+    {
+      pane.delegate?.hexPane(
+        pane, didClickRow: grid.displayRows.row(atDisplayRow: place.displayRow))
+    }
+    pane.delegate?.hexPane(pane, didSelectAt: hit)
+  }
+
+  /// Selects from the byte where the drag began to the one closest to the pointer, in the same
+  /// column, and scrolls along beyond the edges, also while the pointer rests there.
+  override func mouseDragged(with event: NSEvent) {
+    scrollingWithDrag?.cancel()
+    guard draggedColumn != nil, autoscroll(with: event) else {
+      extendSelection(to: event)
+      return
+    }
+    extendSelection(to: event)
+    scrollingWithDrag = Task { [weak self] in
+      while (try? await Task.sleep(for: .milliseconds(50))) != nil,
+        self?.autoscroll(with: event) == true
+      {
+        self?.extendSelection(to: event)
+      }
+    }
+  }
+
+  /// Extends the selection of the drag to the byte closest to the pointer of `event`.
+  private func extendSelection(to event: NSEvent) {
+    guard let pane, let column = draggedColumn, grid.displayRows.count > 0 else { return }
+    let point = convert(event.locationInWindow, from: nil)
+    let index = Int((point.y / theme.rowHeight).rounded(.down))
+    let row = grid.displayRows.row(
+      atDisplayRow: min(max(index, 0), grid.displayRows.count - 1))
+    pane.delegate?.hexPane(
+      pane,
+      didExtendSelectionTo: HexHit(
+        row: row, cell: metrics.cell(at: point.x, in: column), column: column))
+  }
+
+  override func mouseUp(with event: NSEvent) {
+    scrollingWithDrag?.cancel()
+    draggedColumn = nil
+  }
+
+  override func menu(for event: NSEvent) -> NSMenu? {
+    window?.makeFirstResponder(self)
+    return pane.flatMap { $0.delegate?.hexPane($0, menuAt: hit(of: event)) }
   }
 
   override func keyDown(with event: NSEvent) {
@@ -158,12 +238,19 @@ final class HexRowsView: NSView {
     pane?.scroll(by: CGVector(dx: 0, dy: theme.rowHeight))
   }
 
+  /// Left Arrow and Right Arrow take the selection to the column that they point to, which decides
+  /// what Copy copies; without one, they scroll.
   override func moveLeft(_ sender: Any?) {
-    pane?.scroll(by: CGVector(dx: -metrics.byteCellWidth, dy: 0))
+    moveSelection(to: .bytes, orScrollBy: -metrics.byteCellWidth)
   }
 
   override func moveRight(_ sender: Any?) {
-    pane?.scroll(by: CGVector(dx: metrics.byteCellWidth, dy: 0))
+    moveSelection(to: .characters, orScrollBy: metrics.byteCellWidth)
+  }
+
+  private func moveSelection(to column: HexColumn, orScrollBy distance: CGFloat) {
+    guard let pane, pane.delegate?.hexPane(pane, didMoveSelectionTo: column) != true else { return }
+    pane.scroll(by: CGVector(dx: distance, dy: 0))
   }
 
   override func pageUp(_ sender: Any?) {
@@ -198,6 +285,58 @@ final class HexRowsView: NSView {
 
   override func moveToEndOfDocument(_ sender: Any?) {
     scrollToEndOfDocument(sender)
+  }
+
+  // MARK: Selecting with keys
+
+  /// How many rows a page key moves the end of the selection by: those in view but one.
+  private var pageRowCount: Int {
+    max(Int(visibleRect.height / theme.rowHeight) - 1, 1)
+  }
+
+  private func extendSelection(by step: HexSelectionStep) {
+    guard let pane else { return }
+    pane.delegate?.hexPane(pane, didExtendSelectionBy: step)
+  }
+
+  override func moveLeftAndModifySelection(_ sender: Any?) {
+    extendSelection(by: .byte(forward: false))
+  }
+
+  override func moveRightAndModifySelection(_ sender: Any?) {
+    extendSelection(by: .byte(forward: true))
+  }
+
+  override func moveUpAndModifySelection(_ sender: Any?) {
+    extendSelection(by: .rows(-1))
+  }
+
+  override func moveDownAndModifySelection(_ sender: Any?) {
+    extendSelection(by: .rows(1))
+  }
+
+  override func pageUpAndModifySelection(_ sender: Any?) {
+    extendSelection(by: .rows(-pageRowCount))
+  }
+
+  override func pageDownAndModifySelection(_ sender: Any?) {
+    extendSelection(by: .rows(pageRowCount))
+  }
+
+  override func moveToLeftEndOfLineAndModifySelection(_ sender: Any?) {
+    extendSelection(by: .rowEnd(forward: false))
+  }
+
+  override func moveToRightEndOfLineAndModifySelection(_ sender: Any?) {
+    extendSelection(by: .rowEnd(forward: true))
+  }
+
+  override func moveToBeginningOfDocumentAndModifySelection(_ sender: Any?) {
+    extendSelection(by: .fileEnd(forward: false))
+  }
+
+  override func moveToEndOfDocumentAndModifySelection(_ sender: Any?) {
+    extendSelection(by: .fileEnd(forward: true))
   }
 
   // MARK: VoiceOver

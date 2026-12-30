@@ -13,8 +13,9 @@ extension SessionWindowController: SessionKeyHandling {
   /// neither types nor beeps; only the page keys scroll as they do elsewhere, and beside images
   /// and bytes the side arrows, whose copies have no effect on them. In the pane of an input of a
   /// merge, Shift-Down Arrow and Shift-Up Arrow select whole lines of the current block, a line
-  /// at a time. Under Keyboard Navigation, Tab moves on from the last pane to the controls around
-  /// the panes. While VoiceOver runs, the arrow keys, also with Shift, go to the view with the focus
+  /// at a time; beside bytes, Shift with any arrow key selects these, and Escape selects none.
+  /// Under Keyboard Navigation, Tab moves on from the last pane to the controls around the panes.
+  /// While VoiceOver runs, the arrow keys, also with Shift, go to the view with the focus
   /// instead and move through the text, as they do in any text, also beside the result, whose
   /// decision column passes them on, so that reading neither jumps, chooses nor copies; bytes hold
   /// no insertion point to move, so that the arrow keys go on jumping there. Return
@@ -46,6 +47,16 @@ extension SessionWindowController: SessionKeyHandling {
       // Escape goes back from a zoomed image to the whole of it; fitted, it has nothing to do.
       return images.fitRememberingTheZoom(of: focusedImageSide?.view)
     }
+    if key == Self.escape, modifiers.isEmpty, let focused = focusedBytes,
+      focused.hex.selection != nil
+    {
+      focused.hex.selection = nil
+      presentation.announce(
+        String(
+          localized: "Nothing selected", bundle: .module,
+          comment: "VoiceOver: Escape ended the selection of bytes."))
+      return true
+    }
     // The divider takes its arrow keys; Tab and Shift-Tab move on through the images, as they do
     // from an image.
     if let handle = phase.images?.divider?.handle, window?.firstResponder === handle {
@@ -67,6 +78,9 @@ extension SessionWindowController: SessionKeyHandling {
     }
     guard isInBlockMode, modifiers.isDisjoint(with: [.command, .control]) else { return false }
     if displayOptions.runsVoiceOver, phase.hex == nil, Self.arrowKeys.contains(key) {
+      return false
+    }
+    if modifiers == .shift, phase.hex != nil, Self.arrowKeys.contains(key) {
       return false
     }
     if modifiers == .shift, let step = Self.lineSelectionSteps[key] {

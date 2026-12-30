@@ -4,8 +4,8 @@ import MergeModel
 /// The keyboard shortcuts of a kind of window, gathered by the menu that holds their commands:
 /// what the overview of the shortcuts lists.
 struct ShortcutOverview {
-  /// A command with its shortcut and the single key that does the same in block mode, or the
-  /// selection of lines, which has single keys but no menu item.
+  /// A command with its shortcut and the single key that does the same in block mode, or what keys
+  /// select, which have no menu item.
   struct Entry: Hashable, Identifiable {
     /// What the entry names.
     enum Subject: Hashable {
@@ -13,6 +13,10 @@ struct ShortcutOverview {
       case command(SessionCommand)
       /// The selection of lines of the current change with Shift and an arrow key.
       case lineSelection
+      /// The selection of bytes with Shift and an arrow key.
+      case byteSelection
+      /// The choice between the bytes and their characters with an arrow key, which Copy follows.
+      case byteColumn
     }
 
     /// What the entry names.
@@ -27,7 +31,7 @@ struct ShortcutOverview {
 
     var id: Subject { subject }
 
-    /// The command that the entry names, or `nil` for the selection of lines.
+    /// The command that the entry names, or `nil` for what is none of its own.
     var command: SessionCommand? {
       guard case .command(let command) = subject else { return nil }
       return command
@@ -60,6 +64,16 @@ struct ShortcutOverview {
           localized: "Select Lines of the Change", bundle: .module,
           comment:
             "Keyboard Shortcuts: Shift with an arrow key selects lines for Use Selected Lines.")
+      case .byteSelection:
+        String(
+          localized: "Select Bytes (Hex)", bundle: .module,
+          comment: "Keyboard Shortcuts: Shift with an arrow key selects bytes.")
+      case .byteColumn:
+        String(
+          localized: "Copy as Bytes or Characters (Hex)", bundle: .module,
+          comment:
+            "Keyboard Shortcuts: Left and Right Arrow take the selection to the bytes or to their characters."
+        )
       }
     }
   }
@@ -87,6 +101,9 @@ struct ShortcutOverview {
       // The lines are selected before Use Selected Lines takes them.
       if let use = entries.firstIndex(where: { $0.command == .useSelectedLines }) {
         entries.insert(Self.lineSelectionEntry, at: use)
+      }
+      if kind == .diff {
+        entries += Self.entriesOfBytes(in: menu)
       }
       return entries.isEmpty ? nil : Group(menu: menu, entries: entries)
     }
@@ -145,6 +162,26 @@ struct ShortcutOverview {
     singleKeys: either(
       symbols(for: SessionCommand.downArrow, .shift),
       or: symbols(for: SessionCommand.upArrow, .shift)))
+
+  /// The keys that act on bytes alone and go with the commands of `menu`.
+  private static func entriesOfBytes(in menu: SessionCommand.Menu) -> [Entry] {
+    switch menu {
+    case .edit:
+      [
+        Entry(
+          subject: .byteSelection, shortcut: nil,
+          singleKeys: either(
+            symbols(for: SessionCommand.rightArrow, .shift),
+            or: symbols(for: SessionCommand.downArrow, .shift))),
+        Entry(
+          subject: .byteColumn, shortcut: nil,
+          singleKeys: either(
+            symbols(for: SessionCommand.leftArrow, []),
+            or: symbols(for: SessionCommand.rightArrow, []))),
+      ]
+    case .go, .file, .view, .compare, .merge: []
+    }
+  }
 
   /// The keys of block mode, each told only once: Shift-Tab arrives as two characters.
   private static func singleKeys(of command: SessionCommand, in kind: Session.Kind) -> String? {

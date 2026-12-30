@@ -12,6 +12,23 @@ package protocol HexPaneViewDelegate: AnyObject {
   /// The user clicked `row` of the grid.
   func hexPane(_ pane: HexPaneView, didClickRow row: Int)
 
+  /// The user selected the byte at `hit`, or clicked beside the bytes for `nil`, which selects
+  /// nothing.
+  func hexPane(_ pane: HexPaneView, didSelectAt hit: HexHit?)
+
+  /// The user dragged the end of the selection to `hit`, or clicked there with Shift.
+  func hexPane(_ pane: HexPaneView, didExtendSelectionTo hit: HexHit)
+
+  /// The user moved the end of the selection by `step` with a key.
+  func hexPane(_ pane: HexPaneView, didExtendSelectionBy step: HexSelectionStep)
+
+  /// The user pressed the arrow key that points to `column`; tells whether there is a selection,
+  /// which then lies in that column.
+  func hexPane(_ pane: HexPaneView, didMoveSelectionTo column: HexColumn) -> Bool
+
+  /// The context menu for a click at `hit`, or beside the bytes for `nil`.
+  func hexPane(_ pane: HexPaneView, menuAt hit: HexHit?) -> NSMenu?
+
   /// The user pressed the bar of the collapsed run at `index`.
   func hexPane(_ pane: HexPaneView, didAskToExpandRun index: Int)
 }
@@ -107,6 +124,63 @@ package final class HexPaneView: NSView {
     rowsView.needsDisplay = true
   }
 
+  /// The rows that the selection reaches over, whose bars say so where they hide some of them.
+  package var selectedRows: Range<Int>? {
+    didSet {
+      redrawRows()
+      markBarsWithinSelection()
+    }
+  }
+
+  private func markBarsWithinSelection() {
+    for (index, bar) in runBarLayer.bars {
+      let isWithinSelection = selectedRows?.overlaps(grid.collapsedRuns[index].rows) == true
+      if isWithinSelection || bar.isWithinSelection {
+        // The fill also changes with the focus.
+        bar.needsDisplay = true
+      }
+      bar.isWithinSelection = isWithinSelection
+    }
+  }
+
+  /// Moves the view at once as little as it takes to show `row` as a whole, with `column` if the
+  /// rows are wider than the pane.
+  package func reveal(row: Int, column: HexColumn) {
+    let rows = verticalSpan(ofRows: row..<row + 1)
+    let metrics = rowsView.metrics
+    let columns =
+      switch column {
+      case .bytes: 0..<metrics.characterX(0)
+      case .characters: metrics.characterX(0)..<metrics.rowWidth
+      }
+    scroll(
+      to: CGPoint(
+        x: Self.origin(showing: columns, from: visible.minX, extent: visible.width),
+        y: Self.origin(showing: rows, from: visible.minY, extent: visible.height)))
+  }
+
+  /// Where a view `extent` long that begins at `origin` has to begin to show `span`, or at least
+  /// its start.
+  private static func origin(
+    showing span: Range<CGFloat>, from origin: CGFloat, extent: CGFloat
+  ) -> CGFloat {
+    min(max(origin, span.upperBound - extent), span.lowerBound)
+  }
+
+  /// The row that `count` rows as shown lead to from `row`, without those behind bars, as far as
+  /// there are any.
+  package func row(_ count: Int, rowsFrom row: Int) -> Int {
+    let displayRows = grid.displayRows
+    var target = min(max(displayRows.displayRow(ofRow: row) + count, 0), displayRows.count - 1)
+    let step = count < 0 ? -1 : 1
+    // A bar holds no row to stand in; the one beyond it follows, or else the one before.
+    while displayRows.runIndex(atDisplayRow: target) != nil {
+      guard (0..<displayRows.count).contains(target + step) else { return row }
+      target += step
+    }
+    return displayRows.row(atDisplayRow: target)
+  }
+
   private func gridDidChange() {
     runBarLayer.removeBars()
     overviewBar?.displayRows = grid.displayRows
@@ -120,6 +194,12 @@ package final class HexPaneView: NSView {
     super.setAccessibilityLabel(label)
     rowsView.setAccessibilityLabel(label)
     scrollView.setAccessibilityLabel(label)
+  }
+
+  /// Tells the value of the pane, what is selected in it, to VoiceOver on its rows, which are the
+  /// element; the pane is none.
+  package override func setAccessibilityValue(_ accessibilityValue: Any?) {
+    rowsView.setAccessibilityValue(accessibilityValue)
   }
 
   /// The element of `row` for VoiceOver, or `nil` if its bytes cannot be read.
@@ -236,6 +316,7 @@ package final class HexPaneView: NSView {
     runBarLayer.placeBars(
       of: grid.displayRows, in: visible, rowHeight: theme.rowHeight,
       contentInset: rowsView.metrics.gutterWidth + Theme.textInset, makeBar: makeRunBar)
+    markBarsWithinSelection()
     overviewBar?.showVisiblePart(visible, ofHeight: rowsView.frame.height)
   }
 
@@ -259,6 +340,7 @@ package final class HexPaneView: NSView {
     bar.action = #selector(runBarWasPressed(_:))
     bar.setAccessibilityParent(rowsView)
     bar.paneName = { [weak self] in self?.accessibilityLabel() }
+    bar.selectionFill = { [weak self] in self?.rowsView.selectionFill }
     bar.focusPane = { [weak self] in
       guard let self else { return }
       window?.makeFirstResponder(rowsView)
@@ -272,9 +354,5 @@ package final class HexPaneView: NSView {
       window?.makeFirstResponder(rowsView)
     }
     delegate?.hexPane(self, didAskToExpandRun: sender.runIndex)
-  }
-
-  func rowWasClicked(_ row: Int) {
-    delegate?.hexPane(self, didClickRow: row)
   }
 }

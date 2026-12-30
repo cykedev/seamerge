@@ -242,6 +242,7 @@ import Testing
       Select All ⌘A
       ---
       Copy Block
+      Copy Offset
       Copy as Patch
       ---
       Find ▸

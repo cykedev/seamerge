@@ -1,4 +1,5 @@
 import AppKit
+import TextBasics
 
 /// Where the offset, the bytes and the characters of a row stand in a hex pane.
 struct HexMetrics: Equatable {
@@ -59,12 +60,37 @@ struct HexMetrics: Equatable {
   /// What `cells` of the row at `rect` take of it: a part among the bytes, and one among the
   /// characters.
   func parts(of cells: Range<Int>, in rect: CGRect) -> [CGRect] {
-    guard let last = cells.last else { return [] }
-    let bytes = byteX(cells.lowerBound)..<byteX(last) + byteCellWidth
-    let characters = characterX(cells.lowerBound)..<characterX(cells.upperBound)
-    return [bytes, characters].map {
-      CGRect(
-        x: $0.lowerBound, y: rect.minY, width: $0.upperBound - $0.lowerBound, height: rect.height)
+    [HexColumn.bytes, .characters].compactMap { part(of: cells, in: $0, of: rect) }
+  }
+
+  /// What `cells` of the row at `rect` take of it in `column`, or `nil` for no cells.
+  func part(of cells: Range<Int>, in column: HexColumn, of rect: CGRect) -> CGRect? {
+    guard let last = cells.last else { return nil }
+    let (start, end) =
+      switch column {
+      case .bytes: (byteX(cells.lowerBound), byteX(last) + byteCellWidth)
+      case .characters: (characterX(cells.lowerBound), characterX(cells.upperBound))
+      }
+    return CGRect(x: start, y: rect.minY, width: end - start, height: rect.height)
+  }
+
+  /// The column that `x` lies in, with half of the room between the columns, or `nil` beside both.
+  func column(at x: CGFloat) -> HexColumn? {
+    let room = Theme.textInset / 2
+    if x >= byteX(0) - room, x < characterX(0) - room { return .bytes }
+    if x >= characterX(0) - room, x < rowWidth + room { return .characters }
+    return nil
+  }
+
+  /// The cell of `column` closest to `x`.
+  func cell(at x: CGFloat, in column: HexColumn) -> Int {
+    let cells = 0..<bytesPerRow
+    let next = cells.partitioningIndex { cell in
+      switch column {
+      case .bytes: byteX(cell) > x
+      case .characters: characterX(cell) > x
+      }
     }
+    return max(next - 1, 0)
   }
 }

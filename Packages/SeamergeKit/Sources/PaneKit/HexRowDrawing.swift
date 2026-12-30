@@ -14,8 +14,18 @@ struct HexRowDrawing: Equatable {
     /// The stronger tint of bytes that differ.
     case changedBytes
 
+    /// The selection in the column that the user selected in.
+    case selection
+
+    /// The place of the selection in the other column and on the other side.
+    case selectedPlace
+
     /// The line below bytes that differ, where they must differ without color too.
     case underline
+
+    /// The line at either end of the selection in the column that the user selected in, where that
+    /// must differ from the other one without color too.
+    case selectionEdge
 
     /// The cell of the offset at the current change.
     case currentCell
@@ -73,22 +83,45 @@ struct HexRowDrawing: Equatable {
   /// The symbols of the offset, the mark, the bytes and their characters.
   private(set) var symbols: [PlacedSymbol] = []
 
-  /// Works out what `row` draws across `rect` with `metrics`, with a line below the bytes that
-  /// differ if it `underlinesChangedBytes`.
-  init(_ row: HexRow, in rect: CGRect, metrics: HexMetrics, underlinesChangedBytes: Bool) {
+  /// Works out what `row` draws across `rect` with `metrics`; if it `differsWithoutColor`, with a
+  /// line below the bytes that differ and lines at the ends of the selection.
+  init(_ row: HexRow, in rect: CGRect, metrics: HexMetrics, differsWithoutColor: Bool) {
+    let changed = row.cells.ranges { cell in
+      if case .byte(_, isHighlighted: true) = cell { true } else { false }
+    }.flatMap { metrics.parts(of: $0, in: rect) }
+    if row.change != nil {
+      addGround(of: row, in: rect, metrics: metrics)
+      areas += changed.map { Area(fill: .changedBytes, rect: $0) }
+    }
+    if let selection = row.selection {
+      areas += [HexColumn.bytes, .characters].compactMap { column in
+        metrics.part(of: selection.cells, in: column, of: rect).map {
+          Area(fill: column == selection.column ? .selection : .selectedPlace, rect: $0)
+        }
+      }
+    }
+    if differsWithoutColor {
+      areas += areas.filter { $0.fill == .selection }.map(\.rect).flatMap { selected in
+        [selected.minX, selected.maxX - Theme.selectionEdgeWidth].map { x in
+          Area(
+            fill: .selectionEdge, rect: rect.part(from: x, to: x + Theme.selectionEdgeWidth))
+        }
+      }
+      let height = Theme.changedByteUnderlineHeight
+      areas += changed.map { part in
+        Area(
+          fill: .underline,
+          rect: CGRect(x: part.minX, y: part.maxY - height, width: part.width, height: height))
+      }
+    }
     if let change = row.change {
-      addGround(
-        of: row, change: change, in: rect, metrics: metrics,
-        underlinesChangedBytes: underlinesChangedBytes)
+      addEdge(of: row, change: change, in: rect, metrics: metrics)
     }
     addOffset(of: row, metrics: metrics)
     addBytes(of: row, metrics: metrics)
   }
 
-  private mutating func addGround(
-    of row: HexRow, change: HexRow.Change, in rect: CGRect, metrics: HexMetrics,
-    underlinesChangedBytes: Bool
-  ) {
+  private mutating func addGround(of row: HexRow, in rect: CGRect, metrics: HexMetrics) {
     hatchedRects = row.cells.ranges { $0 == .missing }.flatMap { metrics.parts(of: $0, in: rect) }
       .sorted { $0.minX < $1.minX }
     if row.lacksItsBytes {
@@ -102,18 +135,13 @@ struct HexRowDrawing: Equatable {
       }
       areas.append(Area(fill: .row, rect: rect.part(from: x, to: rect.maxX)))
     }
-    let changed = row.cells.ranges { cell in
-      if case .byte(_, isHighlighted: true) = cell { true } else { false }
-    }.flatMap { metrics.parts(of: $0, in: rect) }
-    areas += changed.map { Area(fill: .changedBytes, rect: $0) }
-    if underlinesChangedBytes {
-      let height = Theme.changedByteUnderlineHeight
-      areas += changed.map { part in
-        Area(
-          fill: .underline,
-          rect: CGRect(x: part.minX, y: part.maxY - height, width: part.width, height: height))
-      }
-    }
+  }
+
+  /// Marks the edge of a row of `change`: the cell of the offset at the current one, a bar at any
+  /// other that has bytes in `row`.
+  private mutating func addEdge(
+    of row: HexRow, change: HexRow.Change, in rect: CGRect, metrics: HexMetrics
+  ) {
     if change.isCurrent {
       areas.append(
         Area(fill: .currentCell, rect: rect.part(from: rect.minX, to: metrics.gutterWidth)))
@@ -150,9 +178,11 @@ struct HexRowDrawing: Equatable {
     for (index, cell) in row.cells.enumerated() {
       guard case .byte(let byte, let isHighlighted) = cell else { continue }
       let digitX = metrics.byteX(index) + digitInset
-      let digitStyle: Style = isHighlighted ? .changedByte : byte == 0 ? .quietByte : .byte
+      // On the fill of the selection, the quieter color would be too weak to read.
+      let quietStyle: Style = row.selection?.cells.contains(index) == true ? .byte : .quietByte
+      let digitStyle: Style = isHighlighted ? .changedByte : byte == 0 ? quietStyle : .byte
       let characterStyle: Style =
-        isHighlighted ? .changedByte : HexGlyphs.printable.contains(byte) ? .byte : .quietByte
+        isHighlighted ? .changedByte : HexGlyphs.printable.contains(byte) ? .byte : quietStyle
       symbols += [
         PlacedSymbol(symbol: .digit(Int(byte >> 4)), style: digitStyle, x: digitX),
         PlacedSymbol(

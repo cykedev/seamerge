@@ -932,6 +932,9 @@ extension SessionWindowController: NSUserInterfaceValidations {
     if let menuItem = item as? NSMenuItem, let choice = SyntaxChoice(item: menuItem) {
       return validate(choice, item: menuItem)
     }
+    if let isValid = validityBesideBytes(of: item.action) {
+      return isValid
+    }
     guard let command = SessionCommand(action: item.action) else { return false }
     if let menuItem = item as? NSMenuItem {
       if let mode = command.comparisonMode {
@@ -1092,6 +1095,8 @@ extension SessionWindowController: NSUserInterfaceValidations {
       sideWithFocus != nil
     case .blockText:
       hasBlockText(at: CopiedPlace(pane: focusedPane, block: presentation.currentBlock))
+    case .selectedBytes:
+      focusedBytes.map { $0.hex.copiedOffset(of: $0.side) != nil } ?? false
     case .patch:
       hasPatch
     case .resultPane:

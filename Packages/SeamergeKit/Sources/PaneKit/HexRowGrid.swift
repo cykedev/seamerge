@@ -27,4 +27,9 @@ package struct HexRowGrid: Sendable {
 
   /// The runs of rows behind bars.
   package var collapsedRuns: [CollapsedRun] { displayRows.runs }
+
+  /// The index of the run whose bar hides `row`, if any.
+  package func collapsedRun(hiding row: Int) -> Int? {
+    displayRows.runIndex(containingRow: row)
+  }
 }

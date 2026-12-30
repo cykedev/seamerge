@@ -164,6 +164,10 @@ package struct Theme {
   /// The height of the line below bytes that differ, where they must differ without color too.
   static let changedByteUnderlineHeight: CGFloat = 2
 
+  /// The width of the lines at the ends of selected bytes where the selection must not differ from
+  /// its place in the other column by its color alone.
+  static let selectionEdgeWidth: CGFloat = 2
+
   /// The distance of the lines of the hatching where bytes are missing, and their width.
   static let hatchingSpacing: CGFloat = 5
   static let hatchingWidth: CGFloat = 1

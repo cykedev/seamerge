@@ -219,6 +219,9 @@ public enum SessionCommand: CaseIterable, Sendable {
   /// context menu.
   case copyBlock
 
+  /// Copies the offset of the bytes selected in the pane with the focus.
+  case copyOffset
+
   /// Copies the changes of the window as a unified diff, every byte counted.
   case copyPatch
 
@@ -486,6 +489,10 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(
         localized: "Copy Block", bundle: .module,
         comment: "Edit menu command: copy the lines of the current block.")
+    case .copyOffset:
+      String(
+        localized: "Copy Offset", bundle: .module,
+        comment: "Edit menu command: copy where the selected bytes stand in their file.")
     case .copyPatch:
       String(
         localized: "Copy as Patch", bundle: .module,
@@ -764,6 +771,10 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(
         localized: "Narrow the list to files whose name or folder contains a text",
         bundle: .module, comment: "Help tag of Edit > Find > Filter Files.")
+    case .copyOffset:
+      String(
+        localized: "Copy where the selected bytes stand, such as 0xA84", bundle: .module,
+        comment: "Help tag of Edit > Copy Offset.")
     case .copyPatch, .exportPatch:
       String(
         localized: "Records every byte, whatever the comparison mode", bundle: .module,
@@ -945,6 +956,7 @@ public enum SessionCommand: CaseIterable, Sendable {
     case .openInEditor: #selector(SessionWindowController.openInEditor(_:))
     case .showDetails: #selector(SessionWindowController.showDetails(_:))
     case .copyBlock: #selector(SessionWindowController.copyBlock(_:))
+    case .copyOffset: #selector(SessionWindowController.copyOffset(_:))
     case .copyPatch: #selector(SessionWindowController.copyPatch(_:))
     case .exportPatch: #selector(SessionWindowController.exportPatch(_:))
     case .skipRemainingFiles: #selector(SessionWindowController.skipRemainingFiles(_:))

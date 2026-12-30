@@ -112,6 +112,9 @@ extension SessionCommand {
     /// Copying a block needs a current block with text.
     case blockText
 
+    /// Copying an offset needs bytes selected in the pane with the focus.
+    case selectedBytes
+
     /// A patch needs a comparison, not a merge, with a file whose bytes differ and whose lines
     /// it can show, or a window of several files with one that changed.
     case patch
@@ -222,6 +225,7 @@ extension SessionCommand {
     case .openInEditor: .fileOnDisk
     case .showDetails: .sideWithFocus
     case .copyBlock: .blockText
+    case .copyOffset: .selectedBytes
     case .copyPatch, .exportPatch: .patch
     case .toggleResultMaximized: .resultPane
     case .swapSides: .swappableSides

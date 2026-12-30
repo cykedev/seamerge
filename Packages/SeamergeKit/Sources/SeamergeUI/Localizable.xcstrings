@@ -397,6 +397,17 @@
         }
       }
     },
+    "%lld bytes selected, offset %@ to %@" : {
+      "comment" : "VoiceOver: how many bytes are selected, and the offsets of the first and the last in hexadecimal digits, such as 12 bytes selected, offset A B 0 to A B B.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld bytes selected, offset %2$@ to %3$@"
+          }
+        }
+      }
+    },
     "%lld changes" : {
       "comment" : "Subtitle: the areas in which the pixels of two images differ, such as 3 changes.\nSubtitle: the blocks of lines a comparison changes, such as 3 changes.",
       "localizations" : {
@@ -1222,6 +1233,9 @@
     "Copy All Changes to Right" : {
       "comment" : "Compare menu: the right file takes the text of the left at every change."
     },
+    "Copy as Bytes or Characters (Hex)" : {
+      "comment" : "Keyboard Shortcuts: Left and Right Arrow take the selection to the bytes or to their characters."
+    },
     "Copy as Patch" : {
       "comment" : "Edit menu command: copy the changes as a unified diff."
     },
@@ -1233,6 +1247,9 @@
     },
     "Copy Change %lld to Right" : {
       "comment" : "VoiceOver: the arrow at the seam that copies a change to the right file, such as Copy Change 3 to Right."
+    },
+    "Copy Offset" : {
+      "comment" : "Edit menu command: copy where the selected bytes stand in their file."
     },
     "Copy Path" : {
       "comment" : "Context menu of a header."
@@ -1257,6 +1274,9 @@
     },
     "Copy to the right (⌥⌘→)" : {
       "comment" : "Help tag of the arrow at the seam that copies a change to the right file."
+    },
+    "Copy where the selected bytes stand, such as 0xA84" : {
+      "comment" : "Help tag of Edit > Copy Offset."
     },
     "Couldn’t Compare the Files Anew" : {
       "comment" : "Sheet after switching the comparison failed."
@@ -2011,11 +2031,25 @@
     "None" : {
       "comment" : "Details of an image: no color profile."
     },
+    "Nothing selected" : {
+      "comment" : "VoiceOver: Escape ended the selection of bytes."
+    },
     "Nothing taken" : {
       "comment" : "VoiceOver: a part of the result that takes no lines."
     },
     "Off" : {
       "comment" : "VoiceOver: a footer toggle that is off."
+    },
+    "Offset %@ selected: %@" : {
+      "comment" : "VoiceOver: a selected byte with its offset, both in hexadecimal digits, such as Offset A 8 4 selected: 5 F.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Offset %1$@ selected: %2$@"
+          }
+        }
+      }
     },
     "Offset %@, %@" : {
       "comment" : "VoiceOver: a row of bytes with its offset in hexadecimal digits, and what changed in it, such as Offset A B 0, 2 bytes added: 5 F, 0 0; unchanged: 5 E, 0 1."
@@ -2347,6 +2381,9 @@
     },
     "Select All" : {
       "comment" : "Context menu: select the whole text."
+    },
+    "Select Bytes (Hex)" : {
+      "comment" : "Keyboard Shortcuts: Shift with an arrow key selects bytes."
     },
     "Select Lines of the Change" : {
       "comment" : "Keyboard Shortcuts: Shift with an arrow key selects lines for Use Selected Lines."

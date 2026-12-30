@@ -301,7 +301,7 @@ extension SessionWindowController {
     return presentation.changes.session.inputs[role]?.url
   }
 
-  private func item(_ title: String, action: Selector, target: AnyObject) -> NSMenuItem {
+  func item(_ title: String, action: Selector, target: AnyObject) -> NSMenuItem {
     let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
     item.target = target
     return item
@@ -316,7 +316,7 @@ extension SessionWindowController {
 
   private static let cutTitle = String(
     localized: "Cut", bundle: .module, comment: "Context menu: cut the selected text.")
-  private static let copyTitle = String(
+  static let copyTitle = String(
     localized: "Copy", bundle: .module,
     comment: "Context menu: copy the selected text, or the block if nothing is selected.")
   private static let pasteTitle = String(

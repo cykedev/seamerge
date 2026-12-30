@@ -58,6 +58,28 @@ import Testing
     func hexPaneDidResize(_ pane: HexPaneView) {}
     func hexPane(_ pane: HexPaneView, didClickRow row: Int) { clickedRows.append(row) }
     func hexPane(_ pane: HexPaneView, didAskToExpandRun index: Int) { expandedRuns.append(index) }
+
+    /// Where the user selected, `nil` for a click beside the bytes, and where a drag or a click with
+    /// Shift led.
+    var selected: [HexHit?] = []
+    var extended: [HexHit] = []
+    var steps: [HexSelectionStep] = []
+    var columns: [HexColumn] = []
+    var hasSelection = false
+
+    func hexPane(_ pane: HexPaneView, didSelectAt hit: HexHit?) { selected.append(hit) }
+    func hexPane(_ pane: HexPaneView, didExtendSelectionTo hit: HexHit) { extended.append(hit) }
+    func hexPane(_ pane: HexPaneView, didExtendSelectionBy step: HexSelectionStep) {
+      steps.append(step)
+    }
+    func hexPane(_ pane: HexPaneView, didMoveSelectionTo column: HexColumn) -> Bool {
+      columns.append(column)
+      return hasSelection
+    }
+    func hexPane(_ pane: HexPaneView, menuAt hit: HexHit?) -> NSMenu? {
+      selected.append(hit)
+      return NSMenu(title: "Bytes")
+    }
   }
 
   private static let size = CGSize(width: 700, height: 400)
@@ -336,5 +358,110 @@ import Testing
     pane.scroll(toTopRow: 199)
 
     #expect(elements(of: pane).prefix(2).map(\.label) == ["Row 199", "Row 201"])
+  }
+
+  // MARK: Selecting
+
+  /// A mouse event of `type` at the middle of `cell` of `column` in the display row `row`.
+  private func mouse(
+    _ type: NSEvent.EventType, row: Int, x: CGFloat, modifiers: NSEvent.ModifierFlags = [],
+    in pane: HexPaneView
+  ) throws -> NSEvent {
+    let point = CGPoint(x: x, y: (CGFloat(row) + 0.5) * pane.theme.rowHeight)
+    return try #require(
+      NSEvent.mouseEvent(
+        with: type, location: pane.focusView.convert(point, to: nil), modifierFlags: modifiers,
+        timestamp: 0, windowNumber: pane.window?.windowNumber ?? 0, context: nil, eventNumber: 0,
+        clickCount: 1, pressure: 1))
+  }
+
+  /// Bytes and characters are told apart by where the pointer is; a drag stays in the column where
+  /// it began, however far it leads.
+  @Test func mouseSelectsInTheColumnWhereItWasPressed() throws {
+    let recorder = Recorder()
+    let (pane, window) = pane(
+      of: CountingRows(), rowCount: 1_000, collapsedRuns: [CollapsedRun(rows: 3..<60)])
+    pane.delegate = recorder
+    let metrics = HexMetrics(theme: pane.theme, bytesPerRow: 16, offsetDigitCount: 4)
+    let bytes = { (cell: Int) in metrics.byteX(cell) + metrics.byteCellWidth / 2 }
+    let characters = { (cell: Int) in metrics.characterX(cell) + metrics.characterCellWidth / 2 }
+    let view = pane.focusView
+
+    view.mouseDown(with: try mouse(.leftMouseDown, row: 1, x: bytes(9), in: pane))
+    #expect(recorder.selected == [HexHit(row: 1, cell: 9, column: .bytes)])
+    #expect(window.firstResponder === view && recorder.clickedRows == [1])
+    // Row 4 of the view follows the bar, and the pointer went over to the characters.
+    view.mouseDragged(with: try mouse(.leftMouseDragged, row: 4, x: characters(2), in: pane))
+    #expect(recorder.extended == [HexHit(row: 60, cell: 15, column: .bytes)])
+    view.mouseUp(with: try mouse(.leftMouseUp, row: 4, x: characters(2), in: pane))
+
+    view.mouseDown(with: try mouse(.leftMouseDown, row: 0, x: characters(0), in: pane))
+    #expect(recorder.selected.last == HexHit(row: 0, cell: 0, column: .characters))
+    view.mouseDown(
+      with: try mouse(.leftMouseDown, row: 2, x: characters(15), modifiers: .shift, in: pane))
+    #expect(recorder.extended.last == HexHit(row: 2, cell: 15, column: .characters))
+    // The offset is no byte, though its row belongs to a change; neither is the bar.
+    view.mouseDown(with: try mouse(.leftMouseDown, row: 1, x: 4, in: pane))
+    #expect(recorder.selected.last == .some(nil) && recorder.clickedRows.last == 1)
+    #expect(view.menu(for: try mouse(.rightMouseDown, row: 2, x: bytes(3), in: pane)) != nil)
+    #expect(recorder.selected.last == HexHit(row: 2, cell: 3, column: .bytes))
+  }
+
+  @Test func arrowKeysWithShiftSelectAndThoseToTheSideChooseTheColumn() {
+    let recorder = Recorder()
+    let (pane, _) = pane(of: CountingRows(), rowCount: 1_000)
+    pane.delegate = recorder
+    let view = pane.focusView
+
+    view.moveRightAndModifySelection(nil)
+    view.moveUpAndModifySelection(nil)
+    view.moveToRightEndOfLineAndModifySelection(nil)
+    view.moveToBeginningOfDocumentAndModifySelection(nil)
+    #expect(
+      recorder.steps == [
+        .byte(forward: true), .rows(-1), .rowEnd(forward: true), .fileEnd(forward: false),
+      ])
+    view.moveRight(nil)
+    view.moveLeft(nil)
+    #expect(recorder.columns == [.characters, .bytes])
+  }
+
+  @Test func barsShowThatTheSelectionReachesOverThem() throws {
+    let (pane, _) = pane(
+      of: CountingRows(), rowCount: 1_000,
+      collapsedRuns: [CollapsedRun(rows: 3..<60), CollapsedRun(rows: 63..<90)])
+    let bars = CollapsingTests.bars(of: pane).compactMap { $0 as? CollapsedRunBar }
+      .sorted { $0.frame.minY < $1.frame.minY }
+    try #require(bars.count == 2)
+
+    pane.selectedRows = 2..<61
+    #expect(bars.map(\.isWithinSelection) == [true, false])
+    #expect(bars[0].selectionFill() != nil)
+    pane.selectedRows = nil
+    #expect(bars.map(\.isWithinSelection) == [false, false])
+  }
+
+  /// A row that is out of view comes into view at the closest edge; one in view stays.
+  @Test func revealedRowMovesTheViewNoFurtherThanNeeded() {
+    let (pane, _) = pane(of: CountingRows(), rowCount: 1_000)
+    let rowHeight = pane.theme.rowHeight
+    pane.reveal(row: 5, column: .bytes)
+    #expect(pane.topRow == 0)
+    pane.reveal(row: 100, column: .bytes)
+    #expect(abs(pane.topRow - (101 - Double(Self.size.height / rowHeight))) < 0.1)
+    pane.reveal(row: 50, column: .bytes)
+    #expect(pane.topRow == 50)
+  }
+
+  @Test func rowsAreCountedAsTheyShow() {
+    let (pane, _) = pane(
+      of: CountingRows(), rowCount: 100,
+      collapsedRuns: [CollapsedRun(rows: 3..<60), CollapsedRun(rows: 90..<100)])
+    #expect(pane.row(1, rowsFrom: 1) == 2)
+    #expect(pane.row(1, rowsFrom: 2) == 60)
+    #expect(pane.row(-1, rowsFrom: 60) == 2)
+    // Beyond the last bar there is no row.
+    #expect(pane.row(1, rowsFrom: 89) == 89)
+    #expect(pane.row(-5, rowsFrom: 2) == 0)
   }
 }
