@@ -39,6 +39,10 @@ extension SessionWindowController {
   }
 
   private func jump(_ jump: BlockNavigation.Jump) {
+    if let index = fileIndex(beyond: jump) {
+      showFile(at: index, landingOn: jump == .nextChange ? .firstChange : .lastChange)
+      return
+    }
     if let images = phase.images {
       jumpToChange(of: images, by: jump)
       return

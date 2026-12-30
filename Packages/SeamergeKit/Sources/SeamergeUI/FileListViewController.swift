@@ -65,7 +65,7 @@ final class FileListViewController: NSViewController {
   }
 
   /// The table of the files: the files at the top, then each folder as a heading over its files.
-  let tableView = NSTableView()
+  let tableView: NSTableView = FileTableView()
 
   /// The line below the rows that says how many files have come, how far the comparison of
   /// folders is, or what it found.
@@ -369,6 +369,20 @@ final class FileListViewController: NSViewController {
   }
 
   private static let column = NSUserInterfaceItemIdentifier("file")
+}
+
+/// The table of the files, which leaves the keys of the jumps through the changes to the window.
+private final class FileTableView: NSTableView {
+  /// Passes over the arrows with Option and Command while the window has nowhere to jump to: the
+  /// table would go to its last or first row, past the files between.
+  override func keyDown(with event: NSEvent) {
+    if event.modifierFlags.isSuperset(of: [.option, .command]),
+      [SessionCommand.upArrow, SessionCommand.downArrow].contains(event.charactersIgnoringModifiers)
+    {
+      return
+    }
+    super.keyDown(with: event)
+  }
 }
 
 extension FileListViewController: NSTableViewDataSource, NSTableViewDelegate {

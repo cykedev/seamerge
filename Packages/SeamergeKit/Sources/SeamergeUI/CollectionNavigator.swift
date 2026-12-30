@@ -85,6 +85,10 @@ final class CollectionNavigator {
   /// first file of two folders is known.
   private(set) var shownFile: CollectedFile?
 
+  /// The change to go to in the file in view once the window shows it, the first or the last, if a
+  /// jump through the changes went on to the file; `nil` for the place where the window left it.
+  private(set) var landing: BlockNavigation.Jump?
+
   /// The files of the collection that the list shows, grouped by folder, by their index in the
   /// collection.
   private(set) var listedGroups = FileGroups(paths: [], folderOrder: .firstFile)
@@ -278,14 +282,24 @@ final class CollectionNavigator {
     collection.files.indices.contains(index) && (index != fileIndex || shownFile == nil)
   }
 
-  /// Makes the file at `index` of the collection the file in view, and returns it.
+  /// Makes the file at `index` of the collection the file in view, and returns it; the window goes
+  /// to the change that `landing` names once it shows the file.
   ///
   /// - Precondition: The collection has a file at `index`.
-  func go(toFileAt index: Int) -> CollectedFile {
+  func go(
+    toFileAt index: Int, landingOn landing: BlockNavigation.Jump? = nil
+  ) -> CollectedFile {
     precondition(collection.files.indices.contains(index), "The file is one of the collection")
     fileIndex = index
     shownFile = collection.files[index]
+    self.landing = landing
     return collection.files[index]
+  }
+
+  /// The change to go to in the file in view, which the window shows by now, once.
+  func takeLanding() -> BlockNavigation.Jump? {
+    defer { landing = nil }
+    return landing
   }
 
   /// Keeps the file in view at its index after a file came at `index`.

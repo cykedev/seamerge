@@ -144,6 +144,26 @@ extension SessionWindowController {
     showFile(at: index)
   }
 
+  /// The file of the list that `jump` goes on to: the one after or before the file in view, once
+  /// no change lies after or before the current one; `nil` for any other jump, and while the window
+  /// does not know the changes of the file in view yet.
+  func fileIndex(beyond jump: BlockNavigation.Jump) -> Int? {
+    guard let collectionNavigator, let shownFile = collectionNavigator.shownFile,
+      shownFile.path == context.difftool?.path, navigation.target(of: jump) == nil
+    else { return nil }
+    switch phase {
+    case .loading, .placeholder: return nil
+    case .images(let images) where images.outcome == .comparing: return nil
+    case .ready where comparisonSwitcher.bringingBack != nil: return nil
+    case .ready, .images, .hex, .unavailable: break
+    }
+    return switch jump {
+    case .nextChange: collectionNavigator.neighborIndex(forward: true)
+    case .previousChange: collectionNavigator.neighborIndex(forward: false)
+    case .nextOpenConflict, .previousOpenConflict, .firstChange, .lastChange: nil
+    }
+  }
+
   /// Lists the files of two folders that hold the same bytes as well, or leaves them out, and
   /// remembers the choice for the next such window.
   @objc func toggleIdenticalFiles(_ sender: Any?) {
@@ -167,13 +187,15 @@ extension SessionWindowController {
   /// Shows the file at `index` of the collection, once it is read, where the window left it, or
   /// at its first change; the focus stays where it is.
   ///
+  /// With `landing`, the file shows the change that this names instead.
+  ///
   /// A search through the files under way ends.
-  func showFile(at index: Int) {
+  func showFile(at index: Int, landingOn landing: BlockNavigation.Jump? = nil) {
     guard let collectionNavigator, collectionNavigator.canGo(toFileAt: index) else { return }
     collectionSearch.cancel()
     firstFileWait.cancel()
     keepShownFile()
-    let file = collectionNavigator.go(toFileAt: index)
+    let file = collectionNavigator.go(toFileAt: index, landingOn: landing)
     markChangedFilesInTheList()
     collectionLayout?.fileList.select(index)
     load(file)
@@ -329,11 +351,51 @@ extension SessionWindowController {
       diskWatch.lookAgainIfAsked()
       followIgnoreRules()
     }
-    if findMatchOfTheSearch(in: file) {
+    if findMatchOfTheSearch(in: file) || landOnChange(in: file) {
       return
     }
     guard waited, window?.isVisible == true else { return }
     presentation.announce(phase.unavailable?.title ?? comparedAnnouncement)
+  }
+
+  /// Goes to the change of `file`, which shows now, that a jump through the changes went on to, and
+  /// tells whether there was such a jump; images whose pixels are still compared show it once they
+  /// are.
+  func landOnChange(in file: CollectedFile) -> Bool {
+    if phase.images?.outcome == .comparing {
+      return collectionNavigator?.landing != nil
+    }
+    guard let landing = collectionNavigator?.takeLanding() else { return false }
+    land(on: landing, in: file)
+    return true
+  }
+
+  /// Goes to the change that `landing` names in the file that the window went on to by a jump,
+  /// and tells VoiceOver which file it is and where in it the jump landed.
+  private func land(on landing: BlockNavigation.Jump, in file: CollectedFile) {
+    var place = phase.unavailable?.title ?? comparedAnnouncement
+    if let index = navigation.target(of: landing) {
+      let name: String?
+      if let images = phase.images {
+        images.showChange(index, focused: focusedImageSide?.view, glides: false)
+        name = images.changes?.spokenName(of: index)
+      } else if let hex = phase.hex {
+        hex.showChange(index, motion: .cut)
+        name = hex.name(ofChange: index)
+      } else {
+        presentation.setCurrentBlock(index)
+        presentation.showCurrentBlock()
+        name = presentation.spokenPlace(ofBlock: index)
+      }
+      place = name ?? place
+      stateDidChange()
+    }
+    presentation.announce(
+      String(
+        localized: "\((file.path as NSString).lastPathComponent). \(place)", bundle: .module,
+        comment:
+          "VoiceOver after Next Change went on to the next file, such as main.swift. Change 1 of 3, Line 14."
+      ))
   }
 
   /// Sets up the list of the files and follows the collection as it receives more; the window

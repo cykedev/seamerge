@@ -202,7 +202,7 @@
       "comment" : "VoiceOver: a change of the bytes of two files and its first bytes, such as Change 3 of 4, offset A B 0, 12 bytes added: 5 F, 0 0, 5 F, 0 5, and 8 more.\nVoiceOver: what is said of bytes in a row, and these, such as unchanged: 5 E, 0 1."
     },
     "%@. %@" : {
-      "comment" : "VoiceOver after a command that compares anew, such as Ignore Whitespace Changes. 3 Changes.\nVoiceOver after a decision, such as Chosen: B. 2 Conflicts Left.\nVoiceOver: the first row of a change of bytes, such as Change 3 of 4. Offset A B 0, 2 bytes added: 5 F, 0 0."
+      "comment" : "VoiceOver after a command that compares anew, such as Ignore Whitespace Changes. 3 Changes.\nVoiceOver after Next Change went on to the next file, such as main.swift. Change 1 of 3, Line 14.\nVoiceOver after a decision, such as Chosen: B. 2 Conflicts Left.\nVoiceOver: the first row of a change of bytes, such as Change 3 of 4. Offset A B 0, 2 bytes added: 5 F, 0 0."
     },
     "%@. %@. %@" : {
       "comment" : "VoiceOver after a decision that went on to the next open conflict, such as Chosen: B. 2 Conflicts Left. Conflict 2 of 3, open, Line 14."

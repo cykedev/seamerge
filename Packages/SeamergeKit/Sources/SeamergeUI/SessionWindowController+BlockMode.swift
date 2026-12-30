@@ -94,6 +94,9 @@ extension SessionWindowController: SessionKeyHandling {
         NSSound.beep()
       } else if command == .resolveManually && !canPerform(command) {
         enterTextMode()
+      } else if case .jumpTarget(let jump) = command.requirement, fileIndex(beyond: jump) != nil {
+        // A key held down runs to the end of the file, not on through the others.
+        presentation.announce(Self.noTargetAnnouncement(of: jump))
       } else {
         perform(command)
       }

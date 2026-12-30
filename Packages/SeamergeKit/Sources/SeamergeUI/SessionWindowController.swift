@@ -1001,6 +1001,9 @@ extension SessionWindowController: NSUserInterfaceValidations {
   /// all of them and saving the changes of the others can, and while it shows images or bytes
   /// those that act on them.
   func canPerform(_ command: SessionCommand) -> Bool {
+    if case .jumpTarget(let jump) = command.requirement, fileIndex(beyond: jump) != nil {
+      return true
+    }
     let takesCommandsOfTheLines =
       if case .ready = phase { comparisonSwitcher.bringingBack == nil } else { false }
     if imageMerge != nil {

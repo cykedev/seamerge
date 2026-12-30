@@ -249,6 +249,9 @@ extension SessionWindowController: ImagePanesDelegate {
     }
     sessionDidChange()
     stateDidChange()
+    if phase.images === panes, let file = collectionNavigator?.shownFile, landOnChange(in: file) {
+      return
+    }
     let subtitle = panes.subtitle(isRenamed: context.previousPath != nil)
     guard window?.isVisible == true, !subtitle.isEmpty else { return }
     presentation.announce(subtitle)

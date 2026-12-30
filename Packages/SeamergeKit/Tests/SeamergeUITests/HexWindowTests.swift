@@ -74,7 +74,7 @@ struct HexWindowTests {
     #expect(hex.current == 1)
     controller.selectNextChange(nil)
     #expect(hex.current == 2)
-    #expect(!controller.canPerform(.nextChange) && controller.canPerform(.previousChange))
+    #expect(hex.navigation.nextChange == nil && controller.canPerform(.previousChange))
     #expect(
       announcements.suffix(2) == [
         "Change 2 of 3, offset C 0 C, 1 byte changed: 4 2 to 4 B",
