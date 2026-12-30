@@ -57,8 +57,12 @@ extension SessionWindowController {
       return await !keepVersion(
         over: bytes, of: url, markedInLine: line, beforeSaving: beforeSaving, in: window)
     }
+    let discardedCount = await discardedDecisionCount(reloading: bytes)
     guard !hasFinished else { return true }
-    guard await prompts.confirmReloadingChangedFile(url.lastPathComponent, in: window) else {
+    guard
+      await prompts.confirmReloadingChangedFile(
+        url.lastPathComponent, discarding: discardedCount, in: window)
+    else {
       saving?.diskBytes = bytes
       return false
     }
@@ -69,7 +73,9 @@ extension SessionWindowController {
         over: bytes, of: url, markedInLine: line, beforeSaving: beforeSaving, in: window)
     }
     guard !hasFinished else { return true }
-    if await reloadResult(from: bytes, of: url, in: window) {
+    if await reloadResult(
+      from: bytes, of: url, discardingUnasked: discardedCount, in: window)
+    {
       saving?.diskBytes = bytes
     }
     return true
@@ -112,6 +118,16 @@ extension SessionWindowController {
     return true
   }
 
+  /// How many decisions reloading a result file that holds `bytes` discards: those of a merge of
+  /// a file with conflict markers about conflicts that the file no longer has.
+  private func discardedDecisionCount(reloading bytes: Data) async -> Int {
+    guard context.conflictFile != nil, let result = presentation.result,
+      case .success(let sides) = await Self.sides(of: bytes),
+      let session = await comparison(of: sides)
+    else { return 0 }
+    return await Self.reloading(result, to: session).discardedDecisionCount
+  }
+
   /// What the file at `url` holds now that the user chose to reload it, once it is at rest if it
   /// changed since the window asked about it with `bytes`; `bytes` if it is gone.
   private func contents(of url: URL, askedAboutAs bytes: Data) async -> Data {
@@ -127,15 +143,17 @@ extension SessionWindowController {
 
   /// Shows what `bytes`, which the result file at `url` holds, make of the merge, and tells
   /// whether it did: the sides of their conflict markers, if the window merges a file with
-  /// markers and it still has some, else their text as the result.
+  /// markers and it still has some, else their text as the result; asks first if more than
+  /// `count` decisions would be lost.
   private func reloadResult(
-    from bytes: Data, of url: URL, in window: NSWindow
+    from bytes: Data, of url: URL, discardingUnasked count: Int, in window: NSWindow
   ) async -> Bool {
     let file = SourceFile(bytes: bytes, label: url.lastPathComponent)
     if context.conflictFile != nil {
       switch await Self.sides(of: bytes) {
       case .success(let sides):
-        return await reloadSides(sides, of: url, format: saving?.format.adopting(formatOf: file))
+        return await reloadSides(
+          sides, of: url, format: saving?.format.adopting(formatOf: file), discardingUnasked: count)
       case .failure(.malformedMarkers(let markup)):
         await prompts.reportFailedReading(.malformedConflictMarkers(url, markup), in: window)
         return false
@@ -276,7 +294,7 @@ extension SessionWindowController {
       for (role, file) in changed where Side(role).map(changedSides.isEdited) ?? false {
         guard let url = file.url else { continue }
         let name = url.lastPathComponent
-        if !(await prompts.confirmReloadingChangedFile(name, in: window)) {
+        if !(await prompts.confirmReloadingChangedFile(name, discarding: 0, in: window)) {
           // The file no longer holds what the window knew of it; the window's version stays
           // unsaved.
           changedSides.noteOnDisk([file])

@@ -74,8 +74,11 @@ protocol SessionPrompts: AnyObject {
   func chooseDestination(suggesting name: String, in window: NSWindow) async -> URL?
 
   /// Tells that another app changed the file `name`, which has changes of the window that are
-  /// not saved, and asks whether to reload it rather than keep the window's version.
-  func confirmReloadingChangedFile(_ name: String, in window: NSWindow) async -> Bool
+  /// not saved, and asks whether to reload it rather than keep the window's version, although
+  /// that would lose `count` decisions.
+  func confirmReloadingChangedFile(
+    _ name: String, discarding count: Int, in window: NSWindow
+  ) async -> Bool
 
   /// Tells that another app changed the file `name`, which has conflict markers, the first in
   /// `line`, so that the window keeps its version; `beforeSaving`, asks whether to save it over the
@@ -469,18 +472,37 @@ final class SessionSheets: SessionPrompts {
     return panel.url
   }
 
-  func confirmReloadingChangedFile(_ name: String, in window: NSWindow) async -> Bool {
+  func confirmReloadingChangedFile(
+    _ name: String, discarding count: Int, in window: NSWindow
+  ) async -> Bool {
+    let alert = Self.reloadingChangedFileAlert(name, discarding: count)
+    return await Self.present(alert, in: window) == .alertSecondButtonReturn
+  }
+
+  /// The sheet that asks whether to reload a changed file, as
+  /// ``confirmReloadingChangedFile(_:discarding:in:)`` shows it: Keep My Version, the default, and
+  /// Reload.
+  static func reloadingChangedFileAlert(_ name: String, discarding count: Int) -> NSAlert {
     let alert = NSAlert()
     alert.messageText = String(
       localized: "“\(name)” was changed by another app.", bundle: .module,
       comment: "Sheet: another app changed the file the result is saved to.")
-    alert.informativeText = String(
-      localized:
-        "Keep your version to save over it later, or reload the file as it is now. You can undo reloading.",
-      bundle: .module, comment: "Sheet: another app changed the result file; the choices.")
-    alert.addButton(withTitle: Self.keepMyVersionTitle)
-    alert.addButton(withTitle: Self.reloadTitle)
-    return await Self.present(alert, in: window) == .alertSecondButtonReturn
+    alert.informativeText =
+      count == 0
+      ? String(
+        localized:
+          "Keep your version to save over it later, or reload the file as it is now. You can undo reloading.",
+        bundle: .module, comment: "Sheet: another app changed the result file; the choices.")
+      : String(
+        localized:
+          "Keep your version to save over it later, or reload the file as it is now. Reloading discards \(count) decisions. You can undo reloading.",
+        bundle: .module,
+        comment:
+          "Sheet: another app changed a file with conflict markers so that decisions about them would be lost; the choices."
+      )
+    alert.addButton(withTitle: keepMyVersionTitle)
+    alert.addButton(withTitle: reloadTitle)
+    return alert
   }
 
   func keepVersion(

@@ -1790,6 +1790,29 @@
     "Keep My Version" : {
       "comment" : "Button: keep the result of the window and ignore the change on disk."
     },
+    "Keep your version to save over it later, or reload the file as it is now. Reloading discards %lld decisions. You can undo reloading." : {
+      "comment" : "Sheet: another app changed a file with conflict markers so that decisions about them would be lost; the choices.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Keep your version to save over it later, or reload the file as it is now. Reloading discards %lld decision. You can undo reloading."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Keep your version to save over it later, or reload the file as it is now. Reloading discards %lld decisions. You can undo reloading."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Keep your version to save over it later, or reload the file as it is now. You can undo reloading." : {
       "comment" : "Sheet: another app changed the result file; the choices."
     },

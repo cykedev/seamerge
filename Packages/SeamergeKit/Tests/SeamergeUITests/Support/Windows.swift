@@ -359,8 +359,10 @@ final class PromptRecorder: SessionPrompts {
   /// What happens while the window asks whether to reload a file that another app changed.
   var whileAskingToReloadChangedFile: @MainActor () async -> Void = {}
 
-  func confirmReloadingChangedFile(_ name: String, in window: NSWindow) async -> Bool {
-    questions.append("reload changed \(name)")
+  func confirmReloadingChangedFile(
+    _ name: String, discarding count: Int, in window: NSWindow
+  ) async -> Bool {
+    questions.append("reload changed \(name)\(count > 0 ? ", \(count) decisions" : "")")
     await whileAskingToReloadChangedFile()
     return reloadsChangedResult
   }

@@ -396,33 +396,65 @@ struct ConflictFileWindowTests {
     fixture.chooseA(inConflicts: [0])
     let sides = { fixture.controller.presentation.changes.session.inputs.mapValues(\.bytes) }
     let sidesBefore = sides()
-    fixture.prompts.reloadsChangedResult = true
-    fixture.prompts.reloadsAnyway = false
+    fixture.prompts.reloadsChangedResult = false
     try Data("<<<<<<< HEAD\nmine, now\n=======\ntheirs\n>>>>>>> feature\nend\n".utf8)
       .write(to: fixture.file)
 
     await fixture.controller.diskWatch.reloadChangedFiles()
 
-    #expect(
-      fixture.prompts.questions == ["reload changed story.txt", "reload story.txt, 1 decisions"])
+    #expect(fixture.prompts.questions == ["reload changed story.txt, 1 decisions"])
     #expect(sides() == sidesBefore)
     #expect(sidesBefore.base != nil)
     #expect(fixture.openConflictCount == 0)
     fixture.controller.cancel()
   }
 
-  /// Saving asks again about a change that the window does not show, rather than writing over it;
-  /// the look at the disk does not ask again.
-  ///
-  /// Another app wrote markers that are broken, or sides that would lose a decision which the
-  /// user keeps.
-  @Test(arguments: [
-    "<<<<<<< HEAD\nmine\n", "<<<<<<< HEAD\nmine, now\n=======\ntheirs\n>>>>>>> feature\nend\n",
-  ])
-  func changeThatWasNotTakenIsNotSavedOver(changed: String) async throws {
+  /// The question about the file says how many decisions reloading loses, so that no second one
+  /// follows; one step of undo brings them back.
+  @Test func reloadThatLosesADecisionAsksOnce() async throws {
+    let fixture = try await Fixture(Self.conflicts(2))
+    fixture.chooseA(inConflicts: [0, 1])
+    fixture.prompts.reloadsChangedResult = true
+    try Data(Self.conflicts(2).replacing("mine 1", with: "mine, now").utf8).write(to: fixture.file)
+
+    await fixture.controller.diskWatch.reloadChangedFiles()
+
+    #expect(fixture.prompts.questions == ["reload changed story.txt, 1 decisions"])
+    #expect(fixture.openConflictCount == 1)
+    fixture.controller.endEvent()
+    fixture.undoManager.undo()
+    await fixture.controller.comparisonSwitcher.bringingBack?.value
+    #expect(fixture.openConflictCount == 0)
+    fixture.controller.cancel()
+  }
+
+  /// Another app changes the file once more while the window asks, so that reloading loses more
+  /// than the question said: the window asks about that, and declining keeps everything.
+  @Test func decisionThatTheQuestionDidNotNameIsAskedAbout() async throws {
+    let fixture = try await Fixture(Self.conflicts(1))
+    fixture.chooseA(inConflicts: [0])
+    fixture.prompts.reloadsChangedResult = true
+    let changed = Self.conflicts(1).replacing("mine 1", with: "mine, now")
+    fixture.prompts.whileAskingToReloadChangedFile = {
+      do { try Data(changed.utf8).write(to: fixture.file) } catch { Issue.record(error) }
+    }
+    try Data((Self.conflicts(1) + "more\n").utf8).write(to: fixture.file)
+
+    await fixture.controller.diskWatch.reloadChangedFiles()
+
+    #expect(
+      fixture.prompts.questions == ["reload changed story.txt", "reload story.txt, 1 decisions"])
+    #expect(fixture.openConflictCount == 0)
+    fixture.controller.cancel()
+  }
+
+  /// Saving asks again about a change that the window could not take over, as markers that are
+  /// broken, rather than writing over it; the look at the disk does not ask again.
+  @Test func changeThatWasNotTakenIsNotSavedOver() async throws {
     let fixture = try await Fixture("<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> feature\nend\n")
     fixture.chooseA(inConflicts: [0])
     fixture.prompts.reloadsChangedResult = true
+    let changed = "<<<<<<< HEAD\nmine\n"
     try Data(changed.utf8).write(to: fixture.file)
 
     await fixture.controller.diskWatch.reloadChangedFiles()
@@ -635,6 +667,10 @@ struct ConflictFileWindowTests {
           .malformedConflictMarkers(
             URL(filePath: "/r/Login.swift"),
             ConflictMarkupError(line: 12, problem: .missingSeparator)))
+      ),
+      (
+        "reloading-discards-decisions",
+        SessionSheets.reloadingChangedFileAlert("Login.swift", discarding: 2)
       ),
       (
         "not-reloaded",
