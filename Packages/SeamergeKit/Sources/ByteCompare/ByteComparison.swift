@@ -113,14 +113,17 @@ package struct ByteComparison: Sendable, Hashable {
   /// 64 MB for an index of the blocks of the old file, and as much for the changes and for the
   /// places at which the files are held against each other as `limits` allow.
   ///
+  /// It calls `report` with the percents of the work that it has done, each once and none after a
+  /// larger one, though it may leave some out: how much there is to do shows only on the way.
+  ///
   /// - Throws: ``ByteCompareError`` if a file cannot be read or was written to meanwhile, or
   ///   `CancellationError` if the task is cancelled.
   @concurrent
   package static func compare(
     _ old: ByteSource, _ new: ByteSource, alignment: ByteAlignment = .insertedBytes,
-    limits: Limits = .standard
+    limits: Limits = .standard, reporting report: @escaping @Sendable (Int) -> Void = { _ in }
   ) async throws -> ByteComparison {
-    let pair = BytePair(old: old, new: new)
+    let pair = BytePair(old: old, new: new, reporting: report)
     var aligner = ByteAligner(pair, limits: limits)
     let usedAlignment = limits.allowAligning(old.count, new.count) ? alignment : .offset
     let list: ByteChangeList

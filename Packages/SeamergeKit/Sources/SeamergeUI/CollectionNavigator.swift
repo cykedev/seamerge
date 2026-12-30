@@ -53,9 +53,11 @@ struct ChangedComparison {
 @MainActor
 final class CollectionNavigator {
   /// Gets the comparison of a file of the collection of a navigator as the options say, as
-  /// ``comparison(of:options:)`` does.
+  /// ``comparison(of:options:reporting:)`` does.
   typealias Reading =
-    @MainActor (CollectionNavigator, CollectedFile, ReadingOptions) async -> CollectedComparison?
+    @MainActor (
+      CollectionNavigator, CollectedFile, ReadingOptions, @escaping @Sendable (Int) -> Void
+    ) async -> CollectedComparison?
 
   /// What became of the file in view after the files of the collection changed.
   enum Following: Equatable {
@@ -465,9 +467,11 @@ final class CollectionNavigator {
 
   /// The comparison of `file` as `options` say: the one with copied changes if the file has them,
   /// compared anew if the window compared it otherwise, else from the files read already or read
-  /// now; `nil` if it cannot even be shown as a file that cannot be compared.
+  /// now; `nil` if it cannot even be shown as a file that cannot be compared. `report` hears the
+  /// percents of the work that is done, as far as they can be told.
   func comparison(
-    of file: CollectedFile, options: ReadingOptions
+    of file: CollectedFile, options: ReadingOptions,
+    reporting report: @escaping @Sendable (Int) -> Void = { _ in }
   ) async -> CollectedComparison? {
     if let changed = changedFiles[file.path] {
       return await comparison(of: changed, at: file.path, options: options)
@@ -478,7 +482,7 @@ final class CollectionNavigator {
         return try await collected.inMode(options.mode)
       }
       let collected = try await CollectedComparison(
-        old: file.old, new: file.new, options: options)
+        old: file.old, new: file.new, options: options, reporting: report)
       keep(collected, of: file, readIn: generation)
       return collected
     } catch is CancellationError {

@@ -9,6 +9,7 @@ package final class ByteWindow {
   private static let nearDistance = 4 << 10
 
   private let source: ByteSource
+  private let didRead: (Int) -> Void
   private let buffer = UnsafeMutableRawBufferPointer.allocate(
     byteCount: ByteWindow.capacity, alignment: MemoryLayout<UInt64>.alignment)
 
@@ -16,8 +17,15 @@ package final class ByteWindow {
   private var loaded = 0..<0
 
   /// A window on the bytes of `source`, of which it reads none yet.
-  package init(_ source: ByteSource) {
+  package convenience init(_ source: ByteSource) {
+    self.init(source, didRead: { _ in })
+  }
+
+  /// A window on the bytes of `source` that tells `didRead` how many bytes it read each time it
+  /// moves.
+  init(_ source: ByteSource, didRead: @escaping (Int) -> Void) {
     self.source = source
+    self.didRead = didRead
   }
 
   deinit {
@@ -76,5 +84,6 @@ package final class ByteWindow {
     loaded = 0..<0
     try source.read(into: UnsafeMutableRawBufferPointer(rebasing: buffer[..<count]), from: start)
     loaded = start..<start + count
+    didRead(count)
   }
 }

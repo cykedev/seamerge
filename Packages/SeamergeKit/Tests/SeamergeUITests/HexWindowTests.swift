@@ -615,7 +615,7 @@ struct HexWindowTests {
     let bytes = BinaryFiles.database(400_000)
     let files = try BinaryFiles.comparison(old: bytes, new: Data(bytes.reversed()))
     let (goesOn, _) = AsyncStream.makeStream(of: Never.self)
-    let pending = PendingHex {
+    let pending = PendingHex { _ in
       for await _ in goesOn {}
       return .failure(.comparisonFailed)
     }
@@ -648,7 +648,7 @@ struct HexWindowTests {
       let controller = try Windows.controller(
         for: try await files.emptySession(keepingLocations: true),
         content: .hex(
-          PendingHex {
+          PendingHex { _ in
             for await _ in goesOn {}
             return outcome
           }, of: files))

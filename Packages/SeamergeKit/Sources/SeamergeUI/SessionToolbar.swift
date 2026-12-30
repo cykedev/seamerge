@@ -85,7 +85,7 @@ final class SessionToolbar: NSObject {
     progressIndicator.style = .spinning
     progressIndicator.controlSize = .small
     progressIndicator.isDisplayedWhenStopped = false
-    countLabel.font = .preferredFont(forTextStyle: .headline)
+    countLabel.font = Self.countFont
     countLabel.textColor = .labelColor
     countView = NSStackView(views: [progressIndicator, countLabel])
     countView.spacing = WindowMetrics.headerSpacing
@@ -125,13 +125,29 @@ final class SessionToolbar: NSObject {
       comment: "Toolbar, and empty panes for VoiceOver: the files are being compared.")
   }
 
+  /// What the toolbar says while the files are being compared, with how far that is in `percent`, if
+  /// the comparison tells it.
+  static func comparingText(percent: Int?) -> String {
+    guard let percent else { return comparingText }
+    return String(
+      localized: "Comparing… \(percent) %", bundle: .module,
+      comment: "Toolbar: how far the comparison of two large files is, such as Comparing… 42 %.")
+  }
+
+  /// The font of the count, and the same with digits of one width for the percents of a
+  /// comparison, which would move the count to and fro as they change.
+  private static let countFont = NSFont.preferredFont(forTextStyle: .headline)
+  private static let percentFont = NSFont.monospacedDigitSystemFont(
+    ofSize: countFont.pointSize, weight: .bold)
+
   /// Shows the state of the window: the count in the middle, which arrows lead anywhere and
   /// whether the button that saves and closes can act, whether a comparison is under way, and
   /// whether that button is the one to press.
   ///
   /// - Parameters:
   ///   - count: The conflicts or changes to count.
-  ///   - isComparing: Whether the files are being compared anew for long enough to say so.
+  ///   - isComparing: Whether the files are being compared for long enough to say so.
+  ///   - percent: How far that comparison is, if it tells it.
   ///   - lineArrangement: How the lines are laid out now.
   ///   - showsImages: Whether the window shows images in place of the lines, which the help tag of
   ///     the single column names.
@@ -142,11 +158,13 @@ final class SessionToolbar: NSObject {
   ///     of the view of images then takes the place of the choice of the arrangement.
   ///   - isValid: Whether a command can act now.
   func update(
-    count: Count, isComparing: Bool, lineArrangement: LineArrangement, showsImages: Bool,
-    showsBytes: Bool, canShow: (LineArrangement) -> Bool, imageView: ImageView?,
+    count: Count, isComparing: Bool, percent: Int?, lineArrangement: LineArrangement,
+    showsImages: Bool, showsBytes: Bool, canShow: (LineArrangement) -> Bool, imageView: ImageView?,
     isValid: (SessionCommand) -> Bool
   ) {
-    countLabel.stringValue = isComparing ? Self.comparingText : Self.countText(count)
+    countLabel.font = isComparing && percent != nil ? Self.percentFont : Self.countFont
+    countLabel.stringValue =
+      isComparing ? Self.comparingText(percent: percent) : Self.countText(count)
     countView.setAccessibilityLabel(countLabel.stringValue)
     if isComparing {
       progressIndicator.startAnimation(nil)

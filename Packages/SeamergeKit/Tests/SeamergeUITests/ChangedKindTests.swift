@@ -138,7 +138,7 @@ struct ChangedKindTests {
     let hasBegun = Mutex(false)
     let controller = try await Windows.controller(
       for: FileCollection(files: [image, text]), settings: .exactImages(),
-      compareBytes: { _, _, _ in
+      compareBytes: { _, _, _, _ in
         hasBegun.withLock { $0 = true }
         for await _ in goesOn {}
         throw CancellationError()
@@ -270,7 +270,7 @@ struct ChangedKindTests {
     let hold = ReadingHold()
     let controller = try await Windows.controller(
       for: FileCollection(files: commit.files), readFile: hold.readFile,
-      compareBytes: { _, _, _ in
+      compareBytes: { _, _, _, _ in
         hasBegun.withLock { $0 = true }
         for await _ in goesOn {}
         throw ByteCompareError.notARegularFile
@@ -320,7 +320,7 @@ struct ChangedKindTests {
     let isWritten = Mutex(true)
     let controller = try await BinaryFiles.window(
       of: files,
-      compareBytes: { old, new, _ in
+      compareBytes: { old, new, _, _ in
         guard !isWritten.withLock(\.self) else { throw ByteCompareError.changedWhileReading }
         return try await ByteComparison.compare(old, new)
       })
@@ -346,7 +346,7 @@ struct ChangedKindTests {
     let attempts = Mutex(0)
     let controller = try await BinaryFiles.window(
       of: files,
-      compareBytes: { old, new, _ in
+      compareBytes: { old, new, _, _ in
         attempts.withLock { $0 += 1 }
         guard !isWritten.withLock(\.self) else { throw ByteCompareError.changedWhileReading }
         return try await ByteComparison.compare(old, new)
@@ -383,7 +383,7 @@ struct ChangedKindTests {
     let files = try BinaryFiles.comparison(old: Data([0, 1]), new: Data([0, 2]))
     let controller = try Windows.controller(
       for: try await files.emptySession(keepingLocations: true),
-      content: .hex(PendingHex { .failure(.filesKeepChanging) }, of: files))
+      content: .hex(PendingHex { _ in .failure(.filesKeepChanging) }, of: files))
     defer { controller.window?.close() }
     await controller.phase.filling?.value
     #expect(controller.phase.unavailable?.reason == .filesKeepChanging)
@@ -404,7 +404,7 @@ struct ChangedKindTests {
     let controller = try await SessionWindowController.openHex(
       old: files.old, new: files.new, mode: .exact, context: SessionContext(),
       undoManager: UndoManager(), settings: .private(),
-      comparing: { _, _, _ in throw ByteCompareError.changedWhileReading })
+      comparing: { _, _, _, _ in throw ByteCompareError.changedWhileReading })
     defer { controller.window?.close() }
 
     #expect(controller.phase.unavailable?.reason == .filesKeepChanging)
@@ -419,7 +419,7 @@ struct ChangedKindTests {
     let (goesOn, end) = AsyncStream.makeStream(of: Never.self)
     let controller = try await BinaryFiles.window(
       of: files,
-      compareBytes: { old, new, _ in
+      compareBytes: { old, new, _, _ in
         for await _ in goesOn {}
         return try await ByteComparison.compare(old, new)
       })
@@ -448,7 +448,7 @@ struct ChangedKindTests {
     let controller = try Windows.controller(
       for: try await comparison.emptySession(keepingLocations: true),
       content: .images(try await SampleImages.sides(old: old, new: new)),
-      compareBytes: { _, _, _ in
+      compareBytes: { _, _, _, _ in
         state.withLock { $0.hasBegun = true }
         for await _ in goesOn {}
         state.withLock { $0.wasCancelled = Task.isCancelled }

@@ -8,7 +8,7 @@ import os
 
 /// The comparison of the first file of a collection, which a window that opens without its lines
 /// waits for; `nil` if the file cannot even be shown as a file that cannot be compared.
-typealias PendingFile = Task<CollectedComparison?, Never>
+typealias PendingFile = RunningComparison<CollectedComparison?>
 
 /// What a window of a collection opens with: the files it names in its headers, without their
 /// lines, and the comparison of its first file, while it runs.
@@ -97,9 +97,10 @@ extension SessionWindowController {
     // The engine runs to its end even once the window shows another file or closed, since it
     // cannot stop midway; the window keeps what it finds, or drops it once closed. A comparison
     // of bytes ends then.
-    let comparison = PendingFile.detached(priority: .userInitiated) {
+    let comparison = PendingFile { report in
       do {
-        return try await CollectedComparison(old: file.old, new: file.new, options: options)
+        return try await CollectedComparison(
+          old: file.old, new: file.new, options: options, reporting: report)
       } catch is CancellationError {
         return nil
       } catch {
@@ -123,7 +124,7 @@ extension SessionWindowController {
   /// shows if the comparison is there within `wait` seconds.
   func fillIfReady(_ opening: CollectionOpening, within wait: TimeInterval) async {
     guard let comparison = opening.comparison, wait > 0,
-      await Self.outcome(of: comparison, within: wait) != nil
+      await Self.outcome(of: comparison.task, within: wait) != nil
     else { return }
     await phase.filling?.value
   }
@@ -205,7 +206,7 @@ extension SessionWindowController {
       await self?.readAhead(after: file)
     }
     if let filling {
-      beginWaiting(filling: filling)
+      beginWaiting(filling: filling, following: comparison?.percents)
     }
   }
 
@@ -214,9 +215,9 @@ extension SessionWindowController {
   /// cancelled.
   private func readying(
     _ file: CollectedFile, comparing comparison: PendingFile?
-  ) -> Task<ReadyFile?, Never> {
+  ) -> RunningComparison<ReadyFile?> {
     let generation = collectionNavigator?.diskGeneration
-    return Task { [weak self] in
+    return RunningComparison { @MainActor [weak self] report in
       let collected: CollectedComparison?
       if let comparison {
         collected = await comparison.value
@@ -224,7 +225,7 @@ extension SessionWindowController {
           collectionNavigator?.keep(collected, of: file, readIn: generation)
         }
       } else {
-        collected = await self?.collectedComparison(of: file)
+        collected = await self?.collectedComparison(of: file, reporting: report)
       }
       guard let self, let collected, !Task.isCancelled, !hasFinished else { return nil }
       return ReadyFile(
@@ -235,8 +236,8 @@ extension SessionWindowController {
   /// Shows `file` once `ready` has it: at once if that is within ``fileWait``, otherwise after
   /// waiting for it with the headers of the file and empty panes; a file that cannot be shown
   /// says so below its headers either way.
-  private func show(from ready: Task<ReadyFile?, Never>, of file: CollectedFile) async {
-    if fileWait > 0, let outcome = await Self.outcome(of: ready, within: fileWait),
+  private func show(from ready: RunningComparison<ReadyFile?>, of file: CollectedFile) async {
+    if fileWait > 0, let outcome = await Self.outcome(of: ready.task, within: fileWait),
       let made = outcome
     {
       await show(made, of: file, from: ready)
@@ -244,14 +245,14 @@ extension SessionWindowController {
     }
     guard await showWithoutLines(file), !ready.isCancelled else { return }
     let filling = fill(from: ready, of: file)
-    beginWaiting(filling: filling)
+    beginWaiting(filling: filling, following: ready.percents)
     await filling.value
   }
 
   /// Fills the panes, which wait with the headers of `file`, once `ready` has it.
-  private func fill(from ready: Task<ReadyFile?, Never>, of file: CollectedFile) -> Task<
-    Void, Never
-  > {
+  private func fill(
+    from ready: RunningComparison<ReadyFile?>, of file: CollectedFile
+  ) -> Task<Void, Never> {
     Task { [weak self] in
       await self?.show(await ready.value, of: file, from: ready)
     }
@@ -261,7 +262,7 @@ extension SessionWindowController {
   /// now, which may have changed since, as the headers of the file showed meanwhile; shows
   /// nothing once the window shows another file or closed.
   private func show(
-    _ outcome: ReadyFile?, of file: CollectedFile, from ready: Task<ReadyFile?, Never>
+    _ outcome: ReadyFile?, of file: CollectedFile, from ready: RunningComparison<ReadyFile?>
   ) async {
     var outcome = outcome
     if let made = outcome, made.prepared.setup != presentation.setup {
@@ -646,9 +647,13 @@ extension SessionWindowController {
 
   /// The comparison of `file` as the window compares its files, from those read already or read
   /// now; `nil` if it cannot even be shown as a file that cannot be compared.
-  private func collectedComparison(of file: CollectedFile) async -> CollectedComparison? {
+  ///
+  /// `report` hears the percents of the work that is done, as far as they can be told.
+  private func collectedComparison(
+    of file: CollectedFile, reporting report: @escaping @Sendable (Int) -> Void
+  ) async -> CollectedComparison? {
     guard let collectionNavigator else { return nil }
-    return await readFile(collectionNavigator, file, readingOptions)
+    return await readFile(collectionNavigator, file, readingOptions, report)
   }
 
   /// Reads the file after `file` in the list ahead as the window compares its files.

@@ -51,8 +51,9 @@ extension SessionWindowController {
   ///
   /// Tells whether the window shows anything new. It does not if it is to show something else
   /// meanwhile, if it closes or if it reads the files once more, each of which ends the reading, nor
-  /// if the files cannot be compared for the same reason as before.
-  func readFilesAnew() async -> Bool {
+  /// if the files cannot be compared for the same reason as before. With `announcesComparing`,
+  /// VoiceOver hears that the files are being compared once that takes a moment, as after a command.
+  func readFilesAnew(announcesComparing: Bool = false) async -> Bool {
     guard let files = filesInPlaceOfTheLines else { return false }
     let file = collectedFileInView
     collectionNavigator?.shownFileChangedOnDisk()
@@ -61,10 +62,12 @@ extension SessionWindowController {
     }
     let generation = collectionNavigator?.diskGeneration
     endReadingAnew()
-    let reading = Task { [readingOptions, compareBytes] () -> CollectedComparison? in
+    let reading = RunningComparison<CollectedComparison?> {
+      [readingOptions, compareBytes] report in
       do {
         return try await CollectedComparison(
-          old: files.old, new: files.new, options: readingOptions, comparingBytesWith: compareBytes)
+          old: files.old, new: files.new, options: readingOptions, comparingBytesWith: compareBytes,
+          reporting: report)
       } catch is CancellationError {
         return nil
       } catch {
@@ -73,18 +76,24 @@ extension SessionWindowController {
       }
     }
     readingAnew = reading
-    comparisonProgress.begin(after: ComparisonProgress.comparingAnewDelay) { [weak self] in
-      self?.stateDidChange()
+    comparisonProgress.begin(
+      after: ComparisonProgress.comparingAnewDelay, following: reading.percents
+    ) { [weak self] in
+      guard let self else { return }
+      stateDidChange()
+      if announcesComparing {
+        presentation.announce(SessionToolbar.comparingText)
+      }
     }
     guard let read = await reading.value else {
-      if readingAnew == reading {
+      if readingAnew?.task == reading.task {
         endReadingAnew()
         stateDidChange()
       }
       return false
     }
     let lines = await presentation.prepareLoaded(read.session)
-    guard readingAnew == reading else { return false }
+    guard readingAnew?.task == reading.task else { return false }
     endReadingAnew()
     if let collectionNavigator, let file, let generation {
       collectionNavigator.keep(read, of: file, readIn: generation)

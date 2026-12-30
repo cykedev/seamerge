@@ -45,7 +45,11 @@ extension BlockAnchor {
   /// At most `limit` anchors are kept, which bounds the memory for them where a large file is put
   /// together anew from small blocks. A full list lets go of its shorter ones, since a long stretch
   /// may still follow; the places of those let go lie in the gaps that are aligned next.
-  static func anchors(in gap: ByteGap, of pair: BytePair, limit: Int) throws -> [BlockAnchor] {
+  ///
+  /// The search is the `part` of the whole work that the progress of `pair` tells.
+  static func anchors(
+    in gap: ByteGap, of pair: BytePair, limit: Int, part: Range<Double>
+  ) throws -> [BlockAnchor] {
     var blockLength = shortestBlock
     while gap.old.count / blockLength > BlockIndex.maximumCount {
       blockLength *= 2
@@ -54,6 +58,7 @@ extension BlockAnchor {
     let isDense = gap.old.count <= longestGapOfDenseBlocks
     let blockDistance = isDense ? 1 : blockLength
     let rollingHash = RollingHash(blockLength: blockLength)
+    pair.meter.begin(part.part(from: 0, to: 0.2), reading: gap.old.count)
     let index = try blockIndex(
       of: gap.old, blockDistance: blockDistance, hashedBy: rollingHash, in: pair.oldWalk)
     var placeCounts = [UInt8](
@@ -73,6 +78,7 @@ extension BlockAnchor {
       return BlockAnchor(old: old - lead, new: new - lead, count: lead + count, lead: lead)
     }
 
+    pair.meter.begin(part.part(from: 0.2, to: 1), reading: gap.new.count)
     var anchors: [BlockAnchor] = []
     var covered = gap.new.lowerBound
     var start = covered

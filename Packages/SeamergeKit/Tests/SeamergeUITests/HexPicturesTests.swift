@@ -131,7 +131,7 @@ struct HexPicturesTests {
         changes: changes, oldCount: 1_200_000_000, newCount: 1_200_000_000, alignment: .offset,
         joinsNearbyChanges: false))
     try await picture(
-      PendingHex { .success(sides) }, look: look, named: "hex-too-large-\(look.name)")
+      PendingHex { _ in .success(sides) }, look: look, named: "hex-too-large-\(look.name)")
   }
 
   /// Compares the bytes of the window of `controller` as `command` says, and waits for them.
@@ -142,6 +142,58 @@ struct HexPicturesTests {
     controller.tryToPerform(command.action, with: nil)
     try await Polling.until({ controller.phase.hex !== hex }, remaining: "the bytes")
     controller.window?.contentView?.layoutSubtreeIfNeeded()
+  }
+
+  /// Two large files: the window while it waits for their comparison, and while it compares them
+  /// anew.
+  @Test(arguments: Look.all)
+  func progressIsPictured(look: Look) async throws {
+    let opening = PendingHex { report in
+      report(42)
+      await Self.waitUntilCancelled()
+      return .failure(.comparisonFailed)
+    }
+    let comparingAnew: HexSides.Comparing = { _, _, _, report in
+      report(42)
+      await Self.waitUntilCancelled()
+      throw CancellationError()
+    }
+    func untilThePercentsShow(in controller: SessionWindowController) async throws {
+      try await Polling.until(
+        { controller.showsComparisonProgress && controller.comparisonProgress.percent == 42 },
+        remaining: "the percents")
+    }
+
+    try await picture(
+      opening, look: look, named: "hex-comparing-1-opening-\(look.name)", waitsForBytes: false,
+      prepare: untilThePercentsShow)
+    let bytes = Sample.firmware.bytes
+    let controller = try await BinaryFiles.window(
+      of: try BinaryFiles.comparison(
+        old: bytes.old, new: bytes.new, label: Sample.firmware.label),
+      context: Self.context(of: .firmware), options: Self.options(DisplayOptions(), in: look),
+      compareBytes: comparingAnew)
+    try await draw(
+      controller, look: look, size: CGSize(width: 1280, height: 640),
+      named: "hex-comparing-2-anew-\(look.name)"
+    ) { controller in
+      controller.compareByOffset(nil)
+      try await untilThePercentsShow(in: controller)
+    }
+  }
+
+  /// Returns once the task is cancelled, as a comparison without end.
+  private nonisolated static func waitUntilCancelled() async {
+    let (never, end) = AsyncStream.makeStream(of: Never.self)
+    for await _ in never {}
+    end.finish()
+  }
+
+  @Test(arguments: [Look.light, .dark])
+  func fileThatKeepsChangingIsPictured(look: Look) async throws {
+    try await picture(
+      PendingHex { _ in .failure(.filesKeepChanging) }, look: look,
+      named: "hex-keeps-changing-\(look.name)")
   }
 
   /// Another app writes to the file on the right, whose rows stay empty until it is at rest.
@@ -182,9 +234,12 @@ struct HexPicturesTests {
     try await draw(controller, look: look, size: size, named: name, prepare: prepare)
   }
 
-  /// Draws the window of the firmware in `look` that waits for `comparison`, once it is there.
+  /// Draws the window of the firmware in `look` that waits for `comparison`, once that is there
+  /// unless `waitsForBytes` says otherwise, after `prepare`.
   private func picture(
-    _ comparison: PendingHex, look: Look, named name: String
+    _ comparison: PendingHex, look: Look, named name: String,
+    waitsForBytes: Bool = true,
+    prepare: @MainActor (SessionWindowController) async throws -> Void = { _ in }
   ) async throws {
     let bytes = Sample.firmware.bytes
     let files = try BinaryFiles.comparison(
@@ -193,8 +248,12 @@ struct HexPicturesTests {
       for: try await files.emptySession(keepingLocations: true),
       content: .hex(comparison, of: files), context: Self.context(of: .firmware),
       options: Self.options(DisplayOptions(), in: look))
-    await controller.phase.filling?.value
-    try await draw(controller, look: look, size: CGSize(width: 1280, height: 640), named: name)
+    if waitsForBytes {
+      await controller.phase.filling?.value
+    }
+    try await draw(
+      controller, look: look, size: CGSize(width: 1280, height: 640), named: name,
+      prepare: prepare)
   }
 
   private static func context(of sample: Sample) -> SessionContext {
@@ -216,7 +275,7 @@ struct HexPicturesTests {
   /// `prepare`.
   private func draw(
     _ controller: SessionWindowController, look: Look, size: CGSize?, named name: String,
-    prepare: @MainActor (SessionWindowController) async throws -> Void = { _ in }
+    prepare: @MainActor (SessionWindowController) async throws -> Void
   ) async throws {
     let window = try #require(controller.window)
     defer { window.close() }

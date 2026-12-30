@@ -59,8 +59,8 @@ struct SessionWindowEnvironment {
 
   /// Gets the comparison of a file of a collection that the window is about to show from the
   /// navigator of the collection, which has read the file already or reads it now.
-  var readFile: CollectionNavigator.Reading = { navigator, file, options in
-    await navigator.comparison(of: file, options: options)
+  var readFile: CollectionNavigator.Reading = { navigator, file, options, report in
+    await navigator.comparison(of: file, options: options, reporting: report)
   }
 
   /// Tells whether a file of a collection holds a match, as the search through the files of the

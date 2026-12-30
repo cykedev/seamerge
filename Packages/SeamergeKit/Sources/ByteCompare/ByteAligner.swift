@@ -15,9 +15,16 @@ struct ByteAligner {
   /// So few bytes that a single shift leaves unequal are not worth more shifts.
   private static let fewestBytesWorthAShift = 2 * BlockAnchor.shortestBlock
 
+  /// How much of the work on a gap is done once it is divided, as far as anyone can tell before:
+  /// the gaps that are left are mostly short.
+  private static let shareBeforeDivision = 0.9
+
   private let pair: BytePair
   private let anchorLimit: Int
   private var list: ByteChangeList
+
+  /// How much of the whole work is done once the first gap is divided.
+  private var shareBeforeGapsLeft = 1.0
 
   /// Aligns the bytes of `pair` within the numbers of changes and anchors that `limits` allow.
   init(_ pair: BytePair, limits: ByteComparison.Limits) {
@@ -32,7 +39,11 @@ struct ByteAligner {
     var gaps = [ByteGap(old: 0..<pair.old.count, new: 0..<pair.new.count)]
     while let gap = gaps.popLast() {
       try Task.checkCancellation()
-      gaps += try gapsLeft(in: withoutEqualEnds(gap)).reversed()
+      let part = part(of: gap)
+      pair.meter.begin(part, reading: 2 * gap.commonCount)
+      let rest = try withoutEqualEnds(gap)
+      let settledShare = 1 - Double(rest.commonCount) / Double(max(gap.commonCount, 1))
+      gaps += try gapsLeft(in: rest, part: part.part(from: settledShare, to: 1)).reversed()
     }
     list.joinToLimit()
     return list
@@ -42,10 +53,24 @@ struct ByteAligner {
   mutating func changesByOffset() throws -> ByteChangeList {
     let whole = ByteGap(old: 0..<pair.old.count, new: 0..<pair.new.count)
     let parts = whole.divided(leading: whole.commonCount, trailing: 0)
-    try addChanges(ofEven: withoutEqualEnds(parts.leading))
+    pair.meter.begin(0..<1, reading: 2 * whole.commonCount)
+    let rest = try withoutEqualEnds(parts.leading)
+    let settledShare = 1 - Double(rest.commonCount) / Double(max(whole.commonCount, 1))
+    pair.meter.begin(settledShare..<1, reading: 2 * rest.commonCount)
+    try addChanges(ofEven: rest)
     list.add(parts.middle.change)
     list.joinToLimit()
     return list
+  }
+
+  /// The part of the whole work that `gap` is: all of it for the first one; those that it leaves
+  /// share the rest by where they lie, since they are aligned in their order.
+  private func part(of gap: ByteGap) -> Range<Double> {
+    guard gap.depth > 0 else { return 0..<1 }
+    let count = Double(pair.old.count + pair.new.count)
+    return (shareBeforeGapsLeft..<1).part(
+      from: Double(gap.old.lowerBound + gap.new.lowerBound) / count,
+      to: Double(gap.old.upperBound + gap.new.upperBound) / count)
   }
 
   /// `gap` without the bytes that both files begin and end with in it.
@@ -62,18 +87,23 @@ struct ByteAligner {
     return gap
   }
 
-  /// Aligns `gap` one step further: adds the changes that are certain now, or gives the gaps that
-  /// are left to align, in their order.
-  private mutating func gapsLeft(in gap: ByteGap) throws -> [ByteGap] {
+  /// Aligns `gap`, which is the `part` of the whole work, one step further: adds the changes that
+  /// are certain now, or gives the gaps that are left to align, in their order.
+  private mutating func gapsLeft(in gap: ByteGap, part: Range<Double>) throws -> [ByteGap] {
     guard gap.commonCount >= BlockAnchor.shortestBlock else {
       list.add(gap.change)
       return []
     }
+    let before = part.part(from: 0, to: Self.shareBeforeDivision)
+    if gap.depth == 0 { shareBeforeGapsLeft = before.upperBound }
+    pair.meter.begin(
+      before.part(from: 0, to: 0.1), reading: (gap.isEven ? 2 : 4) * gap.commonCount)
     let shift = try SingleShift(in: gap, of: pair)
     let isLastDivision = gap.depth >= Self.maximumDepth
     if !isLastDivision, gap.commonCount - shift.equalCount > Self.fewestBytesWorthAShift {
       let chain = try AnchorChain(
-        of: BlockAnchor.anchors(in: gap, of: pair, limit: anchorLimit))
+        of: BlockAnchor.anchors(
+          in: gap, of: pair, limit: anchorLimit, part: before.part(from: 0.1, to: 1)))
       if chain.equalCount > shift.equalCount {
         return Self.gaps(between: chain.anchors, in: gap)
       }

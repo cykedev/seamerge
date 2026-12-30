@@ -34,8 +34,8 @@ struct BlockAnchorTests {
     let mixed = stretches.shuffled(using: &random)
     let (pair, gap) = Self.whole(mixed.flatMap(\.self), mixed.reversed().flatMap(\.self))
 
-    #expect(try BlockAnchor.anchors(in: gap, of: pair, limit: .max).count == 40)
-    let anchors = try BlockAnchor.anchors(in: gap, of: pair, limit: limit)
+    #expect(try BlockAnchor.anchors(in: gap, of: pair, limit: .max, part: 0..<1).count == 40)
+    let anchors = try BlockAnchor.anchors(in: gap, of: pair, limit: limit, part: 0..<1)
 
     #expect(anchors.count <= limit)
     #expect(anchors.map(\.new) == anchors.map(\.new).sorted())
@@ -64,7 +64,7 @@ struct BlockAnchorTests {
       }
       #expect(throws: CancellationError.self) { try pair.forEachEqualStretch(in: gap) { _ in } }
       #expect(throws: CancellationError.self) {
-        try BlockAnchor.anchors(in: gap, of: pair, limit: .max)
+        try BlockAnchor.anchors(in: gap, of: pair, limit: .max, part: 0..<1)
       }
       let anchor = BlockAnchor(old: 0, new: 0, count: 16, lead: 0)
       #expect(throws: CancellationError.self) { try AnchorChain(of: [anchor, anchor]) }
@@ -77,7 +77,7 @@ struct BlockAnchorTests {
 
   private func anchors(from old: [UInt8], to new: [UInt8]) throws -> [BlockAnchor] {
     let (pair, gap) = Self.whole(old, new)
-    return try BlockAnchor.anchors(in: gap, of: pair, limit: .max)
+    return try BlockAnchor.anchors(in: gap, of: pair, limit: .max, part: 0..<1)
   }
 
   /// The files `old` and `new`, and the gap that covers both as a whole.

@@ -1131,6 +1131,9 @@
     "Comparing…" : {
       "comment" : "Toolbar, and empty panes for VoiceOver: the files are being compared.\nWindow of two folders: no file is shown yet while the folders are compared."
     },
+    "Comparing… %lld %%" : {
+      "comment" : "Toolbar: how far the comparison of two large files is, such as Comparing… 42 %."
+    },
     "Comparison" : {
       "comment" : "Keyboard Shortcuts: the shortcuts of a comparison of two files.\nThe choice of the comparison mode: a toolbar item and the pop-up button of the footer.\nWelcome window: the kind of a recent comparison of two files."
     },

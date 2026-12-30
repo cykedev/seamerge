@@ -331,7 +331,7 @@ sanitize() {
       run_sanitized --part panes thread "$1" --filter '^PaneKitTests\.PaneSearch' --no-parallel
       run_sanitized --part sessions thread "$1" --filter '^SessionServiceTests\.' --no-parallel
       run_sanitized --part windows thread "$1" --no-parallel \
-        --filter '^SeamergeUITests\.(CollectionSearch|HexSides|HexWindow|PatchExport|SaveSequence|SessionLoading)Tests'
+        --filter '^SeamergeUITests\.(ChangedKind|CollectionSearch|HexProgress|HexSides|HexWindow|PatchExport|SaveSequence|SessionLoading)Tests'
       ;;
   esac
 }

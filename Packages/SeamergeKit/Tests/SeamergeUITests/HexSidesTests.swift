@@ -66,7 +66,7 @@ struct HexSidesTests {
     let url = files.new.url
     let attempts = Mutex(0)
 
-    let sides = try await HexSides.read(old: files.old, new: files.new) { old, new, _ in
+    let sides = try await HexSides.read(old: files.old, new: files.new) { old, new, _, _ in
       let attempt = attempts.withLock {
         $0 += 1
         return $0
@@ -86,7 +86,7 @@ struct HexSidesTests {
     let url = files.new.url
 
     await #expect(throws: SessionLoadingError.filesKeepChanging) {
-      _ = try await HexSides.read(old: files.old, new: files.new) { old, new, _ in
+      _ = try await HexSides.read(old: files.old, new: files.new) { old, new, _, _ in
         try Self.append(Data([3]), to: url)
         return try await ByteComparison.compare(old, new)
       }
@@ -97,6 +97,20 @@ struct HexSidesTests {
       unavailable.message(in: SessionContext())
         == "Another app keeps writing to the file. Seamerge compares it again once that app is done."
     )
+  }
+
+  /// Whoever waits learns at once that bytes are compared, then how far that is.
+  @Test func readingTellsItsProgressFromTheStart() async throws {
+    let bytes = BinaryFiles.database(400_000)
+    let files = try BinaryFiles.comparison(old: bytes, new: Data(bytes.reversed()))
+    let percents = Mutex<[Int]>([])
+
+    _ = try await HexSides.read(
+      old: files.old, new: files.new,
+      reporting: { percent in percents.withLock { $0.append(percent) } })
+
+    let told = percents.withLock(\.self)
+    #expect(told.first == 0 && told.count > 3 && told == told.sorted())
   }
 
   @Test func fileThatIsGoneCannotBeRead() async throws {

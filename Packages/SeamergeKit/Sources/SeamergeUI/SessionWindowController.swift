@@ -155,7 +155,7 @@ public final class SessionWindowController: NSWindowController {
 
   /// The reading of files that are not text anew, while it runs, as after one of them changed on
   /// disk.
-  var readingAnew: Task<CollectedComparison?, Never>?
+  var readingAnew: RunningComparison<CollectedComparison?>?
 
   /// How the bytes of the files of the window line up that are neither text nor images.
   var byteAlignment = ByteAlignment.insertedBytes
@@ -523,6 +523,7 @@ public final class SessionWindowController: NSWindowController {
       workKeeper?.keepWork(of: session.inputs)
     }
     comparisonSwitcher.delegate = self
+    comparisonProgress.percentDidChange = { [weak self] in self?.stateDidChange() }
     changedSides.delegate = self
     // The delegate comes first: the window asks it for its undo manager once and keeps the
     // answer.
@@ -597,8 +598,9 @@ public final class SessionWindowController: NSWindowController {
     updateCopyControls()
     toolbar.update(
       count: toolbarCount, isComparing: showsComparisonProgress,
+      percent: comparisonProgress.percent,
       lineArrangement: presentation.lineArrangement, showsImages: phase.images != nil,
-      showsBytes: phase.hex != nil,
+      showsBytes: showsOrAwaitsBytes,
       canShow: canShow, imageView: shownImageView,
       isValid: canPerform)
     window?.isDocumentEdited = hasUnsavedChanges

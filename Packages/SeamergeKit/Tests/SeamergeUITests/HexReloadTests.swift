@@ -337,7 +337,7 @@ struct HexReloadTests {
     let attempts = Mutex(0)
     let controller = try await BinaryFiles.window(
       of: files,
-      compareBytes: { _, _, _ in
+      compareBytes: { _, _, _, _ in
         attempts.withLock { $0 += 1 }
         throw ByteCompareError.changedWhileReading
       }, pauseBetweenLooks: { try await quiet.wait() })
@@ -426,7 +426,7 @@ struct HexReloadTests {
     let wasCancelled = Mutex(false)
     let controller = try await Windows.controller(
       for: FileCollection(files: commit.files),
-      compareBytes: { _, _, _ in
+      compareBytes: { _, _, _, _ in
         for await _ in goesOn {}
         wasCancelled.withLock { $0 = Task.isCancelled }
         throw CancellationError()

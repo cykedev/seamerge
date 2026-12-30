@@ -28,10 +28,10 @@ extension SessionWindowController {
     let footer = content.footer
     guard footer.superview != nil, !footer.isHidden else { return }
     let mode =
-      phase.hex == nil
-      ? SessionFooterView.modeCommands.first { $0.comparisonMode == comparisonOptions.mode }
+      showsOrAwaitsBytes
+      ? shownByteAlignment == .offset ? .compareByOffset : .alignInsertedBytes
+      : SessionFooterView.modeCommands.first { $0.comparisonMode == comparisonOptions.mode }
         ?? .compareExactly
-      : shownByteAlignment == .offset ? .compareByOffset : .alignInsertedBytes
     var toggles: [FooterToggle: SessionFooterView.State.Toggle] = [:]
     for toggle in footer.toggles {
       let state = footerState(of: toggle)
@@ -42,7 +42,7 @@ extension SessionWindowController {
     footer.show(
       SessionFooterView.State(
         mode: mode,
-        canChangeMode: canPerform(phase.hex == nil ? .compareExactly : .compareByOffset),
+        canChangeMode: canPerform(showsOrAwaitsBytes ? .compareByOffset : .compareExactly),
         imageTolerance: canChangeTolerance(by: .compareExactPixels) ? imageDisplay.tolerance : nil,
         imageZoom: phase.images?.percentOfActualSize(focused: focusedImageSide?.view),
         imageSpotlight: canPerform(.toggleChangeSpotlight) ? imageDisplay.showsSpotlight : nil,
@@ -53,8 +53,8 @@ extension SessionWindowController {
         automaticTitle: SyntaxChoice.automatic.title(detected: detectedLanguage),
         canChooseSyntax: canChooseSyntax,
         showsSingleColumn: presentation.lineArrangement == .singleColumn,
-        hidden: phase.hex.map { .bytes($0.hiddenByteCount) }
-          ?? .lines(presentation.hiddenLineCount)))
+        hidden: showsOrAwaitsBytes
+          ? .bytes(phase.hex?.hiddenByteCount ?? 0) : .lines(presentation.hiddenLineCount)))
   }
 
   /// The state of `toggle`, as the main menu shows it with a checkmark or a title.

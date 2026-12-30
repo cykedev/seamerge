@@ -122,7 +122,8 @@ enum BinaryFiles {
     let (old, new) = (comparison.old, comparison.new)
     let controller = try Windows.controller(
       for: try await comparison.emptySession(keepingLocations: true),
-      content: .hex(PendingHex { await HexSides.reading(old: old, new: new) }, of: comparison),
+      content: .hex(
+        PendingHex { await HexSides.reading(old: old, new: new, reporting: $0) }, of: comparison),
       context: context, options: options, settings: settings, compareBytes: compareBytes,
       pauseBetweenLooks: pauseBetweenLooks, window: window)
     await controller.phase.filling?.value

@@ -251,8 +251,9 @@ extension SessionWindowController {
   /// `filling` gets the lines ready; once that has taken a moment, the toolbar says so too.
   ///
   /// The window takes no command of the lines until ``endWaiting()``. A wait that begins while
-  /// another goes on takes its place.
-  func beginWaiting(filling: Task<Void, Never>) {
+  /// another goes on takes its place. Where `percents` tell how far the comparison is, the toolbar
+  /// says that as well.
+  func beginWaiting(filling: Task<Void, Never>, following percents: AsyncStream<Int>? = nil) {
     for pane in presentation.allPanes {
       pane.documentView.setAccessibilityPlaceholderValue(SessionToolbar.comparingText)
     }
@@ -263,8 +264,8 @@ extension SessionWindowController {
       layout.show(header)
     }
     phase = .loading(filling)
-    comparisonProgress.begin(after: ComparisonProgress.waitingDelay) { [weak self] in
-      self?.stateDidChange()
+    comparisonProgress.begin(after: ComparisonProgress.waitingDelay, following: percents) {
+      [weak self] in self?.stateDidChange()
     }
     sessionDidChange()
   }

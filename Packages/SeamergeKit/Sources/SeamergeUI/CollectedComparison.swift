@@ -37,13 +37,15 @@ struct CollectedComparison {
 
   /// Reads `old` and `new` and compares them as `options` say: their text, or as images, or else
   /// their bytes with `compareBytes`; files that cannot be compared get an empty comparison that
-  /// names them, and the reason.
+  /// names them, and the reason. `report` hears the percents that a comparison of bytes has done;
+  /// any other cannot tell.
   ///
   /// - Throws: ``SessionLoadingError/comparisonFailed`` if not even the empty comparison can be
   ///   made, or `CancellationError` if the task is cancelled while it compares bytes.
   init(
     old: SessionFile, new: SessionFile, options: ReadingOptions,
-    comparingBytesWith compareBytes: @escaping HexSides.Comparing = HexSides.standardComparing
+    comparingBytesWith compareBytes: @escaping HexSides.Comparing = HexSides.standardComparing,
+    reporting report: @escaping @Sendable (Int) -> Void = { _ in }
   ) async throws {
     readSince = Date()
     do {
@@ -62,7 +64,8 @@ struct CollectedComparison {
       guard images == nil else { return }
       do {
         hex = try await HexSides.read(
-          old: old, new: new, alignment: options.byteAlignment, comparing: compareBytes)
+          old: old, new: new, alignment: options.byteAlignment, comparing: compareBytes,
+          reporting: report)
       } catch let reason as SessionLoadingError {
         self.unavailable = UnavailableComparison(old: old, new: new, reason: reason)
       }

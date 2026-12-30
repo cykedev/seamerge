@@ -187,7 +187,7 @@ struct HexAlignmentTests {
         newCount: 1_000_000_001, alignment: .offset, joinsNearbyChanges: false))
     let controller = try Windows.controller(
       for: try await files.emptySession(keepingLocations: true),
-      content: .hex(PendingHex { .success(sides) }, of: files))
+      content: .hex(PendingHex { _ in .success(sides) }, of: files))
     defer { controller.window?.close() }
     await controller.phase.filling?.value
     let hex = try #require(controller.phase.hex)
@@ -207,7 +207,7 @@ struct HexAlignmentTests {
   @Test func wayBackEndsTheComparisonThatRuns() async throws {
     let (goesOn, _) = AsyncStream.makeStream(of: Never.self)
     let wasCancelled = Mutex(false)
-    let controller = try await firmware { _, _, _ in
+    let controller = try await firmware { _, _, _, _ in
       for await _ in goesOn {}
       wasCancelled.withLock { $0 = Task.isCancelled }
       throw CancellationError()
@@ -235,7 +235,7 @@ struct HexAlignmentTests {
   /// Two choices in one go are the last one: the bytes that never changed are not compared anew.
   @Test func choicesInOneGoAreTheLastOne() async throws {
     let attempts = Mutex(0)
-    let controller = try await firmware { _, _, _ in
+    let controller = try await firmware { _, _, _, _ in
       attempts.withLock { $0 += 1 }
       throw CancellationError()
     }

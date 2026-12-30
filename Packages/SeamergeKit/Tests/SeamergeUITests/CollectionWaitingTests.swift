@@ -27,7 +27,7 @@ import Testing
     let (go, continuation) = AsyncStream.makeStream(of: Void.self)
     let opening = try await SessionWindowController.opening(collection, settings: settings)
     let comparison = try #require(opening.comparison)
-    let held = PendingFile {
+    let held = PendingFile { _ in
       var iterator = go.makeAsyncIterator()
       await iterator.next()
       guard !failing else { return nil }

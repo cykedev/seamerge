@@ -19,13 +19,21 @@ final class BytePair {
   let oldWalk: ByteWindow
   let newWalk: ByteWindow
 
-  init(old: ByteSource, new: ByteSource) {
+  /// Counts the bytes that all four windows read.
+  let meter: ProgressMeter
+
+  /// The bytes of `old` and `new`, whose comparison calls `report` with each percent it reaches.
+  init(
+    old: ByteSource, new: ByteSource, reporting report: @escaping @Sendable (Int) -> Void = { _ in }
+  ) {
     self.old = old
     self.new = new
-    oldPlace = ByteWindow(old)
-    newPlace = ByteWindow(new)
-    oldWalk = ByteWindow(old)
-    newWalk = ByteWindow(new)
+    let meter = ProgressMeter(report)
+    self.meter = meter
+    oldPlace = ByteWindow(old, didRead: meter.didRead)
+    newPlace = ByteWindow(new, didRead: meter.didRead)
+    oldWalk = ByteWindow(old, didRead: meter.didRead)
+    newWalk = ByteWindow(new, didRead: meter.didRead)
   }
 
   /// How many bytes from `oldStart` and `newStart` on are the same, at most `limit`.

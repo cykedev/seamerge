@@ -6,7 +6,7 @@ import PaneKit
 
 /// The comparison of the bytes of two files that a window waits for with the headers of the files
 /// above empty panes.
-typealias PendingHex = Task<Result<HexSides, SessionLoadingError>, Never>
+typealias PendingHex = RunningComparison<Result<HexSides, SessionLoadingError>>
 
 extension SessionWindowController {
   /// The commands that have an effect while the window shows bytes, as far as their requirements
@@ -38,15 +38,15 @@ extension SessionWindowController {
   ) async throws(SessionLoadingError) -> SessionWindowController {
     let files = UnavailableComparison(old: old, new: new, reason: .binaryFile(new.url))
     let readSince = Date()
-    let comparison = PendingHex.detached(priority: .userInitiated) {
-      await HexSides.reading(old: old, new: new, comparing: compareBytes)
+    let comparison = PendingHex { report in
+      await HexSides.reading(old: old, new: new, comparing: compareBytes, reporting: report)
     }
     let controller = SessionWindowController(
       session: try await files.emptySession(keepingLocations: true, mode: mode),
       content: .hex(comparison, of: files), context: context, undoManager: undoManager,
       settings: settings, environment: .standard)
     controller.diskWatch.lookIfModified(since: readSince)
-    if let outcome = await outcome(of: comparison, within: comparisonWait) {
+    if let outcome = await outcome(of: comparison.task, within: comparisonWait) {
       // The window of files that cannot be read does not show; the caller tells why. That of a file
       // that another app keeps writing to does, since it compares the file once that is at rest.
       if case .failure(let reason) = outcome, reason != .filesKeepChanging {
@@ -68,7 +68,7 @@ extension SessionWindowController {
           comparison.cancel()
         }
         self?.fill(with: outcome, of: files)
-      })
+      }, following: comparison.percents)
   }
 
   /// Shows the bytes of `files` as `outcome` compared them, from the first change, or why they
@@ -191,7 +191,9 @@ extension SessionWindowController {
     }
     Task {
       // Another choice may have come before the task began.
-      guard byteAlignment == alignment, await readFilesAnew() else { return }
+      guard byteAlignment == alignment, await readFilesAnew(announcesComparing: true) else {
+        return
+      }
       if phase.hex == nil {
         announceComparedFiles()
       } else {
@@ -199,6 +201,12 @@ extension SessionWindowController {
       }
     }
     stateDidChange()
+  }
+
+  /// Whether the window shows bytes, or waits for a comparison of them, which alone tells how far it
+  /// is; it then offers what acts on bytes rather than on lines.
+  var showsOrAwaitsBytes: Bool {
+    phase.hex != nil || waitsForComparison && comparisonProgress.percent != nil
   }
 
   /// How the bytes in view line up, or will once they are compared as the user chose: files that are

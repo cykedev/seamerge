@@ -7,13 +7,15 @@ import os
 /// The bytes of the two files of a comparison that are neither text nor images, with how they
 /// differ.
 struct HexSides: Sendable {
-  /// Compares the bytes of the old and the new file, lined up as told.
+  /// Compares the bytes of the old and the new file, lined up as told, and calls the function given
+  /// with the percents of the work that it has done.
   typealias Comparing =
-    @Sendable (ByteSource, ByteSource, ByteAlignment) async throws -> ByteComparison
+    @Sendable (ByteSource, ByteSource, ByteAlignment, @escaping @Sendable (Int) -> Void)
+    async throws -> ByteComparison
 
   /// Compares the bytes as the app does.
-  static let standardComparing: Comparing = { old, new, alignment in
-    try await ByteComparison.compare(old, new, alignment: alignment)
+  static let standardComparing: Comparing = { old, new, alignment, report in
+    try await ByteComparison.compare(old, new, alignment: alignment, reporting: report)
   }
 
   /// The bytes of the older file, A, or `nil` if the file is missing.
@@ -91,7 +93,8 @@ struct HexSides: Sendable {
   private static let maximumAttemptCount = 3
 
   /// Reads `old` and `new` and compares their bytes, lined up as `alignment` says, with `compare`,
-  /// away from the main actor.
+  /// away from the main actor; calls `report` with the percents of the work that is done, at first
+  /// with none, so that whoever waits knows that bytes are compared.
   ///
   /// Files that change meanwhile are compared anew.
   ///
@@ -101,9 +104,13 @@ struct HexSides: Sendable {
   @concurrent
   static func read(
     old: SessionFile, new: SessionFile, alignment: ByteAlignment = .insertedBytes,
-    comparing compare: Comparing = standardComparing
+    comparing compare: Comparing = standardComparing,
+    reporting report: @escaping @Sendable (Int) -> Void = { _ in }
   ) async throws -> HexSides {
     for _ in 1...maximumAttemptCount {
+      // Also for a new attempt, which has all of its work before it: the progress falls back rather
+      // than stand still for as long as the attempt before took.
+      report(0)
       // Before the files are read, so that a change meanwhile makes them other ones.
       let states = states(old: old, new: new)
       let (oldBytes, newBytes) = (try bytes(of: old), try bytes(of: new))
@@ -111,7 +118,8 @@ struct HexSides: Sendable {
         return HexSides(
           old: oldBytes, new: newBytes,
           comparison: try await compare(
-            oldBytes ?? ByteSource(Data()), newBytes ?? ByteSource(Data()), alignment),
+            oldBytes ?? ByteSource(Data()), newBytes ?? ByteSource(Data()), alignment,
+            report),
           states: states)
       } catch ByteCompareError.changedWhileReading {
         continue
@@ -123,13 +131,14 @@ struct HexSides: Sendable {
     throw SessionLoadingError.filesKeepChanging
   }
 
-  /// The sides that ``read(old:new:alignment:comparing:)`` gives, or why there are none; a comparison that
-  /// was cancelled failed, though no one asks any more.
+  /// The sides that ``read(old:new:alignment:comparing:reporting:)`` gives, or why there are none; a
+  /// comparison that was cancelled failed, though no one asks any more.
   static func reading(
-    old: SessionFile, new: SessionFile, comparing compare: @escaping Comparing = standardComparing
+    old: SessionFile, new: SessionFile, comparing compare: @escaping Comparing = standardComparing,
+    reporting report: @escaping @Sendable (Int) -> Void
   ) async -> Result<HexSides, SessionLoadingError> {
     do {
-      return .success(try await read(old: old, new: new, comparing: compare))
+      return .success(try await read(old: old, new: new, comparing: compare, reporting: report))
     } catch {
       return .failure(error as? SessionLoadingError ?? .comparisonFailed)
     }

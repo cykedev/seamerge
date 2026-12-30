@@ -142,7 +142,8 @@ import Testing
     }
     // Without the arrows, the count of a resolved merge stands further from the subtitle.
     controller.toolbar.update(
-      count: .conflicts(open: 0, hadAny: true), isComparing: false, lineArrangement: .aligned,
+      count: .conflicts(open: 0, hadAny: true), isComparing: false, percent: nil,
+      lineArrangement: .aligned,
       showsImages: false, showsBytes: false, canShow: { _ in true }, imageView: nil,
       isValid: { _ in true })
     let whole = controller.summary.fullSubtitle
