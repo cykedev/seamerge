@@ -155,7 +155,7 @@ extension SessionWindowController {
 
   /// Gives the focus to the side `role` as the window shows it now, or to the pane that stands for
   /// both sides.
-  private func focus(_ role: Role) {
+  func focus(_ role: Role) {
     let view: NSView? =
       if let hex = phase.hex {
         hex.panes[role]?.focusView

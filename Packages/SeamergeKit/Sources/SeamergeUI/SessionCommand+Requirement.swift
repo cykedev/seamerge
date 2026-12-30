@@ -112,6 +112,10 @@ extension SessionCommand {
     /// Copying a block needs a current block with text.
     case blockText
 
+    /// Going to an offset needs a file with bytes, where the window shows these; going to a line
+    /// needs nothing.
+    case lineOrOffset
+
     /// Copying an offset needs bytes selected in the pane with the focus.
     case selectedBytes
 
@@ -225,6 +229,7 @@ extension SessionCommand {
     case .openInEditor: .fileOnDisk
     case .showDetails: .sideWithFocus
     case .copyBlock: .blockText
+    case .goToLine: .lineOrOffset
     case .copyOffset: .selectedBytes
     case .copyPatch, .exportPatch: .patch
     case .toggleResultMaximized: .resultPane
@@ -237,7 +242,7 @@ extension SessionCommand {
     case .changeFiles: .ownFiles
     case .toggleIgnoredChanges: .ignoredChanges
     case .showAlignedLines, .showConnectedSides, .toggleSyntaxHighlighting, .toggleInvisibles,
-      .toggleLineWrapping, .toggleFooter, .goToLine, .find:
+      .toggleLineWrapping, .toggleFooter, .find:
       .nothing
     case .useA, .useBase, .useB, .useAThenB, .useBThenA, .useNone: .choice(chosenRoles ?? [])
     case .toggleSourceA: .toggle(.a)

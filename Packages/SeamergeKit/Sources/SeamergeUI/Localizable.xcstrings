@@ -1702,11 +1702,23 @@
     "Go to Next Conflict" : {
       "comment" : "Button of the sheet before saving with open conflicts: do not save, go on."
     },
+    "Go to Offset (Hex)" : {
+      "comment" : "Keyboard Shortcuts: what the key of Go to Line does while bytes show."
+    },
+    "Go to Offset in %@" : {
+      "comment" : "Title of the sheet of Go to Offset, with the side that it goes to, such as main."
+    },
+    "Go to Offset…" : {
+      "comment" : "Go menu command in place of Go to Line while the window shows bytes."
+    },
     "Go to Other End of Move" : {
       "comment" : "Go menu command: jump from lines that moved to where they came from or went."
     },
     "Go to where these lines moved to or came from" : {
       "comment" : "Help tag of Go to Other End of Move."
+    },
+    "Hexadecimal, as beside the bytes, such as 0A84 or 0xA84. A range has a dash: 0xA84-0xA8F." : {
+      "comment" : "Go to Offset: what the field takes, a hexadecimal number or a range."
     },
     "Hide Base" : {
       "comment" : "View menu command."
@@ -2039,6 +2051,9 @@
     },
     "Off" : {
       "comment" : "VoiceOver: a footer toggle that is off."
+    },
+    "Offset" : {
+      "comment" : "Placeholder of the field of Go to Offset."
     },
     "Offset %@ selected: %@" : {
       "comment" : "VoiceOver: a selected byte with its offset, both in hexadecimal digits, such as Offset A 8 4 selected: 5 F.",
@@ -2668,6 +2683,9 @@
     },
     "The image “%@” can’t be decoded in full. It may be damaged or incomplete." : {
       "comment" : "Comparison window: the pixels of an image cannot be decoded."
+    },
+    "The last byte is at %@." : {
+      "comment" : "Go to Offset: the offset typed lies beyond the end of the file."
     },
     "The patch can’t be read. Open a unified diff, as git diff writes it." : {
       "comment" : "Comparison window: a patch is not a unified diff."

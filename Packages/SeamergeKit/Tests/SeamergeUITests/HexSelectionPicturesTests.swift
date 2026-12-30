@@ -6,7 +6,7 @@ import Testing
 
 @testable import SeamergeUI
 
-/// Pictures of selected bytes, for the review.
+/// Pictures of selected bytes and of the sheet that goes to an offset, for the review.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1)))
 struct HexSelectionPicturesTests {
@@ -39,6 +39,20 @@ struct HexSelectionPicturesTests {
     Self.select(0x338..<0x34C, on: .a, in: hex)
     try draw(
       controller, look: .light, named: "hex-selected-without-color-and-transparency")
+  }
+
+  /// The sheet of Go to Offset with a range, and with an offset beyond the end.
+  @Test(arguments: [Look.light, .dark])
+  func offsetSheetIsPictured(look: Look) throws {
+    for (name, text) in [
+      ("1-empty", ""), ("2-range", "0xAB0-0xABB"), ("3-beyond-the-end", "0x4000"),
+    ] {
+      let sheet = OffsetSheet(fileName: "main", byteCount: 0x120C)
+      sheet.field.stringValue = text
+      sheet.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+      try Rendering.write(
+        try Rendering.bitmap(of: sheet.alert, in: look), named: "offset-sheet-\(name)-\(look.name)")
+    }
   }
 
   /// Selects `offsets` of the file of `side` and goes to the third change, or to the second for the

@@ -205,7 +205,8 @@ public enum SessionCommand: CaseIterable, Sendable {
   /// Lets the pixels of two images move one percent less before they count as changed.
   case decreaseTolerance
 
-  /// Asks for a line and jumps to it in the pane with the focus.
+  /// Asks for a line and jumps to it in the pane with the focus; beside bytes, for an offset or a
+  /// range of them, which it selects.
   case goToLine
 
   /// Opens the file that the result is written to in the app the system has for its type.
@@ -667,7 +668,7 @@ public enum SessionCommand: CaseIterable, Sendable {
   }
 
   /// The name of the command while what it switches on is on, for a command whose name changes
-  /// with it, such as Show Base after Hide Base.
+  /// with it, such as Show Base after Hide Base, or with what the window shows.
   var alternateTitle: String? {
     switch self {
     case .toggleBase:
@@ -686,6 +687,10 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(
         localized: "Show as Text", bundle: .module,
         comment: "View menu command: shows the text of an SVG file, which shows as an image.")
+    case .goToLine:
+      String(
+        localized: "Go to Offset…", bundle: .module,
+        comment: "Go menu command in place of Go to Line while the window shows bytes.")
     case .useSelectedLines:
       String(
         localized: "Remove Selected Lines", bundle: .module,

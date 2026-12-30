@@ -10,13 +10,13 @@ typealias PendingHex = RunningComparison<Result<HexSides, SessionLoadingError>>
 
 extension SessionWindowController {
   /// The commands that have an effect while the window shows bytes, as far as their requirements
-  /// hold: going through the changes and the panes, choosing how the bytes line up, sizing the
-  /// text, collapsing equal rows, putting the sides the other way round, copying the offset of
-  /// selected bytes, opening the file in an editor and showing the details of a side.
+  /// hold: going through the changes and the panes and to an offset, choosing how the bytes line
+  /// up, sizing the text, collapsing equal rows, putting the sides the other way round, copying the
+  /// offset of selected bytes, opening the file in an editor and showing the details of a side.
   static let commandsOfHex: Set<SessionCommand> = [
     .nextChange, .previousChange, .firstChange, .lastChange, .nextPane, .previousPane, .zoomIn,
     .zoomOut, .actualSize, .showAllLines, .collapseUnchangedLines, .swapSides, .openInEditor,
-    .showDetails, .alignInsertedBytes, .compareByOffset, .copyOffset,
+    .showDetails, .alignInsertedBytes, .compareByOffset, .goToLine, .copyOffset,
   ]
 
   /// Opens a window for the comparison of the bytes of `old` and `new`, files that are neither

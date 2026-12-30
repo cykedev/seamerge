@@ -414,9 +414,14 @@ final class HexPanes {
   /// Moves the start of the change at `index` to the reading line with `motion`, as far as the rows
   /// allow.
   private func bringIntoView(_ index: Int, motion: PaneView.ScrollMotion) {
+    bringToReadingLine(row: layout.rows.rows(ofChange: index).lowerBound, motion: motion)
+  }
+
+  /// Moves `row` to the reading line with `motion`, as far as the rows allow.
+  func bringToReadingLine(row: Int, motion: PaneView.ScrollMotion) {
     guard let leadingPane else { return }
     let scrollView = leadingPane.scrollView
-    let start = leadingPane.verticalSpan(ofRows: layout.rows.rows(ofChange: index)).lowerBound
+    let start = leadingPane.verticalSpan(ofRows: row..<row + 1).lowerBound
     let y = start - Theme.readingLine * scrollView.contentView.bounds.height
     scrollView.move(
       to: CGPoint(
@@ -425,7 +430,7 @@ final class HexPanes {
       motion: motion)
   }
 
-  private func setCurrent(_ index: Int?) {
+  func setCurrent(_ index: Int?) {
     guard index != current else { return }
     current = index
     placeInCurrent = nil
@@ -474,6 +479,13 @@ final class HexPanes {
   /// Shows every row.
   func expandAllRuns() {
     changeCollapsing { $0.expandAll() }
+  }
+
+  /// Shows the rows of the run that hides `row`, if one does.
+  func expandRun(hiding row: Int) {
+    guard let index = leadingPane?.grid.collapsedRun(hiding: row) else { return }
+    let run = hiddenRuns[index]
+    changeCollapsing { $0.expand(run) }
   }
 
   /// Hides every long run of equal rows behind its bar.

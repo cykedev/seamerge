@@ -13,6 +13,8 @@ struct ShortcutOverview {
       case command(SessionCommand)
       /// The selection of lines of the current change with Shift and an arrow key.
       case lineSelection
+      /// What the shortcut of Go to Line does beside bytes.
+      case goToOffset
       /// The selection of bytes with Shift and an arrow key.
       case byteSelection
       /// The choice between the bytes and their characters with an arrow key, which Copy follows.
@@ -64,6 +66,10 @@ struct ShortcutOverview {
           localized: "Select Lines of the Change", bundle: .module,
           comment:
             "Keyboard Shortcuts: Shift with an arrow key selects lines for Use Selected Lines.")
+      case .goToOffset:
+        String(
+          localized: "Go to Offset (Hex)", bundle: .module,
+          comment: "Keyboard Shortcuts: what the key of Go to Line does while bytes show.")
       case .byteSelection:
         String(
           localized: "Select Bytes (Hex)", bundle: .module,
@@ -166,6 +172,14 @@ struct ShortcutOverview {
   /// The keys that act on bytes alone and go with the commands of `menu`.
   private static func entriesOfBytes(in menu: SessionCommand.Menu) -> [Entry] {
     switch menu {
+    case .go:
+      [
+        Entry(
+          subject: .goToOffset,
+          shortcut: SessionCommand.goToLine.keyEquivalent(in: .diff).map {
+            symbols(for: $0.key, $0.modifiers)
+          }, singleKeys: nil)
+      ]
     case .edit:
       [
         Entry(
@@ -179,7 +193,7 @@ struct ShortcutOverview {
             symbols(for: SessionCommand.leftArrow, []),
             or: symbols(for: SessionCommand.rightArrow, []))),
       ]
-    case .go, .file, .view, .compare, .merge: []
+    case .file, .view, .compare, .merge: []
     }
   }
 

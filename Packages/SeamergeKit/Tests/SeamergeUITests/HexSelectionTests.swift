@@ -9,7 +9,8 @@ import Testing
 @testable import FolderCompare
 @testable import SeamergeUI
 
-/// Selecting bytes with the mouse and with the keyboard, and copying them and their offset.
+/// Selecting bytes with the mouse and with the keyboard, copying them and their offset, and going to
+/// an offset.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1)))
 struct HexSelectionTests {
@@ -58,7 +59,40 @@ struct HexSelectionTests {
 
   // MARK: Use cases
 
-  /// From a change on with the keyboard alone: the first press selects the
+  /// The use case of two firmwares: click on the right, Go to Offset with the range of the inserted
+  /// bytes, Copy, and the bytes are ready for the ticket.
+  @Test func insertedBytesAreCopiedByTheirOffsets() async throws {
+    let (controller, hex) = try await firmware()
+    let window = try #require(controller.window)
+    defer { window.close() }
+    var announcements: [String] = []
+    controller.presentation.announce = { announcements.append($0) }
+    window.makeFirstResponder(try pane(.b, of: hex).focusView)
+
+    controller.goToLine(nil)
+    let sheet = try #require(window.attachedSheet)
+    let field = try #require(sheet.initialFirstResponder as? NSTextField)
+    let go = try #require(buttons(of: sheet).first { $0.title == "Go" })
+    #expect(!go.isEnabled)
+    field.stringValue = "0xAB0-0xABB"
+    field.delegate?.controlTextDidChange?(
+      Notification(name: NSControl.textDidChangeNotification, object: field))
+    #expect(go.isEnabled)
+    go.performClick(nil)
+    try await Polling.until({ hex.selection != nil }, remaining: "the selection")
+
+    #expect(
+      hex.selection == HexSelection(side: .b, anchor: 0xAB0, head: 0xABB, column: .bytes))
+    #expect(hex.current == 2 && controller.toolbarCount == .changes(current: 2, total: 4))
+    #expect(hex.visibleRows.contains { $0.isCurrent })
+    #expect(announcements.last == "12 bytes selected, offset A B 0 to A B B")
+    #expect(
+      try copied(by: Self.copy, in: controller) == "5F 00 5F 05 5F 0A 5F 0F 5F 14 5F 19")
+    #expect(
+      try copied(by: SessionCommand.copyOffset.action, in: controller) == "0xAB0-0xABB")
+  }
+
+  /// The same without a sheet, from a change with the keyboard alone: the first press selects the
   /// first byte of the current change, each further one grows the selection, and Right Arrow takes
   /// it to the characters.
   @Test func keysSelectFromTheCurrentChangeOn() async throws {
@@ -326,5 +360,87 @@ struct HexSelectionTests {
     // Beside the bytes, there is nothing to copy.
     hex.selection = nil
     #expect(hex.hexPane(pane, menuAt: nil)?.items.allSatisfy { !$0.isEnabled } == true)
+  }
+
+  // MARK: Going to an offset
+
+  @Test func goToLineIsCalledGoToOffsetBesideBytes() async throws {
+    let (controller, _) = try await firmware()
+    defer { controller.window?.close() }
+    let item = NSMenuItem(title: "", action: SessionCommand.goToLine.action, keyEquivalent: "l")
+    #expect(controller.validateUserInterfaceItem(item) && item.title == "Go to Offset…")
+    let text = try Windows.controller(for: try await SampleDiffs.greeting())
+    #expect(text.validateUserInterfaceItem(item) && item.title == "Go to Line…")
+  }
+
+  @Test func offsetSheetSaysWhatItTakesAndWhereTheFileEnds() {
+    let sheet = OffsetSheet(fileName: "main", byteCount: 0x1200)
+    func type(_ text: String) {
+      sheet.field.stringValue = text
+      sheet.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+    }
+    let hint =
+      "Hexadecimal, as beside the bytes, such as 0A84 or 0xA84. A range has a dash: 0xA84-0xA8F."
+    #expect(sheet.alert.informativeText == hint && !sheet.alert.buttons[0].isEnabled)
+    type("A8G")
+    #expect(sheet.alert.informativeText == hint && !sheet.alert.buttons[0].isEnabled)
+    type("0xFFFFFFFFFFFFFFFFF")
+    #expect(sheet.alert.informativeText == "The last byte is at 0x11FF.")
+    type("0x1200")
+    #expect(
+      sheet.alert.informativeText == "The last byte is at 0x11FF."
+        && !sheet.alert.buttons[0].isEnabled)
+    type("0x11FF")
+    #expect(sheet.alert.buttons[0].isEnabled && sheet.offsets == 0x11FF..<0x1200)
+    #expect(sheet.alert.informativeText == hint)
+  }
+
+  /// The side that a new file lacks has no bytes to select or to go to, whichever has the focus.
+  @Test func newFileHasOnlyOneSideToSelectAndGoTo() async throws {
+    let controller = try await BinaryFiles.window(
+      of: try BinaryFiles.comparison(old: nil, new: BinaryFiles.stations().new))
+    let window = try #require(controller.window)
+    defer { window.close() }
+    let hex = try #require(controller.phase.hex)
+    let all = NSMenuItem(title: "", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+    window.makeFirstResponder(try pane(.b, of: hex).focusView)
+    #expect(controller.validateUserInterfaceItem(all))
+    window.makeFirstResponder(try pane(.a, of: hex).focusView)
+    #expect(!controller.validateUserInterfaceItem(all))
+
+    #expect(controller.canPerform(.goToLine))
+    controller.goToLine(nil)
+    let sheet = try #require(window.attachedSheet)
+    let field = try #require(sheet.initialFirstResponder as? NSTextField)
+    field.stringValue = "16"
+    field.delegate?.controlTextDidChange?(
+      Notification(name: NSControl.textDidChangeNotification, object: field))
+    try #require(buttons(of: sheet).first { $0.title == "Go" }).performClick(nil)
+    try await Polling.until({ hex.selection != nil }, remaining: "the selection")
+    #expect(hex.selection?.side == .b && hex.selection?.offsets == 0x16..<0x17)
+    #expect(window.firstResponder === hex.panes[.b]?.focusView)
+
+    let empty = try await BinaryFiles.window(of: try BinaryFiles.comparison(old: nil, new: Data()))
+    defer { empty.window?.close() }
+    #expect(empty.phase.hex != nil && !empty.canPerform(.goToLine))
+  }
+
+  /// Bytes behind a bar come out from behind it.
+  @Test func offsetInCollapsedBytesShows() async throws {
+    let (controller, hex) = try await firmware()
+    defer { controller.window?.close() }
+    let hidden = hex.hiddenByteCount
+    hex.select(0x700..<0x701, on: .a, motion: .cut)
+    #expect(hex.hiddenByteCount < hidden)
+    let pane = try pane(.a, of: hex)
+    let row = hex.layout.cell(ofByteAt: 0x700, isLeading: true).row
+    let visible = pane.scrollView.contentView.bounds
+    let distance = pane.verticalSpan(ofRows: row..<row + 1).lowerBound - visible.minY
+    #expect(abs(distance - Theme.readingLine * visible.height) <= 1)
+  }
+
+  private func buttons(of window: NSWindow) -> [NSButton] {
+    func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+    return window.contentView.map(views)?.compactMap { $0 as? NSButton } ?? []
   }
 }

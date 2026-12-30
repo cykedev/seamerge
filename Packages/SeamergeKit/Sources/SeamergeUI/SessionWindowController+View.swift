@@ -213,9 +213,14 @@ extension SessionWindowController {
     updateMinimumSize()
   }
 
-  /// Asks in a sheet for a line and jumps to it in the pane with the focus.
+  /// Asks in a sheet for a line and jumps to it in the pane with the focus; beside bytes, asks for
+  /// an offset.
   @objc func goToLine(_ sender: Any?) {
     guard let window else { return }
+    if let hex = phase.hex {
+      goToOffset(in: hex, window: window)
+      return
+    }
     let field = NSTextField(string: "")
     field.placeholderString = String(
       localized: "Line Number", bundle: .module, comment: "Placeholder of the field of Go to Line.")

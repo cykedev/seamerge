@@ -31,6 +31,22 @@ extension HexPanes {
     selection = HexSelection(side: side, anchor: 0, head: count - 1, column: column ?? .bytes)
   }
 
+  /// Selects `offsets` of the file of `side` and brings their first byte to the reading line with
+  /// `motion`; the change that holds it becomes the current one.
+  ///
+  /// - Precondition: The file has these bytes.
+  func select(_ offsets: Range<Int>, on side: Side, motion: PaneView.ScrollMotion) {
+    selection = HexSelection(
+      side: side, anchor: offsets.lowerBound, head: offsets.upperBound - 1, column: .bytes)
+    let row = cell(ofByteAt: offsets.lowerBound, on: side).row
+    expandRun(hiding: row)
+    if let change = layout.rows[row].change?.index {
+      setCurrent(change)
+    }
+    bringToReadingLine(row: row, motion: motion)
+    delegate?.hexPanesDidChange(self)
+  }
+
   /// The selected bytes of `side` as Copy puts them on the pasteboard: as hexadecimal digits, or as
   /// the text that they stand for if the user selected characters; `nil` if none are selected
   /// there, or more than Copy copies, or if they cannot be read any more.
@@ -61,8 +77,8 @@ extension HexPanes {
     } ?? false
   }
 
-  /// The offset of the selected bytes of `side`, such as `0xA84` or `0xA84-0xA8F`, or `nil` if none
-  /// are selected there.
+  /// The offset of the selected bytes of `side` as Go to Offset takes it, such as `0xA84` or
+  /// `0xA84-0xA8F`, or `nil` if none are selected there.
   func copiedOffset(of side: Side) -> String? {
     selection.flatMap { $0.side == side ? HexText.offset(of: $0.offsets) : nil }
   }

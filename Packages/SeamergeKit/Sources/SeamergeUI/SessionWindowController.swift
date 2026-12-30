@@ -978,6 +978,7 @@ extension SessionWindowController: NSUserInterfaceValidations {
   func isSwitchedOn(_ command: SessionCommand) -> Bool {
     switch command {
     case .toggleFooter: !settings.showsFooter
+    case .goToLine: phase.hex != nil
     case .showAsImage: phase.images?.sides.areDrawings == true
     case .toggleBase: !layout.showsBase
     case .toggleResultMaximized: layout.maximizesResult
@@ -1095,6 +1096,8 @@ extension SessionWindowController: NSUserInterfaceValidations {
       sideWithFocus != nil
     case .blockText:
       hasBlockText(at: CopiedPlace(pane: focusedPane, block: presentation.currentBlock))
+    case .lineOrOffset:
+      hasBytesToGoTo ?? true
     case .selectedBytes:
       focusedBytes.map { $0.hex.copiedOffset(of: $0.side) != nil } ?? false
     case .patch:

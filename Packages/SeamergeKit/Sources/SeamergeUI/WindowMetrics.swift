@@ -95,6 +95,9 @@ enum WindowMetrics {
   /// The width of the field of Go to Line.
   static let lineFieldWidth: CGFloat = 200
 
+  /// The width of the field of Go to Offset, room for a range in a large file.
+  static let offsetFieldWidth: CGFloat = 228
+
   /// The least width of a window, at which the toolbar shows the title, the count with its
   /// arrows, and Done without moving any of them into its overflow menu.
   static let minimumToolbarWidth: CGFloat = 640

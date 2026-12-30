@@ -37,4 +37,17 @@ enum HexText {
   static func number(_ offset: Int) -> String {
     "0x" + String(offset, radix: 16, uppercase: true)
   }
+
+  /// The offsets that `text` names, as the user types them: one, or the first and the last of a range
+  /// with a dash between them; `nil` for anything else.
+  ///
+  /// Numbers are hexadecimal, as the pane shows the offsets, with or without `0x`. One too large for
+  /// any file counts as the largest there is.
+  static func offsets(in text: String) -> ClosedRange<Int>? {
+    let pattern = /\s*(?:0[xX])?([0-9A-Fa-f]+)\s*(?:[-–]\s*(?:0[xX])?([0-9A-Fa-f]+)\s*)?/
+    guard let match = text.wholeMatch(of: pattern) else { return nil }
+    let first = Int(match.1, radix: 16) ?? .max
+    let last = match.2.map { Int($0, radix: 16) ?? .max } ?? first
+    return first <= last ? first...last : nil
+  }
 }
