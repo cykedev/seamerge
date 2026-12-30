@@ -61,7 +61,9 @@ extension SessionWindowController {
     guard !hasFinished else { return true }
     guard
       await prompts.confirmReloadingChangedFile(
-        url.lastPathComponent, discarding: discardedCount, in: window)
+        url.lastPathComponent,
+        consequence: discardedCount == 0 ? .undoable : .discardsDecisions(discardedCount),
+        in: window)
     else {
       saving?.diskBytes = bytes
       return false
@@ -294,7 +296,10 @@ extension SessionWindowController {
       for (role, file) in changed where Side(role).map(changedSides.isEdited) ?? false {
         guard let url = file.url else { continue }
         let name = url.lastPathComponent
-        if !(await prompts.confirmReloadingChangedFile(name, discarding: 0, in: window)) {
+        let consequence = consequence(ofReloading: reloaded.values)
+        if !(await prompts.confirmReloadingChangedFile(
+          name, consequence: consequence, in: window))
+        {
           // The file no longer holds what the window knew of it; the window's version stays
           // unsaved.
           changedSides.noteOnDisk([file])
@@ -308,6 +313,11 @@ extension SessionWindowController {
       return
     }
     await reloadFiles(reloaded)
+  }
+
+  /// What reloading `files`, sides of the comparison in view, does to its copied changes.
+  func consequence(ofReloading files: some Sequence<SourceFile>) -> ReloadConsequence {
+    files.contains { fileAsChosen($0).isBinary } ? .discardsChangesForGood : .undoable
   }
 
   /// Compares the files of the session anew with `files` in their roles, as they are on disk

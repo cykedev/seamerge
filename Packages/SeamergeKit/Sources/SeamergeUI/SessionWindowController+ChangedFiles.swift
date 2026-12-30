@@ -116,9 +116,12 @@ extension SessionWindowController {
 }
 
 extension SessionWindowController: ChangedSidesDelegate {
-  func changedSides(_ sides: ChangedSides, shouldReload name: String) async -> Bool? {
+  func changedSides(
+    _ sides: ChangedSides, shouldReload file: SourceFile, named name: String
+  ) async -> Bool? {
     guard let window else { return nil }
-    return await prompts.confirmReloadingChangedFile(name, discarding: 0, in: window)
+    return await prompts.confirmReloadingChangedFile(
+      name, consequence: consequence(ofReloading: [file]), in: window)
   }
 
   func changedSides(

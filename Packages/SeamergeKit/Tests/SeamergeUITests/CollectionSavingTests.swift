@@ -378,7 +378,7 @@ struct CollectionSavingTests {
 
     #expect(
       fixture.prompts.questions
-        == Array(repeating: "reload changed OrderService.swift", count: 2))
+        == Array(repeating: "reload changed OrderService.swift, no undo", count: 2))
     #expect(try fixture.left(Self.service) == binary)
     #expect(fixture.markedPaths == [Self.service])
   }

@@ -670,7 +670,8 @@ struct ConflictFileWindowTests {
       ),
       (
         "reloading-discards-decisions",
-        SessionSheets.reloadingChangedFileAlert("Login.swift", discarding: 2)
+        SessionSheets.reloadingChangedFileAlert(
+          "Login.swift", consequence: .discardsDecisions(2))
       ),
       (
         "not-reloaded",

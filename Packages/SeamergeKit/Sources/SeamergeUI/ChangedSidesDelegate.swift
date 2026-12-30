@@ -4,10 +4,12 @@ import MergeModel
 /// shows the side of the comparison in view that is reloaded instead.
 @MainActor
 protocol ChangedSidesDelegate: AnyObject {
-  /// Asks whether to reload the file `name`, which another app changed while it had copied
-  /// changes, in place of the window's version, which is then not written; `nil` if it cannot
-  /// ask, which ends the writing.
-  func changedSides(_ sides: ChangedSides, shouldReload name: String) async -> Bool?
+  /// Asks whether to reload the file called `name`, which another app changed into `file` while it
+  /// had copied changes, in place of the window's version, which is then not written; `nil` if it
+  /// cannot ask, which ends the writing.
+  func changedSides(
+    _ sides: ChangedSides, shouldReload file: SourceFile, named name: String
+  ) async -> Bool?
 
   /// Asks whether to write the file `name` in UTF-8, since `encoding`, its encoding on disk,
   /// cannot hold the copied text.

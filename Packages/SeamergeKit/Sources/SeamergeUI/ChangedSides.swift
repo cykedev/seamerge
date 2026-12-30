@@ -278,14 +278,17 @@ final class ChangedSides {
       if let changed = FileManager.default.contents(atPath: url.path(percentEncoded: false)),
         changed != filesOnDisk[url]
       {
-        guard let reloads = await delegate?.changedSides(self, shouldReload: name) else {
+        let changedFile = SourceFile(bytes: changed, label: file.label, url: url)
+        guard
+          let reloads = await delegate?.changedSides(self, shouldReload: changedFile, named: name)
+        else {
           Self.logger.fault(
             "Not saving \(name, privacy: .public), changed by another app, without an answer")
           return .stop
         }
         diskWatch.remember(changed, at: url)
         guard !reloads else {
-          return .reload(SourceFile(bytes: changed, label: file.label, url: url))
+          return .reload(changedFile)
         }
         filesOnDisk.note(changed, at: url)
         continue

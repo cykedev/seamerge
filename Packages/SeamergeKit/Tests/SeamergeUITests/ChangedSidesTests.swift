@@ -60,7 +60,9 @@ struct ChangedSidesTests {
       try Data(contentsOf: try #require(original.inputs[side].url))
     }
 
-    func changedSides(_ sides: ChangedSides, shouldReload name: String) async -> Bool? {
+    func changedSides(
+      _ sides: ChangedSides, shouldReload file: SourceFile, named name: String
+    ) async -> Bool? {
       events.append("reload \(name)?")
       return reloadsChangedFile
     }

@@ -360,9 +360,15 @@ final class PromptRecorder: SessionPrompts {
   var whileAskingToReloadChangedFile: @MainActor () async -> Void = {}
 
   func confirmReloadingChangedFile(
-    _ name: String, discarding count: Int, in window: NSWindow
+    _ name: String, consequence: ReloadConsequence, in window: NSWindow
   ) async -> Bool {
-    questions.append("reload changed \(name)\(count > 0 ? ", \(count) decisions" : "")")
+    let warning =
+      switch consequence {
+      case .undoable: ""
+      case .discardsDecisions(let count): ", \(count) decisions"
+      case .discardsChangesForGood: ", no undo"
+      }
+    questions.append("reload changed \(name)\(warning)")
     await whileAskingToReloadChangedFile()
     return reloadsChangedResult
   }

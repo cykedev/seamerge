@@ -1851,6 +1851,9 @@
         }
       }
     },
+    "Keep your version to save over it later, or reload the file as it is now. Reloading discards the changes you copied, and you can’t undo it." : {
+      "comment" : "Sheet: another app turned a file with copied changes into one that is no text; the choices."
+    },
     "Keep your version to save over it later, or reload the file as it is now. You can undo reloading." : {
       "comment" : "Sheet: another app changed the result file; the choices."
     },

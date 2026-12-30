@@ -506,7 +506,8 @@ struct ShowAsTests {
     try bytes.write(to: url)
     await controller.diskWatch.reloadChangedFiles()
 
-    #expect(prompts.questions == ["reload changed Greeting.swift"])
+    #expect(prompts.questions == ["reload changed Greeting.swift, no undo"])
+    #expect(!controller.sessionUndoManager.canUndo)
     #expect(controller.phase.hex?.sides.byteCount(of: .b) == bytes.count)
     #expect(controller.phase.hex?.sides.holdsLines == false && !controller.hasUnsavedChanges)
   }

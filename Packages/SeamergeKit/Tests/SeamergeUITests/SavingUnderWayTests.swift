@@ -204,7 +204,8 @@ struct SavingUnderWayTests {
     _ = await fixture.controller.saveChangedFiles()
     await fixture.controller.diskWatch.reloadChangedFiles()
 
-    #expect(fixture.prompts.questions == ["reload changed right.txt"], "Nothing is left to ask")
+    #expect(
+      fixture.prompts.questions == ["reload changed right.txt, no undo"], "Nothing is left to ask")
     #expect(try fixture.bytes(of: fixture.right) == binary)
   }
 
