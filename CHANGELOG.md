@@ -6,7 +6,7 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 
 ### Added
 
-- Files that are neither text nor images, such as a database or a program, now show their bytes side by side: the offset of each row, its bytes as hexadecimal digits, and the characters they stand for. The window opens at the first change, and the commands and keys that go through the changes of a text go through those of the bytes. Bytes that were inserted or removed are found, so that equal bytes face each other again after them. Long runs of equal bytes are collapsed, as in text. If a file changes on disk, the window compares it again and keeps your place. This holds for `git difftool`, for the files of a commit or of two folders, and for two files that you choose yourself, which Seamerge refused before.
+- Files that are neither text nor images, such as a database or a program, now show their bytes side by side: the offset of each row, its bytes as hexadecimal digits, and the characters they stand for. The window opens at the first change, and the commands and keys that go through the changes of a text go through those of the bytes. Bytes that were inserted or removed are found, so that equal bytes face each other again after them. Long runs of equal bytes are collapsed, as in text. You can also compare byte by byte at the same offset, with **Compare ▸ Compare by Offset** or in the footer, which suits files of a fixed structure. While large files are compared, the toolbar says how far that is, such as `Comparing… 42 %`. If a file changes on disk, the window compares it again and keeps your place. This holds for `git difftool`, for the files of a commit or of two folders, and for two files that you choose yourself, which Seamerge refused before.
 
 ### Changed
 
@@ -24,6 +24,8 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 - A merge that you open again after reloading a shorter file shows the result and the versions above at the same place.
 - Before Seamerge saves the side you chose of an image or another binary file over a change by another program, it now says what happens otherwise: Seamerge leaves the file as it is, but under `git mergetool`, Git may put back the file it had before if you leave the merge unresolved. Before, the question only said that the file stays as it is.
 - When you press `⌘F` again in a find bar that shows matches and no field for replacing, and then type on at once, Seamerge finds the new text. Before, it could show no matches until you changed the text again.
+- An image that another program saves as something else and then as an image again shows as an image again, and a file that has become text shows its lines. A window of several files keeps the comparison mode you chose after an image or another file that is not text.
+- VoiceOver reads the change markers beside the lines. Before, it found them but could not say what they are.
 
 ## [1.2.1] - 2026-12-29
 
