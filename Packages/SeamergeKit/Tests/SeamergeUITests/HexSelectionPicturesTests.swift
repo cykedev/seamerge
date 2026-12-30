@@ -28,6 +28,18 @@ struct HexSelectionPicturesTests {
     try draw(controller, look: look, named: "hex-selected-3-over-a-bar-\(look.name)")
   }
 
+  /// Bytes of the file on the left, whose tint is close to the color of a selection.
+  @Test(arguments: Look.all)
+  func selectionInTheTintOfTheFileOnTheLeftIsPictured(look: Look) async throws {
+    let controller = try await firmware(options: Self.options(look))
+    let window = try #require(controller.window)
+    defer { window.close() }
+    let hex = try #require(controller.phase.hex)
+    window.makeFirstResponder(hex.panes[.a]?.focusView)
+    Self.select(0x338..<0x34C, on: .a, in: hex)
+    try draw(controller, look: look, named: "hex-selected-4-on-the-left-\(look.name)")
+  }
+
   @Test func selectionIsPicturedWithoutColorAndWithoutTransparency() async throws {
     let controller = try await firmware(
       options: DisplayOptions(
@@ -55,12 +67,12 @@ struct HexSelectionPicturesTests {
     }
   }
 
-  /// Selects `offsets` of the file of `side` and goes to the third change, or to the second for the
-  /// file on the left.
+  /// Goes to the third change, or to the second for the file on the left, and selects `offsets` of
+  /// the file of `side`, in this order: a jump ends the selection.
   private static func select(_ offsets: Range<Int>, on side: Side, in hex: HexPanes) {
+    hex.showChange(side == .b ? 2 : 1, motion: .cut)
     hex.selection = HexSelection(
       side: side, anchor: offsets.lowerBound, head: offsets.upperBound - 1, column: .bytes)
-    hex.showChange(side == .b ? 2 : 1, motion: .cut)
   }
 
   private func firmware(options: DisplayOptions) async throws -> SessionWindowController {

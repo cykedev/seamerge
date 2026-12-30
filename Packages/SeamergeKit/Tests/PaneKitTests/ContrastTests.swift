@@ -36,6 +36,27 @@ import Testing
     .combined, .handwritten,
   ]
 
+  /// Selected bytes stand out from the rows of the current change on both sides, also from a tint in
+  /// the color of the selection, and stay legible.
+  @Test(arguments: Look.all)
+  func selectedBytesStandOutInTheCurrentChange(look: Look) {
+    let theme = Theme(increasesContrast: look.increasesContrast)
+    let resolve = { (color: NSColor?) in Contrast.resolve(color, in: look.appearance) }
+    let ground = Contrast.over(resolve(.textBackgroundColor), .white)
+    let selection = resolve(theme.byteSelectionFill(isEmphasized: true, isCurrent: true))
+    for style in [BlockStyle.tinted(.a), .tinted(.b)] {
+      let rowFill = theme.rowFill(for: style, isFiller: false, isCurrent: true)
+      let row = Contrast.over(resolve(rowFill), ground)
+      let changedBytes = Contrast.over(resolve(theme.runFill(for: style, isCurrent: true)), row)
+      for (name, surface) in [("row", row), ("changed bytes", changedBytes)] {
+        let selected = Contrast.over(selection, surface)
+        let text = Contrast.over(resolve(Theme.textColor), selected)
+        #expect(Contrast.ratio(selected, row) >= 1.25, "\(style), \(name)")
+        #expect(Contrast.ratio(text, selected) >= Self.text, "\(style), \(name)")
+      }
+    }
+  }
+
   @Test func contrastOfTheOverviewBarIsWrittenDown() throws {
     var lines: [String] = []
     for look in Look.all {

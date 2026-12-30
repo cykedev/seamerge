@@ -395,6 +395,17 @@ extension Theme {
     }
   }
 
+  /// The fill of selected bytes: as ``selectionFill(isEmphasized:)``, but in a stronger accent color
+  /// on the rows of the current change, where a focused selection would vanish in the tint of a side
+  /// in a similar color.
+  package func byteSelectionFill(isEmphasized: Bool, isCurrent: Bool) -> NSColor {
+    guard isEmphasized, isCurrent else { return selectionFill(isEmphasized: isEmphasized) }
+    return color { appearance, nsAppearance in
+      NSColor.controlAccentColor.resolved(in: nsAppearance)
+        .withAlphaComponent(Palette.currentByteSelectionOpacity[appearance])
+    }
+  }
+
   /// A color that takes the value that `resolve` gives for the appearance it is drawn in, with
   /// increased contrast if the theme asks for it.
   func color(

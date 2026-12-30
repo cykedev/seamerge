@@ -68,7 +68,8 @@ struct HexRowPainter {
         theme.rowFill(for: $0.style, isFiller: fill == .missingBytes, isCurrent: $0.isCurrent)
       }
     case .changedBytes: change.flatMap { theme.runFill(for: $0.style, isCurrent: $0.isCurrent) }
-    case .selection: theme.selectionFill(isEmphasized: hasFocus)
+    case .selection:
+      theme.byteSelectionFill(isEmphasized: hasFocus, isCurrent: change?.isCurrent == true)
     case .selectedPlace: theme.selectionFill(isEmphasized: false)
     case .underline, .selectionEdge: Theme.textColor
     case .currentCell: change.map { theme.currentCellFill(for: $0.style, isEmphasized: hasFocus) }

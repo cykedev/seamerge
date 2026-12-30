@@ -181,6 +181,11 @@ enum Palette {
   static let selectionOpacity = AppearanceValues<CGFloat>(
     light: 0.45, dark: 0.55, lightHighContrast: 0.55, darkHighContrast: 0.65)
 
+  /// The opacity of the accent color for selected bytes in the current change, whose tint may have
+  /// nearly the color of the selection elsewhere.
+  static let currentByteSelectionOpacity = AppearanceValues<CGFloat>(
+    light: 0.45, dark: 0.45, lightHighContrast: 0.5, darkHighContrast: 0.37)
+
   /// How much stronger than the rows of its block the hairline at an edge of the block is
   /// tinted: strong enough to stand out against the rows of the current block too.
   static let edgeFactor = AppearanceValues<CGFloat>(
