@@ -29,7 +29,7 @@ struct ImageChangesTests {
     #expect(changes.navigation.previousChange == 0)
     changes.current = 2
     #expect(changes.navigation.nextChange == nil)
-    #expect(changes.navigation.lastChange == nil)
+    #expect(changes.navigation.lastChange == 2)
     #expect(changes.navigation.firstChange == 0)
   }
 

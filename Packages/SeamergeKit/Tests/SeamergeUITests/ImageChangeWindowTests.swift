@@ -75,12 +75,12 @@ import UniformTypeIdentifiers
     controller.selectNextChange(nil)
     #expect(SessionToolbar.countText(controller.toolbarCount) == "Change 1 of 2")
     #expect(announcements.last == "Change 1 of 2, 40 by 32 pixels, center")
-    #expect(!controller.canPerform(.firstChange) && !controller.canPerform(.previousChange))
+    #expect(controller.canPerform(.firstChange) && !controller.canPerform(.previousChange))
 
     controller.selectNextChange(nil)
     #expect(SessionToolbar.countText(controller.toolbarCount) == "Change 2 of 2")
     #expect(announcements.last == "Change 2 of 2, 40 by 32 pixels, bottom right")
-    #expect(!controller.canPerform(.nextChange) && !controller.canPerform(.lastChange))
+    #expect(!controller.canPerform(.nextChange) && controller.canPerform(.lastChange))
 
     controller.selectFirstChange(nil)
     #expect(images.changes?.current == 0)

@@ -2,7 +2,8 @@
 /// commands of the Go menu jump to.
 ///
 /// Every jump stops at the last block it can reach: past the last conflict or change, there is
-/// no next one.
+/// no next one. The first and the last change can always be reached, since the user may have
+/// scrolled away from the current one.
 struct BlockNavigation: Equatable {
   /// Whether each changed block is a conflict that is still open, in the order of the blocks.
   let isOpenConflict: [Bool]
@@ -46,15 +47,14 @@ struct BlockNavigation: Equatable {
     return endBehind - 1
   }
 
-  /// The first change, unless it is current.
+  /// The first change, also if it is current.
   var firstChange: Int? {
-    isOpenConflict.isEmpty || current == 0 ? nil : 0
+    isOpenConflict.indices.first
   }
 
-  /// The last change, unless it is current.
+  /// The last change, also if it is current.
   var lastChange: Int? {
-    let last = isOpenConflict.count - 1
-    return last < 0 || current == last ? nil : last
+    isOpenConflict.indices.last
   }
 
   /// The first open conflict of all, wherever the current block is.

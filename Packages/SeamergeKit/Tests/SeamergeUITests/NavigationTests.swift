@@ -35,9 +35,9 @@ import Testing
     #expect(BlockNavigation(isOpenConflict: open, current: 2).nextChange == nil)
     #expect(BlockNavigation(isOpenConflict: open, current: 0).previousChange == nil)
     #expect(BlockNavigation(isOpenConflict: open, current: 1).firstChange == 0)
-    #expect(BlockNavigation(isOpenConflict: open, current: 0).firstChange == nil)
+    #expect(BlockNavigation(isOpenConflict: open, current: 0).firstChange == 0)
     #expect(BlockNavigation(isOpenConflict: open, current: 1).lastChange == 2)
-    #expect(BlockNavigation(isOpenConflict: open, current: 2).lastChange == nil)
+    #expect(BlockNavigation(isOpenConflict: open, current: 2).lastChange == 2)
     #expect(BlockNavigation(isOpenConflict: [], current: nil).nextChange == nil)
   }
 
@@ -68,14 +68,12 @@ import Testing
     controller.selectLastChange(nil)
     #expect(presentation.currentBlock == presentation.changes.blocks.count - 1)
     #expect(!controller.canPerform(.nextChange))
-    #expect(!controller.canPerform(.lastChange))
     var visited: [Int] = []
     while controller.canPerform(.previousChange) {
       controller.selectPreviousChange(nil)
       visited.append(try #require(presentation.currentBlock))
     }
     #expect(visited == Array((0..<presentation.changes.blocks.count - 1).reversed()))
-    #expect(!controller.canPerform(.firstChange))
   }
 
   @Test func conflictJumpsFollowEachDecisionAndItsUndoAndRedo() async throws {

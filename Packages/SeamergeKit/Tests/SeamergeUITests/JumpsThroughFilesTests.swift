@@ -187,4 +187,47 @@ struct JumpsThroughFilesTests {
     let pane = try #require(controller.presentation.leadingPane)
     #expect(pane.showsWhole(rows: pane.content.blocks[1].rows))
   }
+
+  // MARK: Back to the current change
+
+  /// The first and the last change come back into view after scrolling away, also as the current
+  /// one: in lines, and with the keys of the panes.
+  @Test(arguments: [SessionCommand.firstChange, .lastChange])
+  func firstAndLastChangeComeBackIntoView(command: SessionCommand) async throws {
+    let controller = try await Self.window()
+    defer { controller.window?.close() }
+    let presentation = controller.presentation
+    controller.presentation.showAllRows()
+    controller.perform(command)
+    let block = command == .firstChange ? 0 : 1
+    #expect(presentation.currentBlock == block)
+    let pane = try #require(presentation.leadingPane)
+    let rows = pane.content.blocks[block].rows
+    #expect(pane.showsWhole(rows: rows))
+    pane.scroll(toPlaceRowAtReadingLine: command == .firstChange ? 190 : 0, motion: .cut)
+    #expect(!pane.showsWhole(rows: rows))
+
+    #expect(controller.canPerform(command))
+    controller.perform(command)
+    #expect(pane.showsWhole(rows: rows))
+  }
+
+  @Test(arguments: [SessionCommand.firstChange, .lastChange])
+  func firstAndLastChangeOfBytesComeBackIntoView(command: SessionCommand) async throws {
+    let old = BinaryFiles.database(40_000)
+    let controller = try await BinaryFiles.window(
+      of: try BinaryFiles.comparison(old: old, new: BinaryFiles.edited(old)))
+    defer { controller.window?.close() }
+    controller.showAllLines(nil)
+    let hex = try #require(controller.phase.hex)
+    controller.perform(command)
+    let current = try #require(hex.current)
+    let place = try #require(hex.place)
+    #expect(current == (command == .firstChange ? 0 : hex.changeCount - 1))
+    hex.panes[.a]?.scroll(toTopRow: command == .firstChange ? 2_000 : 0)
+    try #require(hex.current == current && hex.place != place)
+
+    controller.perform(command)
+    #expect(hex.current == current && hex.place == place)
+  }
 }
