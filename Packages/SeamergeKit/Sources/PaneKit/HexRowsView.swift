@@ -93,7 +93,9 @@ final class HexRowsView: NSView {
   }
 
   override func draw(_ dirtyRect: NSRect) {
+    // AppKit may ask for a strip wholly beyond the rows, such as above the first one.
     let dirtyRect = dirtyRect.intersection(bounds)
+    guard !dirtyRect.isEmpty else { return }
     Theme.backgroundColor.setFill()
     dirtyRect.fill()
     guard let source, let context = NSGraphicsContext.current?.cgContext else { return }

@@ -75,6 +75,16 @@ enum Rendering {
     return bitmap
   }
 
+  /// Has `view` draw `rect` alone, as AppKit does, which may ask for a part that lies wholly
+  /// outside the bounds.
+  static func draw(_ rect: CGRect, of view: NSView) throws {
+    let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+    NSGraphicsContext.saveGraphicsState()
+    defer { NSGraphicsContext.restoreGraphicsState() }
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+    view.draw(rect)
+  }
+
   /// The color of the bitmap at a point given in the view's coordinates, top left as origin.
   ///
   /// The window draws in sRGB, so the components are sRGB, although `colorAt` labels them as

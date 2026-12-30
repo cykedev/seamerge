@@ -266,6 +266,17 @@ import Testing
     #expect(difference(bandEnd, gutter) < 0.03, "\(bandEnd) beside \(gutter)")
   }
 
+  /// A strip beyond the gutter holds no rows, and drawing it does no harm.
+  @Test func stripBeyondTheGutterDrawsNothing() throws {
+    let (pane, window) = Self.pane(appearance: Look.all[0].appearance)
+    defer { window.close() }
+    let gutter = pane.gutterView
+    for y in [-6, gutter.bounds.maxY + 2] {
+      let strip = CGRect(x: 0, y: y, width: gutter.bounds.width, height: 4)
+      try Rendering.draw(strip, of: gutter)
+    }
+  }
+
   private func middle(of row: Int, _ pane: PaneView) -> CGFloat {
     (CGFloat(row) + 0.5) * pane.theme.rowHeight
   }

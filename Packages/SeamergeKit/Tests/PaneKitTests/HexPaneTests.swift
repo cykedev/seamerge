@@ -119,6 +119,22 @@ import Testing
     }
   }
 
+  /// AppKit may ask for a strip beyond the rows, such as above the first one; it shows none.
+  @Test func stripBeyondTheRowsDrawsNoRow() throws {
+    let source = CountingRows()
+    let (pane, _) = pane(of: source, rowCount: 1_000)
+    let rows = pane.focusView
+    let width = rows.bounds.width
+    source.forgetAskedRows()
+    for y in [-6, rows.bounds.maxY + 2] {
+      try Rendering.draw(CGRect(x: 0, y: y, width: width, height: 4), of: rows)
+    }
+    #expect(source.askedRows.isEmpty)
+
+    try Rendering.draw(CGRect(x: 0, y: -2, width: width, height: 4), of: rows)
+    #expect(source.askedRows == [0])
+  }
+
   /// The last rows of a huge file stand on whole points like the first, and look the same.
   @Test func rowsFarDownLookAsTheyDoAtTheTop() throws {
     let rowCount = 1_250_000_000

@@ -459,6 +459,7 @@ final class GutterView: NSView {
   override func draw(_ dirtyRect: NSRect) {
     defer { drawCollapseSign(in: dirtyRect) }
     let dirtyRect = dirtyRect.intersection(bounds)
+    guard !dirtyRect.isEmpty else { return }
     Theme.backgroundColor.setFill()
     dirtyRect.fill()
     let rows = rows(in: dirtyRect)
