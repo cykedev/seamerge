@@ -2,11 +2,29 @@ import ByteCompare
 import Foundation
 import GitSupport
 import MergeModel
+import TextIO
 import os
 
-/// The bytes of the two files of a comparison that are neither text nor images, with how they
-/// differ.
+/// The bytes of the two files of a comparison, with how they differ: of files that are neither text
+/// nor images, or of any others that the user wants to see so.
 struct HexSides: Sendable {
+  /// What the files are, which tells how else a window can show them.
+  enum Contents: Sendable {
+    /// Neither text nor images, or not both the same.
+    case binary
+
+    /// Images.
+    case images
+
+    /// Text in UTF-8 but for NUL bytes, of which `counts` tells how many the old and the new file
+    /// have, `nil` for a missing one.
+    case textWithNULBytes(counts: [Int?])
+
+    /// The text whose lines the window holds, copied changes included; its lines begin at these
+    /// offsets.
+    case lines(LineOffsets)
+  }
+
   /// Compares the bytes of the old and the new file, lined up as told, and calls the function given
   /// with the percents of the work that it has done.
   typealias Comparing =
@@ -31,19 +49,29 @@ struct HexSides: Sendable {
   let layouts: HexLayouts
 
   /// What the file system told of the old and the new file as they were read, `nil` for a missing
-  /// one.
+  /// one and for bytes that the window holds.
   let states: [FileState?]
 
-  /// The bytes `old` and `new`, which differ as `comparison` tells, of files in `states`.
+  /// What the files are.
+  let contents: Contents
+
+  /// The bytes `old` and `new` of files of `contents`, which differ as `comparison` tells, of files
+  /// in `states`.
   init(
     old: ByteSource?, new: ByteSource?, comparison: ByteComparison,
-    states: [FileState?] = [nil, nil]
+    states: [FileState?] = [nil, nil], contents: Contents = .binary
   ) {
     self.states = states
+    self.contents = contents
     self.old = old
     self.new = new
     self.comparison = comparison
     layouts = HexLayouts(comparison)
+  }
+
+  /// Whether the window holds the lines of the files.
+  var holdsLines: Bool {
+    if case .lines = contents { true } else { false }
   }
 
   /// The bytes of `side`, or `nil` if its file is missing.
@@ -96,6 +124,9 @@ struct HexSides: Sendable {
   /// away from the main actor; calls `report` with the percents of the work that is done, at first
   /// with none, so that whoever waits knows that bytes are compared.
   ///
+  /// The files hold `contents`; without, they are no images, and whether they are text but for
+  /// their NUL bytes is found out.
+  ///
   /// Files that change meanwhile are compared anew.
   ///
   /// - Throws: ``SessionLoadingError`` if a file cannot be read or goes on changing, or
@@ -103,8 +134,8 @@ struct HexSides: Sendable {
   ///   milliseconds.
   @concurrent
   static func read(
-    old: SessionFile, new: SessionFile, alignment: ByteAlignment = .insertedBytes,
-    comparing compare: Comparing = standardComparing,
+    old: SessionFile, new: SessionFile, holding contents: Contents? = nil,
+    alignment: ByteAlignment = .insertedBytes, comparing compare: Comparing = standardComparing,
     reporting report: @escaping @Sendable (Int) -> Void = { _ in }
   ) async throws -> HexSides {
     for _ in 1...maximumAttemptCount {
@@ -115,12 +146,11 @@ struct HexSides: Sendable {
       let states = states(old: old, new: new)
       let (oldBytes, newBytes) = (try bytes(of: old), try bytes(of: new))
       do {
+        let comparison = try await compare(
+          oldBytes ?? ByteSource(Data()), newBytes ?? ByteSource(Data()), alignment, report)
         return HexSides(
-          old: oldBytes, new: newBytes,
-          comparison: try await compare(
-            oldBytes ?? ByteSource(Data()), newBytes ?? ByteSource(Data()), alignment,
-            report),
-          states: states)
+          old: oldBytes, new: newBytes, comparison: comparison, states: states,
+          contents: contents ?? Self.contents(old: old, new: new))
       } catch ByteCompareError.changedWhileReading {
         continue
       } catch let error as ByteCompareError {
@@ -131,8 +161,8 @@ struct HexSides: Sendable {
     throw SessionLoadingError.filesKeepChanging
   }
 
-  /// The sides that ``read(old:new:alignment:comparing:reporting:)`` gives, or why there are none; a
-  /// comparison that was cancelled failed, though no one asks any more.
+  /// The sides that ``read(old:new:holding:alignment:comparing:reporting:)`` gives, or why there are
+  /// none; a comparison that was cancelled failed, though no one asks any more.
   static func reading(
     old: SessionFile, new: SessionFile, comparing compare: @escaping Comparing = standardComparing,
     reporting report: @escaping @Sendable (Int) -> Void
@@ -142,6 +172,49 @@ struct HexSides: Sendable {
     } catch {
       return .failure(error as? SessionLoadingError ?? .comparisonFailed)
     }
+  }
+
+  /// Compares the bytes that `session`, a comparison of text, holds of its files, which are those
+  /// that the window would save, as ``read(old:new:holding:alignment:comparing:reporting:)`` does.
+  @concurrent
+  static func read(
+    linesOf session: Session, alignment: ByteAlignment, comparing compare: Comparing,
+    reporting report: @escaping @Sendable (Int) -> Void
+  ) async throws -> HexSides {
+    let files = session.inputs
+    return try await read(
+      old: held(files.a), new: held(files.b), holding: .lines(await LineOffsets(session)),
+      alignment: alignment, comparing: compare, reporting: report)
+  }
+
+  /// `file` of a comparison as one whose bytes the window holds, or the missing side of a new or a
+  /// deleted file.
+  private static func held(_ file: SourceFile) -> SessionFile {
+    if let url = file.url, FileOrigin(url: url) == .missing {
+      return SessionFile(url: url, label: file.label)
+    }
+    return SessionFile(
+      url: file.url ?? URL(filePath: file.label), label: file.label, contents: file.bytes)
+  }
+
+  /// Whether `old` and `new`, which are neither text nor images, are text but for NUL bytes.
+  private static func contents(old: SessionFile, new: SessionFile) -> Contents {
+    var counts: [Int?] = []
+    for file in [old, new] {
+      guard file.contents != nil || FileOrigin(url: file.url) != .missing else {
+        counts.append(nil)
+        continue
+      }
+      do {
+        let bytes = try file.contents ?? Data(contentsOf: file.url, options: .mappedIfSafe)
+        guard let count = LoadedFile.nulByteCount(inTextOf: bytes) else { return .binary }
+        counts.append(count)
+      } catch {
+        // The bytes were read a moment ago; the window says so once it can no longer read them.
+        return .binary
+      }
+    }
+    return .textWithNULBytes(counts: counts)
   }
 
   /// The bytes of `file`, or `nil` for the missing side of a new or a deleted file.

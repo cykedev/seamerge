@@ -122,17 +122,37 @@ struct HexSidesTests {
     }
   }
 
+  /// Which of the files has the NUL bytes, and how many, as far as one sentence can say it; one that
+  /// is no text but for them says nothing.
+  @Test func noteSaysThatTextHasNULBytes() async throws {
+    let text = Data("plain text, long enough\n".utf8)
+    let one = Data("plain\0text, long enough\n".utf8)
+    let two = Data("plain\0text,\0long enough\n".utf8)
+    for (old, new, note) in [
+      (text, one, "This file is UTF-8 text with 1 NUL byte."),
+      (one, text, "This file is UTF-8 text with 1 NUL byte."),
+      (two, two + text, "This file is UTF-8 text with 2 NUL bytes."),
+      (one, two, "These files are UTF-8 text with NUL bytes."),
+      (nil, two, "This file is UTF-8 text with 2 NUL bytes."),
+      (text, one + Data([0xFF]), nil), (text, Data([1, 0, 2, 0, 3, 0]), nil),
+    ] as [(Data?, Data?, String?)] {
+      let sides = try await Self.sides(old: old, new: new)
+      #expect(sides.note?.text == note)
+      #expect(sides.note?.offersText ?? false == (note != nil))
+    }
+  }
+
   @Test func noteSaysWhyThereMayBeMoreChangesThanEdits() {
     let covered = 0..<10_000
 
     #expect(
-      Self.sides(changing: covered).note
+      Self.sides(changing: covered).note?.text
         == "The changes cover almost the whole file. In a compressed or encrypted file, even a small edit can do this."
     )
     // Whoever compares by offset knows why all bytes after inserted ones differ.
     #expect(Self.sides(changing: covered, alignment: .offset).note == nil)
     #expect(
-      Self.sides(count: 1_000_000_001, alignment: .offset).note
+      Self.sides(count: 1_000_000_001, alignment: .offset).note?.text
         == "Too large to align. Compared by offset.")
     #expect(Self.sides(count: 1_000_000_000).note == nil)
     #expect(Self.sides().note == nil)

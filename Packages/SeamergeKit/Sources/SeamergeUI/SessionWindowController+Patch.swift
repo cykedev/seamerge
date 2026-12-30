@@ -89,8 +89,10 @@ extension SessionWindowController {
   /// Whether the comparison of two files in view has a patch, which compares the files byte for
   /// byte; `false` in a merge and in a window of several files.
   var shownComparisonHasPatch: Bool {
-    // Bytes and images of pixels have no lines; SVG documents shown as images have.
-    guard collection == nil, sheetMerge == nil, phase.unavailable == nil, phase.hex == nil,
+    // Bytes and images of pixels have no lines; SVG documents shown as images have, and text whose
+    // bytes show.
+    guard collection == nil, sheetMerge == nil, phase.unavailable == nil,
+      phase.hex?.sides.holdsLines ?? true,
       phase.images?.sides.areDrawings ?? true,
       presentation.changes.session.kind == .diff
     else { return false }

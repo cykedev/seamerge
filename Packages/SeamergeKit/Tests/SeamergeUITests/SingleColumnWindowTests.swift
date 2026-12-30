@@ -144,7 +144,7 @@ import Testing
     #expect(merge.presentation.lineArrangement == .aligned)
     let key = try #require(SessionCommand.showSingleColumn.keyEquivalent(in: .diff))
     #expect(key.key == "u" && key.modifiers == [.option, .command])
-    #expect(SessionCommand.groups(in: .view)[1] == LineArrangement.allCases.map(\.command))
+    #expect(SessionCommand.groups(in: .view)[2] == LineArrangement.allCases.map(\.command))
   }
 
   @Test func toolbarChoosesTheArrangementAndFollowsTheMenu() async throws {

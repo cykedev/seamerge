@@ -218,7 +218,7 @@ import Testing
     try #require(sides.allSatisfy { $0.patchSide != nil })
 
     let collected = try await CollectedComparison(
-      old: sides[0], new: sides[1], options: ReadingOptions(mode: .exact, ignoreRules: []))
+      old: sides[0], new: sides[1], at: "", options: ReadingOptions(mode: .exact, ignoreRules: []))
 
     #expect(collected.hex == nil)
   }

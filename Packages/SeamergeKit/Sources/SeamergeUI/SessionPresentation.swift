@@ -1153,8 +1153,12 @@ final class SessionPresentation {
 
   /// The pane that the others follow when the window scrolls to a block: the first pane side by
   /// side in view, or the result while those are out of view.
+  ///
+  /// While images or bytes show in place of the lines, it is the pane that leads once these show
+  /// again, so that they stay where they stand.
   var leadingPane: PaneView? {
     allPanes.first(where: \.isShown)
+      ?? (lineArrangement == .singleColumn ? layout.columnPane : layout.sourcePanes.first?.pane)
   }
 
   /// The pane that the others follow when the window scrolls to `block`: on the grid and in the

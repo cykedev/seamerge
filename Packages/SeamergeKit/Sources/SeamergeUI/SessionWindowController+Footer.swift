@@ -51,7 +51,7 @@ extension SessionWindowController {
         toggles: toggles,
         syntaxChoice: syntaxChoice, language: syntaxChoice.languageTitle(of: language),
         automaticTitle: SyntaxChoice.automatic.title(detected: detectedLanguage),
-        canChooseSyntax: canChooseSyntax,
+        canChooseSyntax: canChooseSyntax, shownView: shownView, offeredViews: offeredViews,
         showsSingleColumn: presentation.lineArrangement == .singleColumn,
         hidden: showsOrAwaitsBytes
           ? .bytes(phase.hex?.hiddenByteCount ?? 0) : .lines(presentation.hiddenLineCount)))

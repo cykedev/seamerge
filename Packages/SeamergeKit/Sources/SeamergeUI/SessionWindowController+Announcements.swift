@@ -71,7 +71,7 @@ extension SessionWindowController {
         localized: "\(command.title), \(Int(fontSize.rounded())) points", bundle: .module,
         comment: "VoiceOver after a command that sizes the text, such as Zoom In, 14 points.")
     case .compareExactly, .ignoreLineEndings, .ignoreWhitespaceChanges, .ignoreAllWhitespace,
-      .alignInsertedBytes, .compareByOffset:
+      .alignInsertedBytes, .compareByOffset, .showAsText, .showAsHex:
       return Self.counted(command.title, count: countText)
     case .swapSides:
       return String(

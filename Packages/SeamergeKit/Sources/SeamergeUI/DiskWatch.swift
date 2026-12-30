@@ -169,6 +169,7 @@ final class DiskWatch {
     isReloading = true
     defer {
       isReloading = false
+      delegate.diskWatchDidReload(self)
       lookAgainIfAsked()
     }
     await delegate.reloadChangedFiles(for: self)

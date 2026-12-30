@@ -488,7 +488,7 @@ final class CollectionNavigator {
     reporting report: @escaping @Sendable (Int) -> Void = { _ in }
   ) async -> CollectedComparison? {
     if let changed = changedFiles[file.path] {
-      return await comparison(of: changed, at: file.path, options: options)
+      return await comparison(of: changed, at: file.path, options: options, reporting: report)
     }
     let generation = diskGeneration
     do {
@@ -496,7 +496,7 @@ final class CollectionNavigator {
         return try await collected.inMode(options.mode)
       }
       let collected = try await CollectedComparison(
-        old: file.old, new: file.new, options: options, reporting: report)
+        old: file.old, new: file.new, at: file.path, options: options, reporting: report)
       keep(collected, of: file, readIn: generation)
       return collected
     } catch is CancellationError {
@@ -510,11 +510,15 @@ final class CollectionNavigator {
   /// Whether `collected`, read of `file` before, is what reading it as `options` say gives now.
   ///
   /// Images are compared by their pixels and other files by their bytes, whatever the mode and the
-  /// rules; bytes that changed on disk since are read anew at once.
+  /// rules; bytes that changed on disk since are read anew at once. Text whose bytes show is text
+  /// all the same.
   private func isCurrent(
     _ collected: CollectedComparison, of file: CollectedFile, options: ReadingOptions
   ) -> Bool {
-    if let hex = collected.hex {
+    guard collected.chosenView == options.chosenViews[file.path] else { return false }
+    if let hex = collected.hex, hex.holdsLines {
+      guard hex.areLinedUp(as: options.byteAlignment) else { return false }
+    } else if let hex = collected.hex {
       return hex.areCurrent(old: file.old, new: file.new)
         && hex.areLinedUp(as: options.byteAlignment)
     }
@@ -524,8 +528,31 @@ final class CollectionNavigator {
           || collected.session.ignoreRules.hasTheSameEffect(as: options.ignoreRules))
   }
 
-  /// The comparison of `changed`, the file at `path` with copied changes, as `options` say; `nil`
-  /// if its files cannot be compared so.
+  /// The comparison of `changed`, the file at `path` with copied changes, as `options` say, with
+  /// the bytes of the copied changes where the user chose to see these; `nil` if its files cannot be
+  /// compared so.
+  private func comparison(
+    of changed: ChangedComparison, at path: String, options: ReadingOptions,
+    reporting report: @escaping @Sendable (Int) -> Void
+  ) async -> CollectedComparison? {
+    guard var collected = await comparison(of: changed, at: path, options: options) else {
+      return nil
+    }
+    guard options.chosenViews[path] == .hex else { return collected }
+    do {
+      try await collected.compareBytesOfLines(
+        alignment: options.byteAlignment, with: HexSides.standardComparing, reporting: report)
+      return collected
+    } catch is CancellationError {
+      return nil
+    } catch {
+      Self.logger.error("Cannot compare the bytes of \(path, privacy: .public): \(error)")
+      return nil
+    }
+  }
+
+  /// The comparison of the lines of `changed`, the file at `path` with copied changes, as
+  /// `options` say; `nil` if its files cannot be compared so.
   private func comparison(
     of changed: ChangedComparison, at path: String, options: ReadingOptions
   ) async -> CollectedComparison? {

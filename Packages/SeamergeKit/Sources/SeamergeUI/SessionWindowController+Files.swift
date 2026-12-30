@@ -252,7 +252,7 @@ extension SessionWindowController {
   /// to keep the window's version, which Save writes over the file later, or to reload it. A
   /// file without such changes reloads at once.
   private func reloadChangedSources() async {
-    if let hex = phase.hex {
+    if let hex = phase.hex, !hex.sides.holdsLines {
       await reloadChangedBytes(of: hex)
       return
     }
@@ -312,10 +312,22 @@ extension SessionWindowController {
 
   /// Compares the files of the session anew with `files` in their roles, as they are on disk
   /// now, as one step of undo; asks first if decisions of a merge would be lost.
+  ///
+  /// Files of a comparison that are no text any more show as what they are.
   func reloadFiles(_ files: [Role: SourceFile]) async {
     let session = presentation.changes.session
+    if session.kind == .diff, let binary = files.values.first(where: { fileAsChosen($0).isBinary })
+    {
+      await showWithoutLines(files, for: binary)
+      return
+    }
     let inputs = session.inputs.mapValuesWithRoles { role, file in files[role] ?? file }
-    guard let reloaded = await compare(inputs, as: session) else { return }
+    guard let reloaded = await compare(inputs, as: session) else {
+      if session.kind == .diff, let window {
+        await prompts.reportFailedComparison(in: window)
+      }
+      return
+    }
     if session.kind == .diff {
       changedSides.noteOnDisk(files.values)
     }
@@ -326,12 +338,35 @@ extension SessionWindowController {
     }
   }
 
+  /// Shows the files of the comparison, of which `files` changed on disk and `binary` is no text any
+  /// more, as what they are now, without the copied changes that the user let go.
+  ///
+  /// The window reads them as the one comparison under way, so that nothing is copied or undone
+  /// meanwhile, which would go unasked. Where the other side has copied changes that are not saved,
+  /// or a copy still runs, a sheet says why the files are not reloaded, and the window keeps what it
+  /// shows.
+  private func showWithoutLines(_ files: [Role: SourceFile], for binary: SourceFile) async {
+    let keepsChanges = changedSides.editedSides.contains { files[$0.role] == nil }
+    if !keepsChanges, !comparisonSwitcher.isComparing {
+      await comparisonSwitcher.whileComparingAnew { await reloadInPlaceOfTheLines() }
+    } else if let window, let url = binary.url {
+      await prompts.reportFailedReading(.binaryFile(url), in: window)
+    }
+  }
+
+  /// `file` as the window reads it: where the user chose to see it as text, NUL bytes make it no
+  /// less one.
+  private func fileAsChosen(_ file: SourceFile) -> SourceFile {
+    chosenViews[shownPath] == .text ? file.readingNULBytesAsText : file
+  }
+
   /// The comparison of `files` in the kind and with the options and ignore rules of `session`,
   /// or `nil` if they cannot be compared, such as after one became binary; the window then keeps
   /// what it shows.
   func compare(
     _ files: Session.Inputs<SourceFile>, as session: Session
   ) async -> Session? {
+    let files = files.mapValues(fileAsChosen)
     do {
       switch session.kind {
       case .merge:
@@ -515,5 +550,11 @@ extension SessionWindowController: DiskWatchDelegate {
   func reloadChangedFiles(for watch: DiskWatch) async {
     await reloadChangedResult()
     await reloadChangedSources()
+  }
+
+  /// Gives the commands and buttons back that wait while the window reloads.
+  func diskWatchDidReload(_ watch: DiskWatch) {
+    guard !hasFinished else { return }
+    stateDidChange()
   }
 }

@@ -157,8 +157,12 @@ public final class SessionWindowController: NSWindowController {
   /// disk.
   var readingAnew: RunningComparison<CollectedComparison?>?
 
-  /// How the bytes of the files of the window line up that are neither text nor images.
+  /// How the bytes of the files of the window line up that show them.
   var byteAlignment = ByteAlignment.insertedBytes
+
+  /// The views that the user chose with Show As, by the path of the file; kept while the window is
+  /// open.
+  var chosenViews: [String: FileView] = [:]
 
   /// How the window shows the SVG files among its files.
   var imageDisplay = ImageDisplay()
@@ -941,6 +945,8 @@ extension SessionWindowController: NSUserInterfaceValidations {
         menuItem.state = mode == comparisonOptions.mode ? .on : .off
       } else if let alignment = command.byteAlignment {
         menuItem.state = alignment == shownByteAlignment ? .on : .off
+      } else if let view = FileView(command: command) {
+        menuItem.state = view == shownView ? .on : .off
       } else if let arrangement = command.lineArrangement {
         menuItem.state = arrangement == presentation.lineArrangement ? .on : .off
       } else if [
@@ -974,12 +980,11 @@ extension SessionWindowController: NSUserInterfaceValidations {
   }
 
   /// Whether what `command` switches is on: the base hidden, the result maximized, the
-  /// invisible characters shown, the footer hidden, SVG files drawn as images.
+  /// invisible characters shown, the footer hidden.
   func isSwitchedOn(_ command: SessionCommand) -> Bool {
     switch command {
     case .toggleFooter: !settings.showsFooter
     case .goToLine: phase.hex != nil
-    case .showAsImage: phase.images?.sides.areDrawings == true
     case .toggleBase: !layout.showsBase
     case .toggleResultMaximized: layout.maximizesResult
     case .toggleInvisibles: presentation.allPanes.contains(where: \.showsInvisibles)
@@ -1001,9 +1006,9 @@ extension SessionWindowController: NSUserInterfaceValidations {
 
   /// Whether `command` can have an effect now; while the window cannot show the lines of its
   /// files, or makes ready the comparison that undo or redo brings back, only skipping the
-  /// remaining files, the commands of the list, and in a window of several files the patch of
-  /// all of them and saving the changes of the others can, and while it shows images or bytes
-  /// those that act on them.
+  /// remaining files, the commands of the list, showing the files as something else, and in a
+  /// window of several files the patch of all of them and saving the changes of the others can, and
+  /// while it shows images or bytes those that act on them.
   func canPerform(_ command: SessionCommand) -> Bool {
     if case .jumpTarget(let jump) = command.requirement, fileIndex(beyond: jump) != nil {
       return true
@@ -1017,7 +1022,8 @@ extension SessionWindowController: NSUserInterfaceValidations {
     } else if !takesCommandsOfTheLines,
       ![
         .skipRemainingFiles, .toggleFooter, .nextFile, .previousFile, .filterFiles,
-        .toggleIdenticalFiles, .copyPatch, .exportPatch, .save, .saveAndClose,
+        .toggleIdenticalFiles, .copyPatch, .exportPatch, .save, .saveAndClose, .showAsText,
+        .showAsImage, .showAsHex,
       ].contains(command),
       commandsInPlaceOfTheLines?.contains(command) != true
     {
@@ -1046,9 +1052,9 @@ extension SessionWindowController: NSUserInterfaceValidations {
     case .noComparisonUnderWay:
       !comparisonSwitcher.isComparing
     case .bytes:
-      phase.hex != nil
+      phase.hex != nil && !comparisonSwitcher.isComparing
     case .alignableBytes:
-      phase.hex.map { !$0.sides.areTooLargeToAlign } ?? false
+      phase.hex.map { !$0.sides.areTooLargeToAlign } ?? false && !comparisonSwitcher.isComparing
     case .ignoreRules:
       presentation.changes.session.kind == .diff && hasEffectiveIgnoreRule
         && !comparisonSwitcher.isComparing
@@ -1088,8 +1094,8 @@ extension SessionWindowController: NSUserInterfaceValidations {
       phase.images.map { $0.haveDifferentSizes && $0.zoomsTogether } ?? false
     case .tolerance(let command):
       canChangeTolerance(by: command)
-    case .drawing:
-      showsDrawing && changedSides.shownChanges == nil
+    case .fileView(let view):
+      offeredViews.contains(view)
     case .fileOnDisk:
       editableFileURL != nil
     case .sideWithFocus:

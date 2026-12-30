@@ -80,6 +80,19 @@ public struct SourceFile: Sendable {
     return file
   }
 
+  /// The file as text in UTF-8 that holds NUL bytes, which otherwise make it binary; the file as
+  /// it is if it is text already, or no text in UTF-8 either.
+  public var readingNULBytesAsText: SourceFile {
+    guard isBinary else { return self }
+    let loaded: LoadedFile
+    do {
+      loaded = try LoadedFile(bytes: bytes, encoding: .utf8)
+    } catch {
+      return self
+    }
+    return SourceFile(loaded, label: label, url: url)
+  }
+
   /// Whether the file is binary and has no text to compare.
   public var isBinary: Bool { decodedText == nil }
 

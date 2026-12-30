@@ -31,7 +31,7 @@ extension PaneView {
   /// The row at the reading line, and how far down that row the reading line passes, from 0 at
   /// its top to 1 at its bottom.
   var rowAtReadingLine: (row: Int, fraction: CGFloat) {
-    let visible = documentView.visibleRect
+    let visible = visibleText
     let y = visible.minY + Theme.readingLine * visible.height
     let row = hit(at: convert(CGPoint(x: 0, y: y), from: documentView)).row
     let span = verticalSpan(ofRows: row..<row + 1)
@@ -39,10 +39,16 @@ extension PaneView {
     return (row, height > 0 ? min(max((y - span.lowerBound) / height, 0), 1) : 0)
   }
 
+  /// The part of the text that the pane shows, or would if nothing showed in its place: a hidden
+  /// view has no visible part.
+  private var visibleText: CGRect {
+    documentView.enclosingScrollView?.contentView.bounds ?? documentView.visibleRect
+  }
+
   /// Whether every one of `rows` is in full view; for an empty range, whether the boundary it
   /// lies on is.
   func showsWhole(rows: Range<Int>) -> Bool {
-    let visible = documentView.visibleRect
+    let visible = visibleText
     let span = verticalSpan(ofRows: rows)
     return span.lowerBound >= visible.minY && span.upperBound <= visible.maxY
   }

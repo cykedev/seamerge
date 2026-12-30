@@ -210,4 +210,18 @@ struct EncodingDetectionTests {
       #expect(file.decodedText?.text == "Grüße\r\n")
     }
   }
+
+  /// Bytes that a NUL byte alone makes binary tell how many they hold, however late the first comes.
+  @Test func nulBytesOfTextAreCounted() throws {
+    let long = String(repeating: "Grüße 👋\n", count: 2_000)
+    #expect(LoadedFile.nulByteCount(inTextOf: Data("a\0b\0".utf8)) == 2)
+    #expect(LoadedFile.nulByteCount(inTextOf: Data(("\0" + long).utf8)) == 1)
+    // Beyond the bytes that decide about a binary file, a NUL byte makes none.
+    #expect(LoadedFile.nulByteCount(inTextOf: Data((long + "\0").utf8)) == 0)
+    #expect(
+      LoadedFile.nulByteCount(
+        inTextOf: try fileBytes("A\n", in: .utf16LittleEndian, byteOrderMark: true)) == 0)
+    #expect(LoadedFile.nulByteCount(inTextOf: Data("a\0".utf8) + Data([0xC3])) == nil)
+    #expect(LoadedFile.nulByteCount(inTextOf: Data()) == 0)
+  }
 }

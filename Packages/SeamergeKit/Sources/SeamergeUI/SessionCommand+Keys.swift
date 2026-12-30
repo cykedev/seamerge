@@ -46,7 +46,8 @@ extension SessionCommand {
     case .zoomOut: return ("-", [.command])
     case .actualSize: return ("0", [.command])
     case .zoomToFit: return ("9", [.command])
-    case .showAsImage, .showOtherSide, .toggleChangeSpotlight, .moveDividerLeft,
+    case .showAsText, .showAsImage, .showAsHex, .showOtherSide, .toggleChangeSpotlight,
+      .moveDividerLeft,
       .moveDividerRight, .alignTopLeftCorners, .alignCenters, .compareExactPixels,
       .increaseTolerance, .decreaseTolerance:
       return nil

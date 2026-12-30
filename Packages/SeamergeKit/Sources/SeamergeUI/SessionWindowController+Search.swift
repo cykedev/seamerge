@@ -155,7 +155,10 @@ extension SessionWindowController {
     for (offset, file) in files.enumerated() {
       guard isCurrent() else { return }
       collectionSearch.searches(file: offset + 1, in: number)
-      guard let searched = collectionNavigator?.searchedFile(file) else { continue }
+      // The search does not reach the bytes that the window would show of the file.
+      guard chosenViews[file.path] != .hex,
+        let searched = collectionNavigator?.searchedFile(file)
+      else { continue }
       guard await searchFile(pattern, searched) else { continue }
       guard isCurrent(), let index = collection?.files.firstIndex(where: { $0.path == file.path })
       else { return }

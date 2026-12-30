@@ -192,11 +192,18 @@ extension SessionWindowController {
     watchFiles()
     workDidChange()
     stateDidChange()
+    if chosenViews[shownPath] == .hex,
+      !Self.haveSameContent(previous.shown.session.inputs, session.inputs)
+    {
+      // The bytes in view are those of the files before. Their comparison begins at once, so that
+      // whatever the user chooses next ends it.
+      Task.immediate { _ = await compareBytesOfLines() }
+    }
   }
 
   /// Whether `first` and `second` hold the same bytes in every role, as files compared anew in
   /// another mode do, and files reloaded or changed do not.
-  private static func haveSameContent(
+  static func haveSameContent(
     _ first: Session.Inputs<SourceFile>, _ second: Session.Inputs<SourceFile>
   ) -> Bool {
     Role.allCases.allSatisfy { first[$0]?.bytes == second[$0]?.bytes }

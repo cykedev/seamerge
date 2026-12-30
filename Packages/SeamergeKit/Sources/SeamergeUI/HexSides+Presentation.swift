@@ -27,24 +27,65 @@ extension HexSides {
       ?? (isRenamed ? SessionSummary.renamedWithoutChanges : SessionSummary.noChanges)
   }
 
-  /// Why the files may seem to differ more than they were edited, for the line above their bytes,
-  /// or `nil` if there is nothing to say, as where the user compares by offset, which tells why
-  /// all bytes after inserted ones differ.
-  var note: String? {
+  /// What to say above the bytes, or `nil` if there is nothing to say.
+  var note: HexNote? {
     if areTooLargeToAlign {
-      return String(
-        localized: "Too large to align. Compared by offset.", bundle: .module,
-        comment:
-          "Line above the bytes of two files: bytes inserted into a very large file are not looked for, so that all bytes after them differ."
-      )
+      return HexNote(
+        text: String(
+          localized: "Too large to align. Compared by offset.", bundle: .module,
+          comment:
+            "Line above the bytes of two files: bytes inserted into a very large file are not looked for, so that all bytes after them differ."
+        ))
     }
+    if case .textWithNULBytes(let counts) = contents, isMostlyText(nulByteCounts: counts) {
+      return HexNote(text: Self.text(ofNULByteCounts: counts.compactMap(\.self)), offersText: true)
+    }
+    // Of lines, one knows how much of them changed. Someone who compares by offset knows why all
+    // bytes after inserted ones differ.
+    if case .lines = contents { return nil }
     guard comparison.alignment == .insertedBytes, comparison.changesCoverAlmostEverything else {
       return nil
     }
-    return String(
-      localized:
-        "The changes cover almost the whole file. In a compressed or encrypted file, even a small edit can do this.",
-      bundle: .module,
-      comment: "Line above the bytes of two files: hardly a byte is the same in both, and why.")
+    return HexNote(
+      text: String(
+        localized:
+          "The changes cover almost the whole file. In a compressed or encrypted file, even a small edit can do this.",
+        bundle: .module,
+        comment: "Line above the bytes of two files: hardly a byte is the same in both, and why."))
   }
+
+  /// Whether files with `counts` NUL bytes read as text: a file of zeros and small numbers is valid
+  /// UTF-8 as well, though no one would call it text.
+  private func isMostlyText(nulByteCounts counts: [Int?]) -> Bool {
+    zip(counts, [comparison.oldCount, comparison.newCount]).allSatisfy { count, byteCount in
+      4 * (count ?? 0) <= byteCount
+    }
+  }
+
+  /// Why files of text with `counts` NUL bytes show their bytes; a file that has none does not
+  /// count.
+  private static func text(ofNULByteCounts counts: [Int]) -> String {
+    let counts = Set(counts.filter { $0 > 0 })
+    guard let count = counts.first, counts.count == 1 else {
+      return String(
+        localized: "These files are UTF-8 text with NUL bytes.", bundle: .module,
+        comment:
+          "Line above the bytes of two files, before the button Show as Text: both are text but for bytes that are zero."
+      )
+    }
+    return String(
+      localized: "This file is UTF-8 text with \(count) NUL bytes.", bundle: .module,
+      comment:
+        "Line above the bytes of a file, before the button Show as Text: it is text but for so many bytes that are zero."
+    )
+  }
+}
+
+/// What a window says above the bytes of two files.
+struct HexNote {
+  /// Why the files show their bytes, or more changes than were made.
+  var text: String
+
+  /// Whether the files show as text too, which a button beside the text offers.
+  var offersText = false
 }

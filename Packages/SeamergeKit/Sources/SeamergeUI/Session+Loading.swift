@@ -24,15 +24,20 @@ extension Session {
 
   /// Reads the files and compares the older file `old` with the newer file `new` in the
   /// comparison mode `mode`, without the text that the enabled rules of `rules` match, away from
-  /// the main actor.
+  /// the main actor; a file that is text but for its NUL bytes counts as text only if the
+  /// comparison is `readingNULBytesAsText`.
   ///
   /// - Throws: ``SessionLoadingError`` with the file that cannot be read or is not text, or why
   ///   the files cannot be compared.
   @concurrent
   public static func loadDiff(
-    old: SessionFile, new: SessionFile, mode: ComparisonMode, ignoring rules: [IgnoreRule] = []
+    old: SessionFile, new: SessionFile, mode: ComparisonMode, ignoring rules: [IgnoreRule] = [],
+    readingNULBytesAsText readsNULBytes: Bool = false
   ) async throws(SessionLoadingError) -> Session {
-    let (oldFile, newFile) = (try read(old), try read(new))
+    var (oldFile, newFile) = (try read(old), try read(new))
+    if readsNULBytes {
+      (oldFile, newFile) = (oldFile.readingNULBytesAsText, newFile.readingNULBytesAsText)
+    }
     do {
       return try await diff(old: oldFile, new: newFile, mode: mode, ignoring: rules)
     } catch {

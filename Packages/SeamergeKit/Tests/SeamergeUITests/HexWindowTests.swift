@@ -448,7 +448,7 @@ struct HexWindowTests {
     let expected: Set<SessionCommand> = [
       .nextChange, .previousChange, .firstChange, .lastChange, .nextPane, .previousPane, .zoomIn,
       .zoomOut, .showAllLines, .collapseUnchangedLines, .swapSides, .openInEditor, .showDetails,
-      .alignInsertedBytes, .compareByOffset, .goToLine,
+      .alignInsertedBytes, .compareByOffset, .goToLine, .showAsHex,
       // Those of a window of several files, whatever the file in view.
       .nextFile, .previousFile, .filterFiles, .toggleFooter, .copyPatch, .exportPatch,
     ]

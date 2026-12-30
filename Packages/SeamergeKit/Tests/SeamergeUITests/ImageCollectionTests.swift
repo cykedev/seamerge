@@ -9,7 +9,7 @@ import Testing
 @testable import SeamergeUI
 
 /// Images in a window that compares several files: they show in place of the lines, the text of
-/// the next file shows again, and SVG files follow Show as Image across the files.
+/// the next file shows again, and SVG files follow Show As > Image across the files.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1))) struct ImageCollectionTests {
   /// A collection of an image, a text file and an SVG document, in that order.
@@ -67,7 +67,7 @@ import Testing
     controller.showFile(at: 2)
     await controller.fileLoad?.value
     #expect(controller.phase.images == nil)
-    controller.toggleImageView(nil)
+    controller.showAsImage(nil)
     await controller.imageDisplay.drawing?.value
     #expect(controller.phase.images?.sides.new?.isDrawing == true)
 
@@ -174,7 +174,7 @@ import Testing
     #expect(!controller.canPerform(.showAsImage))
 
     try await show("ring.svg")
-    controller.toggleImageView(nil)
+    controller.showAsImage(nil)
     await controller.imageDisplay.drawing?.value
     #expect(controller.phase.images != nil)
 

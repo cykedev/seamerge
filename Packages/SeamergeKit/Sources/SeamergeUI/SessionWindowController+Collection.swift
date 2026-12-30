@@ -100,7 +100,7 @@ extension SessionWindowController {
     let comparison = PendingFile { report in
       do {
         return try await CollectedComparison(
-          old: file.old, new: file.new, options: options, reporting: report)
+          old: file.old, new: file.new, at: file.path, options: options, reporting: report)
       } catch is CancellationError {
         return nil
       } catch {
@@ -624,7 +624,7 @@ extension SessionWindowController {
     if let readSince = collected.readSince {
       diskWatch.lookIfModified(since: readSince)
     }
-    if !withoutLines, collected.hex == nil {
+    if !withoutLines, collected.hex?.holdsLines ?? true {
       restorePlace(of: file)
     }
     window?.representedURL = editableFileURL
@@ -658,6 +658,10 @@ extension SessionWindowController {
       if let place = hex.place {
         collectionNavigator.keepPlace(place)
       }
+      if holdsLines {
+        collectionNavigator.keepPlace(currentPlace)
+        collectionNavigator.keepChanges(changedSides.shownChanges)
+      }
     case .unavailable, .placeholder:
       collectionNavigator.keepPlace(currentPlace)
     }
@@ -673,7 +677,7 @@ extension SessionWindowController {
       // Another app may have written the files meanwhile, which the window did not watch.
       diskWatch.filesMayHaveChanged()
     } else {
-      changedSides.forgetOnDisk(collected.session.inputs.values)
+      takeAsOnDisk(collected.session.inputs.values)
     }
   }
 

@@ -190,20 +190,22 @@ struct SavingUnderWayTests {
     #expect(fixture.prompts.questions.count == count + 1)
   }
 
-  @Test func copiedFileThatCannotBeReloadedIsNotSavedOver() async throws {
+  /// A file that another app made binary is reloaded as what it is now, its bytes, and never saved
+  /// over.
+  @Test func copiedFileThatBecameBinaryIsReloadedAndNotSavedOver() async throws {
     let fixture = try await Self.comparison()
     let binary = Data([0, 1, 2])
     try binary.write(to: fixture.right)
     fixture.prompts.reloadsChangedResult = true
 
-    #expect(await !fixture.controller.saveChangedFiles())
+    #expect(await !fixture.controller.saveChangedFiles(), "Reloading saves nothing")
+    #expect(fixture.controller.phase.hex?.sides.byteCount(of: .b) == binary.count)
+    #expect(!fixture.isEdited)
+    _ = await fixture.controller.saveChangedFiles()
     await fixture.controller.diskWatch.reloadChangedFiles()
-    #expect(fixture.prompts.questions == ["reload changed right.txt"], "Only saving asks again")
-    #expect(await !fixture.controller.saveChangedFiles())
 
-    #expect(fixture.prompts.questions == Array(repeating: "reload changed right.txt", count: 2))
+    #expect(fixture.prompts.questions == ["reload changed right.txt"], "Nothing is left to ask")
     #expect(try fixture.bytes(of: fixture.right) == binary)
-    #expect(fixture.isEdited)
   }
 
   @Test func typingWhileTheResultIsSavedStaysAndCountsAsUnsaved() async throws {

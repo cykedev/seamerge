@@ -43,11 +43,10 @@ extension SessionCommand {
     case .view:
       [
         [.toggleBase, .toggleResultMaximized],
+        fileViews,
         [.showAlignedLines, .showConnectedSides, .showSingleColumn],
         [.showSideBySide, .showHighlight, .showSwipe, .showToggle],
-        [
-          .toggleChangeSpotlight, .showOtherSide, .moveDividerLeft, .moveDividerRight, .showAsImage,
-        ],
+        [.toggleChangeSpotlight, .showOtherSide, .moveDividerLeft, .moveDividerRight],
         [.alignTopLeftCorners, .alignCenters],
         [
           .toggleScrollSynchronization, .toggleSyntaxHighlighting, .toggleInvisibles,
@@ -81,6 +80,24 @@ extension SessionCommand {
         [.resolveAllWithA, .resolveAllWithB],
       ]
     }
+  }
+
+  /// The commands of the submenu Show As, which choose what the files show as.
+  public static let fileViews: [SessionCommand] = [.showAsText, .showAsImage, .showAsHex]
+
+  /// The name of the choice of what the files show as: the submenu of the View menu, and the part of
+  /// the pop-up button in the footer.
+  static var fileViewLabel: String {
+    String(
+      localized: "Show As", bundle: .module,
+      comment: "View menu and footer: the choice of what a file shows as: Text, Image or Hex.")
+  }
+
+  /// The help tag of the choice of what the files show as in the footer.
+  static var fileViewHelp: String {
+    String(
+      localized: "Choose what the files show as", bundle: .module,
+      comment: "Help tag of the pop-up button in the footer beside images and bytes.")
   }
 
   /// The name of the choice of the tolerance of images, the slider in the footer.

@@ -79,7 +79,7 @@ struct HexAlignmentTests {
     // The insertion and all after it are one change, the current one.
     #expect(byOffset.current == 2 && byOffset.sides.comparison.changes[2].old.contains(0xE00))
     #expect(window.firstResponder === byOffset.panes[.b]?.focusView)
-    #expect(byOffset.sides.note == nil)
+    #expect(byOffset.sides.note?.text == nil)
 
     let again = try await choose("Align Inserted Bytes", in: controller)
 
@@ -195,7 +195,7 @@ struct HexAlignmentTests {
 
     #expect(!controller.canPerform(.alignInsertedBytes) && controller.canPerform(.compareByOffset))
     #expect(popUp.titleOfSelectedItem == "Compare by Offset")
-    #expect(hex.sides.note == "Too large to align. Compared by offset.")
+    #expect(hex.sides.note?.text == "Too large to align. Compared by offset.")
 
     // The choice still holds for the other files of the window; there is nothing to compare anew.
     controller.compareByOffset(nil)

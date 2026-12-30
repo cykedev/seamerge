@@ -10,10 +10,10 @@ extension SessionWindowController {
   /// their headers, the close button and the list of the files, and tells VoiceOver nothing,
   /// since the copy itself was announced.
   ///
-  /// Only the files of a comparison whose lines the window shows count; while it waits for the
+  /// Only the files of a comparison whose lines the window holds count; while it waits for the
   /// lines of a file of its collection, its panes stand empty below the headers.
   func updateEditedFiles() {
-    if case .ready = phase, presentation.changes.session.kind == .diff,
+    if holdsLines, presentation.changes.session.kind == .diff,
       sheetMerge == nil
     {
       changedSides.findEditedSides(context: context)
@@ -26,6 +26,18 @@ extension SessionWindowController {
     }
     presentation.show(headers)
     markChangedFilesInTheList()
+  }
+
+  /// Takes `files` as their files on disk have them, which the window shows from now on in place of
+  /// others: it holds no changes of them, and any other bytes on disk are a change, also those that
+  /// it saw there before.
+  func takeAsOnDisk(_ files: some Collection<SourceFile>) {
+    changedSides.forgetOnDisk(files)
+    for file in files {
+      if let url = file.url {
+        diskWatch.remember(file.bytes, at: url)
+      }
+    }
   }
 
   /// Shows a dot at each file of the list with copied changes that are not saved.

@@ -45,6 +45,20 @@ package struct LoadedFile: Sendable {
     content = EncodingDetector.content(of: bytes)
   }
 
+  /// How many NUL bytes `bytes` hold that are text but for them: none for any text, and for bytes
+  /// that a NUL byte makes binary, their number if they are valid UTF-8; `nil` for anything else.
+  package static func nulByteCount(inTextOf bytes: Data) -> Int? {
+    guard LoadedFile(bytes: bytes).isBinary else { return 0 }
+    return bytes.withUnsafeBytes { buffer in
+      do {
+        _ = try UTF8Span(validating: buffer.bindMemory(to: UInt8.self).span)
+      } catch {
+        return nil
+      }
+      return buffer.count { $0 == 0 }
+    }
+  }
+
   /// Decodes `bytes` in `encoding`.
   ///
   /// The bytes are never binary; a byte order mark of `encoding` is recognized and dropped.

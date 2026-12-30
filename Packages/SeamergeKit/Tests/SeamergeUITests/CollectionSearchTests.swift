@@ -128,6 +128,28 @@ struct CollectionSearchTests {
     }
   }
 
+  /// A file that the user wants to see as hex shows no lines in which a match could be selected.
+  @Test func findNextPassesOverAFileThatShowsItsBytes() async throws {
+    try await FindPasteboard.preserving {
+      let hold = FileSearchHold()
+      let (controller, driver) = try await window(
+        of: Self.commit(in: try SampleCollections.folder()), hold: hold)
+      defer { controller.window?.close() }
+      controller.showFile(at: 2)
+      await controller.fileLoad?.value
+      try await controller.choose(.hex)
+      controller.showFile(at: 0)
+      await controller.fileLoad?.value
+
+      #expect(try driver.send(.find))
+      await driver.waitForMatches { driver.search.matchesAreCurrent }
+      try await findUntilTheFilesAreSearched(with: driver)
+
+      #expect(shownPath(of: controller) == "Sources/Shipping/Parcel.swift")
+      #expect(!hold.searchedPaths.contains("Sources/Payments/Payment.swift"))
+    }
+  }
+
   @Test func findNextGoesRoundToTheFirstFileOnlyAfterTheLast() async throws {
     try await FindPasteboard.preserving {
       let hold = FileSearchHold()

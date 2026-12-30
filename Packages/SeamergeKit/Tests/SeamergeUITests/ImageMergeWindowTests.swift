@@ -386,7 +386,8 @@ import UniformTypeIdentifiers
       .toggleSourceB, .resolveManually, .resetChange, .reopenAllConflicts, .resetAllDecisions,
       .resolveAllWithA, .resolveAllWithB, .nextConflict, .previousConflict, .nextChange,
       .previousChange, .firstChange, .lastChange, .swapSides, .showSingleColumn, .showOtherSide,
-      .showAsImage, .saveAs, .save, .saveAndClose, .find, .goToLine, .copyBlock, .exportPatch,
+      .showAsText, .showAsImage, .showAsHex, .saveAs, .save, .saveAndClose, .find, .goToLine,
+      .copyBlock, .exportPatch,
       .toggleResultMaximized, .compareExactly, .ignoreAllWhitespace,
     ] {
       #expect(!controller.canPerform(command), "\(command)")

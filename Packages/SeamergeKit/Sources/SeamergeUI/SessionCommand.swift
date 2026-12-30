@@ -162,8 +162,14 @@ public enum SessionCommand: CaseIterable, Sendable {
   /// Fits the images in their panes, as they are when they open.
   case zoomToFit
 
-  /// Draws the SVG files of the window as images, or shows their text again.
+  /// Shows the lines of the files.
+  case showAsText
+
+  /// Shows the files as images; of SVG files, all in the window.
   case showAsImage
+
+  /// Shows the bytes of the files.
+  case showAsHex
 
   /// Shows the image of the other side in place of the one in the single column.
   case showOtherSide
@@ -421,10 +427,18 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(localized: "Actual Size", bundle: .module, comment: "View menu command.")
     case .zoomToFit:
       String(localized: "Zoom to Fit", bundle: .module, comment: "View menu command for images.")
+    case .showAsText:
+      String(
+        localized: "Text", bundle: .module,
+        comment: "View > Show As and footer: show the lines of a file.")
     case .showAsImage:
       String(
-        localized: "Show as Image", bundle: .module,
-        comment: "View menu command: draws an SVG file, which shows as text, as an image.")
+        localized: "Image", bundle: .module,
+        comment: "View > Show As and footer: show a file as an image.")
+    case .showAsHex:
+      String(
+        localized: "Hex", bundle: .module,
+        comment: "View > Show As and footer: show the bytes of a file as hexadecimal digits.")
     case .showOtherSide:
       String(
         localized: "Show Other Side", bundle: .module,
@@ -555,13 +569,14 @@ public enum SessionCommand: CaseIterable, Sendable {
   }
 
   /// The title of the submenu that the command stands in, for the commands that switch a source
-  /// on or off, or `nil` for a command in the menu itself.
+  /// on or off or choose what the files show as, or `nil` for a command in the menu itself.
   public var submenuTitle: String? {
     switch self {
     case .toggleSourceA, .toggleSourceBase, .toggleSourceB:
       String(
         localized: "Toggle Source", bundle: .module,
         comment: "Merge menu: the submenu that adds or removes a side.")
+    case .showAsText, .showAsImage, .showAsHex: Self.fileViewLabel
     default:
       nil
     }
@@ -683,10 +698,6 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(localized: "Hide Ignored Changes", bundle: .module, comment: "View menu command.")
     case .toggleFooter:
       String(localized: "Show Footer", bundle: .module, comment: "View menu command.")
-    case .showAsImage:
-      String(
-        localized: "Show as Text", bundle: .module,
-        comment: "View menu command: shows the text of an SVG file, which shows as an image.")
     case .goToLine:
       String(
         localized: "Go to Offset…", bundle: .module,
@@ -803,10 +814,18 @@ public enum SessionCommand: CaseIterable, Sendable {
       String(
         localized: "Fit the images in their panes", bundle: .module,
         comment: "Help tag of View > Zoom to Fit.")
+    case .showAsText:
+      String(
+        localized: "Show the lines of the files", bundle: .module,
+        comment: "Help tag of View > Show As > Text.")
     case .showAsImage:
       String(
-        localized: "Draw the SVG files of this window as images, or show their text",
-        bundle: .module, comment: "Help tag of View > Show as Image and Show as Text.")
+        localized: "Show the images; for SVG files, those of the whole window", bundle: .module,
+        comment: "Help tag of View > Show As > Image.")
+    case .showAsHex:
+      String(
+        localized: "Show the bytes of the files and the characters they stand for",
+        bundle: .module, comment: "Help tag of View > Show As > Hex.")
     case .showOtherSide:
       String(
         localized: "Show the image of the other side in its place", bundle: .module,
@@ -943,7 +962,9 @@ public enum SessionCommand: CaseIterable, Sendable {
     case .zoomOut: #selector(SessionWindowController.zoomOut(_:))
     case .actualSize: #selector(SessionWindowController.actualSize(_:))
     case .zoomToFit: #selector(SessionWindowController.zoomToFit(_:))
-    case .showAsImage: #selector(SessionWindowController.toggleImageView(_:))
+    case .showAsText: #selector(SessionWindowController.showAsText(_:))
+    case .showAsImage: #selector(SessionWindowController.showAsImage(_:))
+    case .showAsHex: #selector(SessionWindowController.showAsHex(_:))
     case .showOtherSide: #selector(SessionWindowController.showOtherSide(_:))
     case .showSideBySide: #selector(SessionWindowController.showSideBySide(_:))
     case .showHighlight: #selector(SessionWindowController.showHighlight(_:))

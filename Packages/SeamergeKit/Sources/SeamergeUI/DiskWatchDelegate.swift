@@ -6,4 +6,7 @@ protocol DiskWatchDelegate: AnyObject {
 
   /// Reloads what changed on disk; the watch asks again for no reload until this returns.
   func reloadChangedFiles(for watch: DiskWatch) async
+
+  /// Called once the reload ended that `watch` asked for, so that what waited for it can go on.
+  func diskWatchDidReload(_ watch: DiskWatch)
 }

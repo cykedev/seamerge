@@ -6,6 +6,10 @@ import SyntaxKit
 /// code is colored as, each in a pop-up button, beside them the toggles of how the panes show
 /// the files, and after them how many lines are collapsed.
 ///
+/// The pop-up button of the language also chooses what the files show as, where there is a choice:
+/// plain text needs no control of its own for that. Beside images and bytes, the choice is all that
+/// it holds.
+///
 /// While the window shows images, it shows only what acts on them: the toggle of the spotlight
 /// on their changes, the slider of the tolerance with its name and value, and at the trailing end
 /// how images of different sizes line up and how large they show with the buttons of the zoom.
@@ -71,6 +75,16 @@ final class SessionFooterView: NSView {
     /// Whether a language can be chosen now.
     var canChooseSyntax: Bool
 
+    /// What the files show as, or `nil` while the window shows none of them.
+    var shownView: FileView?
+
+    /// What the files can show as, which the pop-up button of the language offers if it is more
+    /// than one.
+    var offeredViews: Set<FileView> = []
+
+    /// Whether there is a choice of what the files show as.
+    var offersOtherViews: Bool { offeredViews.count > 1 }
+
     /// Whether the window shows a single column, in which some toggles cannot act.
     var showsSingleColumn: Bool
 
@@ -125,6 +139,19 @@ final class SessionFooterView: NSView {
   /// The width of the pop-up button of the language: room for the longest name of a language,
   /// so that its width does not change with the language.
   private(set) var syntaxButtonWidth: CGFloat = 0
+
+  /// The width of the same button beside images and bytes, room for the longest name of a view.
+  private var viewButtonWidth: CGFloat = 0
+
+  /// Whether the footer shows the controls of bytes: how they line up, and the toggle of the
+  /// collapsed runs.
+  private var showsByteControls = false
+
+  /// The items of the pop-up button of the language that choose one, with the separators between
+  /// them, and the items below them that choose what the files show as, with their heading.
+  private var languageItems: [NSMenuItem] = []
+  private var viewHeadingItems: [NSMenuItem] = []
+  private var viewItems: [(view: FileView, item: NSMenuItem)] = []
 
   /// The item whose title the pop-up button of the language shows: the language in effect, also
   /// while Automatic is chosen, whose own title is longer.
@@ -389,24 +416,36 @@ final class SessionFooterView: NSView {
       return
     }
     cell.lineBreakMode = .byTruncatingTail
-    for (index, group) in SyntaxChoice.groups.enumerated() {
-      if index > 0 {
-        menu.addItem(.separator())
-      }
-      for choice in group {
-        menu.addItem(choice.menuItem())
-      }
+    for group in SyntaxChoice.groups {
+      languageItems += (languageItems.isEmpty ? [] : [.separator()]) + group.map { $0.menuItem() }
     }
+    viewHeadingItems = [
+      .separator(), .sectionHeader(title: SessionCommand.fileViewLabel),
+    ]
+    viewItems = FileView.allCases.map { view in
+      let item = NSMenuItem(
+        title: view.command.title, action: view.command.action, keyEquivalent: "")
+      item.toolTip = view.command.help
+      return (view, item)
+    }
+    menu.items = languageItems + viewHeadingItems + viewItems.map(\.item)
     cell.usesItemFromMenu = false
     cell.menuItem = syntaxTitleItem
     let titles = SyntaxChoice.groups.joined().map {
       $0.languageTitle(of: $0.language(detected: .plainText))
     }
-    for title in Self.widestTitles(of: titles, in: syntaxButton.font) {
-      syntaxTitleItem.title = title
-      syntaxButtonWidth = max(syntaxButtonWidth, cell.cellSize.width.rounded(.up))
-    }
+    syntaxButtonWidth = width(of: cell, forWidestOf: titles)
+    viewButtonWidth = width(of: cell, forWidestOf: viewItems.map(\.item.title))
     syntaxTitleItem.title = ""
+  }
+
+  /// The width that `cell`, that of the pop-up button of the language, takes for the widest of
+  /// `titles`.
+  private func width(of cell: NSPopUpButtonCell, forWidestOf titles: [String]) -> CGFloat {
+    Self.widestTitles(of: titles, in: syntaxButton.font).map { title in
+      syntaxTitleItem.title = title
+      return cell.cellSize.width.rounded(.up)
+    }.max() ?? 0
   }
 
   /// Sets up the number of collapsed lines as quiet text in the size of the controls; VoiceOver
@@ -515,23 +554,11 @@ final class SessionFooterView: NSView {
     let showsImages = state.imageZoom != nil
     let showsLines = !showsImages && !state.showsBytes
     comparisonButton.isHidden = showsImages
-    syntaxButton.isHidden = !showsLines
+    showsByteControls = state.showsBytes
     for (toggle, button) in toggleButtons {
       button.isHidden = !showsLines && !(state.showsBytes && toggle == .collapsedLines)
     }
-    for item in syntaxButton.itemArray {
-      guard let choice = SyntaxChoice(item: item) else { continue }
-      item.state = choice == state.syntaxChoice ? .on : .off
-      if choice == .automatic {
-        item.title = state.automaticTitle
-      }
-    }
-    if syntaxTitleItem.title != state.language {
-      syntaxTitleItem.title = state.language
-      syntaxButton.synchronizeTitleAndSelectedItem()
-    }
-    syntaxButton.isEnabled = state.canChooseSyntax
-    syntaxButton.toolTip = state.canChooseSyntax ? SyntaxChoice.help : SyntaxChoice.disabledHelp
+    showLanguageAndView(state, besideLines: showsLines)
     for (toggle, button) in toggleButtons {
       let toggleState = state.toggles[toggle] ?? State.Toggle(state: .off, isEnabled: false)
       button.state = toggleState.state
@@ -553,6 +580,39 @@ final class SessionFooterView: NSView {
     }
     show(state.hidden)
     needsLayout = true
+  }
+
+  /// Shows in the pop-up button of the language the choice of one and of what the files show as,
+  /// titled with the language `besideLines`, else with the view.
+  private func showLanguageAndView(_ state: State, besideLines: Bool) {
+    syntaxButton.isHidden = !besideLines && !state.offersOtherViews
+    for item in languageItems {
+      item.isHidden = !besideLines
+      guard let choice = SyntaxChoice(item: item) else { continue }
+      item.state = choice == state.syntaxChoice ? .on : .off
+      if choice == .automatic {
+        item.title = state.automaticTitle
+      }
+    }
+    for item in viewHeadingItems {
+      item.isHidden = !besideLines || !state.offersOtherViews
+    }
+    for (view, item) in viewItems {
+      item.isHidden = !state.offersOtherViews
+      item.state = view == state.shownView ? .on : .off
+    }
+    let title = besideLines ? state.language : state.shownView?.command.title ?? ""
+    if syntaxTitleItem.title != title {
+      syntaxTitleItem.title = title
+      syntaxButton.synchronizeTitleAndSelectedItem()
+    }
+    syntaxButton.isEnabled = state.canChooseSyntax || state.offersOtherViews
+    syntaxButton.toolTip =
+      !besideLines
+      ? SessionCommand.fileViewHelp
+      : state.canChooseSyntax ? SyntaxChoice.help : SyntaxChoice.disabledHelp
+    syntaxButton.setAccessibilityLabel(
+      besideLines ? SyntaxChoice.menuTitle : SessionCommand.fileViewLabel)
   }
 
   /// Shows the controls of images as `state` says, and hides those it has no value for.
@@ -628,10 +688,10 @@ final class SessionFooterView: NSView {
     setAccessibilityValue(texts.value)
   }
 
-  /// Whether the footer shows the controls of bytes: how they line up, and the toggle of the
-  /// collapsed runs.
-  private var showsByteControls: Bool {
-    syntaxButton.isHidden && !showsImageControls
+  /// The width of the choice of what the files show as beside images and bytes, with the `room`
+  /// after it, if the footer shows it.
+  private func viewChoiceWidth(with room: CGFloat) -> CGFloat {
+    syntaxButton.isHidden ? 0 : viewButtonWidth + room
   }
 
   /// The narrowest the footer gets with everything in view: the pop-up buttons at the width of
@@ -641,12 +701,13 @@ final class SessionFooterView: NSView {
       // Images: the toggle of the spotlight, the tolerance where pixels are compared, the zoom.
       let spotlightWidth =
         spotlightButton.isHidden ? 0 : toggleWidth + WindowMetrics.footerGroupSpacing
-      return WindowMetrics.footerInset * 2 + spotlightWidth + toleranceWidth + alignmentWidth
-        + zoomWidth
+      return WindowMetrics.footerInset * 2 + viewChoiceWidth(with: WindowMetrics.footerGroupSpacing)
+        + spotlightWidth + toleranceWidth + alignmentWidth + zoomWidth
     }
     guard !showsByteControls else {
       return WindowMetrics.footerInset * 2 + comparisonButton.intrinsicContentSize.width
-        + WindowMetrics.footerGroupSpacing + toggleWidth
+        + viewChoiceWidth(with: WindowMetrics.footerPopUpSpacing) + WindowMetrics.footerGroupSpacing
+        + toggleWidth
     }
     return WindowMetrics.footerInset * 2 + comparisonButton.intrinsicContentSize.width
       + WindowMetrics.footerPopUpSpacing + syntaxButtonWidth + WindowMetrics.footerGroupSpacing
@@ -689,28 +750,40 @@ final class SessionFooterView: NSView {
   }
 
   /// Places the controls of bytes: how they line up, which shortens its title where the room ends,
-  /// the toggle of the collapsed runs, and how many bytes these hide.
+  /// what the files show as, the toggle of the collapsed runs, and how many bytes these hide.
   private func layOutByteControls() {
     let size = comparisonButton.intrinsicContentSize
+    let viewWidth = viewChoiceWidth(with: WindowMetrics.footerPopUpSpacing)
     let room =
-      bounds.width - WindowMetrics.footerInset * 2 - WindowMetrics.footerGroupSpacing - toggleWidth
+      bounds.width - WindowMetrics.footerInset * 2 - viewWidth - WindowMetrics.footerGroupSpacing
+      - toggleWidth
     let width = min(size.width, max(room, 0))
     place(comparisonButton, x: WindowMetrics.footerInset, width: width)
+    let end = WindowMetrics.footerInset + width
+    if !syntaxButton.isHidden {
+      place(
+        syntaxButton, x: end + WindowMetrics.footerPopUpSpacing, width: viewButtonWidth,
+        height: size.height)
+    }
     if let button = button(of: .collapsedLines) {
       place(
-        button, x: WindowMetrics.footerInset + width + WindowMetrics.footerGroupSpacing,
-        width: toggleWidth, height: size.height)
+        button, x: end + viewWidth + WindowMetrics.footerGroupSpacing, width: toggleWidth,
+        height: size.height)
     }
     layOutHiddenLines()
   }
 
-  /// Places the controls of images: the toggle of the spotlight, the tolerance with its name and
-  /// value at the leading end, and the zoom at the trailing end, where the eye looks for the size
-  /// of a picture.
+  /// Places the controls of images: what the files show as, the toggle of the spotlight, and the
+  /// tolerance with its name and value at the leading end, and the zoom at the trailing end, where
+  /// the eye looks for the size of a picture.
   private func layOutImageControls() {
     hiddenLinesLabel.isHidden = true
     let height = comparisonButton.intrinsicContentSize.height
     var leading = WindowMetrics.footerInset
+    if !syntaxButton.isHidden {
+      place(syntaxButton, x: leading, width: viewButtonWidth, height: height)
+      leading += viewButtonWidth + WindowMetrics.footerGroupSpacing
+    }
     if !spotlightButton.isHidden {
       place(spotlightButton, x: leading, width: toggleWidth, height: height)
       leading += toggleWidth + WindowMetrics.footerGroupSpacing

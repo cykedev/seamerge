@@ -6,10 +6,10 @@ import UniformTypeIdentifiers
 
 extension SessionWindowController {
   /// The commands that have an effect while the window shows images, as far as their
-  /// requirements hold: zooming, arranging and coupling the panes, drawing SVG files, opening
-  /// the file in an editor and showing the details of a side.
+  /// requirements hold: zooming, arranging and coupling the panes, opening the file in an
+  /// editor and showing the details of a side.
   static let commandsOfImages: Set<SessionCommand> = [
-    .zoomIn, .zoomOut, .actualSize, .zoomToFit, .toggleScrollSynchronization, .showAsImage,
+    .zoomIn, .zoomOut, .actualSize, .zoomToFit, .toggleScrollSynchronization,
     .openInEditor, .showDetails,
     .nextChange, .previousChange, .firstChange, .lastChange, .nextPane, .previousPane, .swapSides,
     .showOtherSide, .showSideBySide, .showHighlight, .showSwipe, .showToggle,
@@ -157,25 +157,12 @@ extension SessionWindowController {
         comment: "VoiceOver after a command that zooms images, such as Zoom In, 200 percent."))
   }
 
-  /// Draws the SVG files of the window as images, or shows their text again, as the window
-  /// shows them now.
-  @objc func toggleImageView(_ sender: Any?) {
-    guard canPerform(.showAsImage) else { return }
-    if phase.images != nil {
-      imageDisplay.showsDrawingsAsImages = false
-      showTextOfDrawings()
-    } else {
-      imageDisplay.showsDrawingsAsImages = true
-      drawShownFiles()
-    }
-  }
-
-  /// Whether the window shows an SVG file, as text or as an image.
+  /// Whether the window shows an SVG file: its text, the image that it draws, or its bytes.
   var showsDrawing: Bool {
     if let images = phase.images {
       return images.sides.old?.isDrawing == true || images.sides.new?.isDrawing == true
     }
-    guard case .ready = phase, presentation.changes.session.kind == .diff else { return false }
+    guard holdsLines, presentation.changes.session.kind == .diff else { return false }
     return presentation.changes.session.inputs.values.contains { file in
       Self.isDrawingName(file.label) || file.url.map { Self.isDrawingName($0.path) } == true
     }

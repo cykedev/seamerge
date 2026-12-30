@@ -100,8 +100,8 @@ extension SessionWindowController {
   }
 
   /// Shows the bytes of `sides` side by side in place of the lines of the files: at `place`, where
-  /// the window left them, or at their first change.
-  func showHex(_ sides: HexSides, at place: HexPlace? = nil) {
+  /// the window left them, or at `change`, or else at their first change.
+  func showHex(_ sides: HexSides, at place: HexPlace? = nil, change: Int? = nil) {
     // The bar hands its focus to a pane, from which it goes on to the bytes.
     presentation.hideFindBar()
     let hadFocus = presentation.allPanes.contains { $0.isShown && $0.holdsFocus }
@@ -116,8 +116,8 @@ extension SessionWindowController {
     placeHexPanes(of: hex)
     if let place {
       hex.show(place)
-    } else if let first = hex.navigation.firstChange {
-      hex.showChange(first, motion: .cut)
+    } else if let change = change ?? hex.navigation.firstChange {
+      hex.showChange(change, motion: .cut)
     }
     guard let window else { return }
     let leading = hex.panes[presentation.arrangement.leadingRole]?.focusView
@@ -132,7 +132,7 @@ extension SessionWindowController {
   func placeHexPanes(of hex: HexPanes) {
     let focused = focusedHexSide.flatMap { hex.panes[$0.role]?.focusView }
     layout.showInPlaceOfThePanes(
-      hex.panes, note: hex.sides.note.map(HexNoteView.init(text:)))
+      hex.panes, note: hex.sides.note.map(HexNoteView.init))
     layout.view.layoutSubtreeIfNeeded()
     if let focused {
       window?.makeFirstResponder(focused)
@@ -179,19 +179,23 @@ extension SessionWindowController {
   ///
   /// Another choice takes the place of one whose comparison still runs.
   private func lineUpBytes(by command: SessionCommand) {
-    guard canPerform(command), let hex = phase.hex, let files = filesInPlaceOfTheLines,
-      let alignment = command.byteAlignment, alignment != byteAlignment
+    guard canPerform(command), let hex = phase.hex, let alignment = command.byteAlignment,
+      alignment != byteAlignment
     else { return }
     byteAlignment = alignment
-    if hex.sides.areLinedUp(as: alignment), hex.sides.areCurrent(old: files.old, new: files.new) {
+    let areCurrent =
+      hex.sides.holdsLines
+      || filesInPlaceOfTheLines.map { hex.sides.areCurrent(old: $0.old, new: $0.new) } == true
+    if hex.sides.areLinedUp(as: alignment), areCurrent {
       // The bytes in view are the ones that the user came back to.
       endReadingAnew()
       stateDidChange()
       return
     }
     Task {
-      // Another choice may have come before the task began.
-      guard byteAlignment == alignment, await readFilesAnew(announcesComparing: true) else {
+      // Another choice may have come before the task began, also to show the files as text, or the
+      // window reads the files anew, which lines the bytes up as chosen.
+      guard byteAlignment == alignment, canPerform(command), await compareBytesAnew() else {
         return
       }
       if phase.hex == nil {
@@ -201,6 +205,14 @@ extension SessionWindowController {
       }
     }
     stateDidChange()
+  }
+
+  /// Compares the bytes in view anew, of the lines that the window holds or of the files on disk;
+  /// tells whether the window shows anything new.
+  private func compareBytesAnew() async -> Bool {
+    holdsLines
+      ? await compareBytesOfLines(announcesComparing: true)
+      : await readFilesAnew(announcesComparing: true)
   }
 
   /// Whether the window shows bytes, or waits for a comparison of them, which alone tells how far it

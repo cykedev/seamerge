@@ -1029,6 +1029,9 @@
     "Choose View > Show Identical Files to list them." : {
       "comment" : "Window of two folders without differences: how to list the files anyway."
     },
+    "Choose what the files show as" : {
+      "comment" : "Help tag of the pop-up button in the footer beside images and bytes."
+    },
     "Choose…" : {
       "comment" : "Compare Files: the button in an empty field that opens the open panel."
     },
@@ -1355,9 +1358,6 @@
     },
     "Drag to show more of A or of B" : {
       "comment" : "Help tag of the divider between two images in a single column."
-    },
-    "Draw the SVG files of this window as images, or show their text" : {
-      "comment" : "Help tag of View > Show as Image and Show as Text."
     },
     "Drop a File" : {
       "comment" : "Compare Files: an empty field, which takes a file dragged onto it."
@@ -1717,6 +1717,9 @@
     "Go to where these lines moved to or came from" : {
       "comment" : "Help tag of Go to Other End of Move."
     },
+    "Hex" : {
+      "comment" : "View > Show As and footer: show the bytes of a file as hexadecimal digits."
+    },
     "Hexadecimal, as beside the bytes, such as 0A84 or 0xA84. A range has a dash: 0xA84-0xA8F." : {
       "comment" : "Go to Offset: what the field takes, a hexadecimal number or a range."
     },
@@ -1785,6 +1788,9 @@
     },
     "Ignored Text" : {
       "comment" : "Settings: the page of the ignore rules, and its toolbar item."
+    },
+    "Image" : {
+      "comment" : "View > Show As and footer: show a file as an image."
     },
     "Image View" : {
       "comment" : "Toolbar: the choice of how images show, Side by Side, Highlight, Swipe or Toggle."
@@ -2421,11 +2427,11 @@
     "Show All Lines" : {
       "comment" : "View menu command."
     },
-    "Show as Image" : {
-      "comment" : "View menu command: draws an SVG file, which shows as text, as an image."
+    "Show As" : {
+      "comment" : "View menu and footer: the choice of what a file shows as: Text, Image or Hex."
     },
     "Show as Text" : {
-      "comment" : "View menu command: shows the text of an SVG file, which shows as an image."
+      "comment" : "Button after “This file is UTF-8 text with 1 NUL byte.”: show its lines."
     },
     "Show Base" : {
       "comment" : "View menu command, and the setting of whether a new merge shows the base."
@@ -2496,6 +2502,9 @@
     "Show the base between A and B" : {
       "comment" : "Help tag of the footer toggle of the base while the base is hidden."
     },
+    "Show the bytes of the files and the characters they stand for" : {
+      "comment" : "Help tag of View > Show As > Hex."
+    },
     "Show the file after this one" : {
       "comment" : "Help tag of Go > Next File."
     },
@@ -2504,6 +2513,12 @@
     },
     "Show the image of the other side in its place" : {
       "comment" : "Help tag of View > Show Other Side."
+    },
+    "Show the images; for SVG files, those of the whole window" : {
+      "comment" : "Help tag of View > Show As > Image."
+    },
+    "Show the lines of the files" : {
+      "comment" : "Help tag of View > Show As > Text."
     },
     "Show the right file on the left and the left file on the right" : {
       "comment" : "Help tag of Compare > Swap Sides."
@@ -2617,7 +2632,7 @@
       "comment" : "Help tag of the button Use A in the header of an image of a merge."
     },
     "Text" : {
-      "comment" : "Settings: heading of the group of the code font."
+      "comment" : "Settings: heading of the group of the code font.\nView > Show As and footer: show the lines of a file."
     },
     "the base" : {
       "comment" : "The common ancestor in the help tag of a toggle: Take the version of the base."
@@ -2737,6 +2752,9 @@
     "The window still shows the previous comparison." : {
       "comment" : "Sheet after switching the comparison failed: what happens next."
     },
+    "These files are UTF-8 text with NUL bytes." : {
+      "comment" : "Line above the bytes of two files, before the button Show as Text: both are text but for bytes that are zero."
+    },
     "This discards handwritten text in %lld blocks." : {
       "comment" : "Sheet before resetting every decision, such as in 3 blocks.",
       "localizations" : {
@@ -2753,6 +2771,29 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "This discards handwritten text in %lld blocks."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "This file is UTF-8 text with %lld NUL bytes." : {
+      "comment" : "Line above the bytes of a file, before the button Show as Text: it is text but for so many bytes that are zero.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This file is UTF-8 text with %lld NUL byte."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This file is UTF-8 text with %lld NUL bytes."
                 }
               }
             }

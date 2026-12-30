@@ -38,6 +38,8 @@ struct DiskWatchTests {
       }
     }
 
+    func diskWatchDidReload(_ watch: DiskWatch) {}
+
     func endHeldReload() {
       heldReload?.resume()
       heldReload = nil

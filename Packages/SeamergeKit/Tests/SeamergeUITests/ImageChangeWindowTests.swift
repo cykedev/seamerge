@@ -253,7 +253,7 @@ import UniformTypeIdentifiers
       old: SampleImages.svg(color: "#3366cc"), new: SampleImages.svg(color: "#cc3366"),
       label: "Icons/dot.svg")
     let controller = try Windows.controller(for: session)
-    controller.toggleImageView(nil)
+    controller.showAsImage(nil)
     await controller.imageDisplay.drawing?.value
     let images = try #require(controller.phase.images)
     await images.waitForComparison()

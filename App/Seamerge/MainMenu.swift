@@ -165,10 +165,10 @@ final class MainMenu {
       Titles.view,
       [
         commands(.toggleBase, .toggleResultMaximized),
+        itemsGatheringSubmenus(SessionCommand.fileViews),
         commands(.showAlignedLines, .showConnectedSides, .showSingleColumn),
         commands(.showSideBySide, .showHighlight, .showSwipe, .showToggle),
-        commands(
-          .toggleChangeSpotlight, .showOtherSide, .moveDividerLeft, .moveDividerRight, .showAsImage),
+        commands(.toggleChangeSpotlight, .showOtherSide, .moveDividerLeft, .moveDividerRight),
         commands(.alignTopLeftCorners, .alignCenters),
         commands(.toggleScrollSynchronization, .toggleSyntaxHighlighting)
           + [Self.syntaxSubmenu()]

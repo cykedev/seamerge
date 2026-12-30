@@ -173,7 +173,7 @@ import UniformTypeIdentifiers
       #expect(controller.canPerform(command), "\(command)")
     }
     for command in [
-      SessionCommand.zoomToFit, .showAsImage, .copyToRight, .copyToLeft, .copyAllChangesToRight,
+      SessionCommand.zoomToFit, .showAsText, .copyToRight, .copyToLeft, .copyAllChangesToRight,
       .find, .findAndReplace, .goToLine, .compareExactly, .toggleInvisibles,
       .toggleLineWrapping, .showAllLines, .collapseUnchangedLines, .toggleSyntaxHighlighting,
       .nextChange, .copyBlock, .save, .showAlignedLines, .showConnectedSides, .showSingleColumn,
@@ -376,6 +376,10 @@ import UniformTypeIdentifiers
     #expect(images.isClosed)
     #expect(controller.layout.sourcePanes.allSatisfy { $0.pane.isHidden })
     #expect(!controller.canPerform(.zoomIn))
+    // Its bytes are there all the same.
+    #expect(controller.showAsItems == ["(Text)", "(Image)", "Hex"])
+    try await controller.choose(.hex)
+    #expect(controller.showAsItems == ["(Text)", "Image", "✓Hex"])
   }
 
   @Test func imageOfAnotherSizeCutShortShowsWhyInPlaceOfTheImages() async throws {
@@ -462,8 +466,8 @@ import UniformTypeIdentifiers
   }
 }
 
-/// SVG files: as text when they open, drawn as images on Show as Image for every SVG file of
-/// the window, and as text again on Show as Text.
+/// SVG files: as text when they open, drawn as images on Show As > Image for every SVG file of
+/// the window, and as text again on Show As > Text.
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct DrawingWindowTests {
   @Test func svgFileOpensAsTextAndShowsAsImageOnDemand() async throws {
@@ -473,14 +477,14 @@ import UniformTypeIdentifiers
     let controller = try Windows.controller(for: session)
     #expect(controller.phase.images == nil)
     let item = NSMenuItem(title: "", action: SessionCommand.showAsImage.action, keyEquivalent: "")
-    #expect(controller.validateUserInterfaceItem(item) && item.title == "Show as Image")
+    #expect(controller.validateUserInterfaceItem(item) && item.state == .off)
 
-    controller.toggleImageView(nil)
+    controller.showAsImage(nil)
     await controller.imageDisplay.drawing?.value
     let images = try #require(controller.phase.images)
     #expect(images.sides.old?.isDrawing == true)
     #expect(controller.presentation.headers[.a]?.imageSummary == "40 × 40 · SVG")
-    #expect(controller.validateUserInterfaceItem(item) && item.title == "Show as Text")
+    #expect(controller.validateUserInterfaceItem(item) && item.state == .on)
     #expect(controller.canPerform(.zoomIn) && controller.canPerform(.copyPatch))
     await images.waitForComparison()
     guard case .compared(.changed(let pixels)) = images.outcome else {
@@ -489,7 +493,7 @@ import UniformTypeIdentifiers
     }
     #expect(pixels.areas.count == 1)
 
-    controller.toggleImageView(nil)
+    controller.showAsText(nil)
     #expect(controller.phase.images == nil)
     #expect(controller.layout.sourcePanes.allSatisfy { !$0.pane.isHidden })
     #expect(controller.presentation.headers[.a]?.imageSummary == nil)
@@ -507,24 +511,24 @@ import UniformTypeIdentifiers
     await controller.comparisonSwitcher.copying?.value
     #expect(controller.hasUnsavedChanges)
     #expect(!controller.canPerform(.showAsImage))
-    controller.toggleImageView(nil)
+    controller.showAsImage(nil)
     #expect(controller.phase.images == nil && controller.hasUnsavedChanges)
 
     #expect(await controller.saveChangedFiles())
     #expect(controller.canPerform(.showAsImage))
   }
 
-  @Test func titleSaysWhatTheCommandDoesWithWhatTheWindowShows() async throws {
+  @Test func drawingWithoutAnImageStaysText() async throws {
     // A document that draws nothing is no image and stays text.
     let empty = #"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>"#
     let session = try await SampleDiffs.diff(
       old: empty + "\n", new: empty + "\n\n", label: "Icons/empty.svg")
     let controller = try Windows.controller(for: session)
     let item = NSMenuItem(title: "", action: SessionCommand.showAsImage.action, keyEquivalent: "")
-    controller.toggleImageView(nil)
+    controller.showAsImage(nil)
     await controller.imageDisplay.drawing?.value
     #expect(controller.phase.images == nil)
-    #expect(controller.validateUserInterfaceItem(item) && item.title == "Show as Image")
+    #expect(controller.validateUserInterfaceItem(item) && item.state == .off)
   }
 
   @Test func showAsImageActsOnlyOnSVGFiles() async throws {

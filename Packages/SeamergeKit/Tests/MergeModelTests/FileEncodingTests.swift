@@ -22,4 +22,16 @@ struct FileEncodingTests {
     #expect(binary.isBinary)
     #expect(binary.encoding == nil)
   }
+
+  /// A NUL byte is a character of the text for whoever asks for it; what is no text stays none.
+  @Test func nulBytesCanBeReadAsText() {
+    let url = URL(filePath: "/tmp/log.txt")
+    let file = SourceFile(bytes: Data("one\0two\n".utf8), label: "log", url: url)
+    #expect(file.isBinary)
+    let text = file.readingNULBytesAsText
+    #expect(text.text == "one\0two\n" && text.encoding == .utf8)
+    #expect(text.bytes == file.bytes && text.label == "log" && text.url == url)
+    let binary = SourceFile(bytes: Data([0x00, 0xFF]), label: "binary")
+    #expect(binary.readingNULBytesAsText.isBinary)
+  }
 }

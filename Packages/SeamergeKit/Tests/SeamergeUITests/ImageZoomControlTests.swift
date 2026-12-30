@@ -140,7 +140,7 @@ import Testing
   @Test func footerShowsOnlyTheControlsOfImagesWithTheirZoom() async throws {
     let (controller, images) = try await Self.window(places: [CGPoint(x: 304, y: 224)])
     let footer = controller.content.footer
-    #expect(footer.comparisonModeButton.isHidden && footer.syntaxChoiceButton.isHidden)
+    #expect(footer.comparisonModeButton.isHidden)
     #expect(FooterToggle.allCases.allSatisfy { footer.button(of: $0)?.isHidden != false })
     let buttons = footer.imageZoomButtons
     #expect(buttons.count == 3 && !buttons.contains { $0.isHidden })

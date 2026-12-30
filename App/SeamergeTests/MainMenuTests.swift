@@ -259,6 +259,11 @@ import Testing
       Hide Base ⌥⌘B
       Maximize Result ⌥⌘R
       ---
+      Show As ▸
+        Text
+        Image
+        Hex
+      ---
       Aligned Lines ⌥⌘A
       Connected Sides ⌥⇧⌘A
       Single Column
@@ -272,7 +277,6 @@ import Testing
       Show Other Side
       Move Divider Left
       Move Divider Right
-      Show as Image
       ---
       Align Top-Left Corners
       Align Centers

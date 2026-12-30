@@ -35,10 +35,10 @@ extension SessionCommand {
     /// Choosing a comparison mode needs no comparison under way.
     case noComparisonUnderWay
 
-    /// Comparing by offset needs bytes in the window.
+    /// Comparing by offset needs bytes in the window, and no comparison of its lines under way.
     case bytes
 
-    /// Aligning inserted bytes needs bytes in the window, of files that are not too large for it.
+    /// Aligning inserted bytes needs the same, of files that are not too large for it.
     case alignableBytes
 
     /// Using ignore rules needs a comparison of two files, not a merge, a rule in Settings that
@@ -99,9 +99,9 @@ extension SessionCommand {
     /// a tolerance above zero, and raising it, one below the largest.
     case tolerance(SessionCommand)
 
-    /// Showing a file as an image or as text needs an SVG file in view without copied changes
-    /// that are not saved, which an image could not show.
-    case drawing
+    /// Showing the files in a view needs files that have it: text, images or SVG files without
+    /// copied changes that are not saved, which an image could not show, or bytes.
+    case fileView(FileView)
 
     /// Opening the file needs one on disk.
     case fileOnDisk
@@ -218,7 +218,9 @@ extension SessionCommand {
     case .zoomOut: .smallerSize
     case .actualSize: .otherSize
     case .zoomToFit: .zoomedImages
-    case .showAsImage: .drawing
+    case .showAsText: .fileView(.text)
+    case .showAsImage: .fileView(.image)
+    case .showAsHex: .fileView(.hex)
     case .showOtherSide: .imageInSingleColumn
     case .toggleChangeSpotlight: .comparedImages
     case .moveDividerLeft, .moveDividerRight: .divider
