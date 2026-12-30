@@ -29,8 +29,9 @@ struct SessionLoadingTests {
         base: nil, a: SessionFile(url: try files.file("a.txt"), label: "a"),
         b: SessionFile(url: image, label: "b"), mode: .windowDefault)
     }
-    #expect(
-      SessionLoadingError.binaryFile(image).errorDescription == "“image.png” isn’t a text file.")
+    let error = SessionLoadingError.binaryFile(image)
+    #expect(error.errorDescription == "“image.png” isn’t a text file.")
+    #expect(error.recoverySuggestion == "Merging and copying changes work with text only.")
   }
 
   @Test func fileThatCannotBeReadIsNamedWithTheNextStep() async throws {

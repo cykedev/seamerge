@@ -132,8 +132,11 @@ public enum SessionLoadingError: LocalizedError, Equatable {
         bundle: .module, comment: "Alert: what to do when a file cannot be read.")
     case .binaryFile:
       String(
-        localized: "Seamerge works with text. Use the app that made the file instead.",
-        bundle: .module, comment: "Alert: what to do with a binary file.")
+        localized: "Merging and copying changes work with text only.",
+        bundle: .module,
+        comment:
+          "Alert: why a file that is not text cannot be merged, nor reloaded beside copied changes."
+      )
     case .filesTooLarge:
       String(
         localized: "Quit other apps to free memory, then try again.",

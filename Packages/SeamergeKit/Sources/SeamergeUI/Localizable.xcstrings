@@ -1959,6 +1959,9 @@
     "Merging" : {
       "comment" : "Settings: heading of the merge group."
     },
+    "Merging and copying changes work with text only." : {
+      "comment" : "Alert: why a file that is not text cannot be merged, nor reloaded beside copied changes."
+    },
     "Mixed" : {
       "comment" : "Line endings: more than one kind."
     },
@@ -2390,9 +2393,6 @@
     },
     "Seamerge couldn’t compare the files." : {
       "comment" : "Alert: the comparison of the files of a session failed."
-    },
-    "Seamerge works with text. Use the app that made the file instead." : {
-      "comment" : "Alert: what to do with a binary file."
     },
     "Search stopped" : {
       "comment" : "VoiceOver: Escape stopped Find Next while it searched the other files of the list."
