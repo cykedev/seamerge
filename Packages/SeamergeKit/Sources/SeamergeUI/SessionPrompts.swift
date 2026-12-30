@@ -77,6 +77,14 @@ protocol SessionPrompts: AnyObject {
   /// not saved, and asks whether to reload it rather than keep the window's version.
   func confirmReloadingChangedFile(_ name: String, in window: NSWindow) async -> Bool
 
+  /// Tells that another app changed the file `name`, which has conflict markers, the first in
+  /// `line`, so that the window keeps its version; `beforeSaving`, asks whether to save it over the
+  /// file, which `caller` waits for. Returns whether to keep it.
+  func keepVersion(
+    overMarkersIn name: String, line: Int, beforeSaving: Bool, caller: WaitingCaller?,
+    in window: NSWindow
+  ) async -> Bool
+
   /// Tells why the window cannot read a file it was asked to reload, as `error` says.
   func reportFailedReading(_ error: SessionLoadingError, in window: NSWindow) async
 
@@ -338,26 +346,26 @@ final class SessionSheets: SessionPrompts {
         "Keep your version to save the side you chose over it. If you don’t save, Seamerge leaves the file as it is.",
       bundle: .module,
       comment: "Sheet: another app changed the file a merge of images or of a binary file writes.")
-    alert.informativeText =
-      caller == .git
-      ? String(
-        localized:
-          "\(choices) If you then leave the merge unresolved, Git may put back the file as it was before this window opened.",
-        bundle: .module,
-        comment:
-          "Sheet: another app changed the file that a merge writes, which Git waits for: the choices, then what Git may do."
-      )
-      : choices
+    alert.informativeText = leavingFile(choices, for: caller)
     alert.addButton(
       withTitle: String(
         localized: "Keep My Version", bundle: .module,
         comment: "Button: keep the result of the window and ignore the change on disk."))
-    let leave = alert.addButton(
-      withTitle: String(
-        localized: "Don’t Save", bundle: .module, comment: "Button: close without saving."))
-    leave.keyEquivalent = "d"
-    leave.keyEquivalentModifierMask = .command
+    addDontSaveButton(to: alert)
     return alert
+  }
+
+  /// `choices`, what a sheet says about saving over a file that another app changed or leaving it,
+  /// followed under Git by what Git may do with the file then.
+  private static func leavingFile(_ choices: String, for caller: WaitingCaller?) -> String {
+    guard caller == .git else { return choices }
+    return String(
+      localized:
+        "\(choices) If you then leave the merge unresolved, Git may put back the file as it was before this window opened.",
+      bundle: .module,
+      comment:
+        "Sheet: another app changed the file that a merge writes, which Git waits for: the choices, then what Git may do."
+    )
   }
 
   func confirmSavingChanges(to names: [String], in window: NSWindow) async -> UnsavedChangesChoice {
@@ -414,12 +422,17 @@ final class SessionSheets: SessionPrompts {
   /// Adds Save, Don’t Save with Command-D, and Cancel, as a document asks before it closes.
   private static func addSavingButtons(to alert: NSAlert) {
     alert.addButton(withTitle: SessionCommand.save.title)
-    let discard = alert.addButton(
+    addDontSaveButton(to: alert)
+    alert.addButton(withTitle: cancelTitle)
+  }
+
+  /// Adds Don’t Save with Command-D.
+  private static func addDontSaveButton(to alert: NSAlert) {
+    let button = alert.addButton(
       withTitle: String(
         localized: "Don’t Save", bundle: .module, comment: "Button: close without saving."))
-    discard.keyEquivalent = "d"
-    discard.keyEquivalentModifierMask = .command
-    alert.addButton(withTitle: cancelTitle)
+    button.keyEquivalent = "d"
+    button.keyEquivalentModifierMask = .command
   }
 
   func offerUTF8(saving name: String, in encoding: FileEncoding, in window: NSWindow) async -> Bool
@@ -468,6 +481,46 @@ final class SessionSheets: SessionPrompts {
     alert.addButton(withTitle: Self.keepMyVersionTitle)
     alert.addButton(withTitle: Self.reloadTitle)
     return await Self.present(alert, in: window) == .alertSecondButtonReturn
+  }
+
+  func keepVersion(
+    overMarkersIn name: String, line: Int, beforeSaving: Bool, caller: WaitingCaller?,
+    in window: NSWindow
+  ) async -> Bool {
+    let alert = Self.markedFileAlert(
+      name, line: line, beforeSaving: beforeSaving, caller: caller)
+    return await Self.present(alert, in: window) == .alertFirstButtonReturn
+  }
+
+  /// The sheet that tells that a file with conflict markers cannot be reloaded, as
+  /// ``keepVersion(overMarkersIn:line:beforeSaving:caller:in:)`` shows it.
+  static func markedFileAlert(
+    _ name: String, line: Int, beforeSaving: Bool, caller: WaitingCaller?
+  ) -> NSAlert {
+    let alert = NSAlert()
+    alert.messageText = String(
+      localized: "“\(name)” was changed by another app and has conflict markers.", bundle: .module,
+      comment: "Sheet: another app changed the file of a merge, which cannot be reloaded.")
+    alert.informativeText =
+      beforeSaving
+      ? leavingFile(
+        String(
+          localized:
+            "The first is in line \(line). Seamerge can’t reload such a file. Keep your version to save it over the file. If you don’t save, Seamerge leaves the file as it is.",
+          bundle: .module,
+          comment: "Sheet before saving over a file with conflict markers that another app changed."
+        ),
+        for: caller)
+      : String(
+        localized:
+          "The first is in line \(line). Seamerge can’t reload such a file and keeps your version. Saving replaces the file.",
+        bundle: .module,
+        comment: "Sheet: another app changed a file with conflict markers; what happens now.")
+    alert.addButton(withTitle: keepMyVersionTitle)
+    if beforeSaving {
+      addDontSaveButton(to: alert)
+    }
+    return alert
   }
 
   func reportFailedReading(_ error: SessionLoadingError, in window: NSWindow) async {

@@ -280,8 +280,8 @@ struct SavingTests {
     let fixture = try await Fixture("merge")
     let controller = fixture.controller
     controller.resolveOpenConflicts(with: [.b])
-    let markers = "<<<<<<< ours\nmine\n=======\ntheirs\n>>>>>>> theirs\n"
-    try Data(markers.utf8).write(to: fixture.resultURL)
+    let text = "edited elsewhere\n"
+    try Data(text.utf8).write(to: fixture.resultURL)
     fixture.prompts.reloadsChangedResult = true
 
     #expect(await !controller.saveAndCloseWindow())
@@ -289,8 +289,8 @@ struct SavingTests {
     #expect(fixture.prompts.questions == ["reload changed story.txt"])
     #expect(fixture.outcomeNames.isEmpty)
     #expect(!controller.hasFinished)
-    #expect(controller.presentation.result?.text == markers)
-    #expect(try fixture.written == Data(markers.utf8))
+    #expect(controller.presentation.result?.text == text)
+    #expect(try fixture.written == Data(text.utf8))
     // Git waits for this merge, and the file holds what another app wrote: only saving again
     // tells Git that the merge is done.
     #expect(controller.window?.isDocumentEdited == true)

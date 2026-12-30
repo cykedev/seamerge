@@ -119,6 +119,13 @@ struct SheetKeyTests {
         try await texts {
           await $0.confirmClosing("story.txt", openConflictCount: 1, caller: .git, in: $1)
         }))
+    for caller in [WaitingCaller.git, .commandLine] {
+      let saving = try await texts {
+        await $0.keepVersion(
+          overMarkersIn: "story.txt", line: 4, beforeSaving: true, caller: caller, in: $1)
+      }
+      #expect(mentionsGit(saving) == (caller == .git))
+    }
     #expect(
       mentionsGit(
         try await texts {
@@ -188,6 +195,27 @@ struct SheetKeyTests {
     #expect(try await answer(pressing: .commandD, to: ask) == .discard)
     #expect(try await answer(pressing: .escape, to: ask) == .cancel)
     #expect(try await answer(pressing: .commandPeriod, to: ask) == .cancel)
+  }
+
+  @Test func sheetBeforeSavingOverAFileWithMarkersSavesWithReturnAndNotWithCommandD() async throws {
+    let ask: @MainActor (SessionSheets, NSWindow) async -> Bool = {
+      await $0.keepVersion(
+        overMarkersIn: "story.txt", line: 4, beforeSaving: true, caller: .git, in: $1)
+    }
+    #expect(try await answer(pressing: .carriageReturn, to: ask))
+    #expect(try await !answer(pressing: .commandD, to: ask))
+  }
+
+  @Test func sheetThatAFileWithMarkersIsNotReloadedHasOneButton() async throws {
+    let ask: @MainActor (SessionSheets, NSWindow) async -> Bool = {
+      await $0.keepVersion(
+        overMarkersIn: "story.txt", line: 4, beforeSaving: false, caller: .git, in: $1)
+    }
+    #expect(try await answer(pressing: .carriageReturn, to: ask))
+    #expect(
+      try await texts(of: ask).filter { ["Keep My Version", "Don’t Save"].contains($0) } == [
+        "Keep My Version"
+      ])
   }
 
   @Test func sheetBeforeClosingAMergeOfImagesSavesWithReturnDiscardsWithCommandD() async throws {

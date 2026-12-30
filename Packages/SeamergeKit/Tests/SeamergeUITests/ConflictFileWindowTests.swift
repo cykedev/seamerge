@@ -12,7 +12,7 @@ import TextBasics
 @Suite(.serialized, .timeLimit(.minutes(1)))
 struct ConflictFileWindowTests {
   /// A file of `count` conflicts, one in every third line, in the default style of Git.
-  static func conflicts(_ count: Int) -> String {
+  nonisolated static func conflicts(_ count: Int) -> String {
     (1...count).map {
       "line \($0)\n<<<<<<< HEAD\nmine \($0)\n=======\ntheirs \($0)\n>>>>>>> feature\n"
     }.joined() + "end\n"
@@ -531,6 +531,39 @@ struct ConflictFileWindowTests {
     fixture.controller.cancel()
   }
 
+  /// Markers that another app left without a whole conflict never become text of the result.
+  ///
+  /// The window says so and keeps its version, as in any other merge.
+  @Test(arguments: [
+    // Every line indented, as a formatter does.
+    (conflicts(2).replacing("\n", with: "\n  "), 2),
+    ("line 1\nown\n>>>>>>> feature\nline 2\nown\nend\n", 3),
+    (conflicts(2).replacing("<<<<<<< HEAD\n", with: ""), 5),
+    ("line 1\nown\n||||||| base\nline 2\nown\nend\n", 3),
+  ])
+  func markersLeftWithoutAWholeConflictAreNotReloaded(changed: String, line: Int) async throws {
+    let fixture = try await Fixture(Self.conflicts(2))
+    fixture.chooseA(inConflicts: [0])
+    let before = try #require(fixture.controller.presentation.result)
+    fixture.prompts.reloadsChangedResult = true
+    try Data(changed.utf8).write(to: fixture.file)
+
+    await fixture.controller.diskWatch.reloadChangedFiles()
+    await fixture.controller.diskWatch.reloadChangedFiles()
+
+    #expect(fixture.prompts.questions == ["markers in line \(line) of changed story.txt"])
+    let after = try #require(fixture.controller.presentation.result)
+    #expect(after.text == before.text)
+    #expect(after.document.segments == before.document.segments)
+    #expect(fixture.openConflictCount == 1)
+
+    // Saving asks about the open conflict, not again about the file.
+    #expect(await !fixture.controller.save())
+    #expect(fixture.prompts.questions.count == 2)
+    #expect(try fixture.text == changed)
+    fixture.controller.cancel()
+  }
+
   /// A file in the default style of Git has no base: the window merges two sides, every conflict
   /// a block, with the names of the markers in the headers and no word about the missing base.
   @Test(arguments: Look.all)
@@ -577,6 +610,16 @@ struct ConflictFileWindowTests {
           .malformedConflictMarkers(
             URL(filePath: "/r/Login.swift"),
             ConflictMarkupError(line: 12, problem: .missingSeparator)))
+      ),
+      (
+        "not-reloaded",
+        SessionSheets.markedFileAlert(
+          "Login.swift", line: 40, beforeSaving: false, caller: .commandLine)
+      ),
+      (
+        "not-reloaded-saving",
+        SessionSheets.markedFileAlert(
+          "Login.swift", line: 40, beforeSaving: true, caller: .commandLine)
       ),
     ]
     for (name, alert) in alerts {

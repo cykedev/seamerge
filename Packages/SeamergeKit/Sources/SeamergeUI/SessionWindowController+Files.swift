@@ -35,18 +35,29 @@ extension SessionWindowController {
   }
 
   /// Asks in `window` whether to reload the result file at `url`, into which another app wrote
-  /// `bytes`, and tells whether the user chose to.
+  /// `bytes`, and tells whether there is nothing left to save: the user chose to reload, or
+  /// `beforeSaving`, not to save.
   ///
   /// Keeping the window's version leaves it to be saved over the file, so the window counts as
-  /// unsaved. Reloading takes the file's text as the result, as a step of undo; a file with
-  /// conflict markers has its markers read anew instead. Where that is not possible, or the user
-  /// does not go through with it, the window stays as it is and asks again before it saves.
+  /// unsaved. Reloading takes the file's text as the result, as a step of undo; a merge of
+  /// a file with conflict markers has its markers read anew instead. Where that is not possible, or
+  /// the user does not go through with it, the window stays as it is and asks again before it saves.
+  ///
+  /// A file whose conflict markers cannot be read anew does not reload: the window says so and
+  /// keeps its version.
   @discardableResult
-  func offerToReloadResult(_ bytes: Data, of url: URL, in window: NSWindow) async -> Bool {
+  func offerToReloadResult(
+    _ bytes: Data, of url: URL, beforeSaving: Bool = false, in window: NSWindow
+  ) async -> Bool {
     // The file no longer holds what the window shows.
     saving?.askedBytes = bytes
     saving?.saved = nil
     defer { stateDidChange() }
+    if let line = await foreignMarkerLine(in: bytes) {
+      return await !keepVersion(
+        over: bytes, of: url, markedInLine: line, beforeSaving: beforeSaving, in: window)
+    }
+    guard !hasFinished else { return true }
     guard await prompts.confirmReloadingChangedFile(url.lastPathComponent, in: window) else {
       saving?.diskBytes = bytes
       return false
@@ -54,6 +65,43 @@ extension SessionWindowController {
     if await reloadResult(from: bytes, of: url, in: window) {
       saving?.diskBytes = bytes
     }
+    return true
+  }
+
+  /// The line of the first conflict marker in a result file that holds `bytes` which the result
+  /// does not have, or `nil` if there is none.
+  ///
+  /// It is `nil` as well for a merge of a file with conflict markers as long as they set apart whole
+  /// conflicts, which the window reads anew, or are broken, which it says as it reads them.
+  private func foreignMarkerLine(in bytes: Data) async -> Int? {
+    if context.conflictFile != nil {
+      guard case .failure(.noConflictMarkers) = await Self.sides(of: bytes) else { return nil }
+    }
+    guard let result = presentation.result else { return nil }
+    return await Self.foreignMarkerLine(in: bytes, besides: result)
+  }
+
+  /// The line of the first conflict marker in `bytes` that `result` does not have, looked for away
+  /// from the main actor.
+  @concurrent
+  private static func foreignMarkerLine(in bytes: Data, besides result: ResultState) async -> Int? {
+    SourceFile(bytes: bytes, label: "").text.flatMap { text in
+      result.document.firstForeignMarkerLine(in: text, besides: result.text)
+    }
+  }
+
+  /// Says that the window keeps its version over the result file at `url`, which holds `bytes` with
+  /// a conflict marker in `line`, and tells whether it does; `beforeSaving`, the user may choose not
+  /// to save instead, and saving asks again the next time.
+  private func keepVersion(
+    over bytes: Data, of url: URL, markedInLine line: Int, beforeSaving: Bool, in window: NSWindow
+  ) async -> Bool {
+    guard !hasFinished,
+      await prompts.keepVersion(
+        overMarkersIn: url.lastPathComponent, line: line, beforeSaving: beforeSaving,
+        caller: context.waitingCaller, in: window)
+    else { return false }
+    saving?.diskBytes = bytes
     return true
   }
 

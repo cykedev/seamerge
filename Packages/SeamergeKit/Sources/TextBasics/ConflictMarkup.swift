@@ -153,6 +153,56 @@ package struct ConflictMarkup: Sendable, Hashable {
     return length
   }
 
+  /// A place in a text that conflict markers mark: a whole conflict, or a marker on its own.
+  package struct Mark: Sendable, Hashable {
+    /// The number of the line where the place starts, counted from 1.
+    package var line: Int
+
+    /// The lines of the place, without what ends the last one and with LF between them.
+    package var text: String
+  }
+
+  /// The places in `text` that conflict markers mark, in text order: the lines from each
+  /// `<<<<<<<` to the next `>>>>>>>`, and every other line that is one of these or `|||||||`.
+  ///
+  /// Unlike ``init(utf8:)``, this looks for anything a conflict may have left behind: markers of
+  /// any length from seven characters on, also after spaces or tabs, as where lines were indented,
+  /// and conflicts without `=======`. That line on its own is no mark, since it underlines
+  /// headings.
+  package static func marks(in text: String) -> [Mark] {
+    var text = text
+    return text.withUTF8 { utf8 in
+      var marks: [Mark] = []
+      // The lines from the last `<<<<<<<` on, with the marks they are if no `>>>>>>>` comes.
+      var open: (lines: [String], marks: [Mark])?
+      for line in Lines(utf8) {
+        let content = utf8[line.content]
+        let kind = markerKind(of: content.drop { $0 == space || $0 == UInt8(ascii: "\t") })
+        guard kind != nil || open != nil else { continue }
+        let lineText = String(decoding: content, as: UTF8.self)
+        let mark = Mark(line: line.number, text: lineText)
+        switch kind {
+        case .opening:
+          marks += open?.marks ?? []
+          open = ([lineText], [mark])
+        case .closing:
+          let lines = (open?.lines ?? []) + [lineText]
+          marks.append(
+            Mark(line: open?.marks[0].line ?? mark.line, text: lines.joined(separator: "\n")))
+          open = nil
+        case .base where open == nil:
+          marks.append(mark)
+        case .base:
+          open?.lines.append(lineText)
+          open?.marks.append(mark)
+        case .separator, nil:
+          open?.lines.append(lineText)
+        }
+      }
+      return marks + (open?.marks ?? [])
+    }
+  }
+
   /// The labels of the first complete conflict in `text`, or `nil` if there is none: the own
   /// side's, the base's and the other side's.
   ///
@@ -290,6 +340,11 @@ extension ConflictMarkup {
       label(of: line, kind: kind, length: length) != nil
     else { return nil }
     return length
+  }
+
+  /// The kind of marker `line` is, of any length, or `nil` if it is none.
+  private static func markerKind(of line: Slice<UnsafeBufferPointer<UInt8>>) -> Kind? {
+    markerLength(of: line) == nil ? nil : line.first.flatMap(Kind.init(rawValue:))
   }
 
   /// The length and the label of `line` if it is a marker that opens a conflict, or `nil` if it

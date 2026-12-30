@@ -24,6 +24,9 @@
     "“%@” isn’t a text file. Open it in the app that made it." : {
       "comment" : "Comparison window: a file is binary, and what to do."
     },
+    "“%@” was changed by another app and has conflict markers." : {
+      "comment" : "Sheet: another app changed the file of a merge, which cannot be reloaded."
+    },
     "“%@” was changed by another app." : {
       "comment" : "Sheet: another app changed the file the result is saved to."
     },
@@ -2593,6 +2596,12 @@
           }
         }
       }
+    },
+    "The first is in line %lld. Seamerge can’t reload such a file and keeps your version. Saving replaces the file." : {
+      "comment" : "Sheet: another app changed a file with conflict markers; what happens now."
+    },
+    "The first is in line %lld. Seamerge can’t reload such a file. Keep your version to save it over the file. If you don’t save, Seamerge leaves the file as it is." : {
+      "comment" : "Sheet before saving over a file with conflict markers that another app changed."
     },
     "The folders have the same files." : {
       "comment" : "Window of two folders: no file differs."

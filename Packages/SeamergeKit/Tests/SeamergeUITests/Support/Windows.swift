@@ -365,6 +365,18 @@ final class PromptRecorder: SessionPrompts {
     return reloadsChangedResult
   }
 
+  /// Whether to keep the window's version over a file with conflict markers when asked before
+  /// saving.
+  var keepsVersionOverMarkers = true
+
+  func keepVersion(
+    overMarkersIn name: String, line: Int, beforeSaving: Bool, caller: WaitingCaller?,
+    in window: NSWindow
+  ) async -> Bool {
+    questions.append("markers in line \(line) of changed \(name)\(beforeSaving ? ", saving" : "")")
+    return !beforeSaving || keepsVersionOverMarkers
+  }
+
   /// What happens while the window asks whether to save copied changes.
   var whileAskingToSaveChanges: @MainActor () async -> Void = {}
 

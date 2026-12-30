@@ -307,7 +307,8 @@ extension SessionWindowController {
 
   /// Asks, as a document does, whether to keep the window's version or to reload the result file
   /// at `url` if another app changed it since the window saw it last, and tells whether the user
-  /// chose to reload it; then there is nothing left to write, and saving has not happened.
+  /// chose to reload it, or not to save over it; then there is nothing left to write, and saving has
+  /// not happened.
   ///
   /// An answer is about the file as it was when the window asked: one that changed again
   /// meanwhile is asked about again.
@@ -316,7 +317,7 @@ extension SessionWindowController {
   /// look before writing keeps a change of another app from being overwritten unseen.
   private func resultFileChangedAndReloaded(_ url: URL, in window: NSWindow) async -> Bool {
     while let bytes = FoundResultFile(at: url).bytes, let saving, bytes != saving.diskBytes {
-      if await offerToReloadResult(bytes, of: url, in: window) {
+      if await offerToReloadResult(bytes, of: url, beforeSaving: true, in: window) {
         return true
       }
     }

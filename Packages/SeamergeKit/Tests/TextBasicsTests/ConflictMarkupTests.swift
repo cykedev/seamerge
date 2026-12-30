@@ -157,6 +157,31 @@ struct ConflictMarkupTests {
     #expect(ConflictMarkup.markerLength(avoidingLinesOf: [" =======\n", "x =======\n"]) == 7)
   }
 
+  /// Whole conflicts are one place each, with all their lines; what is left of others is a place
+  /// of its own.
+  @Test func marksAreWholeConflictsAndWhatOthersLeftBehind() {
+    let text =
+      "<<<<<<< a\n<<<<<<< b\r\nx\n=======\r>>>>>>> c\n=======\n  ||||||| d\n\t>>>>>>>\n<<<<<<<"
+
+    let marks = ConflictMarkup.marks(in: text)
+
+    #expect(
+      marks == [
+        ConflictMarkup.Mark(line: 1, text: "<<<<<<< a"),
+        ConflictMarkup.Mark(line: 2, text: "<<<<<<< b\nx\n=======\n>>>>>>> c"),
+        ConflictMarkup.Mark(line: 7, text: "  ||||||| d"),
+        ConflictMarkup.Mark(line: 8, text: "\t>>>>>>>"),
+        ConflictMarkup.Mark(line: 9, text: "<<<<<<<"),
+      ])
+  }
+
+  /// A `<<<<<<<` that nothing closes does not hide the markers after it.
+  @Test func marksAfterAnOpeningThatNothingClosesCount() {
+    let marks = ConflictMarkup.marks(in: "<<<<<<< a\n||||||| b\nx\n<<<<<<< c\n||||||| d\n")
+    #expect(marks.map(\.line) == [1, 2, 4, 5])
+    #expect(marks.map(\.text) == ["<<<<<<< a", "||||||| b", "<<<<<<< c", "||||||| d"])
+  }
+
   @Test func firstConflictLabelsLookPastMarkersThatSetApartNoConflict() throws {
     let text = "<<<<<<< stray\n>>>>>>> early\n<<<<<<< HEAD\nb\n=======\n||||||| late\n>>>>>>> f\n"
 
