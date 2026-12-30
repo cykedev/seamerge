@@ -19,6 +19,7 @@ All notable changes to Seamerge are listed here. The format follows [Keep a Chan
 ### Fixed
 
 - Seamerge no longer quits unexpectedly when you type, delete, cut or paste over a selection in the result that takes in two or more bars of collapsed lines, for example after Select All (`⌘A`). The first key opens the bars, so that you see what is selected; the next one changes the text.
+- When a command, a reload or **Replace** changes the result while an input method still marks the text you are composing, that text stays as typed. Before, it could disappear, the result could show something other than the merge had, and Seamerge quit unexpectedly after a replacement.
 - When another program takes a moment to write a file, as `command > file` does, Seamerge asks once, when the file is complete, instead of at the empty file and then again. It waits up to three seconds; a file that is still being written then is asked about anyway. Saving does not wait: before Seamerge writes over a change, it asks.
 - A merge that you open again after reloading a shorter file shows the result and the versions above at the same place.
 - Before Seamerge saves the side you chose of an image or another binary file over a change by another program, it now says what happens otherwise: Seamerge leaves the file as it is, but under `git mergetool`, Git may put back the file it had before if you leave the merge unresolved. Before, the question only said that the file stays as it is.
