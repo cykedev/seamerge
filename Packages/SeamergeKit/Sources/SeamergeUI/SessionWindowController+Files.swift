@@ -39,7 +39,7 @@ extension SessionWindowController {
   /// `beforeSaving`, not to save.
   ///
   /// Keeping the window's version leaves it to be saved over the file, so the window counts as
-  /// unsaved. Reloading takes the file's text as the result, as a step of undo; a merge of
+  /// unsaved. Reloading takes the file as it is by then as the result, as a step of undo; a merge of
   /// a file with conflict markers has its markers read anew instead. Where that is not possible, or
   /// the user does not go through with it, the window stays as it is and asks again before it saves.
   ///
@@ -62,6 +62,13 @@ extension SessionWindowController {
       saving?.diskBytes = bytes
       return false
     }
+    let bytes = await contents(of: url, askedAboutAs: bytes)
+    saving?.askedBytes = bytes
+    if let line = await foreignMarkerLine(in: bytes) {
+      return await !keepVersion(
+        over: bytes, of: url, markedInLine: line, beforeSaving: beforeSaving, in: window)
+    }
+    guard !hasFinished else { return true }
     if await reloadResult(from: bytes, of: url, in: window) {
       saving?.diskBytes = bytes
     }
@@ -103,6 +110,19 @@ extension SessionWindowController {
     else { return false }
     saving?.diskBytes = bytes
     return true
+  }
+
+  /// What the file at `url` holds now that the user chose to reload it, once it is at rest if it
+  /// changed since the window asked about it with `bytes`; `bytes` if it is gone.
+  private func contents(of url: URL, askedAboutAs bytes: Data) async -> Data {
+    guard FoundResultFile(at: url).bytes != bytes else { return bytes }
+    do {
+      try await diskWatch.waitUntilFilesRest()
+    } catch {
+      // The window closes.
+      return bytes
+    }
+    return FoundResultFile(at: url).bytes ?? bytes
   }
 
   /// Shows what `bytes`, which the result file at `url` holds, make of the merge, and tells

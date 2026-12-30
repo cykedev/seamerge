@@ -564,6 +564,31 @@ struct ConflictFileWindowTests {
     fixture.controller.cancel()
   }
 
+  /// Another app breaks the markers while the window asks: it says so once, and does not ask about
+  /// the same file again.
+  @Test func markersThatBreakWhileTheWindowAsksAreToldOnce() async throws {
+    let fixture = try await Fixture(Self.conflicts(1))
+    fixture.prompts.reloadsChangedResult = true
+    fixture.prompts.whileAskingToReloadChangedFile = {
+      do {
+        try Data("<<<<<<< HEAD\nmine\n".utf8).write(to: fixture.file)
+      } catch {
+        Issue.record(error)
+      }
+    }
+    try Data((Self.conflicts(1) + "more\n").utf8).write(to: fixture.file)
+
+    await fixture.controller.diskWatch.reloadChangedFiles()
+    await fixture.controller.diskWatch.reloadChangedFiles()
+
+    #expect(
+      fixture.prompts.questions == [
+        "reload changed story.txt",
+        "failed reading: The conflict markers in “story.txt” are broken.",
+      ])
+    fixture.controller.cancel()
+  }
+
   /// A file in the default style of Git has no base: the window merges two sides, every conflict
   /// a block, with the names of the markers in the headers and no word about the missing base.
   @Test(arguments: Look.all)

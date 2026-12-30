@@ -118,7 +118,7 @@ final class DiskWatch {
   /// For a window that gave up on files that another app did not stop writing to, it returns only
   /// once they have stayed the same for ``pausesOfALongRest``: a file written every second would
   /// otherwise be compared in vain after each time.
-  private func waitUntilFilesRest() async throws {
+  func waitUntilFilesRest() async throws {
     var states = Self.states(of: watchedURLs)
     var (pauseCount, quietCount) = (0, 0)
     while true {

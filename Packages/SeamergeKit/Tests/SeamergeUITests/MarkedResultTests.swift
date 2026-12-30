@@ -175,4 +175,90 @@ struct MarkedResultTests {
       try Rendering.bitmap(of: alert, in: look), named: "not-reloaded-saving-git-\(look.name)")
     #expect(alert.informativeText.contains("Git may put back the file"))
   }
+
+  /// Another app puts markers into the file while the window asks whether to reload it, as Git does
+  /// that merges anew: the window says so instead of reloading, and saving asks no more.
+  @Test func markersThatComeWhileTheWindowAsksAreNotReloaded() async throws {
+    let fixture = try await Fixture()
+    let before = try fixture.controller.presentation.mergeResult.text
+    fixture.prompts.whileAskingToReloadChangedFile = {
+      do {
+        try Data((Fixture.marked() + "new\n").utf8).write(to: fixture.resultURL)
+      } catch {
+        Issue.record(error)
+      }
+    }
+
+    try await fixture.write(LongFiles.text([60: "written elsewhere"]))
+
+    #expect(fixture.prompts.questions == ["reload changed result.txt", Self.notice])
+    #expect(try fixture.controller.presentation.mergeResult.text == before)
+    fixture.prompts.openConflictsChoice = .saveWithMarkers
+    #expect(await fixture.controller.save())
+    #expect(fixture.prompts.questions.count == 3)
+  }
+
+  // MARK: The file as it is at the click
+
+  /// The sheet offers to reload the file as it is now: what another app writes while the sheet
+  /// waits for an answer comes with it, without a second question.
+  @Test func reloadTakesTheFileAsItIsOnceTheUserAnswers() async throws {
+    let fixture = try await Fixture()
+    let text = LongFiles.text([60: "written elsewhere"])
+    fixture.prompts.whileAskingToReloadChangedFile = {
+      do {
+        try Data(text.utf8).write(to: fixture.resultURL)
+      } catch {
+        Issue.record(error)
+      }
+    }
+
+    try await fixture.write(String(text.prefix(500)))
+    await fixture.controller.diskWatch.reloadChangedFiles()
+
+    #expect(fixture.prompts.questions == ["reload changed result.txt"])
+    #expect(try fixture.controller.presentation.mergeResult.text == text)
+  }
+
+  /// A file that is gone as the user answers is taken as it was when the window asked.
+  @Test func fileThatIsGoneAtTheClickIsTakenAsTheWindowAskedAboutIt() async throws {
+    let fixture = try await Fixture()
+    let text = LongFiles.text([60: "written elsewhere"])
+    fixture.prompts.whileAskingToReloadChangedFile = {
+      do {
+        try FileManager.default.removeItem(at: fixture.resultURL)
+      } catch {
+        Issue.record(error)
+      }
+    }
+
+    try await fixture.write(text)
+
+    #expect(try fixture.controller.presentation.mergeResult.text == text)
+  }
+
+  /// A file that another app is writing as the user answers is taken once it is at rest.
+  @Test func reloadWaitsForAFileThatIsBeingWritten() async throws {
+    let quietTime = QuietTime()
+    let fixture = try await Fixture(pauseBetweenLooks: { try await quietTime.wait() })
+    let text = LongFiles.text([60: "written elsewhere"])
+    let write = { (length: Int) in
+      try Data(text.prefix(length).utf8).write(to: fixture.resultURL)
+    }
+    fixture.prompts.whileAskingToReloadChangedFile = {
+      do { try write(900) } catch { Issue.record(error) }
+    }
+
+    try write(400)
+    let reload = Task { await fixture.controller.diskWatch.reloadChangedFiles() }
+    await quietTime.waitForWait { true }
+    try write(text.count)
+    quietTime.pass()
+    await quietTime.waitForWait { true }
+    quietTime.pass()
+    await reload.value
+
+    #expect(fixture.prompts.questions == ["reload changed result.txt"])
+    #expect(try fixture.controller.presentation.mergeResult.text == text)
+  }
 }
