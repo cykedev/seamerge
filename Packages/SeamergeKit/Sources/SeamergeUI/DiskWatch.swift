@@ -6,7 +6,8 @@ import SessionStorage
 ///
 /// Another app may take a while to write a file, as `command > file` does, which empties it
 /// first. The watch therefore waits until the files are at rest: two looks a moment apart find
-/// them the same. It waits for so long at most, for a file that never rests, such as a log. Only
+/// them the same. It waits for so long at most, for a file that never rests, such as a log,
+/// unless the window gave up on just such a file. Only
 /// the question waits; saving looks at the file itself right before it writes.
 ///
 /// The watch never reads a file. It tells its delegate when to look, remembers the bytes the
@@ -18,6 +19,10 @@ final class DiskWatch {
   enum Readiness {
     /// It shows files that it can reload.
     case ready
+
+    /// It gave up on files that another app did not stop writing to, and reloads them once they
+    /// have been at rest for a few seconds, however long that takes.
+    case readyAtRest
 
     /// It works with its files, as while it saves or compares them; it looks at them afterwards.
     case busy
@@ -109,22 +114,35 @@ final class DiskWatch {
 
   /// Returns once two looks at the files find them the same, none of them just emptied or created
   /// empty, or after ``mostPauses``.
+  ///
+  /// For a window that gave up on files that another app did not stop writing to, it returns only
+  /// once they have stayed the same for ``pausesOfALongRest``: a file written every second would
+  /// otherwise be compared in vain after each time.
   private func waitUntilFilesRest() async throws {
     var states = Self.states(of: watchedURLs)
-    for _ in 0..<Self.mostPauses {
+    var (pauseCount, quietCount) = (0, 0)
+    while true {
       try await pause()
       let later = Self.states(of: watchedURLs)
-      let isAtRest =
-        later == states
-        && !later.contains { url, state in state.size == 0 && filesAtRest[url]?.size != 0 }
+      let gaveUp = delegate?.readinessToReload(for: self) == .readyAtRest
+      let isBeingFilled = later.contains { url, state in
+        state.size == 0 && filesAtRest[url]?.size != 0
+      }
+      quietCount = later == states && (gaveUp || !isBeingFilled) ? quietCount + 1 : 0
+      pauseCount += 1
       states = later
-      if isAtRest { break }
+      if quietCount >= (gaveUp ? Self.pausesOfALongRest : 1) { break }
+      if !gaveUp, pauseCount >= Self.mostPauses { break }
     }
     filesAtRest = states
   }
 
   /// How often the watch waits for files to be at rest, three seconds in all in the app.
   private static let mostPauses = 10
+
+  /// How long files rest before a window that gave up on them looks again, three seconds in the
+  /// app.
+  private static let pausesOfALongRest = 10
 
   /// The states of the files at `urls` that exist.
   private static func states(of urls: [URL]) -> [URL: FileState] {
@@ -142,7 +160,7 @@ final class DiskWatch {
     case .busy:
       looksAgainOnceFree = true
       return
-    case .ready:
+    case .ready, .readyAtRest:
       guard !isReloading else {
         looksAgainOnceFree = true
         return

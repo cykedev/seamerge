@@ -284,8 +284,10 @@ struct HexReloadTests {
     #expect(announcements == ["Files compared. 7 Changes"])
   }
 
-  /// A file that another app does not stop writing to is not compared again and again.
-  @Test func fileThatKeepsChangingSaysSoAndEndsIt() async throws {
+  /// A file that another app does not stop writing to is not compared again and again, but only
+  /// once it is at rest.
+  @Test func fileThatKeepsChangingSaysSoUntilItIsAtRest() async throws {
+    let quiet = QuietTime()
     let files = try Self.files()
     let attempts = Mutex(0)
     let controller = try await BinaryFiles.window(
@@ -293,16 +295,23 @@ struct HexReloadTests {
       compareBytes: { _, _ in
         attempts.withLock { $0 += 1 }
         throw ByteCompareError.changedWhileReading
-      })
+      }, pauseBetweenLooks: { try await quiet.wait() })
     defer { controller.window?.close() }
     try BinaryFiles.write(Self.otherBytes, at: 150_016, into: files.new.url)
 
     await controller.diskWatch.reloadChangedFiles()
+    #expect(controller.phase.unavailable?.reason == .filesKeepChanging)
     try BinaryFiles.write(Self.otherBytes, at: 100_000, into: files.new.url)
-    await controller.diskWatch.reloadChangedFiles()
+    await quiet.waitForWait { true }
+    #expect(attempts.withLock(\.self) == 3)
+
+    try await Polling.until(
+      {
+        quiet.pass()
+        return attempts.withLock(\.self) >= 6
+      }, remaining: "the comparison of the file at rest")
 
     #expect(controller.phase.unavailable?.reason == .filesKeepChanging)
-    #expect(attempts.withLock(\.self) == 3)
   }
 
   /// An image that another app writes other bytes into is no image any more, but still a file.

@@ -20,65 +20,6 @@ struct FilePlace: Equatable {
   var lineArrangement: LineArrangement
 }
 
-/// A file of a collection as the window read it: its comparison, or the empty one of a file it
-/// cannot compare as text, with its images, its bytes or the reason.
-struct CollectedComparison {
-  var session: Session
-  var unavailable: UnavailableComparison?
-
-  /// The images of a file whose sides are images, which the window shows in place of lines.
-  var images: ImageSides?
-
-  /// The bytes of a file that is neither text nor an image, which the window shows in place of
-  /// lines.
-  var hex: HexSides?
-
-  /// How the pixels of the images differ, once the window compared them.
-  var imageComparison: ImageComparison?
-
-  /// When the window began to read the files, or `nil` if it did not read them.
-  var readSince: Date?
-
-  /// Reads both sides of `file` and compares them in `mode` without the text that the enabled
-  /// rules of `rules` match; a file of images or of other bytes gets an empty comparison that names
-  /// it, and its images or bytes, and a file that cannot be compared one that names it, and the
-  /// reason.
-  ///
-  /// - Throws: ``SessionLoadingError/comparisonFailed`` if not even the empty comparison can be
-  ///   made, or `CancellationError` if the task is cancelled while it compares bytes.
-  init(
-    reading file: CollectedFile, mode: ComparisonMode, ignoring rules: [IgnoreRule]
-  ) async throws {
-    readSince = Date()
-    do {
-      session = try await Session.loadDiff(
-        old: file.old, new: file.new, mode: mode, ignoring: rules)
-      unavailable = nil
-    } catch {
-      let unavailable = UnavailableComparison(old: file.old, new: file.new, reason: error)
-      guard case .binaryFile = error else {
-        session = try await unavailable.emptySession()
-        self.unavailable = unavailable
-        return
-      }
-      session = try await unavailable.emptySession(keepingLocations: true)
-      images = await ImageSides.read(old: file.old, new: file.new)
-      guard images == nil else { return }
-      do {
-        hex = try await HexSides.read(old: file.old, new: file.new)
-      } catch let reason as SessionLoadingError {
-        self.unavailable = UnavailableComparison(old: file.old, new: file.new, reason: reason)
-      }
-    }
-  }
-
-  init(session: Session, unavailable: UnavailableComparison?) {
-    self.session = session
-    self.unavailable = unavailable
-    readSince = nil
-  }
-}
-
 /// A file of a collection whose copied changes are not saved, as the window showed it last.
 struct ChangedComparison {
   /// The comparison of the file, whose changed sides hold the copied text.
@@ -533,20 +474,21 @@ final class CollectionNavigator {
     if let changed = changedFiles[file.path] {
       return await comparison(of: changed, at: file.path, mode: mode, ignoring: rules)
     }
-    // Images are compared by their pixels and other files by their bytes, whatever the mode and
-    // the rules; bytes that changed on disk since are read anew at once.
-    if let collected = readFiles[file],
-      collected.hex?.areCurrent(old: file.old, new: file.new) != false,
-      collected.images != nil || collected.hex != nil
-        || collected.session.options.mode == mode
-          && (collected.unavailable != nil
-            || collected.session.ignoreRules.hasTheSameEffect(as: rules))
-    {
-      return collected
-    }
     let generation = diskGeneration
     do {
-      let collected = try await CollectedComparison(reading: file, mode: mode, ignoring: rules)
+      // Images are compared by their pixels and other files by their bytes, whatever the mode and
+      // the rules; bytes that changed on disk since are read anew at once.
+      if let collected = readFiles[file],
+        collected.hex?.areCurrent(old: file.old, new: file.new) != false,
+        collected.images != nil || collected.hex != nil
+          || collected.session.options.mode == mode
+            && (collected.unavailable != nil
+              || collected.session.ignoreRules.hasTheSameEffect(as: rules))
+      {
+        return try await collected.inMode(mode)
+      }
+      let collected = try await CollectedComparison(
+        old: file.old, new: file.new, mode: mode, ignoring: rules)
       keep(collected, of: file, readIn: generation)
       return collected
     } catch is CancellationError {

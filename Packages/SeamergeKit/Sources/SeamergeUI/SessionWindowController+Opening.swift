@@ -102,12 +102,13 @@ extension SessionWindowController {
     } catch .binaryFile(let url) {
       guard let images = await ImageSides.read(old: old, new: new) else {
         return try await openHex(
-          old: old, new: new, context: context, undoManager: undoManager, settings: settings)
+          old: old, new: new, mode: mode, context: context, undoManager: undoManager,
+          settings: settings)
       }
       return try await SessionWindowController(
         images: images,
         comparison: UnavailableComparison(old: old, new: new, reason: .binaryFile(url)),
-        context: context, undoManager: undoManager, settings: settings)
+        mode: mode, context: context, undoManager: undoManager, settings: settings)
     }
   }
 

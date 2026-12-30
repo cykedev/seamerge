@@ -298,10 +298,8 @@ extension SessionWindowController {
     let reread = await ImageSides.read(old: old, new: new)
     guard phase.images === images else { return true }
     guard let reread else {
-      // One side is no image any more, or cannot be read: the window shows the bytes or says why,
-      // as it would have when it opened.
-      collectionNavigator?.shownFileChangedOnDisk()
-      await showBytes(inPlaceOf: images)
+      // One side is no image any more, or cannot be read.
+      await reloadInPlaceOfTheLines()
       return true
     }
     guard !reread.holdsTheSameFiles(as: images.sides) else { return true }

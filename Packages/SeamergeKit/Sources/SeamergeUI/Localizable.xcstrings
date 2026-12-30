@@ -810,8 +810,8 @@
     "Another app keeps writing to a file." : {
       "comment" : "Alert: a file changes again and again while it is compared."
     },
-    "Another app keeps writing to the file. Compare it again once that app is done." : {
-      "comment" : "Comparison window: a file changes again and again while it is read."
+    "Another app keeps writing to the file. Seamerge compares it again once that app is done." : {
+      "comment" : "Comparison window: a file changes again and again while it is read, and what follows."
     },
     "Arrangement" : {
       "comment" : "Toolbar item: the choice of how the lines of the files are laid out."

@@ -99,7 +99,8 @@ extension SessionWindowController {
     // of bytes ends then.
     let comparison = PendingFile.detached(priority: .userInitiated) {
       do {
-        return try await CollectedComparison(reading: file, mode: mode, ignoring: rules)
+        return try await CollectedComparison(
+          old: file.old, new: file.new, mode: mode, ignoring: rules)
       } catch is CancellationError {
         return nil
       } catch {

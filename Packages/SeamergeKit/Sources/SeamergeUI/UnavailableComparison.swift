@@ -24,17 +24,20 @@ public struct UnavailableComparison: Sendable {
     self.reason = reason
   }
 
-  /// The comparison of the two files without their lines, which gives the window its headers;
-  /// `keepingLocations`, it knows where the files lie, as the window of their images does, which
-  /// opens them in an editor and names them in its details.
+  /// The comparison of the two files without their lines, which gives the window its headers, in
+  /// `mode`, in which the window compares files that are text; `keepingLocations`, it knows where
+  /// the files lie, as the window of their images does, which opens them in an editor and names
+  /// them in its details.
   ///
   /// - Throws: ``SessionLoadingError/comparisonFailed`` if even that fails.
-  func emptySession(keepingLocations: Bool = false) async throws(SessionLoadingError) -> Session {
+  func emptySession(
+    keepingLocations: Bool = false, mode: ComparisonMode = .windowDefault
+  ) async throws(SessionLoadingError) -> Session {
     do {
       return try await Session.diff(
         old: SourceFile(bytes: Data(), label: old.label, url: keepingLocations ? old.url : nil),
         new: SourceFile(bytes: Data(), label: new.label, url: keepingLocations ? new.url : nil),
-        mode: .windowDefault)
+        mode: mode)
     } catch {
       throw .comparisonFailed
     }
@@ -85,9 +88,10 @@ public struct UnavailableComparison: Sendable {
       case .filesKeepChanging:
         String(
           localized:
-            "Another app keeps writing to the file. Compare it again once that app is done.",
+            "Another app keeps writing to the file. Seamerge compares it again once that app is done.",
           bundle: .module,
-          comment: "Comparison window: a file changes again and again while it is read.")
+          comment:
+            "Comparison window: a file changes again and again while it is read, and what follows.")
       case .imageMergeWithoutResult, .noConflictMarkers, .malformedConflictMarkers:
         // A comparison never meets them; a merge says them in its alert.
         self.reason.errorDescription ?? ""

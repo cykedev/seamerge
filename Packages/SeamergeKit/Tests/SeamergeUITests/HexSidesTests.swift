@@ -95,7 +95,8 @@ struct HexSidesTests {
       old: files.old, new: files.new, reason: .filesKeepChanging)
     #expect(
       unavailable.message(in: SessionContext())
-        == "Another app keeps writing to the file. Compare it again once that app is done.")
+        == "Another app keeps writing to the file. Seamerge compares it again once that app is done."
+    )
   }
 
   @Test func fileThatIsGoneCannotBeRead() async throws {

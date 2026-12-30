@@ -138,19 +138,23 @@ public final class SessionWindowController: NSWindowController {
   /// What the window shows of the lines of its files: the lines, the headers of the files above
   /// empty panes while it waits for the lines, their images, or why it shows none.
   ///
-  /// Images that the window no longer shows stop comparing and decoding, and bytes stop being
-  /// compared anew.
+  /// Images that the window no longer shows stop comparing and decoding, and files that it reads
+  /// anew for what it no longer shows stop being read.
   var phase = SessionPhase.ready {
     didSet {
       if let images = oldValue.images, images !== phase.images {
         images.close()
       }
       if let hex = oldValue.hex, hex !== phase.hex {
-        hex.close()
         comparisonProgress.end()
       }
+      endReadingAnew()
     }
   }
+
+  /// The reading of files that are not text anew, while it runs, as after one of them changed on
+  /// disk.
+  var readingAnew: Task<CollectedComparison?, Never>?
 
   /// How the window shows the SVG files among its files.
   var imageDisplay = ImageDisplay()
@@ -310,15 +314,16 @@ public final class SessionWindowController: NSWindowController {
       context: context, undoManager: undoManager, settings: settings, environment: .standard)
   }
 
-  /// Opens a window that shows `images`, the files of `comparison`, which are no text.
+  /// Opens a window that shows `images`, the files of `comparison`, which are no text; it compares
+  /// them in `mode` should they become text.
   ///
   /// - Throws: ``SessionLoadingError/comparisonFailed`` if not even the headers can be made.
   convenience init(
-    images: ImageSides, comparison: UnavailableComparison, context: SessionContext,
-    undoManager: UndoManager, settings: UserSettings
+    images: ImageSides, comparison: UnavailableComparison, mode: ComparisonMode,
+    context: SessionContext, undoManager: UndoManager, settings: UserSettings
   ) async throws(SessionLoadingError) {
     self.init(
-      session: try await comparison.emptySession(keepingLocations: true),
+      session: try await comparison.emptySession(keepingLocations: true, mode: mode),
       content: .images(images), context: context, undoManager: undoManager, settings: settings,
       environment: .standard)
   }
@@ -804,7 +809,7 @@ extension SessionWindowController: NSWindowDelegate {
   public func windowWillClose(_ notification: Notification) {
     comparisonSwitcher.stopBringingBack()
     phase.images?.close()
-    phase.hex?.close()
+    endReadingAnew()
     phase.filling?.cancel()
     imageDisplay.drawing?.cancel()
     fileLoad?.cancel()

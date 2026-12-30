@@ -218,8 +218,7 @@ import Testing
     try #require(sides.allSatisfy { $0.patchSide != nil })
 
     let collected = try await CollectedComparison(
-      reading: CollectedFile(old: sides[0], new: sides[1], difftool: .init(path: "logo.png")),
-      mode: .exact, ignoring: [])
+      old: sides[0], new: sides[1], mode: .exact, ignoring: [])
 
     #expect(collected.hex == nil)
   }

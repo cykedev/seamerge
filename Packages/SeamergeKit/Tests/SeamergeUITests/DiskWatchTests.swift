@@ -207,15 +207,22 @@ struct DiskWatchTests {
       try Data(text.utf8).write(to: url)
     }
 
-    /// Has a window watch the file, which holds `text` now, and returns how many pauses the
-    /// watch makes before the window looks at it.
-    func pausesBeforeALook(at text: String) async throws -> Int? {
+    /// Has a window in `readiness` watch the file, which holds `text` now, and returns how many
+    /// pauses the watch makes before the window looks at it.
+    func pausesBeforeALook(
+      at text: String, in readiness: DiskWatch.Readiness = .ready
+    ) async throws -> Int? {
       let window = Window()
+      window.readiness = readiness
       window.onReload = { [weak self] in
         guard let self, pauseCountOfFirstLook == nil else { return }
         pauseCountOfFirstLook = pauseCount
       }
-      let watch = DiskWatch(pause: { [weak self] in try self?.pause() })
+      // A pause without end must not keep the time limit of the test from ending it.
+      let watch = DiskWatch(pause: { [weak self] in
+        await Task.yield()
+        try self?.pause()
+      })
       defer { watch.stop() }
       watch.delegate = window
       watch.watch([url])
@@ -255,6 +262,21 @@ struct DiskWatchTests {
   func fileThatNeverRestsIsLookedAtInTheEnd(pieces: [String]) async throws {
     let file = try SlowFile(pieces: pieces)
     #expect(try await file.pausesBeforeALook(at: "") == 10)
+  }
+
+  /// A window that gave up on such a file is not asked before the file is at rest for good: here
+  /// it is written with rests between, each of which is enough for any other window.
+  @Test func windowThatGaveUpOnAFileLooksOnceItIsAtRestForGood() async throws {
+    let pieces = (1...13).flatMap { [String(repeating: "line\n", count: $0), nil, nil] }
+    let file = try SlowFile(pieces: pieces)
+    // The last piece comes with the 37th pause.
+    #expect(try await file.pausesBeforeALook(at: "", in: .readyAtRest) == 47)
+  }
+
+  /// A file that was emptied for good, as a log that begins anew, is at rest then as well.
+  @Test func windowThatGaveUpOnAFileLooksAtItEmpty() async throws {
+    let file = try SlowFile(pieces: [])
+    #expect(try await file.pausesBeforeALook(at: "", in: .readyAtRest) == 10)
   }
 
   /// The file may be gone for a while before a command creates it anew: empty at first, it is as

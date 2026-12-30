@@ -73,10 +73,6 @@ final class HexPanes {
   /// since bytes that another app wrote belong to no comparison yet.
   private(set) var hasFailed = false
 
-  /// The comparison of the files anew after one of them changed, while it runs; it ends once the
-  /// window shows something else.
-  var comparingAnew: Task<Result<HexSides, SessionLoadingError>, Never>?
-
   /// Creates the panes of `sides` with `leadingSide` on the left, drawn with `theme`.
   init(sides: HexSides, leadingSide: Side, theme: Theme) {
     self.sides = sides
@@ -385,11 +381,6 @@ final class HexPanes {
     guard !hasFailed else { return }
     hasFailed = true
     Task { delegate?.hexPanes(self, cannotReadBytesOf: side, because: error) }
-  }
-
-  /// Ends the comparison of the files anew, as the window goes on to something else.
-  func close() {
-    comparingAnew?.cancel()
   }
 }
 

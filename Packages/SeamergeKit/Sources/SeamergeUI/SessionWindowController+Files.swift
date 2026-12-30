@@ -170,8 +170,8 @@ extension SessionWindowController {
       await reloadChangedBytes(of: hex)
       return
     }
-    if let unreadableFiles {
-      await showFilesThatAreBack(unreadableFiles)
+    if phase.unavailable != nil {
+      await reloadInPlaceOfTheLines()
       return
     }
     guard await !reloadChangedImages() else { return }
@@ -407,11 +407,17 @@ extension SessionWindowController {
 
 extension SessionWindowController: DiskWatchDelegate {
   /// Whether the window can reload its files: none once it closed or while it shows why they
-  /// cannot be compared, unless a file of bytes is gone and may come back, and none yet while it
-  /// saves, compares or waits for their lines.
+  /// cannot be compared, unless a file of images or bytes is gone and may come back or another app
+  /// kept writing to it, and none yet while it saves, compares or waits for their lines.
   func readinessToReload(for watch: DiskWatch) -> DiskWatch.Readiness {
-    if hasFinished || phase.unavailable != nil && unreadableFiles == nil {
-      return .nothingToReload
+    if hasFinished { return .nothingToReload }
+    if let unavailable = phase.unavailable {
+      guard filesInPlaceOfTheLines != nil else { return .nothingToReload }
+      switch unavailable.reason {
+      case .unreadableFile: return .ready
+      case .filesKeepChanging: return .readyAtRest
+      default: return .nothingToReload
+      }
     }
     return comparisonSwitcher.isComparing || saves.state == .writing || waitsForComparison
       ? .busy : .ready

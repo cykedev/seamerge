@@ -411,7 +411,7 @@ import Testing
     let next = try #require(navigator.neighborIndex(forward: true))
     let file = collection.files[next]
     let collected = try await CollectedComparison(
-      reading: file, mode: .windowDefault, ignoring: [])
+      old: file.old, new: file.new, mode: .windowDefault, ignoring: [])
     let generation = navigator.diskGeneration
 
     collection.take(.replaced(collection.files))

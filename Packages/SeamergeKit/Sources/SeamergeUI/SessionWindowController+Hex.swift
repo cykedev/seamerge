@@ -26,25 +26,30 @@ extension SessionWindowController {
   /// files and empty panes, which fill once it is ready; should it then fail, the window says why.
   /// Closing the window ends the comparison.
   ///
+  /// The window compares the files in `mode` should they become text, and their bytes with
+  /// `compareBytes` until it shows.
+  ///
   /// - Throws: ``SessionLoadingError`` if a file cannot be read, as far as that is known before the
   ///   window opens.
   static func openHex(
-    old: SessionFile, new: SessionFile, context: SessionContext, undoManager: UndoManager,
-    settings: UserSettings
+    old: SessionFile, new: SessionFile, mode: ComparisonMode, context: SessionContext,
+    undoManager: UndoManager, settings: UserSettings,
+    comparing compareBytes: @escaping HexSides.Comparing = HexSides.standardComparing
   ) async throws(SessionLoadingError) -> SessionWindowController {
     let files = UnavailableComparison(old: old, new: new, reason: .binaryFile(new.url))
     let readSince = Date()
     let comparison = PendingHex.detached(priority: .userInitiated) {
-      await HexSides.reading(old: old, new: new)
+      await HexSides.reading(old: old, new: new, comparing: compareBytes)
     }
     let controller = SessionWindowController(
-      session: try await files.emptySession(keepingLocations: true),
+      session: try await files.emptySession(keepingLocations: true, mode: mode),
       content: .hex(comparison, of: files), context: context, undoManager: undoManager,
       settings: settings, environment: .standard)
     controller.diskWatch.lookIfModified(since: readSince)
     if let outcome = await outcome(of: comparison, within: comparisonWait) {
-      // The window of files that cannot be read does not show; the caller tells why.
-      if case .failure(let reason) = outcome {
+      // The window of files that cannot be read does not show; the caller tells why. That of a file
+      // that another app keeps writing to does, since it compares the file once that is at rest.
+      if case .failure(let reason) = outcome, reason != .filesKeepChanging {
         throw reason
       }
       await controller.phase.filling?.value
@@ -74,102 +79,16 @@ extension SessionWindowController {
     guard !hasFinished else { return }
     endWaiting()
     fadeInTheLines()
-    show(outcome, of: files)
-    diskWatch.lookAgainIfAsked()
-    announceComparedBytes()
-  }
-
-  /// Shows the bytes of `files` as `outcome` compared them, at `place`, or why they cannot be
-  /// compared.
-  private func show(
-    _ outcome: Result<HexSides, SessionLoadingError>, of files: UnavailableComparison,
-    at place: HexPlace? = nil
-  ) {
     switch outcome {
     case .success(let sides):
-      showHex(sides, at: place)
+      showHex(sides)
     case .failure(let reason):
       showUnavailable(UnavailableComparison(old: files.old, new: files.new, reason: reason))
     }
     sessionDidChange()
     stateDidChange()
-  }
-
-  /// Tells VoiceOver how many changes the bytes have, or why they cannot be compared, unless the
-  /// window does not show yet.
-  private func announceComparedBytes() {
-    guard window?.isVisible == true else { return }
-    presentation.announce(phase.unavailable?.title ?? comparedAnnouncement)
-  }
-
-  /// Compares the files of `hex` anew if one of them is another one on disk since, and shows them
-  /// where they stood, as far as the place is still there; or says why they cannot be compared, as
-  /// when a file is gone or another app does not stop writing to it.
-  ///
-  /// The comparison ends if the window shows something else meanwhile.
-  func reloadChangedBytes(of hex: HexPanes) async {
-    guard let files = comparedFiles,
-      hex.hasFailed || !hex.sides.areCurrent(old: files.old, new: files.new)
-    else { return }
-    collectionNavigator?.shownFileChangedOnDisk()
-    sayThatBytesAreComparedAnew()
-    let comparison = Task { [compareBytes] in
-      await HexSides.reading(old: files.old, new: files.new, comparing: compareBytes)
-    }
-    hex.comparingAnew = comparison
-    let outcome = await comparison.value
-    guard phase.hex === hex, !hasFinished else { return }
-    let role = focusedHexSide?.role
-    show(outcome, of: files, at: hex.place)
-    if let role, let pane = phase.hex?.panes[role] {
-      window?.makeFirstResponder(pane.focusView)
-    }
-    if phase.hex?.sides.comparison != hex.sides.comparison {
-      announceComparedBytes()
-    }
-  }
-
-  /// Shows the bytes of the files of `images`, one of which is no image any more, or says why they
-  /// cannot be compared.
-  func showBytes(inPlaceOf images: ImagePanes) async {
-    guard let files = comparedFiles else { return }
-    let outcome = await HexSides.reading(old: files.old, new: files.new)
-    guard phase.images === images, !hasFinished else { return }
-    show(outcome, of: files)
-  }
-
-  /// The files whose bytes or images the window showed until one of them could not be read, as while
-  /// a build writes it anew, or `nil`.
-  var unreadableFiles: UnavailableComparison? {
-    guard case .unreadableFile = phase.unavailable?.reason,
-      presentation.changes.session.kind == .diff
-    else { return nil }
-    return comparedFiles
-  }
-
-  /// Shows `files`, one of which could not be read, if both can be again: their images, or else
-  /// their bytes.
-  func showFilesThatAreBack(_ files: UnavailableComparison) async {
-    let images = await ImageSides.read(old: files.old, new: files.new)
-    let outcome =
-      images == nil ? await HexSides.reading(old: files.old, new: files.new) : nil
-    guard unreadableFiles?.new.url == files.new.url, !hasFinished else { return }
-    if let images {
-      showImages(images)
-      sessionDidChange()
-      stateDidChange()
-    } else if let outcome {
-      if case .failure(.unreadableFile) = outcome { return }
-      show(outcome, of: files)
-      announceComparedBytes()
-    }
-  }
-
-  /// The files of the comparison, which are not text; `nil` for sides that lie in no file.
-  private var comparedFiles: UnavailableComparison? {
-    let inputs = presentation.changes.session.inputs
-    guard let old = Self.file(inputs.a), let new = Self.file(inputs.b) else { return nil }
-    return UnavailableComparison(old: old, new: new, reason: .binaryFile(new.url))
+    diskWatch.lookAgainIfAsked()
+    announceComparedFiles()
   }
 
   /// Says in the toolbar that the bytes are being compared anew, once that takes a moment, until
@@ -267,7 +186,7 @@ extension SessionWindowController: HexPanesDelegate {
       diskWatch.filesMayHaveChanged()
       return
     }
-    guard let files = comparedFiles else { return }
+    guard let files = filesInPlaceOfTheLines else { return }
     let comparison = UnavailableComparison(
       old: files.old, new: files.new,
       reason: .unreadableFile((side == .a ? files.old : files.new).url))
