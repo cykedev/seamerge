@@ -72,7 +72,7 @@ public final class SettingsWindowController: NSWindowController {
       item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
       tabs.addTabViewItem(item)
     }
-    let window = NSWindow(contentViewController: tabs)
+    let window = SettingsWindow(contentViewController: tabs)
     window.styleMask = [.titled, .closable]
     window.toolbarStyle = .preference
     window.isReleasedWhenClosed = false
@@ -91,5 +91,14 @@ public final class SettingsWindowController: NSWindowController {
 
   @objc private func accessibilityDisplayOptionsDidChange(_ notification: Notification) {
     displayOptions = .current(in: .shared)
+  }
+}
+
+/// The window Settings, whose fields take text as typed, such as the pattern of an ignore rule.
+private final class SettingsWindow: NSWindow {
+  override func sendEvent(_ event: NSEvent) {
+    if !typesTextOfFieldAsIs(event) {
+      super.sendEvent(event)
+    }
   }
 }

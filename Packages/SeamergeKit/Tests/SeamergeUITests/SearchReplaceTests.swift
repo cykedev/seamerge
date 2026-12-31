@@ -57,6 +57,30 @@ struct SearchReplaceTests {
     }
   }
 
+  /// What the user types into the find bar goes into the file or is searched for as typed.
+  @Test func spacesTypedIntoTheFindBarStayAsTyped() async throws {
+    try await FindPasteboard.preserving {
+      let (controller, driver) = try await Self.window()
+      let window = try #require(controller.window)
+      defer { window.close() }
+      try await Self.prepare(driver, replacing: "B", matches: 1, with: "")
+      PeriodSubstitution.turnedOn {
+        PeriodSubstitution.press("Q  R", handle: window.sendEvent)
+      }
+      #expect(try driver.replaceField.currentEditor()?.string == "Q  R")
+      #expect(try driver.send(.replaceAll))
+      #expect(try controller.segmentTexts[5] == "Q  R5\n")
+
+      // The finder goes on to hear of each key in the field for searching.
+      try driver.type("")
+      PeriodSubstitution.turnedOn {
+        PeriodSubstitution.press("Q  R", handle: window.sendEvent)
+      }
+      #expect(try driver.searchField.currentEditor()?.string == "Q  R")
+      await driver.waitForMatches(count: 1)
+    }
+  }
+
   @Test func replaceAllIsOneStepOfUndoNamedAfterItAndNeverTouchesAPreview() async throws {
     try await FindPasteboard.preserving {
       let (controller, driver) = try await Self.window()

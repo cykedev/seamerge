@@ -33,6 +33,27 @@ struct IgnoredTextPageTests {
     #expect(field.textView.writingToolsBehavior == .none)
   }
 
+  /// Two spaces in a pattern are two spaces, and nothing else about the field changes.
+  @Test func patternOfARuleTakesTextAsTyped() throws {
+    let settings = UserSettings.private()
+    settings.customIgnoreRules = [IgnoreRule(name: "Build", pattern: "a")]
+    let (controller, page) = try page(for: settings)
+    let window = try #require(controller.window)
+    defer { window.close() }
+    let pattern = try #require(field(inColumn: 2, row: 3, of: page))
+    window.makeFirstResponder(pattern)
+    let editor = try #require(pattern.currentEditor() as? NSTextView)
+    PeriodSubstitution.turnedOn {
+      PeriodSubstitution.press("x  y", handle: window.sendEvent)
+    }
+    #expect(editor.string == "x  y")
+    #expect(editor.enabledTextCheckingTypes == 0)
+    #expect(pattern.currentEditor() === editor)
+    #expect(editor.undoManager?.canUndo == true)
+    window.makeFirstResponder(nil)
+    #expect(settings.customIgnoreRules.first?.pattern == "x  y")
+  }
+
   @Test func windowHasThePagesGeneralIgnoredTextAndImagesWithASizeAndNameEach() throws {
     let (controller, page) = try page(for: .private())
     let window = try #require(controller.window)

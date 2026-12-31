@@ -44,6 +44,9 @@ class SessionWindow: NSWindow {
     if event.type == .keyDown, keyHandler?.handleKeyDown(event) == true {
       return
     }
+    if typesTextOfFieldAsIs(event) {
+      return
+    }
     super.sendEvent(event)
   }
 
