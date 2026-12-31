@@ -7,6 +7,27 @@ import Testing
 /// that they show against the rows on both sides in every look.
 @MainActor
 @Suite struct BlockEdgeTests {
+  /// Whether the last row of a block draws its lower edge depends on the block after it, and an
+  /// empty row draws nothing that would have it drawn again along with the row below.
+  @Test func emptyRowAboveABlockThatComesOrGoesIsDrawnAgain() {
+    TransparentWindows.turnOn()
+    let upper = PaneBlock(rows: 4..<6, style: .tinted(.a))
+    let lower = PaneBlock(rows: 6..<9, style: .tinted(.b))
+    let pane = PaneView()
+    pane.content = PaneContent(
+      text: (0..<12).map { $0 == 5 ? "" : "line \($0)" }.joined(separator: "\n"),
+      lineNumbers: (0..<12).map(Int32.init), blocks: [upper, lower])
+    let window = Rendering.host(pane, size: CGSize(width: 300, height: 300))
+    defer { window.close() }
+    window.orderFrontRegardless()
+    var drawings = KeptDrawings()
+    _ = drawings.forgottenFrames(in: pane.documentView)
+    for blocks in [[upper], [upper, lower]] {
+      pane.setBlocks(blocks, previews: [], rowTints: [:])
+      #expect(drawings.forgottenFrames(in: pane.documentView).isEmpty)
+    }
+  }
+
   /// Two touching blocks without markers, an unchanged row, a block of B and an open conflict
   /// whose stacked preview of A and B is one block, as in the result.
   private static let result = PaneContent(

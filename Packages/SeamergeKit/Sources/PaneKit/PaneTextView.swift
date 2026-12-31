@@ -371,9 +371,10 @@ final class PaneTextView: NSTextView {
       }
     }
     recolor(recoloredRows.sorted { $0.lowerBound < $1.lowerBound })
-    // The row after a block draws the edge between them, whose color depends on both.
+    // The rows beside a block draw the edges between them: the row after it at its top, and the
+    // row before it at its bottom unless a block follows.
     for rows in changedRows where !rows.isEmpty {
-      redraw(rows: (rows.lowerBound..<rows.upperBound + 1).clamped(to: 0..<grid.rowCount))
+      redraw(rows: (rows.lowerBound - 1..<rows.upperBound + 1).clamped(to: 0..<grid.rowCount))
     }
   }
 
