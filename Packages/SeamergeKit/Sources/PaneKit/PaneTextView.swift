@@ -246,7 +246,7 @@ final class PaneTextView: NSTextView {
     let keepsText = shownText?.isEqual(to: text) ?? (text as NSString).isEqual(to: string)
     // The rows of the same text are those the pane knows.
     let grid =
-      if keepsText && theme.tabWidth == self.theme.tabWidth {
+      if keepsText && theme.tabWidth == self.grid.tabWidth {
         self.grid
       } else if let prepared, prepared.tabWidth == theme.tabWidth {
         prepared.grid

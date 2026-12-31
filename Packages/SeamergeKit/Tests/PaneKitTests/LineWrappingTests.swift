@@ -86,6 +86,29 @@ import Testing
     }
   }
 
+  /// A pane begins empty before it knows its theme, and may be given an empty file first.
+  @Test(arguments: [false, true])
+  func tabsTypedIntoAPaneThatBeganEmptyAreAsWideAsAnyOther(wraps: Bool) {
+    let text = Array(repeating: "\tword", count: 8).joined(separator: "\t")
+    let (typed, typedWindow, recorder) = EditingTests.editablePane(text: "")
+    let (shown, shownWindow, _) = EditingTests.editablePane(text: text)
+    defer {
+      typedWindow.close()
+      shownWindow.close()
+      withExtendedLifetime(recorder) {}
+    }
+    for pane in [typed, shown] {
+      pane.wrapsLines = wraps
+      pane.layoutSubtreeIfNeeded()
+    }
+    typed.documentView.insertText(
+      text, replacementRange: NSRange(location: NSNotFound, length: 0))
+    typed.layoutSubtreeIfNeeded()
+    #expect(typed.textView.textWidth == shown.textView.textWidth)
+    #expect(typed.displayRows.lineCount == shown.displayRows.lineCount)
+    #expect((shown.displayRows.lineCount > 1) == wraps)
+  }
+
   @Test func rowsTakeOneLineEachWhileLinesDoNotWrap() {
     let pane = PaneView()
     pane.content = PaneContent(

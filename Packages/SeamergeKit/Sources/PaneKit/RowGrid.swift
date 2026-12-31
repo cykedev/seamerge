@@ -23,7 +23,7 @@ struct RowGrid {
   private(set) var widestRowColumns: Int
 
   /// The width of a tab, in columns.
-  private let tabWidth: Int
+  let tabWidth: Int
 
   /// Finds the rows of `text`, expanding tabs to multiples of `tabWidth` columns.
   init(text: String, tabWidth: Int) {
