@@ -1,4 +1,5 @@
 import AppKit
+import PDFKit
 import Testing
 
 @testable import PaneKit
@@ -287,29 +288,50 @@ import Testing
       attempt < typesetting / 10, "trying for a part: \(attempt), typesetting: \(typesetting)")
   }
 
-  @Test func drawingThePartOfALongLineInViewCostsAFractionOfTheWholeLine() throws {
-    let (pane, window, colors) = Self.coloredPane(length: 15_000)
+  @Test func drawingThePartOfALongLineInViewDrawsAFractionOfItsGlyphs() throws {
+    let length = 15_000
+    let (pane, window, colors) = Self.coloredPane(length: length)
     defer { withExtendedLifetime(colors) { window.close() } }
     let textView = pane.textView
     let span = textView.drawnSpan
     let fragment = try #require(try Self.fragmentsInView(of: textView).first)
-    // The fastest of several drawings of the fragment, in processor time, while the fragments
-    // draw across `drawnSpan`: across the whole view, TextKit draws the whole line.
-    func drawingTime(across drawnSpan: Range<CGFloat>) throws -> Duration {
-      var fastest = Duration.seconds(60)
-      for _ in 0..<5 {
-        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
-        _ = try Self.picture(
-          of: fragment, in: textView, from: span.lowerBound, to: span.upperBound,
-          drawnSpan: drawnSpan)
-        fastest = min(
-          fastest, .nanoseconds(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start))
-      }
-      return fastest
+    // While the fragments draw across the whole view, TextKit draws the whole line.
+    let whole = try Self.drawnCharacterCount(
+      of: fragment, in: textView, drawnSpan: 0..<textView.bounds.width)
+    let part = try Self.drawnCharacterCount(of: fragment, in: textView, drawnSpan: span)
+    #expect(whole > length / 2)
+    // The span is as wide as three views, some 250 characters.
+    #expect(part > 0 && part < whole / 20, "\(part) of \(whole) characters")
+  }
+
+  /// The number of characters whose glyphs `fragment` of `textView` draws while the text view's
+  /// fragments draw across `drawnSpan`, wherever they lie, counted in a PDF page as wide as the
+  /// text.
+  private static func drawnCharacterCount(
+    of fragment: NSTextLayoutFragment, in textView: PaneTextView, drawnSpan: Range<CGFloat>
+  ) throws -> Int {
+    let kept = textView.drawnSpan
+    textView.drawnSpan = drawnSpan
+    defer { textView.drawnSpan = kept }
+    let height = fragment.layoutFragmentFrame.height
+    var page = CGRect(x: 0, y: 0, width: textView.bounds.width, height: height)
+    let data = NSMutableData()
+    let consumer = try #require(CGDataConsumer(data: data))
+    let context = try #require(CGContext(consumer: consumer, mediaBox: &page, nil))
+    context.beginPDFPage(nil)
+    context.translateBy(x: 0, y: height)
+    context.scaleBy(x: 1, y: -1)
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+    textView.effectiveAppearance.performAsCurrentDrawingAppearance {
+      let left = textView.textContainerOrigin.x + fragment.layoutFragmentFrame.minX
+      fragment.draw(at: CGPoint(x: left, y: 0), in: context)
     }
-    let part = try drawingTime(across: span)
-    let whole = try drawingTime(across: 0..<textView.bounds.width)
-    #expect(part < whole / 2, "the part in view: \(part), the whole line: \(whole)")
+    NSGraphicsContext.restoreGraphicsState()
+    context.endPDFPage()
+    context.closePDF()
+    let document = try #require(PDFDocument(data: data as Data))
+    return try #require(document.page(at: 0)).numberOfCharacters
   }
 }
 
