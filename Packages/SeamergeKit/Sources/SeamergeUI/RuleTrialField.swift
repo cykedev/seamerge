@@ -1,4 +1,5 @@
 import AppKit
+import PaneKit
 
 /// The field below the ignore rules in which the user pastes text to try the selected rule:
 /// what the rule leaves out is marked as Show Ignored Changes marks it in a window.
@@ -34,7 +35,7 @@ final class RuleTrialField: NSView, NSTextViewDelegate {
   /// `markColor`.
   init(label: String, font: NSFont, markColor: NSColor) {
     self.markColor = markColor
-    scrollView = NSTextView.scrollableTextView()
+    scrollView = TrialTextView.scrollableTextView()
     guard let textView = scrollView.documentView as? NSTextView else {
       // AppKit hands the text view it made as any view.
       preconditionFailure("A scrollable text view holds a text view")
@@ -52,11 +53,7 @@ final class RuleTrialField: NSView, NSTextViewDelegate {
       width: WindowMetrics.ruleTrialInset, height: WindowMetrics.ruleTrialInset)
     textView.isRichText = false
     textView.allowsUndo = true
-    textView.isAutomaticQuoteSubstitutionEnabled = false
-    textView.isAutomaticDashSubstitutionEnabled = false
-    textView.isAutomaticTextReplacementEnabled = false
-    textView.isAutomaticSpellingCorrectionEnabled = false
-    textView.isContinuousSpellCheckingEnabled = false
+    textView.turnOffChangesToTypedText()
     textView.delegate = self
     textView.setAccessibilityLabel(label)
     textView.setAccessibilityPlaceholderValue(placeholderText)
@@ -113,5 +110,14 @@ final class RuleTrialField: NSView, NSTextViewDelegate {
     // Marks belong to the text they were found in.
     mark([])
     onTextChange?()
+  }
+}
+
+/// The text view of the field, which leaves two spaces in a row as they are.
+private final class TrialTextView: NSTextView {
+  override func keyDown(with event: NSEvent) {
+    if !typesSpaceAfterSpace(event) {
+      super.keyDown(with: event)
+    }
   }
 }

@@ -21,6 +21,18 @@ struct IgnoredTextPageTests {
     return (controller, controller.ignoredText)
   }
 
+  /// The field takes text to try a rule on as it is typed, whatever the system would make of it.
+  @Test func textTypedToTryARuleStaysAsTyped() {
+    let field = RuleTrialField(label: "Try", font: .systemFont(ofSize: 13), markColor: .yellow)
+    PeriodSubstitution.turnedOn {
+      PeriodSubstitution.press("x  y   z", handle: field.textView.keyDown(with:))
+    }
+    #expect(field.text == "x  y   z")
+    #expect(field.textView.enabledTextCheckingTypes == 0)
+    #expect(field.textView.inlinePredictionType == .no)
+    #expect(field.textView.writingToolsBehavior == .none)
+  }
+
   @Test func windowHasThePagesGeneralIgnoredTextAndImagesWithASizeAndNameEach() throws {
     let (controller, page) = try page(for: .private())
     let window = try #require(controller.window)

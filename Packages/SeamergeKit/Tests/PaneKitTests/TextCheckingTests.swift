@@ -26,10 +26,36 @@ import Testing
     #expect(view.inlinePredictionType == .no)
     #expect(view.mathExpressionCompletionType == .no)
     #expect(view.writingToolsBehavior == .none)
+    #expect(view.enabledTextCheckingTypes == 0)
     let client = try #require(view as? any NSTextCheckingClient)
     var actualRange = NSRange(location: NSNotFound, length: 0)
     let text = client.annotatedSubstring(
       forProposedRange: NSRange(location: 0, length: 200), actualRange: &actualRange)
     #expect(text == nil)
+  }
+
+  /// The system may be set to add a period with a double space, which no property of a text view
+  /// turns off.
+  @Test func spacesInARowStayAsTyped() {
+    let (pane, window, recorder) = EditingTests.editablePane(text: "")
+    defer { window.close() }
+    defer { withExtendedLifetime(recorder) {} }
+    let plain = NSTextView(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+    PeriodSubstitution.turnedOn {
+      PeriodSubstitution.press("x  y   z", handle: plain.keyDown(with:))
+      PeriodSubstitution.press("x  y   z", handle: pane.documentView.keyDown(with:))
+    }
+    #expect(plain.string.contains(". "))
+    // A space over a selection that starts after a space.
+    let selection = (pane.documentView.string as NSString).range(of: " z")
+    pane.documentView.setSelectedRange(selection)
+    PeriodSubstitution.turnedOn {
+      PeriodSubstitution.press(" ", handle: pane.documentView.keyDown(with:))
+    }
+    #expect(pane.documentView.string == "x  y   ")
+    pane.documentView.insertText(
+      "z", replacementRange: NSRange(location: NSNotFound, length: 0))
+    #expect(pane.documentView.string == "x  y   z")
+    #expect(recorder.unannounced.isEmpty)
   }
 }

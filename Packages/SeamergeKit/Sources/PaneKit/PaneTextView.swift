@@ -193,19 +193,7 @@ final class PaneTextView: NSTextView {
     allowsUndo = false
     usesFontPanel = false
     usesRuler = false
-    isAutomaticQuoteSubstitutionEnabled = false
-    isAutomaticDashSubstitutionEnabled = false
-    isAutomaticTextReplacementEnabled = false
-    isAutomaticSpellingCorrectionEnabled = false
-    isAutomaticLinkDetectionEnabled = false
-    isAutomaticDataDetectionEnabled = false
-    isAutomaticTextCompletionEnabled = false
-    isContinuousSpellCheckingEnabled = false
-    isGrammarCheckingEnabled = false
-    smartInsertDeleteEnabled = false
-    inlinePredictionType = .no
-    mathExpressionCompletionType = .no
-    writingToolsBehavior = .none
+    turnOffChangesToTypedText()
     drawsBackground = true
     backgroundColor = Theme.backgroundColor
     isHorizontallyResizable = false
@@ -621,6 +609,12 @@ final class PaneTextView: NSTextView {
     -> NSAttributedString?
   {
     nil
+  }
+
+  override func keyDown(with event: NSEvent) {
+    if !typesSpaceAfterSpace(event) {
+      super.keyDown(with: event)
+    }
   }
 
   override func mouseDown(with event: NSEvent) {
