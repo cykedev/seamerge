@@ -45,7 +45,7 @@ enum PeriodSubstitution {
 }
 
 extension NSTextInputContext {
-  @objc fileprivate func handleEventWithPeriods(_ event: NSEvent) -> Bool {
+  @MainActor @objc fileprivate func handleEventWithPeriods(_ event: NSEvent) -> Bool {
     guard let view = client as? NSTextView, let typed = event.characters else { return false }
     let selection = view.selectedRange()
     let start = selection.location - 1
