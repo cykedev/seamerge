@@ -20,6 +20,17 @@ enum FindPasteboard {
     try await body()
   }
 
+  /// Runs `body` with `text` alone on the find pasteboard, which a search without its find bar
+  /// takes for what it searches for, and then puts back what it held before.
+  static func holding(_ text: String, _ body: () throws -> Void) rethrows {
+    let restore = save()
+    defer { restore() }
+    let pasteboard = NSPasteboard(name: .find)
+    pasteboard.clearContents()
+    pasteboard.setString(text, forType: .string)
+    try body()
+  }
+
   /// Saves what the find pasteboard holds and returns what puts it back.
   private static func save() -> () -> Void {
     let pasteboard = NSPasteboard(name: .find)

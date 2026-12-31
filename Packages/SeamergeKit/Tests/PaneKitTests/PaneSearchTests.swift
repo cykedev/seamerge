@@ -90,7 +90,8 @@ import Testing
     panes.search.didReplaceCharacters()
     #expect(panes.result.documentView.string == "needle\nneedle\npre needle post\nend pin")
     // A replacement of matches across lines alone is refused.
-    #expect(!panes.search.shouldReplaceCharacters(inRanges: [NSValue(range: across)], with: ["x"]))
+    let ranges = [across, NSRange(location: 0, length: 10)].map { NSValue(range: $0) }
+    #expect(!panes.search.shouldReplaceCharacters(inRanges: ranges, with: ["x", "x"]))
   }
 
   @Test func longTextReadsAsItsLinesAndEveryLineKeepsItsPlace() {
@@ -235,9 +236,11 @@ import Testing
     defer { panes.window.close() }
     panes.search.scope = .pane(panes.result)
     let last = try #require(panes.occurrences(of: "needle").last)
-    #expect(panes.search.shouldReplaceCharacters(inRanges: [NSValue(range: last)], with: ["pin"]))
-    panes.search.replaceCharacters(in: last, with: "pin")
-    panes.search.didReplaceCharacters()
+    FindPasteboard.holding("needle") {
+      #expect(panes.search.shouldReplaceCharacters(inRanges: [NSValue(range: last)], with: ["pin"]))
+      panes.search.replaceCharacters(in: last, with: "pin")
+      panes.search.didReplaceCharacters()
+    }
     #expect(panes.editor.asked == [PaneEdit(range: 34..<40, text: "pin")])
     #expect(panes.editor.carriedOut == [[PaneEdit(range: 34..<40, text: "pin")]])
     #expect(panes.result.documentView.string == "needle\nneedle\npre needle post\nend pin")
@@ -253,9 +256,11 @@ import Testing
     panes.search.scope = .pane(panes.result)
     panes.editor.answer = { _ in [] }
     let first = try #require(panes.occurrences(of: "needle").first)
-    #expect(panes.search.shouldReplaceCharacters(inRanges: [NSValue(range: first)], with: ["x"]))
-    panes.search.replaceCharacters(in: first, with: "x")
-    panes.search.didReplaceCharacters()
+    FindPasteboard.holding("needle") {
+      #expect(panes.search.shouldReplaceCharacters(inRanges: [NSValue(range: first)], with: ["x"]))
+      panes.search.replaceCharacters(in: first, with: "x")
+      panes.search.didReplaceCharacters()
+    }
     #expect(panes.editor.asked == [PaneEdit(range: 0..<6, text: "x")])
     #expect(panes.editor.carriedOut.isEmpty)
     #expect(panes.result.documentView.string == SearchPanes.resultText)

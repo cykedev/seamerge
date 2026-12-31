@@ -85,11 +85,16 @@ package final class PaneSearch: NSObject {
 
   /// The panes that the search goes through: all panes of the sections, or one of them alone.
   ///
-  /// Setting the same scope again keeps the matches.
+  /// Setting the same scope again keeps the matches. Limiting a search that has found something
+  /// to a pane that can be edited selects the next match there, for Replace, unless one is
+  /// selected: the match shown so far may lie in another pane.
   package var scope = Scope.allPanes {
     didSet {
       guard !scope.isSame(as: oldValue) else { return }
       panesDidChange()
+      if hasFoundMatches, editablePane != nil, !isMatch(firstSelectedRange) {
+        selectNextMatch()
+      }
     }
   }
 
@@ -187,6 +192,10 @@ package final class PaneSearch: NSObject {
   /// groups its edits, whether it replaces all matches, and the place at the top of the pane.
   var replacement: (undoManager: UndoManager?, replacesAll: Bool, top: HeldPlace)?
 
+  /// Tells the user that Replace finds no match; internal for the tests, which count the beeps
+  /// in silence.
+  var beep = { NSSound.beep() }
+
   /// The matches of the current search, placed in the panes of the search.
   private var found = FoundMatches.none
 
@@ -283,8 +292,10 @@ package final class PaneSearch: NSObject {
     if action == .showFindInterface || action == .showReplaceInterface {
       findBar.isFindBarVisible = true
     }
+    // Replace selects the next match while it is under way itself.
+    let outerAction = actionUnderWay
     actionUnderWay = action
-    defer { actionUnderWay = nil }
+    defer { actionUnderWay = outerAction }
     finder.performAction(action)
     // The bar opens with the text of the find pasteboard and searches for it at once, and the
     // finder searches for a selection taken as the search text while the bar shows.

@@ -46,14 +46,16 @@ struct SearchReplaceTests {
     search.scope = .pane(try controller.mergeResult)
     let matches = search.string.ranges(of: needle).map { NSRange($0, in: search.string) }
     try #require(!matches.isEmpty)
-    for ranges in oneByOne ? matches.reversed().map({ [$0] }) : [matches] {
-      try #require(
-        search.shouldReplaceCharacters(
-          inRanges: ranges.map { NSValue(range: $0) }, with: ranges.map { _ in replacement }))
-      for range in ranges.reversed() {
-        search.replaceCharacters(in: range, with: replacement)
+    try FindPasteboard.holding(needle) {
+      for ranges in oneByOne ? matches.reversed().map({ [$0] }) : [matches] {
+        try #require(
+          search.shouldReplaceCharacters(
+            inRanges: ranges.map { NSValue(range: $0) }, with: ranges.map { _ in replacement }))
+        for range in ranges.reversed() {
+          search.replaceCharacters(in: range, with: replacement)
+        }
+        search.didReplaceCharacters()
       }
-      search.didReplaceCharacters()
     }
   }
 
@@ -333,6 +335,33 @@ struct SearchReplaceTests {
       // The matches went with the change of the text, which is no result of a search.
       #expect(driver.announcements == heard)
       #expect(controller.canPerform(.replaceAll))
+    }
+  }
+
+  /// Find searches all panes and shows its first match in A; Find and Replace goes on in the
+  /// result, where only the insertion point stands.
+  @Test func replaceAfterFindInAllPanesReplacesTheNextMatchOfTheResult() async throws {
+    try await FindPasteboard.preserving {
+      let controller = try Windows.controller(for: try await EditingFixture.nineBlocks())
+      let window = try #require(controller.window)
+      defer { window.close() }
+      let driver = SearchDriver(controller)
+      let textView = try controller.resultTextView
+      window.makeFirstResponder(textView)
+      let end = (textView.string as NSString).range(of: "u0")
+      textView.setSelectedRange(NSRange(location: NSMaxRange(end), length: 0))
+
+      try driver.send(.find)
+      try driver.type("u")
+      await driver.waitForMatches { driver.search.panesWithMatches.count > 1 }
+      try driver.send(.findAndReplace)
+      try driver.typeReplacement("new")
+      driver.perform(.replace)
+
+      #expect(
+        try controller.presentation.mergeResult.text
+          == EditingFixture.loadedText.replacing("u2", with: "new2"))
+      try controller.checkResultIsShownAsModelled()
     }
   }
 

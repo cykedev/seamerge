@@ -138,10 +138,23 @@ extension PaneSearch: @MainActor NSTextFinderClient {
   /// Begins a replacement of the matches at `ranges` in the editable pane, as one step of undo;
   /// refuses it while the search is not limited to such a pane.
   ///
+  /// The finder hands over the selection for Replace, and for Replace & Find, whatever it holds.
+  /// Where it is no match, nothing is replaced: the next match is selected, for the next Replace,
+  /// or a beep tells that there is none.
+  ///
   /// A match that reaches from one line into the next belongs to no pane and stays as it is;
   /// the others are replaced.
   package func shouldReplaceCharacters(inRanges ranges: [NSValue], with strings: [String]) -> Bool {
     guard let pane = editablePane else { return false }
+    // Replace All of one match is still Replace All; the find bar itself replaces one at a time.
+    let replacesAll =
+      ranges.count > 1 || actionUnderWay == .replaceAll || actionUnderWay == .replaceAllInSelection
+    if !replacesAll, let selection = ranges.first?.rangeValue, !isMatch(selection) {
+      if !selectNextMatch() {
+        beep()
+      }
+      return false
+    }
     let text = searchText()
     let paneIndex = panes.firstIndex { $0 === pane }
     let places = ranges.compactMap { Range($0.rangeValue).flatMap(text.paneRange(of:)) }
@@ -149,9 +162,6 @@ extension PaneSearch: @MainActor NSTextFinderClient {
     // The text view keeps no undo of its own and answers none; the window has the undo of the pane.
     let undoManager = pane.undoManager
     undoManager?.beginUndoGrouping()
-    // Replace All of one match is still Replace All; the find bar itself replaces one at a time.
-    let replacesAll =
-      ranges.count > 1 || actionUnderWay == .replaceAll || actionUnderWay == .replaceAllInSelection
     replacement = (undoManager, replacesAll, pane.placeAtTheTop)
     delegate?.paneSearchWillReplace(self)
     return true

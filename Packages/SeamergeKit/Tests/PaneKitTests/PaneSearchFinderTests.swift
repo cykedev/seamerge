@@ -148,7 +148,8 @@ struct PaneSearchFinderTests {
     await panes.observer.waitForMatches { panes.search.matches.count == count }
   }
 
-  private static func views(in view: NSView) -> [NSView] {
+  /// `view` and all views within it.
+  static func views(in view: NSView) -> [NSView] {
     [view] + view.subviews.flatMap(views(in:))
   }
 }
@@ -171,6 +172,17 @@ enum FindPasteboard {
     defer { restore() }
     NSPasteboard(name: .find).clearContents()
     try await body()
+  }
+
+  /// Runs `body` with `text` alone on the find pasteboard, which a search without its find bar
+  /// takes for what it searches for, and then puts back what it held before.
+  static func holding(_ text: String, _ body: () throws -> Void) rethrows {
+    let restore = save()
+    defer { restore() }
+    let pasteboard = NSPasteboard(name: .find)
+    pasteboard.clearContents()
+    pasteboard.setString(text, forType: .string)
+    try body()
   }
 
   /// Saves what the find pasteboard holds and returns what puts it back.

@@ -53,8 +53,8 @@ import Testing
     #expect(panes.search.string == "needle\npre \n post\nend needle")
     let across = NSRange(location: 0, length: 10)
     let needle = NSRange(location: 22, length: 6)
-    #expect(
-      !panes.search.shouldReplaceCharacters(inRanges: [NSValue(range: across)], with: ["x"]))
+    let ranges = [across, NSRange(location: 13, length: 8)].map { NSValue(range: $0) }
+    #expect(!panes.search.shouldReplaceCharacters(inRanges: ranges, with: ["x", "x"]))
     #expect(
       panes.search.shouldReplaceCharacters(
         inRanges: [NSValue(range: across), NSValue(range: needle)], with: ["x", "pin"]))
