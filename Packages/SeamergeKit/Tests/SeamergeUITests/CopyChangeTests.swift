@@ -240,6 +240,10 @@ import Testing
       #expect(controller.presentation.navigation.target(of: .nextChange) == 1)
       #expect(controller.presentation.navigation.target(of: .previousChange) == 0)
     }
+    // The panes and the overview bar mark the same change as the toolbar counts, or none.
+    let current = controller.presentation.currentBlock
+    #expect(controller.layout.sourcePanes.allSatisfy { $0.pane.currentBlock == current })
+    #expect(controller.presentation.sourcesOverviewBar.currentBlock == current)
   }
 
   @Test func nextChangeOutOfSightComesIntoViewAfterTheCopy() async throws {

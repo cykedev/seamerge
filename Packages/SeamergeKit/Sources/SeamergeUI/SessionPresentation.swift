@@ -411,6 +411,23 @@ final class SessionPresentation {
   func setCurrentBlock(_ block: Int?) {
     blockAfterPlace = nil
     guard block != currentBlock else { return }
+    markCurrentBlock(block)
+    delegate?.presentationDidChangeCurrentBlock(self)
+  }
+
+  /// Makes `block` the current block, or none, after the blocks changed: the panes and the bars
+  /// know the block before by an index that may stand for another one now.
+  private func setCurrentBlockAnew(_ block: Int?) {
+    blockAfterPlace = nil
+    markCurrentBlock(block)
+    if block != nil {
+      delegate?.presentationDidChangeCurrentBlock(self)
+    }
+  }
+
+  /// Has every pane and the overview bars mark `block` as the current one, also where it has the
+  /// index of the one before.
+  private func markCurrentBlock(_ block: Int?) {
     currentBlock = block
     for pane in allPanes {
       pane.currentBlock = block
@@ -418,7 +435,6 @@ final class SessionPresentation {
     for bar in overviewBars {
       bar.currentBlock = block
     }
-    delegate?.presentationDidChangeCurrentBlock(self)
   }
 
   /// Shows `headers` above the panes of the inputs, as the files of a session shown anew have
@@ -854,8 +870,7 @@ final class SessionPresentation {
   /// - Precondition: `prepared` was made for the setup of the panes now.
   func showLoaded(_ prepared: PreparedSession) {
     show(prepared)
-    currentBlock = nil
-    setCurrentBlock(navigation.firstOpenConflict ?? navigation.firstChange)
+    setCurrentBlockAnew(navigation.firstOpenConflict ?? navigation.firstChange)
     showCurrentBlock()
   }
 
@@ -872,8 +887,7 @@ final class SessionPresentation {
       show(prepared)
     }
     let rowLayout = changes.session.rowLayout
-    currentBlock = nil
-    setCurrentBlock(
+    setCurrentBlockAnew(
       currentLineOfB.flatMap { line in
         // B may have become shorter than the line, or empty, which leaves its place at the top.
         let lineCount = rowLayout.lineCount(in: .b)
@@ -897,8 +911,7 @@ final class SessionPresentation {
     keepingTheLine(of: role) {
       show(prepared)
     }
-    currentBlock = nil
-    setCurrentBlock(block)
+    setCurrentBlockAnew(block)
     blockAfterPlace = block == nil ? nextBlock : nil
   }
 
@@ -911,8 +924,7 @@ final class SessionPresentation {
     precondition(!arrangement.showsResult, "Only a comparison shows other files in its panes")
     // The panes show the blocks of the old files until each has the new ones.
     scrollSync.withoutFollowing { show(prepared) }
-    currentBlock = nil
-    setCurrentBlock(nil)
+    setCurrentBlockAnew(nil)
     leadingPane?.scroll(toPlaceRowAtReadingLine: 0, motion: .cut)
   }
 
