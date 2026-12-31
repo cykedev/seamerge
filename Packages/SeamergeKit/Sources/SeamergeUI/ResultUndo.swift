@@ -40,6 +40,11 @@ final class ResultUndo {
       center.addObserver(of: undoManager, for: .didOpenUndoGroup) { [weak self] _ in
         self?.typingRun = nil
       },
+      // A command that changes text, such as Paste, is a step of its own: it neither joins the
+      // typing before it nor takes in the typing after it.
+      center.addObserver(for: MenuWillSendActionMessage.self) { [weak self] _ in
+        self?.typingRun = nil
+      },
       center.addObserver(for: MenuDidSendActionMessage.self) { [weak self] _ in
         self?.typingRun = nil
       },

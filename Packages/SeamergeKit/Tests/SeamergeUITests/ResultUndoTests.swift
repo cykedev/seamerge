@@ -54,6 +54,33 @@ import Testing
     try controller.checkResultIsShownAsModelled()
   }
 
+  /// Text that a command such as Paste puts in is a step of its own between the typing before it
+  /// and the typing after it.
+  @Test func commandOfTheMenuIsAStepOfItsOwn() async throws {
+    let controller = try Windows.controller(for: try await EditingFixture.nineBlocks())
+    let undoManager = controller.sessionUndoManager
+    let textView = try controller.resultTextView
+    let text = textView.string
+    let menu = NSMenu()
+    /// Types `text`, or puts it in as a command of a menu does, which posts the same notifications.
+    func insert(_ text: String, byCommand: Bool = false) {
+      let center = NotificationCenter.default
+      if byCommand { center.post(name: NSMenu.willSendActionNotification, object: menu) }
+      textView.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+      if byCommand { center.post(name: NSMenu.didSendActionNotification, object: menu) }
+      controller.endEvent()
+    }
+    textView.setSelectedRange(NSRange(location: 0, length: 0))
+    insert("one")
+    insert("two", byCommand: true)
+    insert("three")
+    #expect(textView.string == "onetwothree" + text)
+    for left in ["onetwo", "one", ""] {
+      undoManager.undo()
+      #expect(textView.string == left + text)
+    }
+  }
+
   @Test func runOfTypingIsOneStep() async throws {
     let controller = try Windows.controller(for: try await EditingFixture.nineBlocks())
     let undoManager = controller.sessionUndoManager
