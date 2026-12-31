@@ -158,22 +158,14 @@ final class ChangedSides {
   /// comparison in view.
   ///
   /// Either kind was decided writable as the window showed it. A file that the window is about
-  /// to show again still counts as kept until its lines are there, while the panes stand empty.
-  /// Each file comes once: as the window goes to another file, it keeps the changes of the file
-  /// it still shows for a moment, which are the same.
+  /// to show again still counts as kept until its lines are there, while the panes stand empty, and
+  /// one that it leaves does so at once, while its lines still stand.
   private var changedFiles: [(file: SourceFile, keptAt: String?)] {
     var files: [(SourceFile, String?)] = (shownChanges?.changedFiles ?? []).map { ($0, nil) }
     if let collectionNavigator {
       let kept = collectionNavigator.changedFiles
-      var listedURLs = Set(files.compactMap(\.0.url))
       for file in collectionNavigator.collection.files {
-        guard let changed = kept[file.path] else { continue }
-        for changedFile in changed.changedFiles {
-          if let url = changedFile.url, !listedURLs.insert(url).inserted {
-            continue
-          }
-          files.append((changedFile, file.path))
-        }
+        files += (kept[file.path]?.changedFiles ?? []).map { ($0, file.path) }
       }
     }
     return files
@@ -210,7 +202,7 @@ final class ChangedSides {
     }
     // The files of the comparison in view belong to the file in view when writing begins, also
     // once the window goes on to another file meanwhile and keeps their changes for it.
-    let shownPath = collectionNavigator?.shownFile?.path
+    let shownPath = collectionNavigator?.heldFile?.path
     for (file, keptAt) in changedFiles {
       let name = Self.name(of: file)
       guard let url = file.url else {
@@ -223,7 +215,7 @@ final class ChangedSides {
       case .stop:
         return writing
       case .reload(let reloaded):
-        if keptAt == nil, collectionNavigator?.shownFile?.path == shownPath {
+        if keptAt == nil, collectionNavigator?.heldFile?.path == shownPath {
           await reloadShown(reloaded)
         } else {
           await reloadKept(reloaded, at: keptAt ?? shownPath)

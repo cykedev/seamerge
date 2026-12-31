@@ -41,10 +41,9 @@ struct CopyReturn: Sendable {
 /// Compares the files of a session window anew, one comparison at a time, and brings back an
 /// earlier comparison as a step of undo or redo.
 ///
-/// Every way to compare anew runs as the one comparison under way: a switch of the comparison
-/// mode or the ignore rules as soon as its task runs, and a return of undo or redo at once. The
-/// delegate hears when it begins and ends. The switcher decides nothing about what to compare;
-/// the window does, and shows the outcome.
+/// Every way to compare anew runs as the one comparison under way, a command of the user from the
+/// moment it is given. The delegate hears when it begins and ends. The switcher decides nothing
+/// about what to compare; the window does, and shows the outcome.
 ///
 /// The comparison shown before the one in view keeps the texts of its panes, so that undo
 /// brings it back at once; the one shown before that lets go of them, unless it is shown again.
@@ -69,16 +68,11 @@ final class ComparisonSwitcher {
   /// it ready away from the main actor; until it shows, the window takes no edit, no command
   /// of the lines and no undo or redo.
   ///
-  /// Once the window shows another file or closes, the return is cancelled but stays until its
-  /// task ends.
+  /// Once the window closes, the return is cancelled but stays until its task ends.
   private(set) var bringingBack: Task<Void, Never>?
 
-  /// The copy of changes that began last, which compares the files anew once it runs, while it
-  /// waits to run or runs; it ends once the window shows its outcome.
+  /// The copy of changes under way, which ends once the window shows its outcome.
   private(set) var copying: Task<Void, Never>?
-
-  /// The number of copies begun so far, which tells whether one that ends is the last.
-  private var copyCount = 0
 
   /// The comparison the window showed before the one it shows now.
   private var shownBefore: Session?
@@ -108,16 +102,12 @@ final class ComparisonSwitcher {
     self.recompute = recompute
   }
 
-  /// Begins `copy`, a copy of changes, which runs once the main actor is free and compares the
-  /// files anew through ``whileComparingAnew(_:)``; ``copying`` holds it until it ends.
+  /// Begins `copy`, a copy of changes, at once, which compares the files anew through
+  /// ``whileComparingAnew(_:)``.
   func beginCopy(_ copy: @escaping @MainActor () async -> Void) {
-    copyCount += 1
-    let number = copyCount
-    copying = Task { [weak self] in
+    copying = Task.immediate { [weak self] in
       await copy()
-      if let self, copyCount == number {
-        copying = nil
-      }
+      self?.copying = nil
     }
   }
 
@@ -185,7 +175,7 @@ final class ComparisonSwitcher {
   ///
   /// Until then the window takes no edit and no command of the lines, nor another undo or redo:
   /// each would change what the step registered for this comparison, which it brings back as it
-  /// was. Once the window shows another file or closes meanwhile, it shows nothing.
+  /// was. Once the window closes meanwhile, it shows nothing.
   ///
   /// The return of a copy brings back the runs collapsed as they were as well. A comparison
   /// that the step kept reduced is compared anew first; should that fail, the window keeps what
@@ -236,7 +226,7 @@ final class ComparisonSwitcher {
     }
   }
 
-  /// Stops bringing back an earlier comparison, as the window shows another file or closes.
+  /// Stops bringing back an earlier comparison, as the window closes.
   func stopBringingBack() {
     bringingBack?.cancel()
   }

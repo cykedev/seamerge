@@ -260,8 +260,8 @@ struct ChangedKindTests {
     #expect(controller.comparisonOptions.mode == .exact)
   }
 
-  /// A file read anew while the window is about to show the next one is not taken for that one,
-  /// whether the reading begins before the user goes there or after.
+  /// A file read anew while the window is about to show the next one is not taken for that one if
+  /// the reading begins before the user goes there; after that, none begins.
   @Test(arguments: [true, false])
   func fileReadAnewIsNotTakenForTheNextOne(beginsBefore: Bool) async throws {
     let commit = try BinaryFiles.commitWithDatabase()
@@ -281,14 +281,12 @@ struct ChangedKindTests {
     await controller.fileLoad?.value
     controller.showFile(at: commit.database)
     await controller.fileLoad?.value
-    func readAnew() async throws {
-      try Data(count: 7_000).write(to: commit.files[commit.database].new.url)
-      Task { await controller.diskWatch.reloadChangedFiles() }
-      try await Polling.until({ hasBegun.withLock(\.self) }, remaining: "the reading anew")
-    }
+    let changed = Data(count: 7_000)
 
     if beginsBefore {
-      try await readAnew()
+      try changed.write(to: commit.files[commit.database].new.url)
+      Task { await controller.diskWatch.reloadChangedFiles() }
+      try await Polling.until({ hasBegun.withLock(\.self) }, remaining: "the reading anew")
     }
     // The window still shows the file read anew while it waits for the next one.
     controller.fileWait = 60
@@ -296,7 +294,10 @@ struct ChangedKindTests {
     controller.showFile(at: 1)
     await hold.untilHeld()
     if !beginsBefore {
-      try await readAnew()
+      try changed.write(to: commit.files[commit.database].new.url)
+      await controller.diskWatch.reloadChangedFiles()
+      let readsAnew = hasBegun.withLock(\.self)
+      #expect(!readsAnew)
     }
     end.finish()
     try await Polling.until(

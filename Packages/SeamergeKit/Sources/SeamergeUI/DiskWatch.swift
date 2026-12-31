@@ -166,13 +166,20 @@ final class DiskWatch {
         return
       }
     }
+    await whileReloading { await delegate.reloadChangedFiles(for: self) }
+    lookAgainIfAsked()
+  }
+
+  /// Carries out `reload`, which reloads files of the window, as the reload under way; the delegate
+  /// hears when it ends.
+  ///
+  /// - Precondition: No other reload is under way.
+  func whileReloading(_ reload: () async -> Void) async {
+    precondition(!isReloading, "One reload runs at a time")
     isReloading = true
-    defer {
-      isReloading = false
-      delegate.diskWatchDidReload(self)
-      lookAgainIfAsked()
-    }
-    await delegate.reloadChangedFiles(for: self)
+    await reload()
+    isReloading = false
+    delegate?.diskWatchDidReload(self)
   }
 
   /// Looks at the files once more if they may have changed while the window was busy; the window

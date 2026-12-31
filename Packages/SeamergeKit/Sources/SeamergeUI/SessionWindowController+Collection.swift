@@ -148,8 +148,8 @@ extension SessionWindowController {
   /// no change lies after or before the current one; `nil` for any other jump, and while the window
   /// does not know the changes of the file in view yet.
   func fileIndex(beyond jump: BlockNavigation.Jump) -> Int? {
-    guard let collectionNavigator, let shownFile = collectionNavigator.shownFile,
-      shownFile.path == context.difftool?.path, navigation.target(of: jump) == nil
+    guard let collectionNavigator, !collectionNavigator.goesToAnotherFile,
+      navigation.target(of: jump) == nil
     else { return nil }
     switch phase {
     case .loading, .placeholder: return nil
@@ -187,6 +187,10 @@ extension SessionWindowController {
   /// Shows the file at `index` of the collection, once it is read, where the window left it, or
   /// at its first change; the focus stays where it is.
   ///
+  /// The list selects the file at once. While a copy, undo, a reload or another comparison mode is
+  /// under way in the file in view, the window goes on only once that shows; of several files
+  /// chosen meanwhile, it goes to the last.
+  ///
   /// With `landing`, the file shows the change that this names instead.
   ///
   /// A search through the files under way ends.
@@ -194,11 +198,38 @@ extension SessionWindowController {
     guard let collectionNavigator, collectionNavigator.canGo(toFileAt: index) else { return }
     collectionSearch.cancel()
     firstFileWait.cancel()
+    collectionLayout?.fileList.select(index)
+    go(toFileAt: index, landingOn: landing)
+  }
+
+  /// Puts the file in view away and reads the file at `index`, or the file in view anew, once the
+  /// work under way in it has ended.
+  ///
+  /// Files without lines have no change to lose; the window leaves them at once.
+  private func go(toFileAt index: Int, landingOn landing: BlockNavigation.Jump? = nil) {
+    guard let collectionNavigator else { return }
+    guard !(isChangingComparison && phase.holdsLines) else {
+      collectionNavigator.choose(fileAt: index, landingOn: landing)
+      stateDidChange()
+      return
+    }
+    endReadingAnew()
     keepShownFile()
     let file = collectionNavigator.go(toFileAt: index, landingOn: landing)
     markChangedFilesInTheList()
-    collectionLayout?.fileList.select(index)
     load(file)
+  }
+
+  /// Goes on to the file chosen while work was under way, now that it has ended, if there is one,
+  /// and tells whether there was.
+  func goToChosenFile() -> Bool {
+    guard let collectionNavigator, let chosen = collectionNavigator.chosenFile else { return false }
+    go(toFileAt: chosen.index, landingOn: chosen.landing)
+    // The sides of the file left may have become other files while the window waited.
+    if collectionNavigator.forgetChangesOfFilesNoLongerCompared() {
+      markChangedFilesInTheList()
+    }
+    return true
   }
 
   /// Reads `file`, the file the window is about to show, or waits for its `comparison` that
@@ -331,6 +362,7 @@ extension SessionWindowController {
       endWaiting()
     }
     guard let ready else {
+      collectionNavigator?.arrive()
       _ = collectionSearch.takeMatchToFind(inFileAt: file.path)
       // The headers of the file stand above empty panes; they say why they stay empty.
       let comparison = UnavailableComparison(
@@ -347,10 +379,8 @@ extension SessionWindowController {
       fadeInTheLines()
     }
     show(ready.collected, prepared: ready.prepared, of: file)
-    if waited {
-      diskWatch.lookAgainIfAsked()
-      followIgnoreRules()
-    }
+    diskWatch.lookAgainIfAsked()
+    followIgnoreRules()
     if findMatchOfTheSearch(in: file) || landOnChange(in: file) {
       return
     }
@@ -408,6 +438,8 @@ extension SessionWindowController {
       let index = collection.files.firstIndex(where: { $0.path == path })
     {
       let file = collectionNavigator.go(toFileAt: index)
+      // The window opened with the headers of the file.
+      collectionNavigator.arrive()
       if let comparison {
         load(file, comparing: comparison)
       } else {
@@ -464,18 +496,19 @@ extension SessionWindowController {
 
   /// Finds the file in view again after the files of folders changed: reads it anew if its sides
   /// changed or it became readable or unreadable, and shows the next file of the list in its
-  /// place if it went.
+  /// place if it went; a window that is to go to another file does only that.
   private func followShownFile() {
     guard let collectionNavigator else { return }
     switch collectionNavigator.followShownFile() {
     case .stays:
       return
-    case .readsAnew(let file):
+    case .readsAnew:
+      guard collectionNavigator.selectedIndex == collectionNavigator.fileIndex else { return }
       // Changes kept of sides that are other files now go as the window looks at the changes
       // of the folders next.
-      keepShownFile()
-      load(file)
+      go(toFileAt: collectionNavigator.fileIndex)
     case .went(let next):
+      guard collectionNavigator.selectedIndex == nil else { return }
       // The next file in the order takes its place. The list in view follows after it, as for
       // every change of the files: shown with no file in view, it would show its first.
       collectionNavigator.listFiles()
@@ -492,7 +525,7 @@ extension SessionWindowController {
     showList(scrolling: scrolling)
   }
 
-  /// Shows the files that the navigator lists, keeps the file in view selected if the list
+  /// Shows the files that the navigator lists, keeps the file chosen last selected if the list
   /// shows it, and shows the first file of two folders once the list has one and it is certain
   /// or ``firstFileWait`` is over; with `scrolling`, the selected row comes into view.
   private func showList(scrolling: Bool) {
@@ -500,12 +533,13 @@ extension SessionWindowController {
     let collection = collectionNavigator.collection
     collectionLayout.fileList.show(
       collectionNavigator.listedGroups, of: collection.files,
-      selecting: collectionNavigator.shownFile.map { _ in collectionNavigator.fileIndex },
+      selecting: collectionNavigator.selectedIndex,
       scrolling: scrolling)
     let hasList = collection.folders != nil || collection.files.count > 1
     collectionLayout.hasList = hasList
     toolbar.showsSidebarButton(hasList)
-    if collectionNavigator.shownFile == nil, let first = collectionNavigator.listedIndices.first {
+    if collectionNavigator.selectedIndex == nil, let first = collectionNavigator.listedIndices.first
+    {
       if collection.folders != nil, collection.isReceiving, !firstFileWait.isOver {
         firstFileWait.begin { [weak self] in self?.showList(scrolling: scrolling) }
       } else {
@@ -523,7 +557,7 @@ extension SessionWindowController {
 
   /// Says in place of the lines why no file of two folders is shown, while none is.
   private func showPlaceholderIfNeeded() {
-    guard let collectionNavigator, collectionNavigator.shownFile == nil else { return }
+    guard let collectionNavigator, collectionNavigator.selectedIndex == nil else { return }
     let collection = collectionNavigator.collection
     let placeholder: CollectionPlaceholder =
       if collection.isReceiving {
@@ -582,7 +616,7 @@ extension SessionWindowController {
     withoutLines: Bool = false
   ) {
     guard let collectionNavigator else { return }
-    comparisonSwitcher.stopBringingBack()
+    collectionNavigator.arrive()
     var difftool = file.difftool
     difftool.filePosition = collectionNavigator.filePosition
     context = SessionContext(
@@ -641,10 +675,13 @@ extension SessionWindowController {
   }
 
   /// Keeps the place in the file in view and its copied changes, as the window is about to show
-  /// another file or to read it anew; a window that waits for the file has neither yet, and the
-  /// navigator still keeps the changes it waits to show.
+  /// another file or to read it anew; from then on, the navigator alone holds the changes.
+  ///
+  /// A window that waits for the file has neither yet, and the navigator still keeps the changes it
+  /// waits to show; one that has put a file away already has nothing more to keep.
   private func keepShownFile() {
-    guard let collectionNavigator, collectionNavigator.shownFile != nil else { return }
+    guard let collectionNavigator, collectionNavigator.heldFile != nil else { return }
+    defer { changedSides.clearEditedSides() }
     switch phase {
     case .loading:
       return

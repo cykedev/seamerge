@@ -48,6 +48,17 @@ enum SessionPhase {
     if case .hex(let hex) = self { hex } else { nil }
   }
 
+  /// Whether the window holds the lines of its files, which it shows, or whose bytes or drawing it
+  /// shows in their place.
+  var holdsLines: Bool {
+    switch self {
+    case .ready: true
+    case .hex(let hex): hex.sides.holdsLines
+    case .images(let images): images.sides.areDrawings
+    case .loading, .unavailable, .placeholder: false
+    }
+  }
+
   /// Whether the window shows lines, or will once they are ready, rather than images, bytes or why
   /// it shows none.
   var showsLines: Bool {

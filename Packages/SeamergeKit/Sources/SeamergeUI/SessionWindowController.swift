@@ -217,6 +217,9 @@ public final class SessionWindowController: NSWindowController {
   /// or redo brings back.
   let comparisonSwitcher: ComparisonSwitcher
 
+  /// What waits until a comparison or a reload under way has ended.
+  var changeWaiters: [CheckedContinuation<Void, Never>] = []
+
   /// Whether a comparison of two files leaves out the text that the ignore rules of Settings
   /// match; every window starts with it, since whoever writes rules wants them.
   var usesIgnoreRules = true
@@ -607,7 +610,7 @@ public final class SessionWindowController: NSWindowController {
       showsBytes: showsOrAwaitsBytes,
       canShow: canShow, imageView: shownImageView,
       isValid: canPerform)
-    window?.isDocumentEdited = hasUnsavedChanges
+    window?.isDocumentEdited = isResultEdited || changedSides.hasChangedFiles
     updateFooter()
     updateSubtitle()
   }
@@ -812,7 +815,8 @@ extension SessionWindowController: NSWindowDelegate {
   }
 
   /// Ends the search and the lexing, remembers the place of the window for the next of its kind,
-  /// reports the end of the session, once, and has the panes let go of their texts.
+  /// reports the end of the session, once, ends the sheets, which no one answers any more, and has
+  /// the panes let go of their texts.
   ///
   /// A merge counts as saved if what the window shows was written to its file, and closing a
   /// comparison means it was seen, so that Git goes on to the next file.
@@ -833,6 +837,7 @@ extension SessionWindowController: NSWindowDelegate {
     rememberPlace()
     diskWatch.stop()
     finish(isResultSaved ? .saved : .cancelled)
+    window?.cancelSheets()
     // AppKit may keep the text and the layout of a text view past the window.
     for pane in presentation.allPanes {
       pane.close()
@@ -845,7 +850,7 @@ extension SessionWindowController {
   /// after asking whether to save the files with copied changes first.
   @objc func skipRemainingFiles(_ sender: Any?) {
     guard canPerform(.skipRemainingFiles) else { return }
-    guard changedSides.hasChangedFiles || saves.state == .writing else {
+    guard hasUnsavedChanges || saves.state == .writing else {
       cancel()
       return
     }
@@ -856,7 +861,7 @@ extension SessionWindowController {
   /// changes are saved or the user lets them go; tells whether it closed.
   @discardableResult
   func skipRemainingFilesAskingFirst() async -> Bool {
-    guard await saveChangedFilesAskingFirst() else { return false }
+    guard await saveChangedFilesAskingFirst() else { return hasFinished }
     cancel()
     return true
   }
@@ -885,10 +890,10 @@ extension SessionWindowController {
     }
   }
 
-  /// Whether the result of a merge, or a file of a comparison, has changes that are not saved,
-  /// which closing asks about.
+  /// Whether the result of a merge, or a file of a comparison, has changes that are not saved, or
+  /// may have once the change under way has ended, which closing waits for and asks about.
   public var hasUnsavedChanges: Bool {
-    isResultEdited || changedSides.hasChangedFiles
+    isResultEdited || changedSides.hasChangedFiles || isChangingComparison
   }
 
   /// Closes the window and reports that the session was cancelled: Git leaves a merge unresolved
@@ -1050,14 +1055,13 @@ extension SessionWindowController: NSUserInterfaceValidations {
     case .replacing:
       presentation.search.showsReplaceField && presentation.search.hasFoundMatches
     case .noComparisonUnderWay:
-      !comparisonSwitcher.isComparing
+      allowsComparingAnew
     case .bytes:
-      phase.hex != nil && !comparisonSwitcher.isComparing
+      phase.hex != nil && allowsComparingAnew
     case .alignableBytes:
-      phase.hex.map { !$0.sides.areTooLargeToAlign } ?? false && !comparisonSwitcher.isComparing
+      phase.hex.map { !$0.sides.areTooLargeToAlign } ?? false && allowsComparingAnew
     case .ignoreRules:
-      presentation.changes.session.kind == .diff && hasEffectiveIgnoreRule
-        && !comparisonSwitcher.isComparing
+      presentation.changes.session.kind == .diff && hasEffectiveIgnoreRule && allowsComparingAnew
     case .basePane:
       presentation.changes.hasBase && !layout.maximizesResult
     case .panesSideBySide:
@@ -1140,7 +1144,7 @@ extension SessionWindowController: NSUserInterfaceValidations {
         && saves.state == .idle
     case .ownFiles:
       context.waitingCaller == nil && context.difftool == nil && context.conflictFile == nil
-        && !comparisonSwitcher.isComparing
+        && allowsComparingAnew
     case .copy(let direction, let allChanges):
       canCopy(direction, allChanges: allChanges)
     case .nothing:

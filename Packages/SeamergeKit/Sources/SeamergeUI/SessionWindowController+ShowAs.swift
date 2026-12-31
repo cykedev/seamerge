@@ -44,7 +44,7 @@ extension SessionWindowController {
   var offeredViews: Set<FileView> {
     let inputs = presentation.changes.session.inputs
     guard presentation.changes.session.kind == .diff, imageMerge == nil, sheetMerge == nil,
-      comparisonSwitcher.bringingBack == nil, !comparisonSwitcher.isComparing,
+      allowsComparingAnew,
       inputs.a.patchSide == nil, inputs.b.patchSide == nil
     else { return [] }
     let ofLines: Set<FileView> =

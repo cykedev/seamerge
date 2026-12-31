@@ -60,6 +60,40 @@ import Testing
     #expect(controller.presentation.headers[.a]?.imageSummary == "64 × 48 · PNG")
   }
 
+  /// The pixels of the images left are compared to the end, but tell nothing of the next images.
+  @Test func comparisonOfTheImagesLeftDoesNotCountForTheNextOnes() async throws {
+    let folder = try SampleImages.folder()
+    let (old, new) = try SampleImages.pair(in: folder)
+    let files = [(old, new), (old, old)].enumerated().map { index, urls in
+      CollectedFile(
+        old: SessionFile(url: urls.0, label: "\(index).png"),
+        new: SessionFile(url: urls.1, label: "\(index).png"),
+        difftool: DifftoolContext(
+          path: "\(index).png", filePosition: FilePosition(number: index + 1, count: 2)))
+    }
+    let readings = ReadingHold()
+    let controller = try await Windows.controller(
+      for: FileCollection(files: files), readFile: readings.readFile)
+    defer { controller.window?.close() }
+    controller.fileWait = 3600
+    await controller.fileLoad?.value
+    let images = try #require(controller.phase.images)
+
+    readings.holdNext()
+    defer { readings.release() }
+    controller.showFile(at: 1)
+    await readings.untilHeld()
+    let left = try #require(controller.phase.images)
+    try #require(left === images)
+    await left.waitForComparison()
+    controller.imagePanesDidCompare(left)
+
+    let navigator = try #require(controller.collectionNavigator)
+    #expect(left.exactComparison != nil)
+    #expect(navigator.readFiles[files[1]] != nil)
+    #expect(navigator.readFiles[files[1]]?.imageComparison == nil)
+  }
+
   @Test func showAsImageDrawsEverySVGFileOfTheWindow() async throws {
     let controller = try await Windows.controller(for: try Self.collection())
     defer { controller.window?.close() }

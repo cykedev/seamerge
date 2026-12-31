@@ -18,6 +18,7 @@ struct CollectionSavingTests {
     let collection: FileCollection
     let prompts = PromptRecorder()
     let readings = ReadingHold()
+    let comparisons = ComparisonHold()
     let controller: SessionWindowController
     private(set) var outcomes: [String] = []
 
@@ -26,7 +27,8 @@ struct CollectionSavingTests {
       try folders.fillWithProject()
       collection = await FileCollection.compared(folders)
       controller = try await Windows.controller(
-        for: collection, prompts: prompts, readFile: readings.readFile)
+        for: collection, prompts: prompts, readFile: readings.readFile,
+        recompute: comparisons.recompute)
       if waitsForEveryFile {
         // Every file shows its headers above empty panes before its lines.
         controller.fileWait = 0
@@ -41,6 +43,7 @@ struct CollectionSavingTests {
       // closes.
       controller.close()
       readings.release()
+      comparisons.release()
     }
 
     /// Shows the file at `path` of the collection and waits until it shows its lines.
@@ -332,7 +335,7 @@ struct CollectionSavingTests {
   }
 
   /// The file with copies in both of its sides: its older side first, which is saved first.
-  private static let service = "Sources/Orders/OrderService.swift"
+  static let service = "Sources/Orders/OrderService.swift"
 
   @Test func reloadingOneSideOfAKeptFileKeepsTheCopiesOfTheOther() async throws {
     let fixture = try await Fixture()

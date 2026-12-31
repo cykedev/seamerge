@@ -41,26 +41,24 @@ extension SessionWindowController {
   }
 
   /// Shows a dot at each file of the list with copied changes that are not saved.
-  ///
-  /// The comparison shown counts for the file in view only while it is that file's: as the
-  /// window goes to another file, it shows the one it leaves for a moment.
   func markChangedFilesInTheList() {
     guard let collectionNavigator, let fileList = collectionLayout?.fileList else { return }
     var paths = Set(collectionNavigator.changedFiles.keys)
-    let inputs = presentation.changes.session.inputs
-    if !changedSides.editedSides.isEmpty, let shown = collectionNavigator.shownFile,
-      shown.old.url == inputs.a.url, shown.new.url == inputs.b.url
-    {
-      paths.insert(shown.path)
+    if !changedSides.editedSides.isEmpty, let held = collectionNavigator.heldFile {
+      paths.insert(held.path)
     }
     fileList.changedPaths = paths
   }
 
   /// Asks whether to save the files with copied changes, if there are any, and saves them if so;
-  /// tells whether the window may go on, which it may not after Cancel or a failed save.
+  /// tells whether the window may go on, which it may not after Cancel, a failed save or once it
+  /// has closed meanwhile.
+  ///
+  /// What is under way ends first, so that all it leaves unsaved is asked about; so is what the
+  /// user copies while the window saves.
   func saveChangedFilesAskingFirst() async -> Bool {
-    // A save under way ends first, so that only what it leaves unsaved is asked about.
-    await saves.waitUntilDone()
+    await finishWorkUnderWay()
+    guard !hasFinished else { return false }
     let names = changedSides.changedFileNames
     guard !names.isEmpty else { return true }
     guard let window,
@@ -70,7 +68,9 @@ extension SessionWindowController {
       })
     else { return false }
     switch choice {
-    case .save: return await saveChangedFiles()
+    case .save:
+      guard await saveChangedFiles() else { return false }
+      return await saveChangedFilesAskingFirst()
     case .discard: return true
     case .cancel: return false
     }
@@ -86,6 +86,8 @@ extension SessionWindowController {
   @discardableResult
   func saveChangedFiles() async -> Bool {
     let isSaved = await saves.run { [self] in
+      // A reload may have begun while a sheet asked whether to save.
+      await wait { isChangingComparison }
       guard window != nil, !hasFinished else { return false }
       let writing = await changedSides.write()
       if writing.reloadsKeptChanges {
@@ -119,9 +121,11 @@ extension SessionWindowController: ChangedSidesDelegate {
   func changedSides(
     _ sides: ChangedSides, shouldReload file: SourceFile, named name: String
   ) async -> Bool? {
-    guard let window else { return nil }
-    return await prompts.confirmReloadingChangedFile(
+    guard let window, !hasFinished else { return nil }
+    let reloads = await prompts.confirmReloadingChangedFile(
       name, consequence: consequence(ofReloading: [file]), in: window)
+    // The window may have closed over the question, which is no answer to write over the file.
+    return hasFinished ? nil : reloads
   }
 
   func changedSides(
@@ -137,6 +141,10 @@ extension SessionWindowController: ChangedSidesDelegate {
   }
 
   func changedSides(_ sides: ChangedSides, reload file: SourceFile, as side: Side) async {
-    await reloadFiles([side.role: file])
+    await diskWatch.whileReloading {
+      // A copy may have begun while the window saved; the file on disk then takes its place, too.
+      await wait { comparisonSwitcher.isComparing }
+      await reloadFiles([side.role: file])
+    }
   }
 }

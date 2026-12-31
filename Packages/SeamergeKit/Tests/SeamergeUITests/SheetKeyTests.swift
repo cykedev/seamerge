@@ -98,6 +98,57 @@ struct SheetKeyTests {
     return texts
   }
 
+  /// A window that closes ends its sheets, which answers neither yes nor what loses anything.
+  @Test func sheetsThatEndWithTheirWindowAnswerNothing() async throws {
+    func ended<Answer: Sendable>(
+      _ ask: @escaping @MainActor (SessionSheets, NSWindow) async -> Answer
+    ) async throws -> Answer {
+      let window = Self.window()
+      defer { window.close() }
+      let answer = Task { await ask(SessionSheets(), window) }
+      while window.attachedSheet == nil, !Task.isCancelled {
+        await Task.yield()
+      }
+      window.cancelSheets()
+      return await answer.value
+    }
+
+    let name = "story.txt"
+    let choices = [
+      try await ended { await $0.confirmSavingChanges(to: [name], in: $1) },
+      try await ended {
+        await $0.confirmClosing(name, openConflictCount: 0, caller: .git, in: $1)
+      },
+      try await ended { await $0.confirmClosing(imageMerge: name, caller: .git, in: $1) },
+    ]
+    #expect(choices == [.cancel, .cancel, .cancel])
+    let confirmed = [
+      try await ended {
+        await $0.confirmReloadingChangedFile(name, consequence: .undoable, in: $1)
+      },
+      try await ended { await $0.confirmOverwritingChangedFile(name, caller: .git, in: $1) },
+      try await ended {
+        await $0.keepVersion(
+          overMarkersIn: name, line: 1, beforeSaving: true, caller: .git, in: $1)
+      },
+      try await ended { await $0.offerUTF8(saving: name, in: .isoLatin1, in: $1) },
+      try await ended {
+        await $0.confirmLeavingUnresolved(
+          imageMerge: name, discardingChoice: true, caller: .git, in: $1)
+      },
+      try await ended { await $0.confirmDiscarding(1, in: $1) },
+      try await ended { await $0.confirmReloading(name, discarding: 1, in: $1) },
+    ]
+    #expect(!confirmed.contains(true))
+    let conflicts = try await ended {
+      await $0.confirmSavingWithOpenConflicts(
+        1, gitTakesItAsResolved: true, readsBackAsWritten: true, in: $1)
+    }
+    #expect(conflicts == .cancel)
+    #expect(
+      try await ended { await $0.chooseSide(ofBinaryFile: name, a: "a", b: "b", in: $1) } == nil)
+  }
+
   @Test func sheetsNameGitOnlyWhereGitWaits() async throws {
     let mentionsGit = { (texts: [String]) in texts.contains { $0.contains("Git") } }
 

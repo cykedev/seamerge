@@ -539,7 +539,8 @@ extension SessionWindowController {
 extension SessionWindowController: DiskWatchDelegate {
   /// Whether the window can reload its files: none once it closed or while it shows why they
   /// cannot be compared, unless a file of images or bytes is gone and may come back or another app
-  /// kept writing to it, and none yet while it saves, compares or waits for their lines.
+  /// kept writing to it, and none yet while it saves, compares, waits for their lines or goes to
+  /// another file.
   func readinessToReload(for watch: DiskWatch) -> DiskWatch.Readiness {
     if hasFinished { return .nothingToReload }
     if let unavailable = phase.unavailable {
@@ -551,7 +552,7 @@ extension SessionWindowController: DiskWatchDelegate {
       }
     }
     return comparisonSwitcher.isComparing || saves.state == .writing || waitsForComparison
-      ? .busy : .ready
+      || collectionNavigator?.goesToAnotherFile == true ? .busy : .ready
   }
 
   /// Reloads what changed on disk: asks about a result file that another app changed, and
@@ -562,9 +563,7 @@ extension SessionWindowController: DiskWatchDelegate {
     await reloadChangedSources()
   }
 
-  /// Gives the commands and buttons back that wait while the window reloads.
   func diskWatchDidReload(_ watch: DiskWatch) {
-    guard !hasFinished else { return }
-    stateDidChange()
+    comparisonDidChange()
   }
 }

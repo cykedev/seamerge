@@ -227,7 +227,7 @@ extension SessionWindowController: ImagePanesDelegate {
   /// files keeps how they differ for when it shows them again.
   func imagePanesDidCompare(_ panes: ImagePanes) {
     if let comparison = panes.exactComparison, let collectionNavigator,
-      let file = collectionNavigator.shownFile
+      let file = collectionNavigator.heldFile
     {
       collectionNavigator.keep(comparison, ofImagesOf: file)
     }
@@ -236,7 +236,7 @@ extension SessionWindowController: ImagePanesDelegate {
     }
     sessionDidChange()
     stateDidChange()
-    if phase.images === panes, let file = collectionNavigator?.shownFile, landOnChange(in: file) {
+    if phase.images === panes, let file = collectionNavigator?.heldFile, landOnChange(in: file) {
       return
     }
     let subtitle = panes.subtitle(isRenamed: context.previousPath != nil)

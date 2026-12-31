@@ -14,10 +14,10 @@ extension SessionWindowController {
   /// merge whose block has the same lines in the new comparison, and the line of B where it is.
   ///
   /// The window shows the old comparison until the new one is ready. If decisions would be lost,
-  /// a sheet asks first. The switch is a single step of undo. While one switch runs, another one
-  /// does nothing.
+  /// a sheet asks first. The switch is a single step of undo. It does nothing while the window
+  /// compares or reloads its files already, or is to show another file.
   public func switchComparison(to options: ComparisonOptions) async {
-    guard options != comparisonOptions, !comparisonSwitcher.isComparing else { return }
+    guard options != comparisonOptions, allowsComparingAnew else { return }
     await comparisonSwitcher.whileComparingAnew {
       let switched: Session
       do throws(MergeModelError) {
@@ -119,7 +119,8 @@ extension SessionWindowController {
   private func switchMode(to mode: ComparisonMode) {
     var options = comparisonOptions
     options.mode = mode
-    Task { await switchComparison(to: options) }
+    // The switch is under way before the action returns, so that whatever comes next waits for it.
+    Task.immediate { await switchComparison(to: options) }
   }
 
   /// Puts the two files of a comparison the other way round, with their headers, colors and
@@ -219,12 +220,49 @@ extension SessionWindowController {
 
   /// Whether undo or redo of a group of steps can act now, which `bringsBack` tells whether it
   /// brings back an earlier comparison: none while the window brings one back, and none that
-  /// brings one back while it compares or reloads its files; the steps of decisions and typing
-  /// can, since the comparison under way starts over from the result they leave, as after a
+  /// brings one back while the comparison in view must not change; the steps of decisions and
+  /// typing can, since the comparison under way starts over from the result they leave, as after a
   /// decision.
   func allowsStep(bringingBackAComparison bringsBack: Bool) -> Bool {
     guard comparisonSwitcher.bringingBack == nil else { return false }
-    return !bringsBack || !(comparisonSwitcher.isComparing || diskWatch.isReloading)
+    return !bringsBack || allowsComparingAnew
+  }
+
+  /// Whether the comparison in view is about to change: the window compares its files anew, for a
+  /// copy, undo or another mode, or reloads them.
+  ///
+  /// Going to another file and closing wait until it has changed, so that they find it as the user
+  /// left it.
+  var isChangingComparison: Bool {
+    comparisonSwitcher.isComparing || diskWatch.isReloading
+  }
+
+  /// Whether a command may change the comparison in view now: none while another change is under
+  /// way, and none once another file is chosen, whose lines these are not.
+  var allowsComparingAnew: Bool {
+    !isChangingComparison && collectionNavigator?.goesToAnotherFile != true
+  }
+
+  /// Returns once `isUnderWay`, which tells of a comparison or a reload, says that it has ended.
+  func wait(while isUnderWay: () -> Bool) async {
+    while isUnderWay() {
+      await withCheckedContinuation { changeWaiters.append($0) }
+    }
+  }
+
+  /// Does what waited for a comparison or a reload, which has ended: goes to the file chosen
+  /// meanwhile, or else looks at what changed meanwhile, the files and the ignore rules of
+  /// Settings.
+  func comparisonDidChange() {
+    for waiter in changeWaiters {
+      waiter.resume()
+    }
+    changeWaiters = []
+    guard !hasFinished else { return }
+    stateDidChange()
+    guard !isChangingComparison, !goToChosenFile() else { return }
+    diskWatch.lookAgainIfAsked()
+    followIgnoreRules()
   }
 
   /// What Undo calls the switch to another comparison mode.
@@ -291,13 +329,8 @@ extension SessionWindowController: ComparisonSwitcherDelegate {
     stateDidChange()
   }
 
-  /// Looks at what changed meanwhile, the files and the ignore rules of Settings, unless the
-  /// window closed.
   func comparisonSwitcherDidEnd(_ switcher: ComparisonSwitcher) {
     comparisonProgress.end()
-    stateDidChange()
-    guard !hasFinished else { return }
-    diskWatch.lookAgainIfAsked()
-    followIgnoreRules()
+    comparisonDidChange()
   }
 }

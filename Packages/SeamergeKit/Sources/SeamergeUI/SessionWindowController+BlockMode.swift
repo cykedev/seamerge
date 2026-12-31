@@ -106,6 +106,9 @@ extension SessionWindowController: SessionKeyHandling {
         // No command acts until the comparison that undo or redo brings back shows; the key
         // sounds as an invalid command does, rather than getting lost unheard.
         NSSound.beep()
+      } else if command.copy != nil, collectionNavigator?.goesToAnotherFile == true {
+        // The lines in view are about to go; nor does a copy get lost unheard.
+        NSSound.beep()
       } else if command == .resolveManually && !canPerform(command) {
         enterTextMode()
       } else if case .jumpTarget(let jump) = command.requirement, fileIndex(beyond: jump) != nil {

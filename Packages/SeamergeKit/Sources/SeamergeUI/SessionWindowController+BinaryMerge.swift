@@ -28,6 +28,7 @@ extension SessionWindowController {
       let choice = await prompts.chooseSide(
         ofBinaryFile: merge.name, a: headers[.a]?.distinctName ?? Role.a.letter,
         b: headers[.b]?.distinctName ?? Role.b.letter, in: window)
+      guard !hasFinished else { return }
       guard let side = choice else {
         cancel()
         return

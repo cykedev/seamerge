@@ -59,9 +59,10 @@ import Testing
     controller.sessionUndoManager.undo()
     let returning = try #require(controller.comparisonSwitcher.bringingBack)
 
+    // The window goes on once the comparison is back.
     controller.showFile(at: 1)
-    await controller.fileLoad?.value
     await returning.value
+    await controller.fileLoad?.value
     let file = collection.files[1]
     #expect(controller.window?.title == file.path)
     #expect(controller.presentation.changes.session.inputs.b.label == file.new.label)

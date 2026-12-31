@@ -54,9 +54,7 @@ extension SessionWindowController {
   private func canCopy(
     _ direction: PaneSeam.CopyDirection, block: Int?, allChanges: Bool
   ) -> Bool {
-    guard copyDirections.contains(direction), !comparisonSwitcher.isComparing,
-      !diskWatch.isReloading
-    else { return false }
+    guard copyDirections.contains(direction), allowsComparingAnew else { return false }
     let blocks = presentation.changes.blocks
     guard !allChanges else { return blocks.contains { $0.kind == .changed } }
     return block.map { blocks.indices.contains($0) && blocks[$0].kind == .changed } ?? false
@@ -78,7 +76,7 @@ extension SessionWindowController {
       .toLeft: copyText(.toLeft, to: arrangement.leadingRole),
     ]
     // A copy waits for no comparison under way, nor do its buttons.
-    let enabled = !comparisonSwitcher.isComparing && !diskWatch.isReloading
+    let enabled = allowsComparingAnew
     for seam in layout.seams {
       seam.copyTexts = texts
       seam.copyButtonsAreEnabled = enabled
@@ -167,16 +165,13 @@ extension SessionWindowController {
   /// Go to Next Change After Choosing says. VoiceOver hears where the text went and how many
   /// changes are left.
   ///
-  /// The switcher holds the task of the copy until the window shows its outcome; a command that
-  /// has no effect begins none.
+  /// The copy is under way before this returns, so that whatever the user does next waits for it; a
+  /// command that has no effect begins none.
   func copy(_ command: SessionCommand, block: Int?) {
     guard let (direction, allChanges) = command.copy,
       canCopy(direction, block: block, allChanges: allChanges)
     else { return }
     comparisonSwitcher.beginCopy { [self] in
-      // Another copy may have begun since, or the comparison changed; the copy acts on what the
-      // window shows as it begins.
-      guard canCopy(direction, block: block, allChanges: allChanges) else { return }
       await copy(command, in: direction, block: allChanges ? nil : block)
     }
   }

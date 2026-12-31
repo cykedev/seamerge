@@ -25,7 +25,8 @@ extension SessionWindowController {
   /// as a step of undo; the current block stays.
   @objc func toggleIgnoreRules(_ sender: Any?) {
     guard canPerform(.toggleIgnoreRules) else { return }
-    Task { await compareWithRequestedRules(usingIgnoreRules: !usesIgnoreRules) }
+    // It is under way before the action returns, so that whatever comes next waits for it.
+    Task.immediate { await compareWithRequestedRules(usingIgnoreRules: !usesIgnoreRules) }
   }
 
   /// The help tag of Use Ignore Rules in the window, which says why a merge cannot use it.
@@ -50,12 +51,12 @@ extension SessionWindowController {
   }
 
   /// Compares anew, as no step of undo, if the comparison does not use the rules the window
-  /// should use, such as after they changed in Settings; while another comparison is under way,
+  /// should use, such as after they changed in Settings; while the comparison changes otherwise,
   /// or the window waits for the lines of its files, it does so once that is over.
   ///
   /// A rule that was only renamed changes nothing.
   func followIgnoreRules() {
-    guard !comparisonSwitcher.isComparing, !waitsForComparison, showsComparedLines,
+    guard allowsComparingAnew, !waitsForComparison, showsComparedLines,
       !presentation.changes.session.ignoreRules.hasTheSameEffect(as: requestedIgnoreRules)
     else { return }
     Task { await compareWithRequestedRules(usingIgnoreRules: nil) }
@@ -70,7 +71,7 @@ extension SessionWindowController {
   /// given, the window then uses ignore rules or not as it says, as a step of undo; otherwise
   /// the window follows the rules of Settings as it uses them, as no step of undo.
   func compareWithRequestedRules(usingIgnoreRules: Bool?) async {
-    guard !comparisonSwitcher.isComparing, showsComparedLines else { return }
+    guard allowsComparingAnew, showsComparedLines else { return }
     await comparisonSwitcher.whileComparingAnew {
       let session = presentation.changes.session
       let uses = usingIgnoreRules ?? usesIgnoreRules

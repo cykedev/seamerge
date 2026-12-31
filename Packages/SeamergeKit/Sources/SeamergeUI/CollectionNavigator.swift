@@ -72,6 +72,19 @@ final class CollectionNavigator {
     case went(next: Int?)
   }
 
+  /// How far the window is on its way from one file to another.
+  private enum FileChange {
+    /// It is at the file in view, whose lines it holds or waits for above empty panes.
+    case none
+
+    /// The file at `path` was chosen, to which the window goes once the work under way in the file
+    /// in view has ended, to the change that `landing` names.
+    case chosen(path: String, landing: BlockNavigation.Jump?)
+
+    /// It has put the file before away, whose lines stand until the file in view is ready.
+    case underWay
+  }
+
   /// The files of the window.
   let collection: FileCollection
 
@@ -84,6 +97,9 @@ final class CollectionNavigator {
   /// The file of the collection the window shows, or `nil` while it shows none, as before the
   /// first file of two folders is known.
   private(set) var shownFile: CollectedFile?
+
+  /// How far the window is on its way to another file.
+  private var fileChange = FileChange.none
 
   /// The change to go to in the file in view once the window shows it, the first or the last, if a
   /// jump through the changes went on to the file; `nil` for the place where the window left it.
@@ -169,14 +185,13 @@ final class CollectionNavigator {
   }
 
   /// The index in the collection of the file that Next File, or Previous File if not `forward`,
-  /// shows: the next one the list shows after the file in view, wherever that file stands in
-  /// the order of the groups, even if the list leaves it out.
+  /// shows: the next one the list shows after the file that it selects, wherever that file stands
+  /// in the order of the groups, even if the list leaves it out.
   func neighborIndex(forward: Bool) -> Int? {
-    guard shownFile != nil, let rank = rank(of: fileIndex) else { return nil }
+    guard let index = selectedIndex, let rank = rank(of: index) else { return nil }
     let row = listedIndices.partitioningIndex { ranks[$0] >= rank }
     if forward {
-      let next =
-        listedIndices.indices.contains(row) && listedIndices[row] == fileIndex ? row + 1 : row
+      let next = listedIndices.indices.contains(row) && listedIndices[row] == index ? row + 1 : row
       return listedIndices.indices.contains(next) ? listedIndices[next] : nil
     }
     return row > 0 ? listedIndices[row - 1] : nil
@@ -276,14 +291,52 @@ final class CollectionNavigator {
     shownFile?.path == file.path
   }
 
-  /// Whether the window can go to the file at `index`: one of the collection that it does not
-  /// show yet.
+  /// The file whose lines, images or bytes the window holds, or whose lines it waits for above
+  /// empty panes: the file in view, but `nil` while the lines of the file before still stand.
+  var heldFile: CollectedFile? {
+    if case .underWay = fileChange { nil } else { shownFile }
+  }
+
+  /// Whether the window is about to show another file than the one whose lines stand.
+  var goesToAnotherFile: Bool {
+    if case .none = fileChange { false } else { true }
+  }
+
+  /// The index of the file that the list selects: the one chosen last, which the window may not
+  /// show yet, or `nil` while there is none.
+  var selectedIndex: Int? {
+    if case .chosen(let path, _) = fileChange,
+      let index = collection.files.firstIndex(where: { $0.path == path })
+    {
+      return index
+    }
+    return shownFile.map { _ in fileIndex }
+  }
+
+  /// Whether the window can go to the file at `index`: one of the collection that the list does not
+  /// select yet.
   func canGo(toFileAt index: Int) -> Bool {
-    collection.files.indices.contains(index) && (index != fileIndex || shownFile == nil)
+    collection.files.indices.contains(index) && index != selectedIndex
+  }
+
+  /// Notes that the window is to go to the file at `index` of the collection, in place of any
+  /// chosen before, and to the change that `landing` names, once the work under way in the file in
+  /// view has ended.
+  func choose(fileAt index: Int, landingOn landing: BlockNavigation.Jump?) {
+    fileChange = .chosen(path: collection.files[index].path, landing: landing)
+  }
+
+  /// The file to go to now that the work has ended during which it was chosen, or the file in view
+  /// if that file went meanwhile; `nil` if none was chosen.
+  var chosenFile: (index: Int, landing: BlockNavigation.Jump?)? {
+    guard case .chosen(_, let landing) = fileChange else { return nil }
+    return selectedIndex.map { ($0, landing) }
   }
 
   /// Makes the file at `index` of the collection the file in view, and returns it; the window goes
   /// to the change that `landing` names once it shows the file.
+  ///
+  /// The lines of the file before stand until ``arrive()``.
   ///
   /// - Precondition: The collection has a file at `index`.
   func go(
@@ -293,7 +346,14 @@ final class CollectionNavigator {
     fileIndex = index
     shownFile = collection.files[index]
     self.landing = landing
+    fileChange = .underWay
     return collection.files[index]
+  }
+
+  /// Notes that the lines of the file before are gone: the window shows the file in view, or its
+  /// headers above empty panes.
+  func arrive() {
+    fileChange = .none
   }
 
   /// The change to go to in the file in view, which the window shows by now, once.

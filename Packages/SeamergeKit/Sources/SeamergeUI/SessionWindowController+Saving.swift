@@ -99,20 +99,22 @@ extension SessionWindowController {
   /// Closes the window, after asking whether to save first while the result or a file of a
   /// comparison has unsaved changes, and tells whether it closed.
   ///
-  /// A save under way ends first; only what it left unsaved, such as what the user typed
-  /// meanwhile, is asked about. Saving that fails or is cancelled keeps the window open.
+  /// A save, a copy, undo or a reload under way ends first; what it left unsaved, such as what the
+  /// user typed meanwhile, is asked about. Saving that fails or is cancelled keeps the window open.
   /// Closing a merge without saving reports the session as cancelled; a comparison counts as
   /// seen either way, so that Git goes on to the next file, unless the app quits, which ends the
-  /// run of Git.
+  /// run of Git. A window that closes otherwise meanwhile ends the question.
   @discardableResult
   public func closeAskingFirst(asTheAppQuits quits: Bool = false) async -> Bool {
-    await saves.waitUntilDone()
+    await finishWorkUnderWay()
     guard !hasFinished else { return true }
     switch writtenResult {
-    case .chosenImage: return await closeImageMergeAskingFirst()
+    case .chosenImage:
+      let isClosed = await closeImageMergeAskingFirst()
+      return isClosed || hasFinished
     case .text(.some): break
     case .none:
-      guard await saveChangedFilesAskingFirst() else { return false }
+      guard await saveChangedFilesAskingFirst() else { return hasFinished }
       fallthrough
     // A merge waiting for its result, and one whose sheet takes a side, have nothing to save.
     case .text(.none), .sideAskedInSheet:
@@ -136,15 +138,29 @@ extension SessionWindowController {
     guard let choice = asked else { return false }
     switch choice {
     case .save:
-      guard await save() else { return false }
+      guard await save() else { return hasFinished }
       finish(.saved)
     case .discard:
       finish(.cancelled)
     case .cancel:
-      return false
+      return hasFinished
     }
     close()
     return true
+  }
+
+  /// Returns once no save is under way and the comparison in view is not about to change.
+  ///
+  /// The window comes to the front unless it has closed, since what is under way may ask in a
+  /// sheet.
+  func finishWorkUnderWay() async {
+    if isChangingComparison, !hasFinished {
+      window?.makeKeyAndOrderFront(nil)
+    }
+    while saves.state == .writing || isChangingComparison {
+      await saves.waitUntilDone()
+      await wait { isChangingComparison }
+    }
   }
 
   /// Writes the result to its file, or with `choosingPlace` to one the user chooses, and tells

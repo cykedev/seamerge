@@ -26,15 +26,10 @@ extension SessionWindowController {
       byteAlignment: byteAlignment, chosenViews: chosenViews)
   }
 
-  /// Whether the window holds the lines of its files, which it shows, or whose bytes or drawing it
-  /// shows in their place.
+  /// Whether the window holds the lines of the files in view, which it shows, or whose bytes or
+  /// drawing it shows in their place; the lines of a file that it has left are not among them.
   var holdsLines: Bool {
-    switch phase {
-    case .ready: true
-    case .hex(let hex): hex.sides.holdsLines
-    case .images(let images): images.sides.areDrawings
-    case .loading, .unavailable, .placeholder: false
-    }
+    phase.holdsLines && (collectionNavigator.map { $0.heldFile != nil } ?? true)
   }
 
   /// Compares the files of `hex` anew if one of them is another one on disk since.
