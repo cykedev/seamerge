@@ -19,18 +19,21 @@ enum EntirelyMatchedLines {
   /// lines from there on stay part of the change.
   ///
   /// - Parameters:
-  ///   - blocks: The blocks of the engine's comparison of `old` with `new`.
+  ///   - blocks: The blocks of the engine's comparison of `texts`.
+  ///   - texts: The text of each file as the engine compared it.
+  ///   - entireLines: The lines of each file whose text the rules match entirely.
   ///   - mode: The comparison mode.
   static func separating(
-    _ blocks: [Block], of old: ComparedFile, with new: ComparedFile, mode: ComparisonMode
+    _ blocks: [Block], of texts: Session.Inputs<LineText>, entireLines: Session.Inputs<IndexSet>,
+    mode: ComparisonMode
   ) -> [Block] {
-    let linesOfA = old.ruleMatches.entireLines
-    let linesOfB = new.ruleMatches.entireLines
+    let linesOfA = entireLines.a
+    let linesOfB = entireLines.b
     guard !linesOfA.isEmpty || !linesOfB.isEmpty else { return blocks }
     func pair(_ lineInA: Int, _ lineInB: Int) -> Bool {
       mode != .exact
-        || old.compared.bytes(ofLines: lineInA..<lineInA + 1)
-          == new.compared.bytes(ofLines: lineInB..<lineInB + 1)
+        || texts.a.bytes(ofLines: lineInA..<lineInA + 1)
+          == texts.b.bytes(ofLines: lineInB..<lineInB + 1)
     }
     var separated: [Block] = []
     var a = 0

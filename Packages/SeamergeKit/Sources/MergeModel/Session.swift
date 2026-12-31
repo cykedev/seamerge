@@ -204,7 +204,8 @@ public struct Session: Sendable {
     switch kind {
     case .diff:
       let separated = EntirelyMatchedLines.separating(
-        blocks, of: files.a, with: files.b, mode: options.mode)
+        blocks, of: files.mapValues(\.compared),
+        entireLines: files.mapValues(\.ruleMatches.entireLines), mode: options.mode)
       let runs = try MoveDetection.runs(in: separated, files: files, mode: options.mode)
       let split = MoveDetection.splitting(separated, at: runs)
       self.blocks = split.blocks

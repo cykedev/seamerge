@@ -13,6 +13,10 @@ struct DraftGrid: Sendable {
   /// The moves whose ends no edit touched.
   private(set) var moves: [Move]
 
+  /// The parts of the files that edits reached since they were lined up, in order and apart: the
+  /// lines of both that lay on the rows of an edit.
+  private var editedParts: [Block] = []
+
   /// The grid of a comparison with `blocks` and `moves`.
   init(blocks: [Block], moves: [Move]) {
     rows = BlockRows(blocks: blocks)
@@ -25,8 +29,11 @@ struct DraftGrid: Sendable {
   /// New lines take the rows of the lines they replace, then the free rows below them, up to the
   /// end of the block they reach that way; only for more lines are rows added on both sides. Rows
   /// that neither side has a line for go.
+  ///
+  /// - Parameter dividing: The blocks to make of a block that holds the lines of both files on
+  ///   the rows of the edit, line next to line, without moving a line to another row.
   mutating func replaceLines(
-    _ lines: Range<Int>, with count: Int, on side: Side
+    _ lines: Range<Int>, with count: Int, on side: Side, dividing: (Block) -> [Block]
   ) -> ReachedRows {
     let editedRows = reachedRows(replacing: lines, with: count, on: side)
     var reached = ReachedRows(in: rows)
@@ -35,9 +42,90 @@ struct DraftGrid: Sendable {
     let old = Block(changedRows: editedRows, of: rows)
     let edited = old.extended(by: growth, on: side)
     replaceBlocks(
-      on: editedRows, with: edited.rowCount > 0 ? [edited] : [],
+      on: editedRows, with: edited.rowCount > 0 ? dividing(edited) : [],
       movingLinesBelowBy: growth, on: side)
+    noteEdit(of: old, movingLinesBelowBy: growth, on: side)
     return reached
+  }
+
+  /// Lines up the parts of the files that edits reached, each from the equal lines above it to
+  /// the equal lines below it, and returns the rows it reached.
+  ///
+  /// - Parameter comparing: The blocks that line up the lines of a block, or `nil` to leave them
+  ///   as they are.
+  mutating func lineUpEditedParts(comparing: (Block) -> [Block]?) -> ReachedRows {
+    var reached = ReachedRows(in: rows)
+    // From the last to the first, so that the rows of those still to come stay where they are.
+    for part in editedParts.reversed() {
+      let partRows = rowsBetweenEqualLines(around: part)
+      guard !partRows.isEmpty,
+        let blocks = comparing(Block(changedRows: partRows, of: rows))
+      else { continue }
+      reached.add(partRows, of: rows)
+      replaceBlocks(on: partRows, with: blocks)
+    }
+    editedParts = []
+    return reached
+  }
+
+  /// The rows of `part` and of the changes next to it.
+  ///
+  /// The ends of a move stay out unless an edit reached them, since only a comparison of the
+  /// whole files tells what moved.
+  private func rowsBetweenEqualLines(around part: Block) -> Range<Int> {
+    let moveEnds = moveEnds
+    func isDifference(_ block: Block) -> Bool {
+      !moveEnds.contains(block.id)
+        && (block.kind == .changed || block.a.isEmpty || block.b.isEmpty)
+    }
+    var start = row(below: part.a.lowerBound, part.b.lowerBound)
+    var end = row(below: part.a.upperBound, part.b.upperBound)
+    while start > 0, case let block = rows.block(atRow: start - 1), isDifference(block) {
+      start = rows.rows(of: block).lowerBound
+    }
+    while end < rows.rowCount, case let block = rows.block(atRow: end), isDifference(block) {
+      end = rows.rows(of: block).upperBound
+    }
+    return start..<end
+  }
+
+  /// The row below the first `countInA` lines of A and the first `countInB` lines of B, which lie
+  /// on the same rows.
+  private func row(below countInA: Int, _ countInB: Int) -> Int {
+    let blocks = rows.blocks
+    let index = blocks.partitioningIndex {
+      $0.a.upperBound > countInA || $0.b.upperBound > countInB
+    }
+    guard index < blocks.count else { return rows.rowCount }
+    return rows.starts[index]
+      + max(countInA - blocks[index].a.lowerBound, countInB - blocks[index].b.lowerBound)
+  }
+
+  /// Takes the lines `old`, among which an edit moved those of `side` below it by `growth`, into
+  /// ``editedParts``, together with the parts they overlap or touch.
+  private mutating func noteEdit(
+    of old: Block, movingLinesBelowBy growth: Int, on side: Side
+  ) {
+    var edited = old
+    var above: [Block] = []
+    var below: [Block] = []
+    for part in editedParts {
+      if part.a.upperBound < old.a.lowerBound || part.b.upperBound < old.b.lowerBound {
+        above.append(part)
+      } else if part.a.lowerBound > old.a.upperBound || part.b.lowerBound > old.b.upperBound {
+        below.append(part.moved(by: growth, on: side))
+      } else {
+        edited = Block(
+          .changed,
+          a: min(
+            edited.a.lowerBound, part.a.lowerBound)..<max(
+              edited.a.upperBound, part.a.upperBound),
+          b: min(
+            edited.b.lowerBound, part.b.lowerBound)..<max(
+              edited.b.upperBound, part.b.upperBound))
+      }
+    }
+    editedParts = above + [edited.extended(by: growth, on: side)] + below
   }
 
   /// The rows that a replacement of `lines` by `count` lines reaches.
@@ -83,8 +171,8 @@ struct DraftGrid: Sendable {
   /// Neighboring blocks of a kind are joined where that moves no row; the end of a move stays a
   /// block of its own.
   private mutating func replaceBlocks(
-    on replaced: Range<Int>, with new: [Block], movingLinesBelowBy growth: Int,
-    on side: Side
+    on replaced: Range<Int>, with new: [Block], movingLinesBelowBy growth: Int = 0,
+    on side: Side = .a
   ) {
     let blocks = rows.blocks
     let moveEnds = moveEnds
@@ -158,6 +246,14 @@ struct ReachedRows {
 
   /// The number of rows below the changes.
   private(set) var rowsBelow: Int
+
+  /// Every row.
+  static let all = ReachedRows(rowsAbove: 0, rowsBelow: 0)
+
+  private init(rowsAbove: Int, rowsBelow: Int) {
+    self.rowsAbove = rowsAbove
+    self.rowsBelow = rowsBelow
+  }
 
   /// No row of `grid`.
   init(in grid: BlockRows) {

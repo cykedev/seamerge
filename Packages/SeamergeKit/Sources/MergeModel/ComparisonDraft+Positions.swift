@@ -4,7 +4,8 @@ import TextBasics
 extension ComparisonDraft {
   /// A place for the insertion point in the file of a side.
   ///
-  /// It stays the same place while rows come and go above it; an edit above it moves the text away from it. No place that a draft gave is ever
+  /// It stays the same place while rows come and go above it, as when the lines are lined up
+  /// anew; an edit above it moves the text away from it. No place that a draft gave is ever
   /// invalid: where its line or its free rows are gone, it stands for the nearest place that
   /// ``ComparisonDraft/place(of:on:)`` gives, and edits begin there.
   public enum Position: Sendable, Hashable, Comparable {
@@ -43,8 +44,8 @@ extension ComparisonDraft {
   /// The row and the UTF-16 offset in it where the pane of `side` shows `position`.
   ///
   /// The place of free rows is the first of them. Where there are none any more, it is the end of
-  /// the line above, or the start of the file. A place in a line behind the last one, such as an
-  /// empty line that is gone, is that of the free rows there, or else the end of the
+  /// the line above, or the start of the file. A place in a line behind the last one, such as the
+  /// empty line that ``lineUp()`` takes away, is that of the free rows there, or else the end of the
   /// file, and one behind the end of its line is that end. A place that came to lie within a
   /// character that the user sees as one is behind it.
   public func place(of position: Position, on side: Side) -> (row: Int, column: Int) {

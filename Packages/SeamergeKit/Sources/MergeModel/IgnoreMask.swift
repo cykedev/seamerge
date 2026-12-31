@@ -131,7 +131,7 @@ extension IgnoreMask {
   }
 
   /// The mask of the text of `file` that hides `ranges`, in any order.
-  private init(_ file: RuleMatcher, ranges: [Range<Int>], mode: ComparisonMode) {
+  init(_ file: RuleMatcher, ranges: [Range<Int>], mode: ComparisonMode) {
     self.init(
       text: file.text, lineIndex: file.lineIndex,
       ranges: ranges.sorted { $0.lowerBound < $1.lowerBound }, mode: mode)

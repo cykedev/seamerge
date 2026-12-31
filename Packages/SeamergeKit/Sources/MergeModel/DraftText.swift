@@ -27,7 +27,7 @@ struct DraftText: Sendable {
   var form: Form
 
   /// The file as the comparison had it.
-  private let comparedFile: SourceFile
+  private var comparedFile: SourceFile
 
   /// The comparison mode.
   let mode: ComparisonMode
@@ -66,6 +66,12 @@ struct DraftText: Sendable {
     }
   }
 
+  /// Whether the comparison reads the CRs that end the lines as if they were LF, as the exact mode
+  /// does in a file without any LF.
+  private var readsCarriageReturnAsLineFeed: Bool {
+    mode == .exact && LineEndingStyle(lineEndings) == .uniform(.cr)
+  }
+
   /// Where a line of the text ends.
   var lineBreaks: LineBreakRule {
     .splitting(lineEndings, in: mode)
@@ -76,6 +82,15 @@ struct DraftText: Sendable {
 
   /// Whether the last line has no line ending.
   var endsWithinLine: Bool { lineCount > 0 && ending(ofLine: lineCount - 1) == nil }
+
+  /// The removal of the last line if it holds no byte, not even a line ending.
+  var removalOfLineWithoutBytes: LineReplacement? {
+    guard lineCount > 0, bytes(ofLine: lineCount - 1).isEmpty else { return nil }
+    let last = lineCount - 1
+    return LineReplacement(
+      oldStart: last, old: lines[last..<lineCount], newStart: last,
+      new: LineText(lines: [Data]()))
+  }
 
   /// Replaces lines as ``LineText/replaceLines(_:with:)`` does, whose line endings
   /// ``countLineEndings(of:)`` counted.
@@ -89,6 +104,23 @@ struct DraftText: Sendable {
     for replacement in replacements {
       lineEndings.replace(replacement.old.utf8, by: replacement.new.utf8)
     }
+  }
+
+  /// Takes over `file`, which a comparison of the text read anew.
+  mutating func adopt(_ file: ComparedFile) {
+    precondition(
+      lines.lineStarts == file.lineStarts, "A comparison splits the text as the draft does")
+    comparedFile = file.file
+  }
+
+  /// The lines `lines` as the comparison sees them.
+  ///
+  /// Both a CR and an LF are one byte long, so the lines stay where they are.
+  func comparedLines(_ lines: Range<Int>) -> LineText {
+    let own = self.lines[lines]
+    guard readsCarriageReturnAsLineFeed else { return own }
+    let utf8 = Data(own.utf8.map { $0 == ASCII.carriageReturn ? ASCII.lineFeed : $0 })
+    return LineText(utf8: utf8, lineStarts: own.lineStarts)
   }
 
   /// The bytes of a line without its line ending.

@@ -404,7 +404,12 @@ struct RandomComparisonInput: CustomStringConvertible {
   /// Windows-1252.
   static let windowsLine = "\u{201C}w\u{201D}"
 
-  init(using generator: inout SplitMix64) {
+  /// Two random files, compared in `mode` or in a random one, whose lines end in CR mostly and now
+  /// and then in LF or CRLF in every file if `mixesLineEndings`.
+  init(
+    mode chosenMode: ComparisonMode? = nil, mixesLineEndings: Bool = false,
+    using generator: inout SplitMix64
+  ) {
     let vocabulary = [
       "l0", "l1", "l2", "\u{E4}3", " l4", "l4", "l5  ", "x # 7", "x # 8", "\u{2713}9", "",
     ]
@@ -414,10 +419,12 @@ struct RandomComparisonInput: CustomStringConvertible {
     oldEncoding = Self.encoding(using: &generator)
     newEncoding = Self.encoding(using: &generator)
     old = Self.text(
-      of: Self.edit(lines, using: &generator), in: oldEncoding, using: &generator)
+      of: Self.edit(lines, using: &generator), in: oldEncoding,
+      mixesLineEndings: mixesLineEndings, using: &generator)
     new = Self.text(
-      of: Self.edit(lines, using: &generator), in: newEncoding, using: &generator)
-    mode = ComparisonMode.allCases.randomElement(using: &generator) ?? .exact
+      of: Self.edit(lines, using: &generator), in: newEncoding,
+      mixesLineEndings: mixesLineEndings, using: &generator)
+    mode = chosenMode ?? ComparisonMode.allCases.randomElement(using: &generator) ?? .exact
     rules =
       Int.random(in: 0..<5, using: &generator) == 0
       ? [IgnoreRule(name: "Number", pattern: #"# \d"#)] : []
@@ -470,15 +477,18 @@ struct RandomComparisonInput: CustomStringConvertible {
     return edited
   }
 
-  /// The lines joined with LF mostly, else with CRLF, with CR or with a mix of the three, and
+  /// The lines joined with LF mostly, else with CRLF, with CR or with a mix of the three, always
+  /// with the mix if `mixesLineEndings`, and
   /// without a final line ending now and then.
   ///
   /// A file in Windows-1252 starts with ``windowsLine`` and has no character the encoding lacks.
   private static func text(
-    of lines: [String], in encoding: FileEncoding, using generator: inout SplitMix64
+    of lines: [String], in encoding: FileEncoding, mixesLineEndings: Bool,
+    using generator: inout SplitMix64
   ) -> String {
-    let endings = ["\n", "\r\n", "\r"]
-    let style = Int.random(in: 0..<10, using: &generator)
+    // Few LF among many CR, so that edits take the only LF away and bring it back.
+    let endings = mixesLineEndings ? ["\r", "\r", "\r", "\n", "\r\n"] : ["\n", "\r\n", "\r"]
+    let style = mixesLineEndings ? 9 : Int.random(in: 0..<10, using: &generator)
     let lines =
       encoding == .windows1252
       ? [windowsLine] + lines.map { $0.replacing("\u{2713}", with: "v") } : lines
