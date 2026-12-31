@@ -2,6 +2,18 @@
 
 All notable changes to Seamerge are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.3.1] - 2026-12-31
+
+### Fixed
+
+- **In a window of several files, going to another file no longer mixes up copied changes.** Before, when you went on quickly, the text of one file could show under the name of the next, and a copy, an undo or a reload that was still under way could be lost. Saving again could even take back a copy that was already saved. Seamerge now finishes such a change first, also before it closes or quits, and asks about every change that isn’t saved.
+- **Two spaces stay two spaces.** With **Add period with double-space** on in the settings of macOS, which is the default, a second space after a word became a period and a space: in the result of a merge, in the find bar and in ignore rules.
+- **Replace** no longer inserts the replacement at the insertion point when no match is selected in the result. It selects the next match first.
+- `⌘Z` right after pasting into the result takes back only what you pasted, not what you typed before it.
+- After you copy a change with **Go to Next Change After Choosing** off, no change is marked as the current one any more.
+- Text that an input method composes in the result, such as accents or Japanese, goes where typed text goes, also over a selection with open conflicts.
+- The edge of an empty row beside a change that you copy or undo is drawn anew.
+
 ## [1.3.0] - 2026-12-30
 
 ### Added
