@@ -7,11 +7,8 @@ import TextBasics
 /// every pane. Within a block, a pane shows its own lines first and fills the remaining rows
 /// with filler rows, which belong to no line. Lookups in either direction take logarithmic time.
 public struct RowLayout: Sendable {
-  /// The blocks of the session.
-  private let blocks: [Block]
-
-  /// The first row of each block, followed by the number of rows.
-  private let blockRowStarts: [Int]
+  /// The blocks of the session on the grid.
+  private let grid: BlockRows
 
   /// The number of lines of each input that takes part.
   private let lineCounts: Session.Inputs<Int>
@@ -24,13 +21,7 @@ public struct RowLayout: Sendable {
 
   /// Lays out `blocks` and the lines of `files` on one grid.
   init(blocks: [Block], files: Session.Inputs<ComparedFile>) {
-    var blockRowStarts = [0]
-    blockRowStarts.reserveCapacity(blocks.count + 1)
-    for block in blocks {
-      blockRowStarts.append(blockRowStarts[blockRowStarts.count - 1] + block.rowCount)
-    }
-    self.blocks = blocks
-    self.blockRowStarts = blockRowStarts
+    grid = BlockRows(blocks: blocks)
     lineCounts = files.mapValues(\.lineCount)
     self.files = files
     displayTexts = PaneTexts(Self.displayTexts(of: files, on: blocks))
@@ -44,14 +35,16 @@ public struct RowLayout: Sendable {
   }
 
   /// The number of rows.
-  public var rowCount: Int { blockRowStarts[blockRowStarts.count - 1] }
+  public var rowCount: Int { grid.rowCount }
 
   /// The text of the pane of `role`, or `nil` if the input does not take part.
   ///
   /// After ``letGoOfDisplayTexts()``, the first request lays out the texts anew, in time
   /// proportional to the size of the files.
   public func displayText(for role: Role) -> DisplayText? {
-    displayTexts.text(of: role) { [blocks, files] in Self.displayTexts(of: files, on: blocks) }
+    displayTexts.text(of: role) { [grid, files] in
+      Self.displayTexts(of: files, on: grid.blocks)
+    }
   }
 
   /// Lets go of the texts of the panes, which every copy of the grid shares, until they are asked
@@ -81,9 +74,9 @@ public struct RowLayout: Sendable {
   func blockStarts(in coordinates: ScrollMap.Coordinates) -> [Int] {
     switch coordinates {
     case .grid:
-      return blockRowStarts
+      return grid.starts
     case .lines(let role):
-      return blocks.map { $0.lines(in: role).lowerBound } + [lineCount(in: role)]
+      return grid.blocks.map { $0.lines(in: role).lowerBound } + [lineCount(in: role)]
     }
   }
 
@@ -96,37 +89,28 @@ public struct RowLayout: Sendable {
   ///
   /// - Precondition: `block` is one of the blocks the grid was laid out for.
   public func rows(of block: Block) -> Range<Int> {
-    precondition(blocks.indices.contains(block.id), "Block \(block.id) is not on the grid")
-    return blockRowStarts[block.id]..<blockRowStarts[block.id + 1]
+    grid.rows(of: block)
   }
 
   /// The block that a row belongs to.
   ///
   /// - Precondition: `row` lies within `0..<rowCount`.
   public func block(atRow row: Int) -> Block {
-    precondition((0..<rowCount).contains(row), "Row \(row) is out of range")
-    return blocks[blocks.indices.lastIndex(holding: { blockRowStarts[$0] <= row })]
+    grid.block(atRow: row)
   }
 
   /// The line of the input of `role` that a row shows, or `nil` for a filler row.
   ///
   /// - Precondition: `row` lies within `0..<rowCount`.
   public func line(atRow row: Int, in role: Role) -> Int? {
-    let block = block(atRow: row)
-    let lines = block.lines(in: role)
-    let offset = row - blockRowStarts[block.id]
-    return offset < lines.count ? lines.lowerBound + offset : nil
+    grid.line(atRow: row, in: role)
   }
 
   /// The row that shows a line of the input of `role`.
   ///
   /// - Precondition: `line` lies within `0..<lineCount(in: role)`.
   public func row(ofLine line: Int, in role: Role) -> Int {
-    precondition((0..<lineCount(in: role)).contains(line), "Line \(line) is out of range")
-    // Blocks without lines in this input start where the next block does, so the last block
-    // starting at or before the line is the one that contains it.
-    let index = blocks.indices.lastIndex(holding: { blocks[$0].lines(in: role).lowerBound <= line })
-    return blockRowStarts[index] + line - blocks[index].lines(in: role).lowerBound
+    grid.row(ofLine: line, in: role)
   }
 }
 

@@ -94,7 +94,7 @@ public struct DisplayText: Sendable {
   /// control picture: CR with U+240D, NEL, U+2028 and U+2029 with U+2424.
   ///
   /// Each replaced character and its picture are one UTF-16 code unit long.
-  private static func appendShowingLineBreaks(
+  static func appendShowingLineBreaks(
     _ text: Slice<UnsafeRawBufferPointer>, to bytes: inout [UInt8]
   ) {
     let carriageReturnPicture: [UInt8] = [0xE2, 0x90, 0x8D]
