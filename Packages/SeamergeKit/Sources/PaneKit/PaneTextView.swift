@@ -112,6 +112,10 @@ final class PaneTextView: NSTextView {
   /// has finished the change.
   var completedEdits: [Announcement] = []
 
+  /// The last edit that was reported to the editing delegate, by which text put in for an input
+  /// method finds where it stands.
+  var lastReportedEdit: PaneEdit?
+
   /// Whether the text view is ending a composition, for which it removes the marked text and
   /// puts it in again: two edits that change nothing in the end, so that nobody learns of them.
   var isCommittingMarkedText = false
@@ -124,7 +128,7 @@ final class PaneTextView: NSTextView {
   var cachedPreviewSpans: [Range<Int>]?
 
   /// The version of the text, after whose changes fragments find their rows again.
-  private let textVersion = TextVersion()
+  let textVersion = TextVersion()
 
   /// The text as the pane last put it into its text storage, until anything changes it there.
   ///

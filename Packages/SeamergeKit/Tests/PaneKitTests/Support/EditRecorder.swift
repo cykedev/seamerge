@@ -5,7 +5,7 @@ import PaneKit
 @MainActor
 final class EditRecorder: PaneEditingDelegate {
   /// The answer to an edit, the edit itself unless a test says otherwise.
-  var answer: (PaneEdit) -> [PaneEdit] = { [$0] }
+  var answer: @MainActor (PaneEdit) -> [PaneEdit] = { [$0] }
   private(set) var asked: [PaneEdit] = []
   private(set) var carriedOut: [(edits: [PaneEdit], replacedTexts: [String])] = []
   private(set) var unannounced: [PaneEdit] = []
@@ -29,11 +29,13 @@ final class EditRecorder: PaneEditingDelegate {
   /// Answers every edit around the given ranges, the way the merge model answers an edit around
   /// the previews of conflicts: the parts of the edited range outside them are replaced from the
   /// last to the first, the first part taking the text.
-  func answerAround(_ previews: [Range<Int>]) {
+  ///
+  /// The ranges are asked for at each edit.
+  func answerAround(_ previews: @escaping @autoclosure @MainActor () -> [Range<Int>]) {
     answer = { edit in
       var parts: [Range<Int>] = []
       var start = edit.range.lowerBound
-      for preview in previews where preview.overlaps(edit.range) {
+      for preview in previews() where preview.overlaps(edit.range) {
         if start < preview.lowerBound {
           parts.append(start..<preview.lowerBound)
         }

@@ -84,7 +84,7 @@ extension PaneTextView {
     // An edit that the text view announced but did not make is not expected any longer.
     announcements.removeAll()
     guard !carriedOut.isEmpty else { return }
-    interaction?.didCarryOut(carriedOut.map(\.edit), replacing: carriedOut.map(\.replacedText))
+    report(carriedOut.map(\.edit), replacing: carriedOut.map(\.replacedText))
   }
 
   /// Carries out `edits` in order, each in the text that the edits before it left, and returns
@@ -134,6 +134,12 @@ extension PaneTextView {
     guard let last = edits.last else { return }
     let replacedTexts = carryOut(edits)
     setSelectedRange(NSRange(location: last.range.lowerBound + last.text.utf16.count, length: 0))
+    report(edits, replacing: replacedTexts)
+  }
+
+  /// Reports `edits`, which the text has undergone for the user, to the editing delegate.
+  private func report(_ edits: [PaneEdit], replacing replacedTexts: [String]) {
+    lastReportedEdit = edits.last
     interaction?.didCarryOut(edits, replacing: replacedTexts)
   }
 

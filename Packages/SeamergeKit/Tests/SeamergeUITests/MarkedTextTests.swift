@@ -1,6 +1,7 @@
 import AppKit
 import MergeModel
 import PaneKit
+import RandomTestSupport
 import Testing
 
 @testable import SeamergeUI
@@ -136,6 +137,91 @@ import Testing
 
     #expect(!textView.hasMarkedText())
     #expect(textView.string.isEmpty)
+  }
+
+  /// A merge whose conflicts, shown as previews, stand between other blocks, or at both ends.
+  enum Merge: CaseIterable, CustomTestStringConvertible {
+    case conflictsBetweenBlocks, conflictsAtBothEnds
+
+    var testDescription: String { "\(self)" }
+
+    var session: Session {
+      get async throws {
+        switch self {
+        case .conflictsBetweenBlocks: try await EditingFixture.nineBlocks()
+        case .conflictsAtBothEnds:
+          try await SampleMerges.merge(
+            base: "x0\nu1\nu2\nx3\n", a: "A0\nu1\nu2\nA3\n", b: "B0\nu1\nu2\nB3\n")
+        }
+      }
+    }
+  }
+
+  /// Whatever is selected, composing a text leaves the result as typing it does, and one step of
+  /// undo takes back both what was selected and what was composed.
+  ///
+  /// A composition that is called off leaves the selection deleted, which is one step too.
+  @Test(arguments: Merge.allCases, [UInt64(1), 2])
+  func composingOverASelectionEqualsTypingOverIt(merge: Merge, seed: UInt64) async throws {
+    var generator = SplitMix64(seed: seed)
+    let undoManager = UndoManager()
+    let controller = try Windows.controller(for: try await merge.session, undoManager: undoManager)
+    defer { controller.window?.close() }
+    let textView = try controller.resultTextView
+    let loaded = try Outcome(of: controller)
+    let length = textView.string.utf16.count
+    for _ in 0..<40 {
+      let start = Int.random(in: 0...length, using: &generator)
+      let selection = NSRange(start..<Int.random(in: start...length, using: &generator))
+
+      /// Makes `inputs` over the selection, each an event of its own, takes the outcome back with
+      /// one step of undo and returns it.
+      func outcome(of inputs: [() -> Void]) throws -> Outcome {
+        // Which end of a preview a selection within it goes to depends on where it was before.
+        textView.setSelectedRange(NSRange(location: 0, length: 0))
+        textView.setSelectedRange(selection)
+        for input in inputs {
+          input()
+          controller.endEvent()
+        }
+        #expect(!textView.hasMarkedText())
+        let outcome = try Outcome(of: controller)
+        try controller.checkResultIsShownAsModelled("\(selection)")
+        if undoManager.canUndo {
+          undoManager.undo()
+          controller.endEvent()
+        }
+        #expect(!undoManager.canUndo, "\(selection)")
+        #expect(try Outcome(of: controller) == loaded, "\(selection)")
+        return outcome
+      }
+      func insert(_ text: String) {
+        textView.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+      }
+
+      let typed = try outcome(of: [{ insert("火") }])
+      let composed = try outcome(of: [
+        { Self.mark("k", in: textView) }, { Self.mark("ka", in: textView) }, { insert("火") },
+      ])
+      #expect(composed == typed, "\(selection)")
+      let deleted = try outcome(of: [{ insert("x") }, { textView.deleteBackward(nil) }])
+      let calledOff = try outcome(of: [
+        { Self.mark("k", in: textView) }, { Self.mark("", in: textView) },
+      ])
+      #expect(calledOff == deleted, "\(selection)")
+    }
+  }
+
+  /// What an input leaves of the result.
+  private struct Outcome: Equatable {
+    var texts: [String]
+    var states: [Segment.State]
+
+    @MainActor
+    init(of controller: SessionWindowController) throws {
+      texts = try controller.segmentTexts
+      states = try controller.segmentStates
+    }
   }
 
   /// Marks `text` at the insertion point, as an input method does while it composes.
